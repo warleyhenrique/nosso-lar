@@ -1,0 +1,26 @@
+import type { ApiError } from './api';
+
+export const OFFLINE = 'Não deu para falar com a casa. Confira se a VPN está ligada.';
+export const EXPIRED = 'Sua sessão fechou por segurança. Entre de novo.';
+export const MISMATCH = 'As duas senhas não estão iguais.';
+
+export function errorMessage({ error, retry_after_seconds: seconds }: ApiError): string {
+  switch (error) {
+    case 'invalid_credentials':
+      return 'Login ou senha não conferem.';
+    case 'too_many_attempts':
+      return `Muitas tentativas. Tente de novo em ${Math.max(1, Math.ceil((seconds ?? 60) / 60))} min.`;
+    case 'web_not_allowed':
+      return 'Crianças entram só pelo app.';
+    case 'too_short':
+      return 'Use pelo menos 10 caracteres.';
+    case 'too_long':
+      return 'Use no máximo 256 caracteres.';
+    case 'too_common':
+      return 'Essa senha é fácil de adivinhar. Escolha outra, sem o seu login.';
+    case 'same_as_current':
+      return 'A nova senha precisa ser diferente da atual.';
+    default:
+      return 'Algo deu errado. Tente de novo.';
+  }
+}

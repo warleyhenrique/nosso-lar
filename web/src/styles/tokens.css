@@ -1,0 +1,29 @@
+/* docs/design/tokens.md, modo claro. O modo escuro entra na F1.8. */
+:root {
+  --lar-background: #f6f1e9;
+  --lar-surface: #fffdf9;
+  --lar-surface-variant: #efe8dc;
+  --lar-outline: #e2d8c8;
+  --lar-on-background: #2a241d;
+  --lar-on-background-muted: #6a5f52;
+  --lar-primary: #6b4226;
+  --lar-primary-pressed: #4e2f1a;
+  --lar-primary-container: #f0e2d3;
+  --lar-state-error: #a63a2c;
+  --lar-state-error-container: #f6dfd6;
+
+  --lar-space-1: 4px;
+  --lar-space-2: 8px;
+  --lar-space-3: 12px;
+  --lar-space-4: 16px;
+  --lar-space-6: 24px;
+  --lar-space-10: 40px;
+
+  --lar-radius-xs: 8px;
+  --lar-radius-md: 14px;
+  --lar-radius-pill: 999px;
+
+  --lar-motion: 200ms cubic-bezier(0.4, 0, 0.2, 1);
+  --lar-font-title: 'Nunito', system-ui, sans-serif;
+  --lar-font-body: 'Figtree', system-ui, sans-serif;
+}

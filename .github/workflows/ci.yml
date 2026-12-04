@@ -12,6 +12,17 @@ jobs:
   node:
     name: Contrato, API e web
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: lar
+          POSTGRES_PASSWORD: lar
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U lar" --health-interval 5s --health-retries 10
+    env:
+      DATABASE_URL: postgres://lar:lar@127.0.0.1:5432/lar
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
@@ -76,6 +87,12 @@ jobs:
           mkdir -p "$LAR_DATA_DIR/pgdata"
           docker compose up -d --build --wait postgres api
           docker compose exec -T api node -e "fetch('http://127.0.0.1:3000/api/v1/hello').then((r)=>r.text()).then(console.log)"
+        working-directory: infra
+      - name: Criar o admin, entrar, trocar a senha e abrir o site
+        run: |
+          saida=$(docker compose exec -T api node dist/cli.js create-admin --login ana --name "Ana Souza")
+          senha=${saida##*: }
+          docker compose exec -T -e "SENHA_TEMPORARIA=$senha" api node --input-type=module < ../.github/login-smoke.mjs
         working-directory: infra
       - if: failure()
         run: docker compose logs
