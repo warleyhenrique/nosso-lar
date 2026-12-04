@@ -51,7 +51,7 @@ infra/
 
 ### Comandos
 
-Precisa de Node 24 ou mais novo e pnpm (versão fixada no `package.json`). A parte Kotlin precisa de JDK 21 e Gradle 9.9.
+Precisa de Node 24.7 ou mais novo e pnpm (versão fixada no `package.json`). A parte Kotlin precisa de JDK 21 e Gradle 9.9.
 
 | Comando | Faz |
 |---|---|
@@ -60,6 +60,8 @@ Precisa de Node 24 ou mais novo e pnpm (versão fixada no `package.json`). A par
 | `pnpm lint` | Confere o contrato (Redocly) e o TypeScript (ESLint) |
 | `pnpm typecheck`, `pnpm test`, `pnpm build` | Gera os tipos e roda cada passo na API e na web |
 | `gradle build` (em `android/`) | Gera o cliente Kotlin, roda o ktlint, compila e testa |
+
+Os testes da API usam o Postgres de `DATABASE_URL`; sem essa variável, sobem um Postgres temporário (`embedded-postgres`).
 
 O CI (`.github/workflows/ci.yml`) roda tudo isso em cada PR e em cada push na `main`.
 
@@ -89,6 +91,9 @@ Conferir na F0, antes de fechar os limites: processador, memória, disco e se o 
 ```
 server/src/
   app.ts                  monta o Fastify, plugins, rotas
+  cli.ts                  create-admin, reset-password
+  web.ts                  serve o build estático de web/
+  http/                   cabeçalhos de segurança e CSRF
   auth/                   login, pareamento, sessão web, PIN não (é local)
   permissions/            podeVer*, podeEditar*, podeVerSaude (uma função por regra)
   sync/                   push, pull, change_log, sync seletivo

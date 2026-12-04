@@ -20,6 +20,10 @@ Um termo, um significado. Se um termo mudar aqui, muda no código, nos testes, n
 | **Dono do perfil** | `owner` | O próprio adulto, no caso do perfil de saúde dele. Criança não é dona do próprio perfil. |
 | **Grupo** | `group` | Rótulo com nome para juntar pessoas ("filhos", "avós"). Filtra e atribui; não dá nem tira permissão (ADR 0013). |
 | **Parentesco** | `kinship` | Texto livre que diz o que a pessoa é na família ("avó materna"). |
+| **Login** | `login` | Nome de usuário com que se entra: minúsculas, números e ponto. |
+| **Senha temporária** | `temporary_password` | Senha gerada pelo servidor, mostrada uma vez, que a pessoa troca no primeiro acesso. |
+| **Sessão web** | `web_session` | Uma entrada aberta no site, num navegador. Fecha por tempo ou ao sair. |
+| **Espera por tentativas** | `login_throttle` | Tempo em que um login não aceita nova tentativa, depois de vários erros seguidos. |
 | **Celular pareado** | `device` | Um aparelho Android ligado a um usuário depois do primeiro login. Tem token próprio e pode ser revogado. |
 | **PIN** | `pin` | Código numérico curto que destrava o app num celular já pareado. Não vale na web. |
 | **Família de exemplo** | `sample_family` | A família fictícia usada em telas, testes e carga inicial. Uma só. |

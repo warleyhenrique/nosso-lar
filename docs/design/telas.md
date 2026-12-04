@@ -69,7 +69,7 @@ A ficha de emergência da web é uma folha A4 (794 × 1123) para imprimir. Na F1
 
 ## Telas que faltam desenhar
 
-Não estão nos quadros e serão feitas seguindo `tokens.md` e `componentes.md`, sem novo quadro, a não ser que o Warley peça:
+Não estão nos quadros e serão feitas seguindo `tokens.md` e `componentes.md`, sem novo quadro, a não ser que o Warley peça (a Trocar senha da web foi feita assim na F0.3):
 
 | Tela | Fase | Onde aparece |
 |---|---|---|

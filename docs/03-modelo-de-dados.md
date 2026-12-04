@@ -12,7 +12,7 @@ Entidades, campos e relações. Nomes de tabela e coluna em inglês, como no glo
 |---|---|---|
 | `id` | UUID v7 | Gerado por quem cria (celular ou API). Nunca muda |
 | `created_at` | instante UTC | Quando foi criado |
-| `created_by` | id de usuário | Quem criou |
+| `created_by` | id de usuário | Quem criou. Nulo só na pessoa do primeiro admin, criada antes de existir usuário |
 | `updated_at` | instante UTC | Última alteração aceita pelo servidor. Só informativo |
 | `deleted_at` | instante UTC, nulo | Exclusão lógica. Ao apagar, o servidor limpa os outros campos e apaga os arquivos (ADR 0028) |
 | `versions` | mapa campo → número | Só no servidor e no banco local: o número do registro de mudanças que gravou cada campo por último (ADR 0012) |
@@ -238,7 +238,9 @@ Lembretes `expiry` são criados e atualizados pela API quando muda uma validade.
 | Tabela | Para quê |
 |---|---|
 | `change_log` | `seq` (bigint, sequência), `entity`, `entity_id`, `fields` (os campos mudados), `user_id`, `device_id`, `at`. Base do sync (`05-sync.md`) |
-| `web_session` | Sessões da web: `user_id`, `created_at`, `last_seen_at`, `remember`, `health_unlocked_at` |
+| `web_session` | Sessões da web: `token_hash` (SHA-256 do id do cookie), `user_id`, `created_at`, `last_seen_at`, `remember`; `health_unlocked_at` entra na F2 |
+| `login_throttle` | `login` (o texto digitado, exista ou não), `failures`, `locked_until`, `updated_at` |
+| `schema_migration` | Quais migrações já rodaram |
 | `device_token` | Hash do token de cada celular |
 | `app_release` | APK publicado: `version_code`, `version_name`, `sha256`, `published_at` (ADR 0029) |
 
