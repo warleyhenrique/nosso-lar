@@ -8,21 +8,22 @@ Decisão por trás: ADR 0030. Visão das fases em `00-visao.md`.
 
 - **Fatia:** um pedaço entregável, na ordem em que deve ser feito.
 - **Pronta quando:** o teste de aceite da fatia. Os critérios detalhados estão nas specs de módulo.
+- **Situação:** `Pendente`, `Em andamento` ou `Pronta em AAAA-MM-DD`.
 - Não começar uma fatia antes de a anterior estar pronta, a não ser que esta página diga que podem andar juntas.
 
 ## F0 — Esqueleto
 
 Objetivo: servidor no ar, acesso pela VPN, login, pareamento e o sync funcionando ponta a ponta com uma entidade só (Pessoa).
 
-| # | Fatia | Pronta quando |
-|---|---|---|
-| F0.1 | **Repositório e contrato.** Estrutura de pastas (`04-arquitetura.md`), `contract/openapi.yaml` com `/hello`, geração do cliente Kotlin e dos tipos da web, CI com lint e testes | O CI passa num PR que muda o contrato e regenera os clientes |
-| F0.2 | **Máquina e rede.** Testes da F0 em `08-operacao.md` (CGNAT, NAT loopback, DNS rebinding), disco de dados com LUKS2, Docker Compose com Traefik, certificado por DNS, wg-easy e Postgres | Um celular com a VPN ligada abre `https://<LAR_DOMAIN>/api/v1/hello` com certificado válido, e de fora da VPN nada responde além do WireGuard. A navegação do celular continua saindo direto. O Home Assistant abre pela mesma VPN, um celular da família não alcança o resto da rede de casa, e a VPN volta sozinha depois de reiniciar a máquina (ADR 0033) |
-| F0.3 | **Login e primeiro admin.** CLI `create-admin` e `reset-password`, Argon2id, sessão web, tela Entrar e troca de senha obrigatória | Ana entra na web, troca a senha temporária e a sessão fecha após 15 min parada |
-| F0.4 | **App: conectar e parear.** Telas Conectar, Quem está usando? e Desbloquear; token no Keystore; PIN e digital; banco SQLCipher vazio | O celular da Ana pareia, pede PIN ao voltar e aparece em Família > Celulares na web, onde pode ser desconectado |
-| F0.5 | **Sync de Pessoa.** `change_log`, push e pull, versões por campo, WorkManager, tela simples de pessoas no app e na web | Critério da F0: Ana cadastra uma pessoa no app **offline** e ela aparece na web depois do sync. Cenários 1, 3, 5 e 13 de `05-sync.md` passam |
-| F0.6 | **Push.** ntfy no Compose, UnifiedPush no app, push para acordar o sync | Com os dois celulares na VPN, uma pessoa criada na web aparece no celular em poucos segundos sem abrir o app |
-| F0.7 | **Backup.** Container `backup` com restic para o B2 e o HD, arquivo de situação, primeiro teste de restauração | Existe um snapshot no B2, a restauração num container separado traz o banco, e o tempo gasto está anotado em `08-operacao.md` |
+| # | Fatia | Pronta quando | Situação |
+|---|---|---|---|
+| F0.1 | **Repositório e contrato.** Estrutura de pastas (`04-arquitetura.md`), `contract/openapi.yaml` com `/hello`, geração do cliente Kotlin e dos tipos da web, CI com lint e testes | O CI passa num PR que muda o contrato e regenera os clientes | Pronta em 2026-12-04 |
+| F0.2 | **Máquina e rede.** Testes da F0 em `08-operacao.md` (CGNAT, NAT loopback, DNS rebinding), disco de dados com LUKS2, Docker Compose com Traefik, certificado por DNS, wg-easy e Postgres | Um celular com a VPN ligada abre `https://<LAR_DOMAIN>/api/v1/hello` com certificado válido, e de fora da VPN nada responde além do WireGuard. A navegação do celular continua saindo direto. O Home Assistant abre pela mesma VPN, um celular da família não alcança o resto da rede de casa, e a VPN volta sozinha depois de reiniciar a máquina (ADR 0033) | Pronta em 2026-12-04 |
+| F0.3 | **Login e primeiro admin.** CLI `create-admin` e `reset-password`, Argon2id, sessão web, tela Entrar e troca de senha obrigatória | Ana entra na web, troca a senha temporária e a sessão fecha após 15 min parada | Pendente |
+| F0.4 | **App: conectar e parear.** Telas Conectar, Quem está usando? e Desbloquear; token no Keystore; PIN e digital; banco SQLCipher vazio | O celular da Ana pareia, pede PIN ao voltar e aparece em Família > Celulares na web, onde pode ser desconectado | Pendente |
+| F0.5 | **Sync de Pessoa.** `change_log`, push e pull, versões por campo, WorkManager, tela simples de pessoas no app e na web | Critério da F0: Ana cadastra uma pessoa no app **offline** e ela aparece na web depois do sync. Cenários 1, 3, 5 e 13 de `05-sync.md` passam | Pendente |
+| F0.6 | **Push.** ntfy no Compose, UnifiedPush no app, push para acordar o sync | Com os dois celulares na VPN, uma pessoa criada na web aparece no celular em poucos segundos sem abrir o app | Pendente |
+| F0.7 | **Backup.** Container `backup` com restic para o B2 e o HD, arquivo de situação, primeiro teste de restauração | Existe um snapshot no B2, a restauração num container separado traz o banco, e o tempo gasto está anotado em `08-operacao.md` | Pendente |
 
 F0.6 e F0.7 podem andar juntas depois da F0.5.
 
@@ -32,16 +33,16 @@ O nome do app está decidido: Nosso Lar (ADR 0032). O identificador do pacote An
 
 Objetivo: a família usa agenda, listas e tarefas no lugar do que usa hoje.
 
-| # | Fatia | Spec | Pronta quando |
-|---|---|---|---|
-| F1.1 | **Família completa.** Perfil da pessoa, grupos, responsáveis, usuários e papéis, celulares, foto | `modulos/familia-e-pessoas.md` | Família de exemplo cadastrada pela interface; critérios de aceite do módulo passam |
-| F1.2 | **Listas.** Listas, itens, pegos, favoritos, pedido de criança (regra), imprimir na web | `modulos/listas.md` | A família faz uma ida ao mercado só com o app, sem sinal no mercado |
-| F1.3 | **Tarefas.** Tarefas, repetição, grupos, conclusão, agrupamentos | `modulos/tarefas.md` | As tarefas que se repetem na casa estão no app e são marcadas por uma semana |
-| F1.4 | **Agenda.** Eventos, repetição com exceções, etiquetas, aniversários, Semana na web | `modulos/agenda.md` | A agenda da semana da família está só no app |
-| F1.5 | **Lembretes.** Alarmes locais, avisados, manuais, de evento e de tarefa, ações na notificação, Ajustes de notificação | `modulos/lembretes.md`, `07-lembretes.md` | Um lembrete com Ana e Bruno toca nos dois com os celulares em modo avião, e o "Feito" de um para o do outro com a VPN ligada |
-| F1.6 | **Documentos.** Tipos, documentos, arquivos, miniaturas, manter offline, validade, versão anterior, histórico de acesso | `modulos/documentos.md` | Os documentos da casa estão no app, e a carteirinha do plano abre no celular sem conexão |
-| F1.7 | **Hoje.** Cartões da F1, cartão de administração, filtro Só eu | `modulos/hoje.md` | O Hoje é a primeira tela que a família abre de manhã |
-| F1.8 | **Acabamento.** Atualização do app pelo servidor (ADR 0029), busca em tudo (Ctrl K), modo escuro, revisão de textos e acessibilidade | `08-operacao.md`, `design/` | Uma versão nova do app chega aos dois celulares pelo cartão "Tem uma versão nova" |
+| # | Fatia | Spec | Pronta quando | Situação |
+|---|---|---|---|---|
+| F1.1 | **Família completa.** Perfil da pessoa, grupos, responsáveis, usuários e papéis, celulares, foto | `modulos/familia-e-pessoas.md` | Família de exemplo cadastrada pela interface; critérios de aceite do módulo passam | Pendente |
+| F1.2 | **Listas.** Listas, itens, pegos, favoritos, pedido de criança (regra), imprimir na web | `modulos/listas.md` | A família faz uma ida ao mercado só com o app, sem sinal no mercado | Pendente |
+| F1.3 | **Tarefas.** Tarefas, repetição, grupos, conclusão, agrupamentos | `modulos/tarefas.md` | As tarefas que se repetem na casa estão no app e são marcadas por uma semana | Pendente |
+| F1.4 | **Agenda.** Eventos, repetição com exceções, etiquetas, aniversários, Semana na web | `modulos/agenda.md` | A agenda da semana da família está só no app | Pendente |
+| F1.5 | **Lembretes.** Alarmes locais, avisados, manuais, de evento e de tarefa, ações na notificação, Ajustes de notificação | `modulos/lembretes.md`, `07-lembretes.md` | Um lembrete com Ana e Bruno toca nos dois com os celulares em modo avião, e o "Feito" de um para o do outro com a VPN ligada | Pendente |
+| F1.6 | **Documentos.** Tipos, documentos, arquivos, miniaturas, manter offline, validade, versão anterior, histórico de acesso | `modulos/documentos.md` | Os documentos da casa estão no app, e a carteirinha do plano abre no celular sem conexão | Pendente |
+| F1.7 | **Hoje.** Cartões da F1, cartão de administração, filtro Só eu | `modulos/hoje.md` | O Hoje é a primeira tela que a família abre de manhã | Pendente |
+| F1.8 | **Acabamento.** Atualização do app pelo servidor (ADR 0029), busca em tudo (Ctrl K), modo escuro, revisão de textos e acessibilidade | `08-operacao.md`, `design/` | Uma versão nova do app chega aos dois celulares pelo cartão "Tem uma versão nova" | Pendente |
 
 F1.2 e F1.3 podem andar juntas. F1.5 depende de F1.3 e F1.4. F1.7 vem por último porque junta os outros.
 

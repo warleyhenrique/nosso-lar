@@ -13,9 +13,9 @@ Conferir e anotar aqui o resultado de cada item.
 | Memória e disco do Beelink | `free -h`, `lsblk` | Memória: 3,3 GiB (2,6 GiB livres) e 3,7 GiB de swap, em 04/12/2026. Disco: eMMC interna de 58,3 GB; LVM com 55,2 GB, dos quais 27,6 GB no sistema (`/`) e 27,6 GB livres no grupo `ubuntu-vg` (`vgs`). Em `/`, 11 GB usados de 28 GB (41%), depois de remover projetos antigos |
 | IP público ou CGNAT | Comparar o IP WAN do roteador com o de um site "qual é meu IP" | IP público fixo (informado pelo Warley em 04/12/2026). Conferido: é o mesmo do WAN do roteador, sem CGNAT |
 | Roteador abre porta UDP | Painel do roteador | Sim (IPv4 Port Mapping). A 51820/UDP já é usada pela VPN do Home Assistant, então o Nosso Lar precisa de outra porta externa |
-| NAT loopback | Ver `04-arquitetura.md`, teste 3 | a preencher |
-| Proteção contra DNS rebinding | Ver `04-arquitetura.md`, teste 2 | a preencher |
-| Domínio e provedor de DNS com API | Provedor compatível com o Traefik (Cloudflare, por exemplo) | Escolhido `quintaldigital.app.br` (falta registrar), com DNS na Cloudflare. O Nosso Lar fica em `lar.quintaldigital.app.br` |
+| NAT loopback | Ver `04-arquitetura.md`, teste 3 | Funciona: com a VPN ligada no Wi-Fi de casa, o Home Assistant abre (04/12/2026) |
+| Proteção contra DNS rebinding | Ver `04-arquitetura.md`, teste 2 | Não bloqueia: o roteador resolve `lar.quintaldigital.app.br` para o IP interno (04/12/2026) |
+| Domínio e provedor de DNS com API | Provedor compatível com o Traefik (Cloudflare, por exemplo) | `quintaldigital.app.br`, registrado, com DNS na Cloudflare. O Nosso Lar fica em `lar.quintaldigital.app.br` |
 | Conta no Backblaze B2 | Criar bucket privado e chave só para ele | a preencher |
 | HD externo para o segundo backup | Formatado em ext4, com rótulo `backup-casa` | a preencher |
 | Nobreak | Recomendado (`06-seguranca.md`) | a preencher |
@@ -58,6 +58,12 @@ Antes de subir, deixar o Docker publicar portas no IP da rede de casa mesmo que 
 
 ```
 echo 'net.ipv4.ip_nonlocal_bind=1' | sudo tee /etc/sysctl.d/90-lar.conf && sudo sysctl --system
+```
+
+Carregar no boot os módulos `iptables` que o wg-easy usa (no Ubuntu 26.04 o sistema usa `nftables` e não os carrega sozinho):
+
+```
+printf '%s\n' ip_tables iptable_filter iptable_nat | sudo tee /etc/modules-load.d/lar.conf && sudo systemctl restart systemd-modules-load
 ```
 
 Variáveis do `.env` (nomes; valores nunca no repositório):
@@ -153,6 +159,8 @@ Regras: a VPN antiga (51820) não é tocada até o fim; manter uma segunda sess�
 | 8 | Um cliente do Warley e um de família, em dados móveis e depois no Wi-Fi de casa (NAT loopback) | Testes 8 e 9 de `06-seguranca.md`; a navegação sai pela operadora |
 | 9 | `sudo reboot` com o disco travado, depois `destravar.sh` | Antes: VPN e Home Assistant funcionam, postgres e traefik parados. Depois: tudo no ar |
 | 10 | Só se tudo passou: desligar a VPN antiga e apagar a regra 51820 | |
+
+Resultados em 04/12/2026: passos 0, 2, 4, 6 e 7 feitos, com certificado verdadeiro. Do 8, com o celular do Warley em dados móveis o `hello` abre pela VPN com certificado válido e não abre sem ela, e a navegação sai pela operadora; com um celular de teste da família, o Home Assistant abriu e o roteador e o painel não. Teste 8 pelo IPv6, partindo de outra rede: a porta 22 não respondeu. Passo 9 feito: com o disco travado, VPN e API subiram sozinhas, postgres e traefik ficaram parados e `/srv/lar` vazio; o `destravar.sh` subiu tudo. Falta: o 443 com um celular da família, o passo 10 e a opção da BIOS.
 
 ## Atualizar
 
