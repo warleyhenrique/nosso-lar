@@ -44,9 +44,24 @@ infra/
   scripts/                instalar, atualizar, criar admin, restaurar
 ```
 
-- `server/` e `web/` num workspace pnpm, com os tipos gerados do contrato num pacote compartilhado.
-- `android/` gera o cliente da API a partir do mesmo `contract/openapi.yaml`.
+- `server/` e `web/` num workspace pnpm, com os tipos gerados do contrato num pacote compartilhado, `@lar/contract` (em `contract/`).
+- `android/` gera o cliente da API a partir do mesmo `contract/openapi.yaml`. Na F0 o único módulo é `api-client` (Kotlin/JVM, pacote `lar.api`); o módulo do app entra na F0.4.
+- Código gerado não vai para o Git: é refeito a cada build, na máquina e no CI. O contrato é OpenAPI 3.0.3.
 - Segredos nunca entram no repositório: `.env` real, chave de assinatura do APK e senha do restic ficam no servidor e no papel guardado em casa.
+
+### Comandos
+
+Precisa de Node 24 ou mais novo e pnpm (versão fixada no `package.json`). A parte Kotlin precisa de JDK 21 e Gradle 9.9.
+
+| Comando | Faz |
+|---|---|
+| `pnpm install` | Instala as dependências |
+| `pnpm generate` | Gera os tipos TypeScript a partir do contrato |
+| `pnpm lint` | Confere o contrato (Redocly) e o TypeScript (ESLint) |
+| `pnpm typecheck`, `pnpm test`, `pnpm build` | Gera os tipos e roda cada passo na API e na web |
+| `gradle build` (em `android/`) | Gera o cliente Kotlin, roda o ktlint, compila e testa |
+
+O CI (`.github/workflows/ci.yml`) roda tudo isso em cada PR e em cada push na `main`.
 
 ## Servidor
 

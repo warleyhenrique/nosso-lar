@@ -9,6 +9,7 @@ Um termo, um significado. Se um termo mudar aqui, muda no código, nos testes, n
 | Termo | No código | Significado |
 |---|---|---|
 | **Família** | `family` | Todos os dados de um servidor. Existe uma só (ADR 0002), então não há `family_id` nas tabelas. |
+| **Nome da casa** | `home_name` | Como a casa se apresenta ao celular que vai parear. |
 | **Pessoa** | `person` | Alguém da família ou de fora (avó, padrinho) com dados cadastrados. Não precisa ter login. |
 | **Usuário** | `user` | Pessoa com login. Todo usuário é uma pessoa; nem toda pessoa é usuário. |
 | **Papel** | `role` | O que um usuário pode fazer: `admin`, `member` (membro) ou `child` (criança). Fixo por usuário. |

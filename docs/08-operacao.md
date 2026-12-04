@@ -52,6 +52,7 @@ Variáveis do `.env` (nomes; valores nunca no repositório):
 | Variável | Para quê |
 |---|---|
 | `LAR_DOMAIN` | Nome do servidor, ex. `casa.<dominio>` |
+| `LAR_HOME_NAME` | Nome da casa mostrado no pareamento. Sem ela, "Nosso Lar" |
 | `LAR_LAN_IP` | IP fixo do Beelink na rede de casa |
 | `LAR_VPN_SUBNET` | Faixa da VPN, ex. `10.13.13.0/24` |
 | `LAR_DATA_DIR` | `/srv/lar` |
