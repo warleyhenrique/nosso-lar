@@ -1,0 +1,105 @@
+# Agenda
+
+- **Fase:** F1
+- **Decisões:** ADR 0005, 0009, 0013, 0019 (mascaramento, a partir da F2)
+- **Modelo:** `event`, `event_exception`, `tag`, aniversário calculado (`../03-modelo-de-dados.md`)
+- **Permissões:** linhas "Agenda: eventos" e "Etiquetas" de `../02-permissoes.md`
+- **Telas:** app [Agenda](https://claude.ai/artifact/6DsvoBdmTtsfsshqZNxSci#artboard-Agenda), [Novo evento](https://claude.ai/artifact/6DsvoBdmTtsfsshqZNxSci#artboard-NovoEvento); web [Agenda](https://claude.ai/artifact/61jeyiYNaCoVoHBwz4XpYq#artboard-Agenda), [Semana](https://claude.ai/artifact/61jeyiYNaCoVoHBwz4XpYq#artboard-Semana)
+
+## Objetivo
+
+Uma agenda da família, onde cada evento diz de quem é, com repetição simples e aniversários automáticos. Escola entra aqui como etiqueta, não como módulo.
+
+## Histórias
+
+1. Como adulto, quero ver o dia, a semana e o mês da família, com a cor de cada pessoa.
+2. Como adulto, quero cadastrar a natação da Clara toda quarta e sexta, até dezembro.
+3. Como adulto, quero cancelar só a aula de um dia, sem mexer nas outras.
+4. Como adulto, quero ser avisado 30 minutos antes da reunião de pais, e que o outro também seja.
+5. Como adulto, quero ver os aniversários da família sem cadastrar nada.
+6. Como adulto, quero filtrar só o que é da escola ou só o que é de uma pessoa.
+7. Como adulto, na web, quero ver a semana da família numa grade.
+
+## Regras
+
+### Evento
+
+- Campos: título, dia todo ou com horário, início e fim, local, notas, participantes (pessoas), grupos, etiquetas, repetição, avisar antes.
+- **Participantes vazio = a família toda.** Escolher um grupo põe as pessoas dele como participantes e guarda o grupo.
+- Horário: guardado como instante com o fuso (padrão `America/Sao_Paulo`). Dia todo guarda só datas, com fim inclusivo.
+- Fim padrão ao criar: 1 h depois do início. Fim antes do início é recusado.
+- Etiquetas: carga inicial "escola", "saúde", "casa", "trabalho". Adultos criam outras. Na F1, "saúde" é uma etiqueta comum; a regra de mascaramento começa com os eventos de saúde da F2 (`health_person_id`).
+
+### Repetição (ADR 0009)
+
+- Opções na tela: Não repete, Todo dia, Toda semana (escolher os dias), Todo mês (mesmo dia), Todo ano, Personalizar (a cada N, até uma data ou N vezes).
+- Dia 31 em mês curto cai no último dia do mês.
+- Ocorrências são calculadas no cliente e na API, nunca gravadas uma a uma.
+- Editar uma ocorrência pergunta: **Só este**, **Este e os próximos**, **Todos**.
+  - Só este: grava uma exceção para a data.
+  - Este e os próximos: encerra a série no dia anterior e cria um evento novo a partir desta data.
+  - Todos: muda a série. Exceções já gravadas continuam.
+- Apagar uma ocorrência pergunta o mesmo. "Só este" grava uma exceção cancelada.
+
+### Aniversários
+
+- Calculados do nascimento de cada pessoa (inclusive as de fora). Evento de dia todo "Aniversário da Clara · 10 anos", com a cor da pessoa e um ícone de bolo.
+- Não podem ser editados nem apagados pela agenda; mudam com a data de nascimento.
+- Lembrete de aniversário: na F1, um interruptor em Ajustes "Avisar aniversários" (padrão ligado, 1 dia antes às 09:00, para os adultos).
+
+### Avisar antes
+
+- Opções: na hora, 10 min, 30 min, 1 h, 1 dia, 2 dias antes, ou nenhum. Evento de dia todo: no dia às 08:00 ou 1 dia antes às 18:00.
+- Cria um lembrete de origem `event` (`../07-lembretes.md`). Avisados padrão: quem criou e os participantes com usuário. A tela mostra "Toca no seu celular e no de Bruno" e deixa mudar.
+
+### Criança (F4)
+
+- Vê a agenda toda (ADR 0007). Cria, edita e apaga só os eventos que ela criou.
+
+## Telas
+
+### App — Agenda
+
+- Seletor Dia · Semana · Mês. Abre em Semana, no dia de hoje.
+- Cada evento com o ponto na cor de cada participante (até 3 pontos e "+2"), hora, título, etiqueta.
+- Filtro de pessoas e de etiqueta (chips). O filtro fica guardado no celular.
+- (+) abre Novo evento com a data selecionada.
+
+### App — Novo evento
+
+- Título em destaque, depois: dia todo, data e hora, repetição, participantes (avatares para tocar), etiquetas, local, avisar antes (com quem é avisado), notas.
+- Um só botão principal: "Salvar".
+
+### Web — Agenda e Semana
+
+- Agenda: mês e semana, com detalhe do evento ao lado.
+- Semana: grade de 7 dias × pessoas, com eventos e tarefas do dia; tarefas sem responsável numa coluna "Sem dono". Arrastar tarefa para um dia e uma pessoa é da fase seguinte (`../roadmap.md`); na F1 a Semana só mostra e abre.
+
+## Estados vazios e de erro
+
+| Situação | O que aparece |
+|---|---|
+| Dia sem eventos | "Nada marcado. Aproveite." + "Novo evento" |
+| Semana sem eventos | "Semana livre por enquanto." |
+| Filtro sem resultado | "Nada da escola nesta semana." + "Tirar filtro" |
+| Fim antes do início | No campo: "O fim precisa ser depois do início." |
+| Editar evento de outro (criança, F4) | Botões de editar não aparecem; a API recusa com `403` |
+
+## Critérios de aceite
+
+1. **Dado** Ana cria "Natação da Clara" quarta e sexta 17:00–18:00 até 18/12/2027, **quando** abre a semana de 07/06/2027, **então** vê o evento em 09/06 e 11/06 com a cor da Clara.
+2. **Dado** essa série, **quando** Bruno cancela "só este" em 11/06, **então** 11/06 some para todos e 16/06 continua.
+3. **Dado** essa série, **quando** Ana muda "este e os próximos" a partir de 18/06 para 17:30, **então** até 16/06 fica 17:00 e de 18/06 em diante 17:30, em dois eventos.
+4. **Dado** "Reunião de pais" 15/06/2027 19:00 com Ana e Bruno e aviso de 30 min, **quando** salva, **então** existe um lembrete para 18:30 avisando Ana e Bruno.
+5. **Dado** Clara nasceu em 21/07/2017, **quando** se abre julho de 2027, **então** aparece "Aniversário da Clara · 10 anos" em 21/07, sem evento gravado.
+6. **Dado** uma pessoa nascida em 29/02/2016, **quando** se abre fevereiro de 2027, **então** o aniversário aparece em 28/02.
+7. **Dado** o filtro "escola", **quando** Ana abre a semana de 14/06/2027, **então** vê a reunião de pais e a prova de matemática, e não a natação.
+8. **Dado** Bruno offline cria um evento e Ana, também offline, muda o local de outro, **quando** os dois sincronizam, **então** as duas mudanças aparecem nos dois celulares.
+9. **Dado** um celular com o fuso de Lisboa, **quando** abre a reunião de 19:00 de São Paulo, **então** vê o horário convertido e a indicação do fuso original.
+
+## Fora desta fase
+
+- Eventos de saúde com mascaramento (F2, `../02-permissoes.md`).
+- Aviso de choque de horário, arrastar eventos e tarefas na Semana, imprimir a semana (backlog, `../roadmap.md`).
+- Importar ou exportar calendário (Google, iCal), convidar gente de fora.
+- Repetições complexas ("toda segunda terça do mês").

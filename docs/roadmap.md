@@ -1,0 +1,91 @@
+# Roadmap
+
+Fases e fatias verticais. Cada fatia atravessa tudo o que precisa (contrato, API, banco, app, web, testes) e termina com algo que a família consegue usar ou que o Warley consegue ver funcionando. Uma fatia por vez (`../CLAUDE.md`).
+
+Decisão por trás: ADR 0030. Visão das fases em `00-visao.md`.
+
+## Como ler
+
+- **Fatia:** um pedaço entregável, na ordem em que deve ser feito.
+- **Pronta quando:** o teste de aceite da fatia. Os critérios detalhados estão nas specs de módulo.
+- Não começar uma fatia antes de a anterior estar pronta, a não ser que esta página diga que podem andar juntas.
+
+## F0 — Esqueleto
+
+Objetivo: servidor no ar, acesso pela VPN, login, pareamento e o sync funcionando ponta a ponta com uma entidade só (Pessoa).
+
+| # | Fatia | Pronta quando |
+|---|---|---|
+| F0.1 | **Repositório e contrato.** Estrutura de pastas (`04-arquitetura.md`), `contract/openapi.yaml` com `/hello`, geração do cliente Kotlin e dos tipos da web, CI com lint e testes | O CI passa num PR que muda o contrato e regenera os clientes |
+| F0.2 | **Máquina e rede.** Testes da F0 em `08-operacao.md` (CGNAT, NAT loopback, DNS rebinding), disco de dados com LUKS2, Docker Compose com Traefik, certificado por DNS, wg-easy e Postgres | Um celular com a VPN ligada abre `https://<LAR_DOMAIN>/api/v1/hello` com certificado válido, e de fora da VPN nada responde além do WireGuard. A navegação do celular continua saindo direto |
+| F0.3 | **Login e primeiro admin.** CLI `create-admin` e `reset-password`, Argon2id, sessão web, tela Entrar e troca de senha obrigatória | Ana entra na web, troca a senha temporária e a sessão fecha após 15 min parada |
+| F0.4 | **App: conectar e parear.** Telas Conectar, Quem está usando? e Desbloquear; token no Keystore; PIN e digital; banco SQLCipher vazio | O celular da Ana pareia, pede PIN ao voltar e aparece em Família > Celulares na web, onde pode ser desconectado |
+| F0.5 | **Sync de Pessoa.** `change_log`, push e pull, versões por campo, WorkManager, tela simples de pessoas no app e na web | Critério da F0: Ana cadastra uma pessoa no app **offline** e ela aparece na web depois do sync. Cenários 1, 3, 5 e 13 de `05-sync.md` passam |
+| F0.6 | **Push.** ntfy no Compose, UnifiedPush no app, push para acordar o sync | Com os dois celulares na VPN, uma pessoa criada na web aparece no celular em poucos segundos sem abrir o app |
+| F0.7 | **Backup.** Container `backup` com restic para o B2 e o HD, arquivo de situação, primeiro teste de restauração | Existe um snapshot no B2, a restauração num container separado traz o banco, e o tempo gasto está anotado em `08-operacao.md` |
+
+F0.6 e F0.7 podem andar juntas depois da F0.5.
+
+O nome do app está decidido: Nosso Lar (ADR 0032). O identificador do pacote Android é fixado na F0.4, a partir do domínio, porque é difícil de trocar depois.
+
+## F1 — Organização da casa
+
+Objetivo: a família usa agenda, listas e tarefas no lugar do que usa hoje.
+
+| # | Fatia | Spec | Pronta quando |
+|---|---|---|---|
+| F1.1 | **Família completa.** Perfil da pessoa, grupos, responsáveis, usuários e papéis, celulares, foto | `modulos/familia-e-pessoas.md` | Família de exemplo cadastrada pela interface; critérios de aceite do módulo passam |
+| F1.2 | **Listas.** Listas, itens, pegos, favoritos, pedido de criança (regra), imprimir na web | `modulos/listas.md` | A família faz uma ida ao mercado só com o app, sem sinal no mercado |
+| F1.3 | **Tarefas.** Tarefas, repetição, grupos, conclusão, agrupamentos | `modulos/tarefas.md` | As tarefas que se repetem na casa estão no app e são marcadas por uma semana |
+| F1.4 | **Agenda.** Eventos, repetição com exceções, etiquetas, aniversários, Semana na web | `modulos/agenda.md` | A agenda da semana da família está só no app |
+| F1.5 | **Lembretes.** Alarmes locais, avisados, manuais, de evento e de tarefa, ações na notificação, Ajustes de notificação | `modulos/lembretes.md`, `07-lembretes.md` | Um lembrete com Ana e Bruno toca nos dois com os celulares em modo avião, e o "Feito" de um para o do outro com a VPN ligada |
+| F1.6 | **Documentos.** Tipos, documentos, arquivos, miniaturas, manter offline, validade, versão anterior, histórico de acesso | `modulos/documentos.md` | Os documentos da casa estão no app, e a carteirinha do plano abre no celular sem conexão |
+| F1.7 | **Hoje.** Cartões da F1, cartão de administração, filtro Só eu | `modulos/hoje.md` | O Hoje é a primeira tela que a família abre de manhã |
+| F1.8 | **Acabamento.** Atualização do app pelo servidor (ADR 0029), busca em tudo (Ctrl K), modo escuro, revisão de textos e acessibilidade | `08-operacao.md`, `design/` | Uma versão nova do app chega aos dois celulares pelo cartão "Tem uma versão nova" |
+
+F1.2 e F1.3 podem andar juntas. F1.5 depende de F1.3 e F1.4. F1.7 vem por último porque junta os outros.
+
+## F2 — Saúde
+
+Objetivo: vacinas, remédios e exames dos filhos estão no app.
+
+A spec é escrita quando a F1 estiver em uso (ADR 0030). Já decidido: regra de dono e responsáveis (ADR 0019), exames só em PDF (ADR 0021), mascaramento na agenda, ficha de emergência sem login para crianças, reforço de dose (`07-lembretes.md`), histórico de acesso. Fatias previstas, a detalhar:
+
+1. Perfil de saúde, profissionais de saúde e ficha de emergência (com impressão em A4).
+2. Consultas e exames, com eventos de saúde mascarados na agenda.
+3. Vacinas, com carteira e impressão.
+4. Remédios, doses e reforço; remédio "se precisar".
+5. Cartão de remédios no Hoje; criar tarefa a partir de um aviso de saúde.
+
+## F3 — Medições e alimentação
+
+Objetivo: o diário alimentar substitui o Foodvisor.
+
+Spec escrita quando a F2 estiver em uso, junto com `09-health-connect.md`. Já decidido: alimentação híbrida (ADR 0020), Android 14 ou mais novo. Antes de começar: conferir a licença da TBCA e testar o Health Connect num app instalado fora da Play Store.
+
+## F4 — Acesso das crianças
+
+Objetivo: a filha entra no app com o próprio login.
+
+Pode vir antes da F3 se ela precisar antes. A matriz de permissões (`02-permissoes.md`) e as regras de criança nos módulos já valem desde a F1; a F4 liga o papel `child` na interface, a senha curta, o pareamento do celular dela e o Hoje da criança.
+
+## Backlog
+
+Funções que apareceram nas telas sem requisito (C10) e outras ideias, com a fase proposta. Só entram numa fatia com o sim do Warley.
+
+| Item | Origem | Fase proposta |
+|---|---|---|
+| Busca em tudo (Ctrl K) | C10 | **F1** (F1.8) |
+| Imprimir a lista de compras | C10 | **F1** (F1.2) |
+| Versão anterior de documento (só uma) | C10 | **F1** (F1.6) |
+| Imprimir ficha de emergência | C10 | F2 |
+| Imprimir carteira de vacinação | C10 | F2 |
+| Remédio "se precisar" | C10 | F2 |
+| Criar tarefa a partir de um aviso | C10 | F2 |
+| Aviso de choque de horário na agenda | C10 | Depois da F1, quando a F1 estiver em uso |
+| Arrastar tarefas e eventos na Semana (web) | C10 | Depois da F1 |
+| Imprimir a semana | C10 | Depois da F1 |
+| Baixar tabelas como planilha | C10 | Sem fase |
+| Compartilhar saúde entre adultos | ADR 0019 | Sem fase |
+| Login de criança na web | ADR 0017 | Não (decidido) |
+| Pets como entidade | ADR 0030 | Não (decidido) |

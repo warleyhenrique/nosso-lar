@@ -1,0 +1,116 @@
+# Família e pessoas
+
+- **Fase:** F0 (pessoa, usuário, pareamento) e F1 (grupos, responsáveis, celulares, perfil completo)
+- **Decisões:** ADR 0001, 0002, 0013, 0014, 0031
+- **Modelo:** `person`, `group`, `group_member`, `user`, `guardian`, `device` (`../03-modelo-de-dados.md`)
+- **Permissões:** linhas "Pessoas", "Grupos", "Usuários", "Responsáveis" e "Celulares" de `../02-permissoes.md`
+- **Telas:** app [Família](https://claude.ai/artifact/6DsvoBdmTtsfsshqZNxSci#artboard-Familia), [Pessoa](https://claude.ai/artifact/6DsvoBdmTtsfsshqZNxSci#artboard-Pessoa), [Quem está usando?](https://claude.ai/artifact/6DsvoBdmTtsfsshqZNxSci#artboard-Perfis); web [Família](https://claude.ai/artifact/61jeyiYNaCoVoHBwz4XpYq#artboard-Familia)
+
+## Objetivo
+
+Ter num lugar só as pessoas da família, as que moram na casa e as de fora, e dizer quem entra no sistema, com que papel e por quem cada um responde. É a base de todos os outros módulos: tudo pertence a uma pessoa.
+
+## Histórias
+
+1. Como admin, quero cadastrar as pessoas da família, inclusive parentes de fora, para ter aniversários e documentos de todos.
+2. Como admin, quero dar login a um adulto e escolher o papel dele, para que use o app e a web.
+3. Como adulto, quero ver os dados de uma pessoa (apelido, aniversário, telefone, parentesco) quando preciso.
+4. Como admin, quero dizer quem é responsável por cada criança, para que os avisos dela cheguem às pessoas certas.
+5. Como adulto, quero juntar pessoas em grupos ("filhos", "pais"), para atribuir eventos e tarefas a vários de uma vez.
+6. Como admin, quero ver os celulares ligados à casa e desconectar um que se perdeu.
+7. Como admin, quero redefinir a senha de alguém que esqueceu.
+
+## Regras
+
+### Pessoa
+
+- Campos: nome (obrigatório), apelido, nascimento, parentesco (texto livre), foto, telefone, mora na casa (padrão sim), cor, notas.
+- As telas mostram o **apelido** quando existe; senão o primeiro nome.
+- A cor vem da paleta de pessoas (`../design/tokens.md`). Ao criar, o app sugere a primeira cor ainda não usada.
+- Foto: tirada ou escolhida no celular, recortada em quadrado e reduzida a 512 px antes de subir.
+- Pessoa de fora (`lives_here = false`) aparece em Família numa seção "De fora da casa", com aniversário e documentos, e não aparece em "Quem está usando?".
+- Apagar uma pessoa: só admin, digitando o nome para confirmar. Apaga junto documentos, participações em eventos, tarefas e lembretes dela (`../06-seguranca.md`, Apagar de verdade). Não dá para apagar a pessoa de um usuário ativo: primeiro desative o usuário.
+
+### Usuário
+
+- Todo usuário é uma pessoa. Só o admin cria, em Família > pessoa > "Dar acesso".
+- Ao criar: login (minúsculas, letras, números e ponto, único), papel e uma senha temporária mostrada uma vez. `must_change_password` ligado.
+- Papéis: `admin`, `member`. O papel `child` só aparece na F4 (ADR 0001).
+- Pode haver mais de um admin. O sistema não deixa ficar sem nenhum admin ativo.
+- Desativar um usuário: ele não entra mais, os celulares dele são revogados e as sessões web encerradas. A pessoa continua.
+- Redefinir senha (ADR 0031): admin, em Família > pessoa > "Redefinir senha". Mostra a senha temporária uma vez.
+
+### Responsáveis
+
+- Um responsável é um **usuário adulto** que responde por uma pessoa (`guardian`).
+- Toda pessoa menor de 18 anos deve ter pelo menos um responsável. A tela da pessoa mostra um aviso enquanto não tiver.
+- Adultos podem ter responsáveis também (avó que depende de alguém), mas não é obrigatório.
+- Na F1, responsável define os avisados padrão dos lembretes da pessoa (`../07-lembretes.md`). Na F2, define quem vê a saúde dela.
+
+### Grupos
+
+- Nome e cor. Uma pessoa pode estar em vários grupos.
+- Grupo só filtra e atribui; não dá permissão (ADR 0013).
+- Apagar um grupo não apaga eventos nem tarefas: as tarefas atribuídas ao grupo ficam sem responsável e os eventos perdem o grupo (as pessoas continuam como participantes).
+
+### Celulares
+
+- Em Família > pessoa > "Celulares": nome, último acesso, versão do app, botão "Desconectar".
+- O admin vê e desconecta os de todos; cada um vê e desconecta os próprios.
+- Desconectar = revogar (`../06-seguranca.md`).
+
+## Telas
+
+### App — Família
+
+- Lista "Moram aqui" e "De fora da casa", com avatar, nome, parentesco e idade ("Clara · filha · 9 anos").
+- Linha de grupos no topo como chips. Tocar filtra a lista.
+- Botão (+) "Nova pessoa" para admin e membro.
+- Admin vê ao lado de cada pessoa com login um chip com o papel.
+
+### App — Pessoa
+
+- Cabeçalho com avatar grande, nome, apelido e idade.
+- Seções: Dados (nascimento, parentesco, telefone com botão de ligar), Responsáveis, Grupos, Documentos (atalho para os documentos dela), Próximos eventos (3), Tarefas abertas (3), Acesso (só admin: login, papel, celulares, redefinir senha, desativar).
+- Editar abre o formulário com os mesmos campos.
+
+### Web — Família
+
+- Duas colunas: tabela de pessoas à esquerda (Nome, Parentesco, Idade, Acesso, Responsáveis) e detalhe da pessoa selecionada à direita.
+- Admin tem ainda as abas "Acesso" (usuários e papéis) e "Celulares" (todos os celulares da casa, com último acesso).
+
+### App — Quem está usando? (pareamento)
+
+Descrita em `../06-seguranca.md`. Mostra só pessoas com usuário ativo.
+
+## Estados vazios e de erro
+
+| Situação | O que aparece |
+|---|---|
+| Só o admin cadastrado | "Por enquanto só você. Cadastre quem mora com você e quem é de fora, para os aniversários e documentos." + "Nova pessoa" |
+| Criança sem responsável | Aviso de atenção na pessoa: "Clara ainda não tem responsável. Os avisos dela não chegam a ninguém." + "Escolher" |
+| Login já existe | No campo: "Esse login já é de outra pessoa." |
+| Tentar tirar o último admin | "A casa precisa de pelo menos um admin. Dê o papel a outra pessoa antes." |
+| Apagar pessoa com usuário ativo | "Desative o acesso de Bruno antes de apagar." |
+| Sem conexão ao criar usuário ou redefinir senha | "Isso precisa da conexão com a casa." (essas ações não ficam pendentes; só funcionam online) |
+
+## Critérios de aceite
+
+Sobre a família de exemplo (`../familia-de-exemplo.md`).
+
+1. **Dado** Ana (admin) no app offline, **quando** cadastra "Tio Paulo" como de fora da casa, **então** ele aparece na hora em "De fora da casa" e, depois do sync, aparece no celular do Bruno e na web.
+2. **Dado** Bruno (member), **quando** abre Família, **então** não vê "Acesso", "Redefinir senha" nem os celulares da Ana.
+3. **Dado** Ana, **quando** dá acesso a Helena com papel `member`, **então** recebe uma senha temporária e, no primeiro login, Helena precisa trocá-la.
+4. **Dado** Ana é a única admin, **quando** tenta mudar o próprio papel para `member`, **então** a API recusa e a tela explica.
+5. **Dado** Davi tem Ana e Bruno como responsáveis, **quando** Ana tira Bruno, **então** os lembretes novos de Davi passam a avisar só Ana.
+6. **Dado** o grupo "filhos", **quando** Bruno cria uma tarefa para o grupo, **então** ela aparece para Clara e Davi nas tarefas por pessoa.
+7. **Dado** o "Celular do Bruno" pareado, **quando** Ana o desconecta pela web, **então** a próxima chamada do celular recebe `401` e o app apaga os dados locais.
+8. **Dado** Clara nascida em 21/07/2017 e hoje 10/06/2027, **quando** a tela mostra a idade, **então** mostra "9 anos".
+9. **Dado** Ana apaga Helena (sem usuário), **quando** confirma digitando o nome, **então** os documentos de Helena somem do servidor e dos celulares.
+
+## Fora desta fase
+
+- Login de criança e papel `child` na interface (F4).
+- Perfil de saúde, profissional de saúde e ficha de emergência (F2).
+- Mais de uma família por servidor (ADR 0002: nunca).
+- Convites por e-mail ou link.

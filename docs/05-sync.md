@@ -1,0 +1,202 @@
+# Sincronização
+
+Como o app Android e o servidor ficam iguais. A web não sincroniza: ela é só online e fala direto com a API (ADR 0017).
+
+Decisões por trás: ADR 0006, 0012, 0018, 0027. Termos no `01-glossario.md`.
+
+## Ideia geral
+
+- O celular é a fonte da verdade para a tela. Tudo é gravado primeiro no Room e aparece na hora.
+- O servidor é a fonte da verdade para a ordem. Ele numera cada mudança aceita no `change_log` (`seq`).
+- O celular guarda um **cursor**: o último `seq` que já aplicou. Para se atualizar, pede tudo depois dele.
+- Dados e arquivos são separados. Dados vão sempre; arquivos só quando alguém abre ou marca "manter offline".
+
+## Quando sincroniza
+
+| Gatilho | O que acontece |
+|---|---|
+| Gravação local | WorkManager agenda um sync único, com atraso de 2 s (junta gravações seguidas) |
+| Push do ntfy | O app acorda e faz um pull. O push não traz dado nenhum (ADR 0026) |
+| App aberto ou volta para a frente | Pull, se o último foi há mais de 30 s |
+| Periódico | WorkManager a cada 15 min (o mínimo do Android), com rede |
+| Puxar a tela para baixo | Sync completo, na hora |
+
+Restrições do WorkManager: só com rede. Sem exigir Wi-Fi nem carregando. Retentativa com espera exponencial a partir de 30 s, até 1 h.
+
+## O ciclo de um sync
+
+Um sync é sempre **push e depois pull**, na mesma execução:
+
+1. **Push.** O app manda as mudanças pendentes, em lotes de até 200, na ordem em que foram feitas.
+2. A API valida cada mudança: contrato, permissão (`02-permissoes.md`) e regras do módulo. Aceita ou rejeita uma a uma.
+3. Para as aceitas, grava, dá a nova versão de cada campo mudado e numera no `change_log`.
+4. A resposta diz, para cada mudança: `accepted` com as versões novas, ou `rejected` com o motivo.
+5. **Pull.** O app pede `GET /api/v1/sync/changes?after=<cursor>&limit=500` até a resposta vir com `has_more: false`.
+6. O app aplica cada mudança numa transação do Room e avança o cursor no fim de cada página.
+7. Na resposta do pull vêm também: a versão atual do app no servidor (ADR 0029) e o `server_time`.
+
+O push vem antes para que o pull já traga o resultado do que o próprio celular mandou, junto com o resto.
+
+### Formato de uma mudança enviada
+
+```json
+{
+  "change_id": "0193f6a2-...",
+  "entity": "event",
+  "entity_id": "0193f69c-...",
+  "op": "upsert",
+  "fields": { "title": "Reunião de pais", "starts_at": "2027-06-10T09:30:00-03:00" },
+  "base_versions": { "title": 12, "starts_at": 12 }
+}
+```
+
+- `change_id` é um UUIDv7 do celular. Mandar a mesma mudança duas vezes não duplica nada: a API guarda os `change_id` aceitos por 30 dias e responde igual.
+- `op`: `upsert` (criar ou mudar campos) ou `delete`.
+- `fields` leva só os campos que mudaram.
+- `base_versions` diz qual versão de cada campo o celular tinha quando mudou. Serve para registrar conflito (ver abaixo), não para recusar.
+
+### Formato de uma mudança recebida
+
+```json
+{
+  "seq": 48213,
+  "entity": "event",
+  "entity_id": "0193f69c-...",
+  "op": "upsert",
+  "fields": { "title": "Reunião de pais" },
+  "versions": { "title": 13 },
+  "deleted_at": null
+}
+```
+
+Quando o usuário perde o direito de ver um item (ver "Sync seletivo"), chega `op: "revoke"` sem campos: o app apaga a linha local e os arquivos dela.
+
+## Conflitos (ADR 0012)
+
+A regra é **por campo, quem chega por último ao servidor vence**.
+
+- Cada linha tem um mapa `versions` com a versão de cada campo. A versão é dada pelo servidor, nunca pelo relógio do celular.
+- Duas pessoas mudam campos diferentes do mesmo item: as duas mudanças ficam.
+- Duas pessoas mudam o mesmo campo: fica a que o servidor aceitou por último. A outra é sobrescrita sem aviso na tela.
+- Se a `base_version` enviada é menor que a versão atual daquele campo, a API grava a mudança assim mesmo e registra o conflito no log do servidor (para diagnóstico, não para o usuário).
+
+Casos especiais:
+
+| Caso | Regra |
+|---|---|
+| Um apaga, outro edita | Apagar vence. A edição que chegar depois de apagado é rejeitada com `deleted` |
+| Edita um item que o usuário não pode mais ver | Rejeitada com `forbidden`; o app recebe `revoke` no pull |
+| Lista: dois marcam o mesmo item | Campo `checked` comum: último vence. Resultado igual para os dois |
+| Tarefa com repetição: dois concluem a mesma ocorrência | `task_completion` é só acréscimo; a API aceita a primeira e ignora a segunda (mesma tarefa e data) |
+| Dose: dois marcam "Tomei" | Os dois `dose` ficam registrados; a tela mostra o primeiro (`07-lembretes.md`) |
+
+### Registros só de acréscimo
+
+`dose`, `task_completion`, `reminder_ack`, `measurement` e `access_log` nunca são editados. Não têm `versions` por campo e não entram em conflito. Apagar um deles (quem pode) é uma marca de exclusão comum.
+
+## Rejeições
+
+| Motivo | Quando | O que o app faz |
+|---|---|---|
+| `invalid` | Não bate com o contrato ou com regra do módulo | Desfaz a mudança local e mostra aviso no item |
+| `forbidden` | Sem permissão | Desfaz e mostra aviso; não tenta de novo |
+| `deleted` | Item já apagado no servidor | Apaga a linha local |
+| `too_large` | Lote ou campo acima do limite | Divide o lote e tenta de novo |
+
+Desfazer uma mudança local quer dizer voltar o campo para o último valor confirmado pelo servidor. Por isso o app guarda, para cada linha pendente, os valores confirmados.
+
+## Apagar
+
+- Apagar marca `deleted_at` e limpa os campos de conteúdo no servidor (ADR 0028). A linha fica só como marca, para os outros celulares saberem.
+- O blob de um anexo apagado sai do disco quando não sobra nenhum anexo vivo apontando para ele.
+- Marcas de exclusão ficam 180 dias. Depois disso, a API pode limpá-las do banco.
+- Um celular cujo cursor ficou para trás das marcas limpas (sem sync há mais de 180 dias) faz um **sync completo**: recebe o estado atual, com o mesmo formato de mudanças, e apaga o que não veio.
+
+## Sync seletivo
+
+O servidor só manda a cada celular o que o usuário daquele celular pode ver. A regra é a de `02-permissoes.md`, avaliada na API, e é a mesma função das rotas comuns.
+
+- O `change_log` é global. No pull, a API filtra as mudanças pelo usuário do token do celular.
+- Itens de saúde de um adulto não vão para o celular de outro adulto. O evento de saúde desse adulto vai **mascarado**: título "Compromisso · [nome]", sem etiqueta, sem notas e sem local.
+- Quando a permissão muda (alguém vira responsável, deixa de ser, muda de papel), a API escreve no `change_log` um registro de `grant` ou `revoke` para o usuário afetado. No `grant`, o pull seguinte manda os itens que passaram a ser visíveis como `upsert`.
+- Teste obrigatório: para cada linha da matriz de permissões, um teste de pull que confirma que o item vai ou não vai.
+
+## Arquivos
+
+Dados de documentos e anexos (nome, tipo, tamanho, miniatura) vêm no sync. O arquivo em si não.
+
+### Estados no celular (ADR 0006)
+
+| Estado | Quando |
+|---|---|
+| `not_downloaded` | Padrão |
+| `downloaded` | Alguém abriu o arquivo. Pode ser apagado do celular para liberar espaço |
+| `keep_offline` | O usuário marcou "manter offline". Baixa assim que puder e não sai do celular |
+
+### Subir um arquivo
+
+1. O app reduz fotos para no máximo 2.560 px no lado maior, JPG qualidade 85. PDFs vão como estão.
+2. Calcula o SHA-256 e pergunta à API se o blob já existe (`HEAD /api/v1/blobs/<sha256>`). Se existir, pula o envio.
+3. Envia o arquivo (`PUT /api/v1/blobs/<sha256>`). A API confere o hash, o tipo (pelo conteúdo, não pela extensão) e o tamanho (até 20 MB).
+4. Só depois do blob aceito, o app manda a mudança do `attachment` no push.
+5. Envio de arquivo é um trabalho próprio do WorkManager, separado do sync de dados, e retoma do zero se cair.
+
+### Baixar um arquivo
+
+- `GET /api/v1/blobs/<sha256>`, com o token do celular. A API confere se o usuário pode ver o item dono do anexo, e registra no `access_log` quando é exame ou arquivo de documento.
+- Miniaturas: `GET /api/v1/blobs/<sha256>/thumb`, sem registro de acesso. Ficam num cache de 50 MB.
+- Arquivos são guardados criptografados na pasta interna do app (`06-seguranca.md`).
+
+### Limite de espaço
+
+- Limite padrão de 1 GB para arquivos baixados e mantidos offline, mudável em Ajustes (250 MB a 5 GB).
+- Passou do limite: o app apaga os `downloaded` abertos há mais tempo. Nunca apaga `keep_offline`.
+- Se só os `keep_offline` já passam do limite, o app não apaga nada e mostra um aviso em Ajustes.
+
+## Primeiro sync de um celular
+
+Depois do pareamento (`06-seguranca.md`), o celular está com cursor 0. O primeiro pull é um sync completo e mostra uma barra "Trazendo os dados da casa". Pode ser interrompido e continua do cursor da última página aplicada.
+
+## O que o usuário vê
+
+| Situação | Na tela |
+|---|---|
+| Tudo em dia | Nada. Em Ajustes: "Sincronizado às 08:40" |
+| Mudanças esperando | Faixa neutra no topo: "Sem conexão com a casa. 2 mudanças esperando a VPN." |
+| Rejeição | Aviso no próprio item, com o motivo em uma frase |
+| Celular revogado | Tela "Este celular foi desconectado da casa", com o botão para conectar de novo. Os dados locais são apagados |
+| App desatualizado | Cartão no Hoje: "Tem uma versão nova do app", com botão para baixar (ADR 0029) |
+
+O contrato da API pode recusar um app velho demais (`426 Upgrade Required`). O app então só mostra a tela de atualizar, e guarda as pendências para depois.
+
+## Cenários de teste
+
+Cada um vira um teste automatizado (dois clientes simulados contra a API) e um roteiro manual na F1.
+
+1. **Offline e volta.** Celular A sem rede cria 3 eventos e marca 2 itens. Volta a rede. Tudo chega ao servidor e ao celular B.
+2. **Campos diferentes.** A muda o título de uma tarefa, B marca como feita, os dois offline. Ao voltar, a tarefa tem o título novo e está feita.
+3. **Mesmo campo.** A e B mudam o título offline. Fica o de quem sincronizou por último. Os dois celulares terminam iguais.
+4. **Apagar contra editar.** A apaga um item, B edita offline. B recebe `deleted` e o item some dos dois.
+5. **Mudança repetida.** O push cai depois de a API aceitar. O app reenvia o mesmo lote. Nada duplica.
+6. **Perder permissão.** Bruno deixa de ser responsável por Davi. O celular de Bruno recebe `revoke` e os itens de saúde de Davi somem, com os arquivos.
+7. **Ganhar permissão.** O inverso: os itens chegam no pull seguinte.
+8. **Mascaramento.** Consulta de saúde da Ana aparece para Bruno como "Compromisso · Ana", sem etiqueta, e nunca com o título real, nem no banco local dele.
+9. **Arquivo duplicado.** Dois documentos com o mesmo PDF: um só blob no servidor.
+10. **Limite de espaço.** Com o limite em 250 MB, abrir arquivos até passar. Os mais antigos `downloaded` saem; os `keep_offline` ficam.
+11. **Cursor velho.** Celular sem sync há mais de 180 dias faz sync completo e fica igual ao servidor.
+12. **Dose dupla.** Ana e Bruno marcam "Tomei" para a mesma dose. Os dois registros ficam; os dois celulares param o alarme.
+13. **Relógio errado.** Celular com o relógio 2 h adiantado. A ordem das mudanças segue o servidor, não o relógio.
+
+## Limites
+
+| Coisa | Valor |
+|---|---|
+| Mudanças por lote no push | 200 |
+| Mudanças por página no pull | 500 |
+| Tamanho de um arquivo | 20 MB |
+| Memória de `change_id` repetidos | 30 dias |
+| Marcas de exclusão | 180 dias |
+| Cache de arquivos | 1 GB padrão, 250 MB a 5 GB |
+| Cache de miniaturas | 50 MB |
+
+Os números são pontos de partida. Medir na F1 com a família de exemplo e ajustar aqui.

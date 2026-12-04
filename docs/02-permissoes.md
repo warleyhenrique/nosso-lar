@@ -1,0 +1,117 @@
+# Permissões
+
+Status: v1.0 (04/12/2026). Base: ADRs 0001, 0007, 0013, 0017, 0019.
+
+Quem pode ver e fazer o quê. Duas regras se somam:
+
+1. **Papel** (`admin`, `member`, `child`): vale para tudo.
+2. **Dono e responsáveis**: vale só para a saúde (fase 2 em diante) e para quem é avisado dos lembretes de uma pessoa.
+
+Não existe visibilidade item a item nem permissão por grupo.
+
+## Onde a regra vive
+
+- A API decide. Toda rota checa a permissão antes de ler ou gravar, e devolve 404 (não 403) para o que o usuário não pode ver, para não revelar que existe.
+- O sync seletivo usa a mesma função da API para decidir o que cada celular recebe (`05-sync.md`).
+- O app e a web só escondem botões. Esconder botão nunca é a proteção.
+- Cada linha das tabelas abaixo tem pelo menos um teste automatizado na API com a família de exemplo, e um teste do sync que confere que o celular da criança não recebe o que não pode ver.
+
+## Papéis
+
+| Papel | Quem | App | Web |
+|---|---|---|---|
+| `admin` | Adulto que administra. Pode haver mais de um | Sim | Sim |
+| `member` | Outro adulto | Sim | Sim |
+| `child` | Filho com login (fase 4) | Sim | Não |
+
+Pessoa sem login não entra em lugar nenhum. É só cadastrada.
+
+## Matriz da fase 0 e 1
+
+V = vê, C = cria, E = edita, A = apaga, — = nada.
+
+| Módulo / ação | admin | member | child |
+|---|---|---|---|
+| Pessoas (todas, inclusive de fora) | V C E A | V C E | V (só nome, apelido, foto e aniversário) |
+| Grupos | V C E A | V C E A | V |
+| Usuários: criar, mudar papel, desativar | V C E A | — | — |
+| Usuários: redefinir a senha de outro | Sim | — | — |
+| Responsáveis de uma pessoa | V C E A | V | — |
+| Celulares pareados de todos: ver, revogar | Sim | Só os próprios | Só os próprios |
+| Tipos de documento | V C E A | V C E | — |
+| Documentos e seus arquivos | V C E A | V C E A | — |
+| Agenda: eventos | V C E A | V C E A | V; C E A só eventos que ela criou |
+| Etiquetas | V C E A | V C E A | V |
+| Listas de compras (`kind = shopping`) | V C E A | V C E A | V; C item como pedido; edita e apaga só os próprios pedidos; não marca, edita nem apaga item de outros |
+| Outras listas | V C E A | V C E A | — |
+| Favoritos de uma lista | V C E A | V C E A | V (só de listas de compras) |
+| Tarefas | V C E A | V C E A | V só as atribuídas a ela (ou a um grupo dela); marca como feita |
+| Lembretes | V C E A (todos em que é avisado ou que criou) | Idem | V os próprios; marca como feito |
+| Hoje | Sim, com cartões de administração | Sim | Sim, só com o que ela vê |
+| Ajustes do servidor: último backup, disco, versão | V | — | — |
+| Publicar versão nova do app (APK) | Sim | — | — |
+
+Notas:
+
+- **Apagar uma pessoa** é só do admin, porque apaga junto tudo o que é dela (`06-seguranca.md`).
+- **Adultos veem os documentos de todos**, inclusive os do outro adulto. A restrição de documentos é só para a criança (ADR 0007).
+- **Lembrete** é visto por quem o criou e pelos seus avisados. Um adulto pode criar lembrete com qualquer avisado; a criança só para si.
+- **Tarefa de grupo**: aparece para todas as pessoas do grupo e conta como feita quando uma delas marca.
+- **Evento de saúde** segue a regra de mascaramento abaixo, a partir da fase 2.
+
+## Regra da saúde (fase 2 em diante)
+
+Cada perfil de saúde é de uma pessoa e tem:
+
+- **Dono**: o próprio usuário, quando a pessoa é um adulto com login.
+- **Responsáveis**: um ou mais adultos com login, para criança ou pessoa dependente (avó que é cuidada por um filho, por exemplo).
+
+Todo perfil precisa de um dono ou de pelo menos um responsável. O admin define os responsáveis.
+
+Função única, usada pela API e pelo sync:
+
+```
+podeVerSaude(usuario, pessoa) =
+     usuario.pessoa == pessoa e usuario.papel != child
+  ou usuario está em responsaveis(pessoa)
+```
+
+| Quem | O que vê da saúde da pessoa |
+|---|---|
+| O próprio adulto (dono) | Tudo o que é dele: perfil, consultas, exames, vacinas, remédios, doses, medições, diário |
+| Responsável | Tudo da pessoa pela qual responde, e edita |
+| Outro adulto da casa | Só a ficha de emergência |
+| Criança com login | Os próprios lembretes de remédio e o botão "tomei". Nada mais |
+| Qualquer adulto | A ficha de emergência de todos |
+
+Compartilhar a saúde entre adultos não existe ainda (ADR 0019).
+
+### Agenda e saúde
+
+Consulta, exame agendado e vacina prevista viram eventos com a etiqueta "saúde" e o campo `health_person_id` preenchido.
+
+| Quem olha a agenda | Evento de saúde de um adulto | Evento de saúde de uma criança |
+|---|---|---|
+| Dono ou responsável | Completo | Completo |
+| A própria criança | n/a | Completo |
+| Outro adulto | "Compromisso · [nome]", com hora e duração, sem título, local, notas nem etiqueta | "Compromisso · [nome]" |
+
+O mascaramento é feito na API e no sync: o celular do outro adulto recebe só os campos mascarados, nunca o evento completo.
+
+### Ficha de emergência sem login
+
+- Ligada por pessoa, e só pode ser ligada para crianças.
+- Abre na tela de desbloqueio do app, sem PIN, e mostra só os campos da ficha: nome, foto, idade, tipo sanguíneo, alergias, condições, remédios em uso, plano de saúde, contatos de emergência.
+- Nunca mostra exames, consultas, documentos nem anotações.
+
+### Histórico de acesso
+
+Abrir um exame ou o arquivo de um documento grava quem abriu e quando. O dono e os responsáveis veem o histórico do que é seu; o admin vê o de documentos.
+
+## Fase 3
+
+Medições e diário alimentar seguem a regra da saúde: só o dono e os responsáveis veem. A base de alimentos e as refeições salvas são da família e todos os adultos veem.
+
+## Fase 4: criança com login
+
+A matriz acima já traz a coluna `child`. Na fase 4, o que muda é só que ela passa a ser usada: o admin cria o usuário da criança, define uma senha curta e pareia o celular.

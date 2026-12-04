@@ -1,0 +1,101 @@
+# Glossário
+
+Status: v1.0 (04/12/2026). Substitui o `glossario.md` v0.1 de 30/11.
+
+Um termo, um significado. Se um termo mudar aqui, muda no código, nos testes, nas telas e nos outros docs no mesmo commit. Termo novo entra aqui antes de entrar no código. A coluna "No código" é o nome em inglês usado em tabelas, tipos e rotas.
+
+## Família e acesso
+
+| Termo | No código | Significado |
+|---|---|---|
+| **Família** | `family` | Todos os dados de um servidor. Existe uma só (ADR 0002), então não há `family_id` nas tabelas. |
+| **Pessoa** | `person` | Alguém da família ou de fora (avó, padrinho) com dados cadastrados. Não precisa ter login. |
+| **Usuário** | `user` | Pessoa com login. Todo usuário é uma pessoa; nem toda pessoa é usuário. |
+| **Papel** | `role` | O que um usuário pode fazer: `admin`, `member` (membro) ou `child` (criança). Fixo por usuário. |
+| **Admin** | `admin` | Adulto que administra: cria usuários, redefine senhas, revoga celulares, vê o estado do servidor. |
+| **Membro** | `member` | Adulto com acesso a tudo, menos administração e saúde dos outros adultos. |
+| **Criança** | `child` | Usuário com acesso restrito: agenda, compras e as próprias tarefas. Só no app. |
+| **Responsável** | `guardian` | Adulto que responde por uma pessoa (em geral, um filho). Vê e edita a saúde dela e é avisado dos remédios dela. Uma pessoa pode ter vários. |
+| **Dono do perfil** | `owner` | O próprio adulto, no caso do perfil de saúde dele. Criança não é dona do próprio perfil. |
+| **Grupo** | `group` | Rótulo com nome para juntar pessoas ("filhos", "avós"). Filtra e atribui; não dá nem tira permissão (ADR 0013). |
+| **Parentesco** | `kinship` | Texto livre que diz o que a pessoa é na família ("avó materna"). |
+| **Celular pareado** | `device` | Um aparelho Android ligado a um usuário depois do primeiro login. Tem token próprio e pode ser revogado. |
+| **PIN** | `pin` | Código numérico curto que destrava o app num celular já pareado. Não vale na web. |
+| **Família de exemplo** | `sample_family` | A família fictícia usada em telas, testes e carga inicial. Uma só. |
+
+## Organização da casa
+
+| Termo | No código | Significado |
+|---|---|---|
+| **Documento** | `document` | Registro de um documento de uma pessoa: tipo, número, validade e, opcionalmente, arquivos. |
+| **Tipo de documento** | `document_type` | Categoria editável (RG, CPF, CNH, passaporte, certidão, carteirinha do plano). Define a antecedência padrão do aviso de validade. |
+| **Arquivo** | `file` | Conteúdo binário (PDF, JPG, PNG) anexado a um documento, consulta, exame, vacina ou receita. Guardado em disco no servidor, identificado pelo hash. |
+| **Manter offline** | `keep_offline` | Marca, por arquivo e por celular, que o arquivo fica baixado mesmo sem ser aberto. |
+| **Validade** | `expires_on` | Data em que um documento, receita ou vacina vence. |
+| **Aviso de validade** | `expiry_notice` | Lembrete criado sozinho N dias antes da validade (ADR 0010). |
+| **Evento** | `event` | Item da agenda com data, e hora ou dia todo. |
+| **Aniversário** | `birthday` | Evento anual gerado a partir da data de nascimento de uma pessoa. Não é gravado como evento; é calculado. |
+| **Repetição** | `recurrence` | Regra simples que faz um evento ou tarefa voltar: diária, semanal, mensal ou anual, com fim opcional (ADR 0009). |
+| **Ocorrência** | `occurrence` | Uma das datas em que um evento ou tarefa com repetição acontece. |
+| **Exceção** | `exception` | Ocorrência mudada ou cancelada só naquela data ("só esta"). |
+| **Etiqueta** | `tag` | Marcador livre em evento ou tarefa ("escola", "saúde", "casa"). Serve para filtrar. Escola é uma etiqueta, não um módulo (ADR 0005). |
+| **Lista** | `list` | Coleção de itens para marcar: compras, farmácia, presentes, mala de viagem. Não guarda tarefas (ADR 0011). |
+| **Item** | `list_item` | Uma linha de uma lista, que se marca e desmarca. |
+| **Pedido** | `requested_by` | Item de lista posto por uma criança. Aparece como "pedido por [nome]". |
+| **Favorito** | `favorite` | Item que volta sempre a uma lista ("sempre compramos"). Fica guardado na lista para ser readicionado com um toque. |
+| **Tarefa** | `task` | Algo a fazer, com responsável, prazo, etiqueta e repetição opcionais. Não mora dentro de lista. |
+| **Lembrete** | `reminder` | Aviso com data e hora, sobre uma pessoa, que toca no celular de cada avisado. Pode estar ligado a um evento, tarefa, documento ou remédio. |
+| **Sobre quem** | `subject_person` | A pessoa de quem o lembrete trata (o filho que toma o remédio). |
+| **Avisado** | `recipient` | Usuário em cujo celular o lembrete toca. Um lembrete tem um ou mais avisados (ADR 0008). |
+| **Hoje** | `today` | Tela inicial do app e da web: o dia do usuário, em cartões. Cada módulo fornece o seu cartão, que só aparece quando o módulo existe. |
+| **Cartão** | `card` | Bloco da tela Hoje com o resumo de um módulo. |
+
+## Saúde (fase 2)
+
+| Termo | No código | Significado |
+|---|---|---|
+| **Perfil de saúde** | `health_profile` | Os dados de saúde de uma pessoa: tipo sanguíneo, alergias, condições, restrições alimentares, plano, contatos de emergência. Um por pessoa. |
+| **Ficha de emergência** | `emergency_card` | Resumo de uma tela do perfil de saúde, sempre offline, que qualquer adulto abre. Nunca mostra exames. |
+| **Profissional de saúde** | `health_professional` | Médico, dentista ou outro profissional: nome, especialidade, telefone, local. Cadastro compartilhado da família. |
+| **Consulta** | `appointment` | Ida a um profissional: data, motivo, anotações e anexos. A futura aparece na agenda. |
+| **Retorno** | `follow_up` | Consulta futura marcada a partir de outra. |
+| **Exame** | `exam` | Exame de uma pessoa, com estado (pedido, agendado, feito, resultado recebido) e o PDF do resultado. Sem valores digitados (ADR 0021). |
+| **Vacina** | `vaccination` | Uma dose de vacina aplicada ou prevista, na carteira de vacinação da pessoa. |
+| **Remédio** | `medication` | Medicamento em uso por uma pessoa: dose, horários, início, fim ou uso contínuo, quem receitou, receita. |
+| **Se precisar** | `as_needed` | Remédio sem horário fixo; registra-se a dose quando é tomada. |
+| **Receita** | `prescription` | Arquivo e validade da receita de um remédio. |
+| **Dose** | `dose` | Um horário de tomar um remédio e o que aconteceu: tomada, pulada ou esquecida. Só se acrescenta. |
+| **Tomei** | `taken` | Ação que registra a dose como tomada e para o alarme em todos os celulares avisados. |
+| **Reforço** | `dose_followup` | Novo toque para todos os avisados quando uma dose não foi marcada em 30 minutos. |
+| **Histórico de acesso** | `access_log` | Registro de quem abriu qual exame ou arquivo de documento, e quando. |
+
+## Medições e alimentação (fase 3)
+
+| Termo | No código | Significado |
+|---|---|---|
+| **Medição** | `measurement` | Um valor medido de uma pessoa num instante: peso, altura, pressão, glicose, passos, sono, calorias gastas. Só se acrescenta. |
+| **Origem** | `source` | De onde veio uma medição: digitada ou Health Connect (com o app de origem). |
+| **Fonte preferida** | `preferred_source` | Para cada tipo de medição, o app de origem que vale quando há mais de um, para não somar duas vezes. |
+| **Health Connect** | `health_connect` | O hub de dados de saúde do Android. O app lê dele e grava nele. |
+| **Diário alimentar** | `food_diary` | As refeições de uma pessoa num dia. |
+| **Refeição** | `meal` | Café da manhã, almoço, jantar ou lanche de um dia, com os alimentos e porções. Só se acrescenta e se corrige. |
+| **Alimento** | `food` | Item da base de alimentos: TBCA, Open Food Facts ou cadastro da casa. |
+| **Porção** | `serving` | Quantidade de um alimento numa refeição, em gramas ou em medida caseira. |
+| **Medida caseira** | `household_measure` | Colher, concha, fatia, unidade, com o peso em gramas. |
+| **Refeição salva** | `saved_meal` | Conjunto de alimentos reusado ("meu café de sempre"). |
+| **Entrada rápida** | `quick_entry` | Refeição registrada só com o número de calorias. |
+| **Meta diária** | `daily_goal` | Calorias, e opcionalmente proteína, carboidrato e gordura, por pessoa. |
+
+## Sincronização e servidor
+
+| Termo | No código | Significado |
+|---|---|---|
+| **Sincronização** | `sync` | Troca de mudanças entre o banco local do celular e o servidor. A web não sincroniza: lê e grava direto na API. |
+| **Registro de mudanças** | `change_log` | Tabela do servidor onde cada mudança aceita ganha um número sequencial. |
+| **Cursor** | `cursor` | O último número do registro de mudanças que um celular já recebeu. |
+| **Versão** | `version` | Número do registro de mudanças que gravou um campo pela última vez. Decide conflitos (ADR 0012). |
+| **Exclusão lógica** | `deleted_at` | Marca de que um registro foi apagado, para a exclusão chegar aos outros celulares. O conteúdo é apagado de verdade; fica só a marca (ADR 0028). |
+| **Sync seletivo** | `scoped_sync` | Cada celular só recebe o que o usuário dele pode ver. |
+| **Só acréscimo** | `append_only` | Tipo de registro que nunca é editado por duas pessoas: medições, doses, histórico de acesso. Não passa pela regra de conflito. |
+| **Push** | `push` | Mensagem do servidor ao celular pelo servidor ntfy dentro da VPN (padrão UnifiedPush). Acelera sync e "tomei"; nunca é a única forma de avisar (ADR 0026). |
+| **Arquivo de situação** | `status_file` | Arquivo que o script de backup grava e a API só lê, para mostrar o último backup e o disco ao admin. |

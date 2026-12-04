@@ -1,0 +1,273 @@
+# Modelo de dados
+
+Status: v1.0 (04/12/2026). Base: glossário, ADRs 0002, 0006, 0009, 0011, 0012, 0014, 0018, 0019, 0027.
+
+Entidades, campos e relações. Nomes de tabela e coluna em inglês, como no glossário. As entidades da fase 2 e 3 estão no fim, em menos detalhe: são revistas quando a fase anterior estiver em uso.
+
+## Convenções
+
+### Colunas comuns a toda entidade sincronizada
+
+| Coluna | Tipo | Regra |
+|---|---|---|
+| `id` | UUID v7 | Gerado por quem cria (celular ou API). Nunca muda |
+| `created_at` | instante UTC | Quando foi criado |
+| `created_by` | id de usuário | Quem criou |
+| `updated_at` | instante UTC | Última alteração aceita pelo servidor. Só informativo |
+| `deleted_at` | instante UTC, nulo | Exclusão lógica. Ao apagar, o servidor limpa os outros campos e apaga os arquivos (ADR 0028) |
+| `versions` | mapa campo → número | Só no servidor e no banco local: o número do registro de mudanças que gravou cada campo por último (ADR 0012) |
+
+### Tipos
+
+| Tipo | Como guardar |
+|---|---|
+| Instante | `timestamptz` no Postgres, epoch em milissegundos UTC no Room |
+| Data sem hora (nascimento, validade, evento de dia todo) | `date` / texto `AAAA-MM-DD`. Nunca converter para instante |
+| Fuso | Toda regra de horário usa `America/Sao_Paulo`, guardado no evento ou lembrete que repete. A repetição é calculada com a base oficial de fusos (tzdb) |
+| Lista de ids | Array de UUID. Conta como um campo só para conflito |
+| Texto livre | `text`, sem limite no banco; limite de tela definido em cada módulo |
+
+### Tipos de registro
+
+| Tipo | Entidades | Sync |
+|---|---|---|
+| Editável | quase todas | Conflito por campo |
+| Só acréscimo | `dose`, `task_completion`, `reminder_ack`, `measurement`, `access_log` | Nunca editado; só criado (e apagado por quem pode) |
+| Só servidor | `change_log`, `web_session`, `device_token`, `blob` | Não vai para o celular |
+| Calculado | aniversário, ocorrências de repetição, aviso de validade | Não é gravado; calculado no cliente e na API |
+
+## Diagrama (fase 0 e 1)
+
+```
+person ─┬─< group_member >── group
+        ├── user ──< device
+        ├─< guardian >── user
+        ├─< document >── document_type
+        │       └─< attachment >── blob
+        ├─< event (participants) ──< event_exception
+        ├─< task (assignee) ──< task_completion
+        └─< reminder (subject) ──< reminder_ack
+list ──< list_item
+     └─< list_favorite
+tag  (usado por event.tag_ids e task.tag_ids)
+```
+
+## Família e acesso
+
+### `person`
+
+| Campo | Tipo | Obrig. | Notas |
+|---|---|---|---|
+| `name` | texto | sim | Nome completo |
+| `nickname` | texto | não | Como a família chama. Usado nas telas quando existe |
+| `birth_date` | data | não | Gera o aniversário |
+| `kinship` | texto | não | Livre: "mãe", "avó materna", "padrinho" |
+| `photo_blob_id` | id | não | Foto de perfil, reduzida a 512 px |
+| `phone` | texto | não | Telefone (ADR 0014) |
+| `lives_here` | booleano | sim | Mora na casa. Padrão: sim |
+| `color` | texto | não | Nome do token da cor da pessoa (`person.1` a `person.5`, `design/tokens.md`) |
+| `notes` | texto | não | |
+
+### `group` e `group_member`
+
+`group`: `name`, `color`. `group_member`: `group_id`, `person_id`. Uma pessoa pode estar em vários grupos. Grupo não dá permissão (ADR 0013).
+
+### `user` (só servidor, com cópia parcial no celular)
+
+| Campo | Tipo | Notas |
+|---|---|---|
+| `person_id` | id, único | Todo usuário é uma pessoa |
+| `login` | texto, único | Nome de usuário, minúsculas |
+| `password_hash` | texto | Argon2id. Nunca sai do servidor |
+| `role` | `admin` \| `member` \| `child` | |
+| `active` | booleano | Desativado não entra e perde os celulares |
+| `must_change_password` | booleano | Depois de redefinição pelo admin |
+
+O celular recebe de cada usuário só `id`, `person_id`, `login`, `role`, `active`.
+
+### `guardian`
+
+`person_id`, `user_id`. O usuário responde pela pessoa. Usado nos avisados padrão de lembretes da pessoa (fase 1) e na regra da saúde (fase 2). Só adultos.
+
+### `device` (só servidor)
+
+`user_id`, `name` ("Celular da Ana"), `paired_at`, `last_seen_at`, `app_version`, `push_endpoint` (UnifiedPush), `revoked_at`. O token do celular fica em `device_token`, guardado só como hash.
+
+## Documentos e arquivos
+
+### `document_type`
+
+`name`, `notice_days` (antecedência padrão do aviso de validade), `builtin` (vem na carga inicial e não se apaga). Carga inicial: RG, CPF, CNH (60), Passaporte (60), Certidão de nascimento, Título de eleitor, Carteirinha do plano de saúde, Outro. Os não indicados usam 30.
+
+### `document`
+
+| Campo | Tipo | Obrig. | Notas |
+|---|---|---|---|
+| `person_id` | id | sim | De quem é |
+| `type_id` | id | sim | |
+| `title` | texto | não | Se vazio, a tela mostra o nome do tipo |
+| `number` | texto | não | |
+| `issued_on` | data | não | |
+| `expires_on` | data | não | Gera o aviso de validade |
+| `notice_days` | inteiro | não | Sobrepõe o do tipo |
+| `notes` | texto | não | |
+
+### `blob` (só servidor)
+
+O arquivo em si. `sha256` (nome no disco), `mime`, `size`, `width`, `height`, `thumb_sha256`. Imutável. Aceita PDF, JPG e PNG até 20 MB (ADR 0018). Um blob sem nenhum `attachment` vivo é apagado do disco pelo servidor.
+
+### `attachment`
+
+Liga um blob a um item. `owner_kind` (`document`, `appointment`, `exam`, `vaccination`, `medication`), `owner_id`, `blob_id`, `name`, `position`, `previous_blob_id` (a versão anterior, só uma, para documentos).
+
+No celular, cada attachment tem ainda um estado local, que não sincroniza: `not_downloaded`, `downloaded`, `keep_offline`.
+
+## Agenda
+
+### `tag`
+
+`name` (único, minúsculas), `color`, `builtin`. Carga inicial: "escola", "saúde", "casa", "trabalho". "saúde" e "escola" não se apagam.
+
+### `event`
+
+| Campo | Tipo | Obrig. | Notas |
+|---|---|---|---|
+| `title` | texto | sim | |
+| `all_day` | booleano | sim | |
+| `starts_at`, `ends_at` | instante | se não for dia todo | |
+| `start_date`, `end_date` | data | se for dia todo | `end_date` inclusivo |
+| `timezone` | texto | sim | Padrão `America/Sao_Paulo` |
+| `location` | texto | não | |
+| `notes` | texto | não | |
+| `participant_ids` | ids de pessoa | não | Vazio = a família toda |
+| `group_ids` | ids de grupo | não | Atalho para atribuir a um grupo |
+| `tag_ids` | ids de etiqueta | não | |
+| `recurrence` | objeto | não | Ver abaixo |
+| `health_person_id` | id de pessoa | não | Preenchido = evento de saúde dessa pessoa; liga o mascaramento (`02-permissoes.md`). Fase 2 |
+| `source_kind`, `source_id` | texto, id | não | Quando o evento nasce de outro item (consulta, exame, vacina) |
+
+### Repetição (`recurrence`)
+
+```json
+{ "freq": "weekly", "interval": 1, "byweekday": ["mo","we"], "until": "2027-06-30", "count": null }
+```
+
+- `freq`: `daily`, `weekly`, `monthly` (mesmo dia do mês; dia 31 cai no último dia), `yearly`.
+- `interval`: a cada N.
+- `byweekday`: só em `weekly`.
+- `until` (data) ou `count`, ou nenhum.
+
+### `event_exception`
+
+`event_id`, `occurrence_date` (a data original), `cancelled`, e os campos sobrepostos (`title`, `starts_at`, `ends_at`, `location`, `notes`) quando mudados "só nesta".
+
+Mudar "esta e as próximas" encerra a série original no dia anterior (`until`) e cria um evento novo.
+
+### Aniversário
+
+Calculado de `person.birth_date`. Não é gravado. Aparece na agenda como evento de dia todo com a idade que a pessoa faz. Nascido em 29/02 aparece em 28/02 nos anos não bissextos.
+
+## Listas
+
+### `list`
+
+`name`, `kind` (`shopping` \| `other`), `icon`, `position`, `archived`. A criança só vê listas `shopping` (`02-permissoes.md`).
+
+### `list_item`
+
+| Campo | Tipo | Notas |
+|---|---|---|
+| `list_id` | id | |
+| `text` | texto | "Leite" |
+| `quantity` | texto | Livre: "2", "1 kg" |
+| `checked` | booleano | |
+| `checked_by`, `checked_at` | id, instante | Preenchidos ao marcar |
+| `requested_by_person_id` | id | Pedido de criança |
+| `position` | número | Ordem manual |
+
+### `list_favorite`
+
+`list_id`, `text`, `quantity`, `use_count`. Ao marcar um item, o app soma em `use_count` do favorito com o mesmo texto, se existir. Favoritos aparecem em "sempre compramos", por uso.
+
+## Tarefas
+
+### `task`
+
+| Campo | Tipo | Obrig. | Notas |
+|---|---|---|---|
+| `title` | texto | sim | |
+| `notes` | texto | não | |
+| `assignee_person_id` | id | não | Responsável |
+| `assignee_group_id` | id | não | Atribuída a um grupo. Não junto com pessoa |
+| `due_date` | data | não | Prazo |
+| `due_time` | hora | não | Só com `due_date` |
+| `tag_ids` | ids | não | |
+| `recurrence` | objeto | não | Mesmo formato do evento. Base: `due_date` |
+| `done_at`, `done_by` | instante, id | não | Para tarefa sem repetição |
+
+### `task_completion` (só acréscimo)
+
+Para tarefa com repetição: `task_id`, `occurrence_date`, `done_by`, `done_at`, `skipped` (booleano, para "Pular esta"). Desmarcar apaga o registro.
+
+## Lembretes
+
+### `reminder`
+
+| Campo | Tipo | Obrig. | Notas |
+|---|---|---|---|
+| `title` | texto | sim | |
+| `subject_person_id` | id | não | Sobre quem |
+| `recipient_user_ids` | ids de usuário | sim, ≥ 1 | Avisados (ADR 0008) |
+| `fires_at` | instante | sim, se não repete | |
+| `time_of_day` | hora | se repete | |
+| `timezone` | texto | sim | |
+| `recurrence` | objeto | não | Mesmo formato |
+| `origin` | `manual` \| `event` \| `task` \| `expiry` \| `medication` | sim | |
+| `linked_kind`, `linked_id` | texto, id | não | O item de origem |
+| `followup_minutes` | inteiro | não | Reforço; padrão 30 para `medication`, nulo para os outros |
+| `active` | booleano | sim | |
+
+Lembretes `expiry` são criados e atualizados pela API quando muda uma validade. Detalhes em `07-lembretes.md`.
+
+### `reminder_ack` (só acréscimo)
+
+`reminder_id`, `occurrence_at` (o instante daquela ocorrência), `user_id`, `action` (`done` \| `dismissed`), `at`. Um `done` de qualquer avisado encerra a ocorrência em todos os celulares.
+
+## Só no servidor
+
+| Tabela | Para quê |
+|---|---|
+| `change_log` | `seq` (bigint, sequência), `entity`, `entity_id`, `fields` (os campos mudados), `user_id`, `device_id`, `at`. Base do sync (`05-sync.md`) |
+| `web_session` | Sessões da web: `user_id`, `created_at`, `last_seen_at`, `remember`, `health_unlocked_at` |
+| `device_token` | Hash do token de cada celular |
+| `app_release` | APK publicado: `version_code`, `version_name`, `sha256`, `published_at` (ADR 0029) |
+
+## Fase 2: saúde (resumo, revisar antes da fase)
+
+| Entidade | Campos principais |
+|---|---|
+| `health_profile` | `person_id` (único), `blood_type`, `allergies`, `conditions`, `diet_restrictions`, `insurance_document_id`, `emergency_contact_ids`, `professional_ids`, `emergency_card_without_login` |
+| `health_professional` | `name`, `specialty`, `phone`, `location` |
+| `appointment` | `person_id`, `professional_id`, `starts_at`, `reason`, `notes`, `follow_up_of_id`, `event_id` |
+| `exam` | `person_id`, `name`, `status` (`requested`, `scheduled`, `done`, `result_received`), `requested_by_professional_id`, `appointment_id`, `scheduled_at`, `lab`, `event_id`. Resultado como attachment |
+| `vaccination` | `person_id`, `vaccine`, `dose_label`, `applied_on`, `place`, `lot`, `next_due_on` |
+| `medication` | `person_id`, `name`, `dose`, `times` (horas do dia), `as_needed`, `starts_on`, `ends_on`, `continuous`, `prescribed_by_id`, `prescription_expires_on` |
+| `dose` (só acréscimo) | `medication_id`, `scheduled_at`, `status` (`taken`, `skipped`, `missed`), `by_user_id`, `at` |
+| `access_log` (só acréscimo) | `user_id`, `kind`, `item_id`, `at` |
+
+## Fase 3: medições e alimentação (resumo, revisar antes da fase)
+
+| Entidade | Campos principais |
+|---|---|
+| `measurement` (só acréscimo) | `person_id`, `type`, `value`, `unit`, `measured_at`, `source` (`manual` \| `health_connect`), `source_app`, `hc_record_id` |
+| `preferred_source` | `person_id`, `type`, `source_app` |
+| `food` | `name`, `origin` (`tbca`, `off`, `house`), `barcode`, `kcal_100g`, `protein_100g`, `carbs_100g`, `fat_100g` |
+| `household_measure` | `food_id` (nulo = genérica), `name`, `grams` |
+| `meal` | `person_id`, `date`, `kind` (`breakfast`, `lunch`, `dinner`, `snack`), `quick_kcal` |
+| `meal_item` | `meal_id`, `food_id`, `grams`, `household_measure_id`, `quantity` |
+| `saved_meal` | `name`, `items` |
+| `daily_goal` | `person_id`, `kcal`, `protein_g`, `carbs_g`, `fat_g` |
+
+## Carga inicial
+
+Instalar o servidor cria: tipos de documento e etiquetas de fábrica, e o primeiro admin (comando no servidor, `08-operacao.md`). Em desenvolvimento e testes, a carga é a família de exemplo (`familia-de-exemplo.md`).

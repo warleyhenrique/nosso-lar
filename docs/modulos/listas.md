@@ -1,0 +1,97 @@
+# Listas
+
+- **Fase:** F1
+- **Decisões:** ADR 0007, 0011
+- **Modelo:** `list`, `list_item`, `list_favorite` (`../03-modelo-de-dados.md`)
+- **Permissões:** linhas "Listas de compras", "Outras listas" e "Favoritos" de `../02-permissoes.md`
+- **Telas:** app [Lista de compras](https://claude.ai/artifact/6DsvoBdmTtsfsshqZNxSci#artboard-Compras); web [Listas](https://claude.ai/artifact/61jeyiYNaCoVoHBwz4XpYq#artboard-Listas)
+
+## Objetivo
+
+Listas simples para marcar, compartilhadas pela casa: mercado, farmácia, presentes, viagem. Rápidas de usar no corredor do mercado, mesmo sem sinal.
+
+Lista não é tarefa (ADR 0011): o que tem responsável e prazo é tarefa (`tarefas.md`).
+
+## Histórias
+
+1. Como adulto, quero pôr itens na lista do mercado em segundos, com quantidade se quiser.
+2. Como adulto no mercado, quero marcar o que peguei e ver o que falta, mesmo sem sinal.
+3. Como adulto, quero que o que a casa sempre compra volte à lista com um toque.
+4. Como adulto, quero ter outras listas (presentes, viagem) separadas da de compras.
+5. Como criança (F4), quero pedir um iogurte na lista de compras.
+6. Como adulto, quero imprimir a lista para quem vai ao mercado sem o app.
+
+## Regras
+
+### Listas
+
+- Tipo: **compras** (`shopping`) ou **outra** (`other`). O tipo decide o que a criança vê (só compras) e se a lista tem favoritos.
+- Carga inicial: uma lista "Mercado" do tipo compras.
+- Nome, ícone (da lista de ícones do design) e ordem manual. Arquivar tira da tela sem apagar; apagar pede confirmação e apaga os itens.
+
+### Itens
+
+- Texto e quantidade livre ("2", "1 kg", "pacote grande").
+- Adicionar: campo no topo, Enter adiciona e mantém o campo aberto para o próximo.
+- Item igual a um que já está aberto na lista (mesmo texto, sem diferenciar maiúsculas e acentos): o app avisa "Leite já está na lista" e oferece somar a quantidade.
+- Marcar: o item vai para "Pegos", riscado, com quem marcou. Desmarcar volta.
+- "Limpar pegos" apaga os itens marcados (com "Desfazer" por 4 s).
+- Ordem: os abertos por ordem manual (arrastar), os pegos por hora de marcação.
+- Conflito: marcar é um campo comum, última mudança vence (`../05-sync.md`).
+
+### Favoritos ("sempre compramos")
+
+- Só em listas de compras. Cada lista tem os seus.
+- Um item vira favorito ao tocar na estrela, ou sozinho depois de marcado 3 vezes (o app sugere: "Leite já foi 3 vezes. Pôr em sempre compramos?"; só vira com o sim).
+- Ao marcar um item, soma 1 no uso do favorito de mesmo texto.
+- A seção "Sempre compramos" mostra os favoritos que não estão na lista, por uso. Um toque põe na lista com a quantidade salva.
+
+### Pedido de criança (F4, regra pronta desde a F1)
+
+- A criança adiciona item em lista de compras; ele aparece com "pedido por Clara" e o avatar dela.
+- Ela edita e apaga só os próprios pedidos; não marca nem mexe nos itens dos outros (ADR 0007, P9).
+- Adultos tratam o pedido como item comum.
+
+### Imprimir (F1, web)
+
+- Na web, "Imprimir" na lista abre uma versão em preto e branco, em uma coluna, com caixas para marcar, só os itens abertos, agrupados na ordem da lista. Usa a impressão do navegador.
+
+## Telas
+
+### App — Lista de compras
+
+- Abas ou seletor no topo com as listas; a aba Listas da navegação abre na última usada.
+- Campo "Adicionar à lista" no topo, itens abertos, "Sempre compramos" (chips com +), "Pegos" recolhido.
+- Toque longo no item: editar, quantidade, favoritar, apagar.
+
+### Web — Listas
+
+- Listas à esquerda, itens da selecionada ao centro, "Sempre compramos" à direita.
+- Teclado: Enter adiciona, setas navegam, espaço marca.
+
+## Estados vazios e de erro
+
+| Situação | O que aparece |
+|---|---|
+| Lista vazia | "Lista vazia. O que está faltando em casa?" + campo de adicionar |
+| Tudo pego | "Pegou tudo." + "Limpar pegos" |
+| Sem favoritos | Seção não aparece |
+| Sem conexão | Faixa neutra "Sem conexão com a casa. 2 mudanças esperando a VPN."; tudo funciona |
+| Item vazio | Enter sem texto não faz nada |
+
+## Critérios de aceite
+
+1. **Dado** Bruno sem sinal no mercado, **quando** marca leite e pão, **então** os itens vão para "Pegos" na hora e, quando a VPN volta, aparecem marcados no celular da Ana.
+2. **Dado** "leite (2)" aberto na lista Mercado, **quando** Ana adiciona "Leite", **então** o app avisa que já está e oferece somar.
+3. **Dado** os favoritos de Mercado (leite, pão, ovos, café) e leite e pão já na lista, **quando** Ana abre a lista, **então** "Sempre compramos" mostra ovos e café.
+4. **Dado** Ana marca e Bruno desmarca o mesmo item offline, **quando** os dois sincronizam, **então** os dois celulares mostram o estado de quem chegou por último ao servidor.
+5. **Dado** um usuário `child` (teste), **quando** pede as listas, **então** recebe só Mercado e Farmácia; ao adicionar "iogurte", o item tem `requested_by_person_id` da Clara; ao tentar marcar "leite", a API recusa.
+6. **Dado** a lista Mercado, **quando** Ana usa "Imprimir" na web, **então** a página de impressão mostra só os itens abertos, com caixas.
+7. **Dado** 3 itens pegos, **quando** Bruno toca "Limpar pegos" e depois "Desfazer", **então** os itens voltam.
+
+## Fora desta fase
+
+- Preço, total, mercado ou corredor por item.
+- Lista ligada a receita ou a refeição (talvez na F3).
+- Baixar a lista como planilha.
+- Login de criança em si (F4); a regra do pedido já fica pronta e testada.

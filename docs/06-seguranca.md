@@ -1,0 +1,166 @@
+# Segurança
+
+Como o sistema protege os dados da família: quem entra, como cada celular se liga à casa, o que fica criptografado e o que acontece ao apagar.
+
+Decisões por trás: ADR 0001, 0003, 0019, 0023, 0028, 0031. Quem vê o quê está em `02-permissoes.md`.
+
+## Ameaças que importam
+
+O sistema é de uma família, numa rede de casa, sem acesso pela internet aberta. As ameaças que guiam este documento:
+
+| Ameaça | Defesa principal |
+|---|---|
+| Celular perdido ou roubado | PIN ou digital, banco e arquivos criptografados, revogar o celular pela web |
+| Alguém da casa abrindo o que não deve (saúde de outro adulto) | Regra na API, sync seletivo, mascaramento, teste por caso |
+| Criança mexendo no celular do pai ou da mãe | PIN do app; saúde pede de novo após 15 min |
+| Servidor exposto na internet | Só a porta do WireGuard aberta; API só dentro da VPN |
+| Mini PC roubado ou disco descartado | Disco de dados criptografado; backup criptografado |
+| Perder tudo (disco morre, casa pega fogo) | Backup diário no B2 e num HD (`08-operacao.md`) |
+
+Fora de alcance, e dito com honestidade (ADR 0019): quem administra o servidor tem acesso técnico ao banco. A regra de privacidade da saúde vale dentro do app, não contra o dono da máquina.
+
+## Contas e senhas
+
+- Só o admin cria usuários, em Família. Não existe cadastro aberto.
+- A senha tem no mínimo 10 caracteres. Sem regra de maiúscula ou símbolo. A API recusa as 10.000 senhas mais comuns (lista embutida no servidor).
+- Guardada com **Argon2id** (`password_hash`), parâmetros iniciais: 64 MB de memória, 3 passadas, paralelismo 1. Medir no Beelink na F0 e ajustar para cerca de 250 ms por login.
+- O hash nunca sai do servidor, nem vai no sync.
+- Na fase 4, a criança tem senha curta definida pelo admin (mínimo 6). Ela só entra pelo app, já pareado.
+
+### Tentativas erradas
+
+- 5 erros seguidos no mesmo usuário: espera de 1 min. Cada novo bloco de 5 dobra a espera, até 1 h.
+- Bloqueio por usuário, não por IP (dentro da VPN os IPs são poucos e conhecidos).
+- A mensagem é a mesma para usuário que não existe e senha errada.
+
+### Senha esquecida (ADR 0031)
+
+- O admin redefine a senha de outro usuário em Família. A pessoa entra com a senha temporária e precisa trocar (`must_change_password`).
+- Redefinir a senha encerra as sessões web dessa pessoa. Os celulares pareados continuam, porque usam o token do celular.
+- Admin que esqueceu a própria senha: comando no servidor, com acesso ao terminal do Beelink:
+
+```
+docker compose exec api node dist/cli.js reset-password --user <login>
+```
+
+O comando mostra uma senha temporária uma vez, no terminal, e marca `must_change_password`. O mesmo CLI cria o primeiro admin na instalação (`08-operacao.md`).
+
+## Pareamento do celular
+
+O celular não guarda a senha. Ele troca a senha uma vez por um **token do celular** de longa duração.
+
+1. Na tela "Conectar ao servidor", o usuário digita o endereço da casa (o nome do domínio, `casa.<dominio>`). A VPN precisa estar ligada.
+2. O app confere o certificado (Let's Encrypt comum, sem certificado instalado à mão) e chama `GET /api/v1/hello`, que responde o nome da casa e a lista de quem tem usuário (só nome, inicial, cor e papel; dentro da VPN).
+3. Tela "Quem está usando este celular?": o app mostra as pessoas da casa que têm usuário (avatar, nome e papel), vindas de `GET /api/v1/hello`. A pessoa toca no próprio nome e digita a senha. O app envia junto o nome do celular ("Celular da Ana") e a chave pública de push (UnifiedPush). O celular fica com essa pessoa; para trocar, Mais > Sair.
+4. A API cria um `device`, gera um token aleatório de 32 bytes, guarda só o hash (`device_token`) e devolve o token.
+5. O app guarda o token no **Android Keystore** (chave AES do Keystore cifrando o token, que fica no armazenamento do app).
+6. O app pede para criar o PIN (ou usar a digital) e faz o primeiro sync.
+
+Regras do token:
+
+- Vai no cabeçalho `Authorization: Bearer` de toda chamada do app.
+- Não expira por tempo. Termina quando o celular é revogado, ou quando o usuário sai da conta no app.
+- `last_seen_at` é atualizado no máximo uma vez por hora.
+- Um usuário pode ter vários celulares. Cada um é um `device` próprio.
+
+### Revogar um celular
+
+- Em Família (web ou app), o admin vê os celulares de cada pessoa, com o último acesso, e pode revogar. Cada adulto pode revogar os próprios.
+- Revogar marca `revoked_at`. A próxima chamada do celular recebe `401 device_revoked`, e o app apaga o banco local, os arquivos e a chave.
+- Celular perdido: revogar pela web assim que der. Até lá, o PIN e a criptografia seguram.
+
+## Celular: PIN e digital (ADR 0031)
+
+- O app todo abre com PIN de 6 dígitos ou digital (BiometricPrompt, classe forte). O PIN é do celular, não vai ao servidor.
+- Pede o PIN ao abrir o app e quando ele volta depois de 1 min em segundo plano.
+- A área de Saúde pede de novo (PIN ou digital) após 15 min sem mexer nela.
+- PIN errado 5 vezes: espera de 30 s, que dobra a cada nova série. Depois de 20 erros, o app oferece sair da conta (apaga os dados locais; precisa parear de novo).
+- PIN esquecido: sair da conta e parear de novo com a senha.
+- Alarmes de lembrete tocam e mostram título e pessoa com o app travado. "Tomei" pela notificação funciona sem PIN, porque marcar uma dose é seguro e é o que importa na hora. Abrir o detalhe pede o PIN.
+- Notificação na tela de bloqueio do Android: lembrete de saúde de adulto mostra "Lembrete · [nome]", sem o nome do remédio. Lembrete de criança mostra completo para os responsáveis.
+
+### Ficha de emergência sem login
+
+- Ligada por pessoa, só para crianças (ADR 0019). Desligada por padrão.
+- Fica num atalho na tela de PIN: "Ficha de emergência". Mostra só os campos da ficha (nome, tipo sanguíneo, alergias, condições, remédios em uso, contatos e plano de saúde).
+- Nunca mostra exames, documentos ou notas.
+
+## Web: sessão (ADR 0031)
+
+- Entrar com login e senha. A API cria uma `web_session` e manda um cookie `HttpOnly`, `Secure`, `SameSite=Strict`, com id aleatório de 32 bytes.
+- A sessão fecha após 15 min parada. "Lembrar por 30 dias" é uma caixa na tela de entrada, desmarcada por padrão. Mesmo lembrada, a sessão fecha após 30 dias.
+- Saúde pede a senha de novo: abrir a área de saúde exige senha se a última confirmação (`health_unlocked_at`) tem mais de 15 min.
+- Proteção contra CSRF: `SameSite=Strict` mais cabeçalho `X-Requested-With` em toda chamada que muda dados.
+- Cabeçalhos: `Content-Security-Policy` sem scripts de fora, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`.
+- Sair encerra a sessão no servidor, não só no navegador.
+
+## Criptografia
+
+### No celular
+
+| O quê | Como |
+|---|---|
+| Banco local | Room sobre **SQLCipher**. Chave aleatória de 32 bytes, cifrada por uma chave AES do Keystore |
+| Arquivos baixados | Pasta interna do app, cada arquivo cifrado com AES-GCM (Jetpack Security ou equivalente), chave no Keystore |
+| Token do celular | Cifrado com chave do Keystore |
+| Backup do Android | Desligado (`allowBackup=false`); nada vai para o Google |
+| Capturas de tela | Bloqueadas (`FLAG_SECURE`) nas telas de saúde e documento |
+
+A chave do Keystore não exige autenticação do usuário a cada uso, para que o sync e os alarmes funcionem em segundo plano. O PIN protege a interface; o Keystore protege o disco.
+
+### No servidor
+
+- O disco (ou a partição) de dados, onde ficam os volumes `pgdata` e `files`, usa **LUKS2**.
+- O sistema operacional fica fora da partição cifrada, para o Beelink ligar sozinho.
+- **Depois de queda de luz:** a partição de dados não abre sozinha. O admin destrava pelo terminal (ou SSH dentro da rede de casa) com a frase do LUKS e sobe o Compose. Até lá, os celulares seguem offline e os alarmes tocam normalmente. Procedimento em `08-operacao.md`.
+- Recomendação: um nobreak pequeno no Beelink e no roteador, para que quedas curtas não exijam destravar.
+- Alternativa avaliada na F0: destravar pelo TPM do Beelink (Clevis). Mais cômodo, mas protege menos contra roubo da máquina inteira. Só entra se o Warley preferir, com ADR novo.
+
+### Em trânsito
+
+- Celular e navegador falam com a API só por HTTPS (TLS 1.2 ou mais), dentro do túnel WireGuard.
+- A porta 443 do Traefik só escuta na interface da rede de casa e da VPN. Nada fica aberto para a internet além da UDP do WireGuard.
+- O ntfy fica atrás do mesmo Traefik, com usuário próprio por celular.
+
+### No backup
+
+restic cifra tudo antes de sair (AES-256). A senha do repositório fica no servidor e num papel guardado em casa (ADR 0015). Detalhes em `08-operacao.md`.
+
+## Apagar de verdade (ADR 0028)
+
+- Apagar um item marca `deleted_at` e limpa no servidor os campos de conteúdo (título, notas, números, valores). Sobram só o id, as datas e quem apagou.
+- O arquivo sai do disco quando nenhum anexo vivo aponta para ele.
+- Os celulares recebem a exclusão e apagam a linha e os arquivos locais.
+- O backup ainda guarda o item até a retenção vencer (12 meses no pior caso). A tela de apagar não promete o contrário: "Some do servidor e dos celulares. Não dá para desfazer."
+- Apagar uma pessoa: só o admin, com confirmação digitando o nome. Apaga tudo dela, saúde incluída.
+
+## Histórico de acesso
+
+- Registro só de acréscimo (`access_log`): quem, quando, de qual celular ou da web, e qual item.
+- Registra: abrir ou baixar um exame, abrir ou baixar o arquivo de um documento, abrir a ficha de emergência sem login.
+- Não registra: ler listas, agenda e dados de documento sem o arquivo.
+- Quem vê: o dono do item (ou os responsáveis, se for de criança) e o admin, em "Quem abriu" no próprio item.
+- Guardado por 2 anos.
+
+## Segredos
+
+| Segredo | Onde fica | Cópia |
+|---|---|---|
+| Frase do LUKS | Só na cabeça e no papel do admin | Papel guardado em casa |
+| Senha do restic | `.env` do servidor | Papel guardado em casa |
+| Chave de assinatura do APK | Fora do repositório, no computador do admin | Backup cifrado e papel com a senha do keystore |
+| Token da API do provedor de DNS | `.env` do servidor | Pode ser gerado de novo |
+| Chaves do WireGuard | Volume `wg-config` | No backup |
+
+Nenhum segredo entra no repositório. O `.env.example` traz só os nomes das variáveis.
+
+## Testes de segurança
+
+1. Para cada linha da matriz de `02-permissoes.md`: um teste de rota e um de pull.
+2. Item escondido devolve `404`, igual a item que não existe.
+3. Token revogado devolve `401` e o app apaga tudo.
+4. Sessão web parada há 16 min devolve `401`.
+5. Saúde na web sem senha confirmada há mais de 15 min devolve `403 health_locked`.
+6. Upload com extensão `.pdf` e conteúdo de outro tipo é recusado.
+7. Nenhum log da API grava corpo de requisição, senha, token ou conteúdo de saúde.
+8. Nenhuma porta além da UDP do WireGuard responde de fora (teste manual na F0, de uma rede móvel sem VPN).

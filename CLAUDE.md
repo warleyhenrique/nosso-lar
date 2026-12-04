@@ -1,0 +1,51 @@
+# CLAUDE.md
+
+Este repositório é o gerenciador familiar de uma família só: um servidor em casa, um app Android nativo que funciona offline e um site com as mesmas funções, só online. Uso pessoal, não comercial. O app se chama **Nosso Lar** (ADR 0032).
+
+## Antes de qualquer tarefa
+
+1. Leia `docs/01-glossario.md`. Use os termos dele no código, nos testes e nas mensagens. Um termo, um significado.
+2. Leia os ADRs em `docs/decisoes/` que tocam o que você vai mexer. Eles valem mais que este arquivo e que qualquer spec.
+3. Leia a spec da área (`docs/02` a `docs/08`) e, se for um módulo, `docs/modulos/<modulo>.md`.
+4. Veja em `docs/roadmap.md` em que fase e fatia a tarefa está. Não construa nada de uma fase futura.
+
+## Como trabalhar aqui
+
+- **Uma fatia vertical por vez.** Cada fatia vai do banco à tela (API, web e app) e termina com os critérios de aceite da spec passando. Não comece a próxima com a atual quebrada.
+- **Decisão não muda em silêncio.** Se uma decisão registrada atrapalha, pare e proponha um ADR novo que a substitua (`docs/decisoes/README.md` diz como). Nunca contorne um ADR no código.
+- **Spec e código andam juntos.** Mudou o comportamento, atualize a spec no mesmo commit. Termo novo entra no glossário antes de entrar no código.
+- **Testes junto com o código.** Toda regra de permissão tem teste (um por linha da matriz de `docs/02-permissoes.md`). Todo cenário de sync de `docs/05-sync.md` vira teste automatizado. Critério de aceite em formato dado/quando/então vira teste.
+- **Família de exemplo única.** Telas, testes e carga inicial usam a mesma família fictícia (`docs/familia-de-exemplo.md`). Não invente outra.
+- **Saúde é o dado mais sensível.** A regra de quem vê o quê vive na API, nunca só na interface. O celular só recebe a saúde que o usuário pode ver.
+- **Nada sai de casa.** Nenhum serviço de terceiros guarda dados da família, exceto o backup criptografado no Backblaze B2 (ADR 0015). Nada de Firebase, analytics ou crash reporting externo.
+- **Português nas telas e nos docs.** Código, nomes de tabela e de função em inglês; textos que o usuário vê em português do Brasil.
+
+## Mapa do repositório
+
+```
+CLAUDE.md                 este arquivo
+docs/
+  00-visao.md             objetivo, princípios, plataformas, fases, fora do escopo
+  01-glossario.md         termos
+  decisoes/               ADRs (uma decisão por arquivo)
+  02-permissoes.md        papéis, matriz de permissões, regra da saúde
+  03-modelo-de-dados.md   entidades e campos
+  04-arquitetura.md       componentes, stack, Docker Compose, rede
+  05-sync.md              protocolo de sincronização e cenários offline
+  06-seguranca.md         login, pareamento, PIN, sessões, criptografia
+  07-lembretes.md         lembretes, avisados, reforço de dose, push
+  08-operacao.md          instalar, atualizar, backup, restaurar
+  design/                 tokens e componentes tirados dos quadros
+  modulos/                uma spec por módulo
+  roadmap.md              fases e fatias
+server/                   API (Node + TypeScript + Fastify) — ainda não existe
+web/                      site (React + TypeScript) — ainda não existe
+android/                  app (Kotlin + Compose + Room) — ainda não existe
+infra/                    Docker Compose, scripts de backup e de instalação — ainda não existe
+```
+
+## O que ainda está em aberto
+
+- Identificador do pacote Android, a partir do domínio, na F0.4 (ADR 0032).
+- Se a internet de casa tem IP público ou CGNAT. Confirmar ao montar o servidor (ADR 0023).
+- Licença de uso da TBCA, antes da fase 3.

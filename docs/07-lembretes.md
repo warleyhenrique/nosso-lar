@@ -1,0 +1,127 @@
+# Lembretes e alarmes
+
+Como um lembrete nasce, em quais celulares toca, como o "Tomei" ou o "Feito" chega aos outros e o que acontece sem rede.
+
+Decisões por trás: ADR 0008, 0009, 0010, 0026. Modelo em `03-modelo-de-dados.md` (`reminder`, `reminder_ack`).
+
+## Regras de base
+
+1. **O alarme é sempre local.** Cada celular agenda os alarmes dos lembretes em que o seu usuário é avisado. Toca sem rede, sem VPN e sem servidor.
+2. **O push só acorda.** O ntfy avisa que algo mudou (um lembrete novo, um "Tomei" de outra pessoa). Nunca carrega o conteúdo. Nenhum aviso depende só dele.
+3. **Sem canais de fora.** Sem e-mail, SMS, WhatsApp nem push do Google.
+4. **Melhor tocar a mais.** Na dúvida (sem rede, sem saber se alguém já deu o remédio), o alarme toca.
+
+## De onde vem um lembrete
+
+| Origem (`origin`) | Quem cria | Exemplo |
+|---|---|---|
+| `manual` | A pessoa, na tela Lembretes | "Pagar a escola dia 5" |
+| `event` | O app, quando o evento tem "avisar antes" | 30 min antes da reunião de pais |
+| `task` | O app, quando a tarefa tem prazo e "avisar" | Às 18:00 do dia de levar o lixo |
+| `expiry` | A **API**, quando muda uma validade | "O RG de Clara vence em 30 dias" |
+| `medication` | O app, a partir dos horários de um remédio (F2) | Antibiótico de Davi às 08:00, 14:00, 20:00 |
+
+Lembretes `event`, `task` e `medication` são criados no celular junto com o item de origem, na mesma gravação, e sincronizam como qualquer dado. Mudar o item de origem (o horário do evento, os horários do remédio) atualiza o lembrete. Apagar o item apaga o lembrete.
+
+Lembretes `expiry` são só da API, porque dependem de uma regra comum a todos (ADR 0010):
+
+- Ao gravar um documento, receita ou vacina com validade, a API cria ou atualiza um lembrete para `expires_on` menos N dias, às 09:00.
+- N vem do item (`expiry_notice`) ou, se vazio, do tipo de documento: 60 dias para passaporte e CNH, 30 para os outros.
+- Avisados: o próprio, se for adulto; os responsáveis, se for criança.
+- Sem validade, ou validade apagada: o lembrete é desativado.
+- Um segundo aviso no dia do vencimento, só se o item ainda não foi trocado (a validade não mudou).
+
+## Quem é avisado
+
+- Todo lembrete tem uma pessoa **sobre quem** (`subject_person_id`, opcional) e uma lista de **avisados** (`recipient_user_ids`, pelo menos um).
+- Padrão ao criar:
+
+| Caso | Avisados padrão |
+|---|---|
+| Lembrete manual | Quem criou |
+| Evento ou tarefa de uma pessoa | Quem criou e, se diferente, a pessoa (se tiver usuário) |
+| Tarefa de um grupo | Os usuários do grupo |
+| Remédio de criança | Os responsáveis (e a criança, quando tiver login, na F4) |
+| Remédio de adulto | O próprio |
+| Validade | O próprio adulto, ou os responsáveis da criança |
+
+- Os avisados podem ser mudados no lembrete. Só entra quem pode ver o item de origem (`02-permissoes.md`). A API recusa um avisado sem permissão.
+- Lembrete de saúde de um adulto não pode ter outro adulto como avisado (ADR 0019), até existir o compartilhamento entre adultos.
+
+## Como o celular agenda
+
+- O app mantém uma tabela local de alarmes agendados: lembrete, instante da ocorrência e id do alarme do Android.
+- Agenda com `AlarmManager.setExactAndAllowWhileIdle`, com a permissão `USE_EXACT_ALARM` (o app é de lembretes e alarmes, o que a regra do Android permite).
+- Mantém agendadas as ocorrências das próximas **48 h**. Um trabalho do WorkManager a cada 6 h (e todo sync que muda lembretes) completa a janela.
+- No `BOOT_COMPLETED`, na troca de fuso e na troca de hora do sistema, reagenda tudo.
+- O horário é calculado no fuso do lembrete (`timezone`). Lembrete repetido "às 08:00" toca às 08:00 do lugar, inclusive em viagem com outro fuso. O fuso padrão é `America/Sao_Paulo`.
+- Repetição: mesmo formato do evento (ADR 0009), calculada no celular.
+
+### O que toca
+
+| Tipo | Canal da notificação | Som | Tela cheia |
+|---|---|---|---|
+| Dose de remédio | "Remédios" (prioridade alta) | Alarme, até tocar "Tomei" ou "Adiar" | Sim, com o celular travado |
+| Outros lembretes | "Lembretes" (prioridade padrão) | Som curto, uma vez | Não |
+| Aviso de validade | "Avisos" (prioridade baixa) | Sem som | Não |
+
+As três categorias ficam como canais separados no Android, para que a pessoa possa ajustar no sistema. O app avisa em Ajustes se o canal "Remédios" estiver mudo ou se a permissão de notificação estiver negada.
+
+### Ações na notificação
+
+| Ação | Onde | O que grava |
+|---|---|---|
+| **Tomei** | Dose | Um `dose` com `taken_at` e `reminder_ack` `done` |
+| **Feito** | Lembrete comum | `reminder_ack` `done` (e conclui a tarefa, se a origem for tarefa) |
+| **Adiar 10 min** | Dose e lembrete comum | Nada sincroniza. Só agenda de novo neste celular |
+| **Dispensar** | Lembrete comum | `reminder_ack` `dismissed`, só para este usuário |
+
+"Tomei" e "Feito" funcionam com o app travado (`06-seguranca.md`). Gravam no Room e pedem um sync.
+
+## Dose de remédio (F2)
+
+O caso que mais importa: criança doente, dois responsáveis, remédio de 6 em 6 horas.
+
+1. Na hora da dose, o alarme toca em **todos os avisados**.
+2. O primeiro que tocar "Tomei" grava a dose. O celular dele sincroniza na hora.
+3. A API recebe, numera e manda push aos celulares dos outros avisados.
+4. Os outros celulares acordam, puxam a mudança, veem o `done` para aquela ocorrência e **cancelam o alarme e a notificação**. A notificação vira "Tomado às 08:12 · Ana" por 1 h e some.
+5. Se ninguém tocar "Tomei" em **30 minutos** (`followup_minutes`), toca de novo em todos, com o texto "[nome] ainda não tomou o remédio das 08:00".
+6. Depois do reforço, a dose fica como **esquecida** no Hoje e na tela do remédio (estado de erro, ícone e texto), até alguém marcar "Tomei" (com a hora real) ou "Não tomou".
+
+Sem rede, o passo 4 não acontece: o reforço toca mesmo que alguém já tenha dado o remédio. É o comportamento esperado ("melhor tocar a mais"). A tela do reforço mostra "Sem conexão: talvez alguém já tenha dado. Confira antes."
+
+Dois "Tomei" para a mesma dose: os dois `dose` ficam registrados. A tela mostra o primeiro, e o histórico mostra os dois, para que se perceba se o remédio foi dado duas vezes.
+
+"Se precisar" (`as_needed`): remédio sem horário fixo não gera lembrete. Registrar uma dose mostra quando foi a última e o intervalo mínimo, se houver.
+
+## O que chega aos outros celulares
+
+| Acontecimento | Push | O que o outro celular faz |
+|---|---|---|
+| Lembrete criado ou mudado para mim | Sim | Sync, agenda o alarme |
+| Fui tirado dos avisados | Sim | Sync, cancela os alarmes |
+| Alguém marcou `done` | Sim | Sync, cancela alarme e notificação daquela ocorrência |
+| Alguém dispensou | Não | Nada; dispensar é pessoal |
+
+Se o push não chega (VPN desligada, ntfy fora), o sync periódico de 15 min ou a próxima abertura do app corrigem.
+
+## Tela Lembretes
+
+- Lista do que vai tocar, por dia: hoje, amanhã, próximos 7 dias. Cada linha com hora, título, sobre quem e quem é avisado.
+- Filtro "só os meus" e "todos que posso ver".
+- Criar lembrete manual: título, sobre quem, quando (uma vez ou repetido), avisados.
+- Lembretes de origem (`event`, `task`, `expiry`, `medication`) mostram de onde vieram e se editam no item de origem.
+
+## Casos de teste
+
+1. Alarme de dose toca com o celular em modo avião e travado.
+2. Celular reiniciado: os alarmes das próximas 48 h voltam.
+3. Ana toca "Tomei"; o alarme de Bruno para em até 10 s com os dois na VPN.
+4. Ninguém toca "Tomei": reforço aos 30 min nos dois celulares.
+5. Bruno sem rede: o reforço toca nele mesmo depois do "Tomei" da Ana.
+6. Mudar o horário do evento muda o lembrete de "30 min antes".
+7. Mudar a validade do RG de Clara recria o aviso de validade com a nova data, avisando os responsáveis.
+8. Viagem para outro fuso: o lembrete das 08:00 toca às 08:00 locais.
+9. Canal "Remédios" mudo no Android: aviso em Ajustes.
+10. Notificação de remédio de adulto na tela de bloqueio não mostra o nome do remédio.
