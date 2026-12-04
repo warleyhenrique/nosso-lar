@@ -20,7 +20,8 @@ class HelloApiTest {
 
             assertEquals("/api/v1/hello", server.takeRequest().path)
             assertEquals("Casa Souza", hello.homeName)
-            assertEquals("admin", hello.users.single().role.value)
+            val user = hello.users.single()
+            assertEquals("admin", user.role.value)
         }
     }
 }
