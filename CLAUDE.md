@@ -31,8 +31,9 @@ Este repositório é o gerenciador familiar de uma família só: um servidor em 
 1. Cada fatia é trabalhada numa branch própria, com o nome da fatia (ex.: `f0-1-repositorio-e-contrato`). A branch é criada antes do primeiro arquivo.
 2. Ao terminar, rode os testes e confira o "Pronta quando" da fatia em `docs/roadmap.md`.
 3. Atualize a coluna "Situação" da fatia em `docs/roadmap.md`: `Pendente`, `Em andamento` ou `Pronta em AAAA-MM-DD`.
-4. Abra um pull request com o nome da fatia no título (ex.: "F0.1 Repositório e contrato") e, na descrição, o que foi feito e como verificar o "Pronta quando".
-5. Termine sempre dizendo ao Warley, em poucas linhas: qual fatia foi feita, o link do PR, o que ele precisa testar ou aprovar e qual é a próxima fatia segundo o roadmap.
+4. Chame o subagente revisor, corrija o que ele apontar de grave e cite no PR o que ficou de fora e por quê. Antes de chamar, faça o commit, salve `git diff main...HEAD` num arquivo temporário fora do repositório e informe o caminho a ele.
+5. Abra um pull request com o nome da fatia no título (ex.: "F0.1 Repositório e contrato") e, na descrição, o que foi feito e como verificar o "Pronta quando".
+6. Termine sempre dizendo ao Warley, em poucas linhas: qual fatia foi feita, o link do PR, o que ele precisa testar ou aprovar e qual é a próxima fatia segundo o roadmap.
 
 ## Mapa do repositório
 
