@@ -1,0 +1,15 @@
+node_modules/
+dist/
+*.tsbuildinfo
+# gerado a partir de contract/openapi.yaml, nunca vai para o Git
+contract/generated/
+android/**/build/
+android/.gradle/
+android/.kotlin/
+android/local.properties
+# segredos
+.env
+.env.*
+!.env.example
+*.jks
+*.keystore

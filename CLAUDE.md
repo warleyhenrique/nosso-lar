@@ -38,10 +38,11 @@ docs/
   design/                 tokens e componentes tirados dos quadros
   modulos/                uma spec por módulo
   roadmap.md              fases e fatias
-server/                   API (Node + TypeScript + Fastify) — ainda não existe
-web/                      site (React + TypeScript) — ainda não existe
-android/                  app (Kotlin + Compose + Room) — ainda não existe
-infra/                    Docker Compose, scripts de backup e de instalação — ainda não existe
+contract/                 openapi.yaml, a fonte da verdade da API
+server/                   API (Node + TypeScript + Fastify)
+web/                      site (React + TypeScript)
+android/                  app (Kotlin + Compose + Room); por enquanto só o cliente da API
+infra/                    Docker Compose, scripts de backup e de instalação — começa na F0.2
 ```
 
 ## O que ainda está em aberto

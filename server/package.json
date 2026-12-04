@@ -1,0 +1,24 @@
+{
+  "name": "@lar/server",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "build": "tsc -p tsconfig.build.json",
+    "start": "node dist/main.js"
+  },
+  "dependencies": {
+    "@apidevtools/json-schema-ref-parser": "16.1.1",
+    "fastify": "5.12.8",
+    "yaml": "2.9.1"
+  },
+  "devDependencies": {
+    "@lar/contract": "workspace:*",
+    "@types/node": "24.19.4",
+    "ajv": "8.20.0",
+    "typescript": "5.9.3",
+    "vitest": "5.1.2",
+    "vite": "8.4.1"
+  }
+}

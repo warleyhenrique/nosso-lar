@@ -1,0 +1,57 @@
+openapi: 3.0.3
+info:
+  title: Nosso Lar
+  description: Contrato da API. É a fonte da verdade; os tipos da web e o cliente Kotlin são gerados daqui.
+  version: 0.1.0
+servers:
+  - url: /api/v1
+tags:
+  - name: hello
+    description: Apresentação da casa, antes do login.
+paths:
+  /hello:
+    get:
+      tags: [hello]
+      operationId: getHello
+      summary: Nome da casa e quem tem usuário
+      security: []
+      responses:
+        '200':
+          description: A casa respondeu.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Hello'
+components:
+  schemas:
+    Hello:
+      type: object
+      additionalProperties: false
+      required: [home_name, users]
+      properties:
+        home_name:
+          type: string
+          description: Nome da casa.
+        users:
+          type: array
+          description: Pessoas que têm usuário.
+          items:
+            $ref: '#/components/schemas/HelloUser'
+    HelloUser:
+      type: object
+      additionalProperties: false
+      required: [name, initial, color, role]
+      properties:
+        name:
+          type: string
+        initial:
+          type: string
+          description: Letra mostrada no avatar.
+        color:
+          type: string
+          description: Nome do token da cor da pessoa, de person.1 a person.5.
+        role:
+          $ref: '#/components/schemas/Role'
+    Role:
+      type: string
+      enum: [admin, member, child]
