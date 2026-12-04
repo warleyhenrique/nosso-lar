@@ -49,3 +49,4 @@ Cada arquivo registra uma decisão: contexto, decisão e consequências. Os ADRs
 | [0030](0030-entrega-por-fases.md) | Entrega por fases e tela Hoje por cartões | Proposta aceita |
 | [0031](0031-sessao-e-pin.md) | Sessão da web, PIN do app e senha esquecida | Proposta aceita |
 | [0032](0032-nome-nosso-lar.md) | Nome do app: Nosso Lar | Warley |
+| [0033](0033-uma-vpn-com-alcance-por-celular.md) | Uma VPN só, com alcance por celular (substitui a 0023) | Warley |

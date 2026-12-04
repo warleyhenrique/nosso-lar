@@ -2,7 +2,7 @@
 
 Como instalar, atualizar, fazer backup, restaurar e acompanhar o servidor no segundo Beelink T4 Pro. Escrito para o Warley seguir no terminal e para o Claude Code gerar os scripts de `infra/`.
 
-Decisões por trás: ADR 0015, 0022, 0023, 0028, 0029. Arquitetura em `04-arquitetura.md`.
+Decisões por trás: ADR 0015, 0022, 0028, 0029, 0033. Arquitetura em `04-arquitetura.md`.
 
 ## Antes de instalar (F0)
 
@@ -10,12 +10,12 @@ Conferir e anotar aqui o resultado de cada item.
 
 | Item | Como conferir | Resultado |
 |---|---|---|
-| Memória e disco do Beelink | `free -h`, `lsblk` | a preencher |
-| IP público ou CGNAT | Comparar o IP WAN do roteador com o de um site "qual é meu IP" | a preencher |
-| Roteador abre porta UDP | Painel do roteador | a preencher |
+| Memória e disco do Beelink | `free -h`, `lsblk` | Memória: 3,3 GiB (2,6 GiB livres) e 3,7 GiB de swap, em 04/12/2026. Disco: eMMC interna de 58,3 GB; LVM com 55,2 GB, dos quais 27,6 GB no sistema (`/`) e 27,6 GB livres no grupo `ubuntu-vg` (`vgs`). Em `/`, 11 GB usados de 28 GB (41%), depois de remover projetos antigos |
+| IP público ou CGNAT | Comparar o IP WAN do roteador com o de um site "qual é meu IP" | IP público fixo (informado pelo Warley em 04/12/2026). Conferido: é o mesmo do WAN do roteador, sem CGNAT |
+| Roteador abre porta UDP | Painel do roteador | Sim (IPv4 Port Mapping). A 51820/UDP já é usada pela VPN do Home Assistant, então o Nosso Lar precisa de outra porta externa |
 | NAT loopback | Ver `04-arquitetura.md`, teste 3 | a preencher |
 | Proteção contra DNS rebinding | Ver `04-arquitetura.md`, teste 2 | a preencher |
-| Domínio e provedor de DNS com API | Provedor compatível com o Traefik (Cloudflare, por exemplo) | a preencher |
+| Domínio e provedor de DNS com API | Provedor compatível com o Traefik (Cloudflare, por exemplo) | Escolhido `quintaldigital.app.br` (falta registrar), com DNS na Cloudflare. O Nosso Lar fica em `lar.quintaldigital.app.br` |
 | Conta no Backblaze B2 | Criar bucket privado e chave só para ele | a preencher |
 | HD externo para o segundo backup | Formatado em ext4, com rótulo `backup-casa` | a preencher |
 | Nobreak | Recomendado (`06-seguranca.md`) | a preencher |
@@ -34,33 +34,46 @@ Criar conta, comprar domínio ou nobreak é decisão do Warley. O Claude Code n�
 
 ### 2. Disco de dados cifrado
 
-- Partição (ou disco) de dados com LUKS2, montada em `/srv/lar`. Ali ficam os volumes do Docker: `pgdata`, `files`, `ntfy-cache`, `wg-config`, `traefik-certs`, `backup-status`.
+- Criar com `sudo bash infra/scripts/criar-disco.sh ubuntu-vg 25G` (volume `lar-cifrado` no grupo LVM).
+- Partição (ou disco) de dados com LUKS2, montada em `/srv/lar`. Ali ficam os volumes do Docker: `pgdata`, `files`, `ntfy-cache`, `traefik-certs`, `backup-status` (na F0.2, só `pgdata` e `traefik-certs`).
+- Com o disco travado essas pastas não existem, e o Compose não sobe quem depende delas.
+- O `wg-config` fica fora dessa partição, em `LAR_VPN_DIR` (ADR 0033).
 - Não entra no `/etc/crypttab` com abertura automática. Abre à mão (ver "Depois de uma queda de luz").
 - Guardar a frase do LUKS em papel, junto da senha do restic.
 
 ### 3. Docker e o repositório
 
+O repositório é privado. No servidor, gere uma chave só para ele (`ssh-keygen -t ed25519 -f ~/.ssh/nosso_lar`) e cadastre a parte pública no GitHub, em Settings > Deploy keys, **sem** permissão de escrita.
+
 ```
-sudo apt install docker.io docker-compose-plugin git
-git clone <repositório> /opt/lar
+sudo apt install docker.io docker-compose-v2 git   # só em máquina nova, sem Docker
+sudo install -d -o "$USER" /opt/lar
+GIT_SSH_COMMAND='ssh -i ~/.ssh/nosso_lar' git clone git@github.com:warleyhenrique/nosso-lar.git /opt/lar
+git -C /opt/lar config core.sshCommand 'ssh -i ~/.ssh/nosso_lar'
 cd /opt/lar/infra
-cp .env.example .env   # preencher à mão
+cp .env.example .env && chmod 600 .env   # preencher à mão
+```
+
+Antes de subir, deixar o Docker publicar portas no IP da rede de casa mesmo que ele ainda não exista no boot. Sem isso a VPN pode não voltar:
+
+```
+echo 'net.ipv4.ip_nonlocal_bind=1' | sudo tee /etc/sysctl.d/90-lar.conf && sudo sysctl --system
 ```
 
 Variáveis do `.env` (nomes; valores nunca no repositório):
 
 | Variável | Para quê |
 |---|---|
-| `LAR_DOMAIN` | Nome do servidor, ex. `casa.<dominio>` |
+| `LAR_DOMAIN` | Nome do servidor, ex. `lar.<dominio>` |
 | `LAR_HOME_NAME` | Nome da casa mostrado no pareamento. Sem ela, "Nosso Lar" |
 | `LAR_LAN_IP` | IP fixo do Beelink na rede de casa |
-| `LAR_VPN_SUBNET` | Faixa da VPN, ex. `10.13.13.0/24` |
+| `LAR_VPN_DIR` | Pasta do `wg-config`, fora do disco cifrado, ex. `/var/lib/lar/wg-config` |
+| `WG_PORT` | Porta UDP aberta no roteador, ex. `51830` |
 | `LAR_DATA_DIR` | `/srv/lar` |
-| `DNS_PROVIDER`, `DNS_API_TOKEN` | Validação do certificado |
+| `DNS_API_TOKEN` | Token da Cloudflare (Zone/Zone/Read e Zone/DNS/Edit) para validar o certificado |
 | `ACME_EMAIL` | E-mail do Let's Encrypt |
+| `ACME_CA_SERVER` | Só no primeiro teste: `https://acme-staging-v02.api.letsencrypt.org/directory` |
 | `POSTGRES_PASSWORD` | Senha do banco |
-| `WG_HOST` | Endereço público para o WireGuard (IP ou nome) |
-| `WG_ADMIN_PASSWORD_HASH` | Painel do wg-easy, só na rede de casa |
 | `RESTIC_PASSWORD` | Chave do backup |
 | `B2_ACCOUNT_ID`, `B2_ACCOUNT_KEY`, `B2_BUCKET` | Destino na nuvem |
 | `BACKUP_HD_LABEL` | Rótulo do HD, `backup-casa` |
@@ -69,12 +82,14 @@ Variáveis do `.env` (nomes; valores nunca no repositório):
 
 ```
 docker compose up -d
-docker compose ps          # todos "healthy"
+docker compose ps          # "healthy"; o wireguard fica só "running" se não informar saúde
 ```
 
 Cada serviço tem `healthcheck`. A API só fica pronta depois de rodar as migrações do banco.
 
 ### 5. Primeiro admin
+
+A partir da F0.3.
 
 ```
 docker compose exec api node dist/cli.js create-admin --login <login> --name "<nome>"
@@ -84,8 +99,27 @@ Mostra uma senha temporária uma vez. No primeiro login, a pessoa troca. O coman
 
 ### 6. VPN de cada celular
 
-1. No painel do wg-easy (`http://<LAR_LAN_IP>:51821`, só na rede de casa), criar um cliente por celular.
-2. Conferir na configuração: `AllowedIPs` só com o IP do servidor `/32` e a faixa da VPN, sem `DNS` (ADR 0023).
+Uma vez só, no painel do wg-easy (`http://<LAR_LAN_IP>:51821`, só na rede de casa):
+
+- No assistente inicial, criar o usuário do painel (senha só no papel), informar o IP público como endereço e `WG_PORT` como porta.
+- Admin > Interface: mudar a faixa (CIDR) para `10.13.13.0/24` (a `10.8.0.0/24` é da VPN antiga) e ligar o firewall por cliente. A faixa muda **antes** de criar qualquer cliente.
+- Admin > Hooks: acrescentar ao fim do PostUp `iptables -I INPUT -i wg0 -p tcp --dport 51821 -j DROP;` e ao PostDown `iptables -D INPUT -i wg0 -p tcp --dport 51821 -j DROP;`, para nenhum celular abrir o painel pela VPN.
+- Admin > Config: deixar o DNS vazio.
+- No roteador, redirecionar a `WG_PORT` UDP para o servidor.
+
+O firewall por cliente é marcado como experimental pelo wg-easy: o teste 9 de `06-seguranca.md` é obrigatório. O host precisa ter `iptables`.
+
+| Celular | Allowed IPs | Firewall Allowed IPs |
+|---|---|---|
+| Do Warley | rede de casa, `10.13.13.0/24` | rede de casa |
+| Da família | IP do servidor `/32`, IP do Home Assistant `/32`, `10.13.13.0/24` | `<LAR_LAN_IP>:443/tcp`, `<IP do Home Assistant>:8123/tcp` |
+
+Nos celulares da família, o firewall libera só as portas usadas, para não expor o SSH e o painel.
+
+O servidor e o Home Assistant veem todos os celulares da VPN com um mesmo endereço, o do container. No Home Assistant, o bloqueio por IP após senhas erradas atingiria a família toda; um limite de SSH por rede de casa recusaria quem vem pela VPN.
+
+1. No painel, criar um cliente por celular.
+2. Conferir na configuração: `AllowedIPs` conforme o celular (`04-arquitetura.md`, "Túnel dividido e alcance"), sem `DNS` (ADR 0033), e a regra de firewall correspondente no servidor.
 3. No celular, instalar o app WireGuard (ou o WG Tunnel, se o teste de NAT loopback pedir) e ler o QR.
 4. Android: Ajustes > Rede > VPN > ligar "VPN sempre ativa" e deixar **desligado** "Bloquear conexões sem VPN".
 5. Instalar o app ntfy (distribuidor do UnifiedPush) e apontar para `https://<LAR_DOMAIN>/ntfy`.
@@ -93,22 +127,39 @@ Mostra uma senha temporária uma vez. No primeiro login, a pessoa troca. O coman
 
 ## Depois de uma queda de luz
 
-O Beelink liga sozinho (configurar na BIOS: "ligar ao voltar a energia"), mas a partição de dados fica fechada.
+O Beelink liga sozinho (configurar na BIOS: "ligar ao voltar a energia"), mas a partição de dados fica fechada. A VPN volta sozinha, e com ela o acesso ao Home Assistant (ADR 0033). Os outros serviços só sobem depois de destravar: nenhum pode iniciar gravando em `/srv/lar` desmontado.
 
 ```
-ssh lar@<LAR_LAN_IP>
-sudo cryptsetup open /dev/<particao> lar-dados
-sudo mount /dev/mapper/lar-dados /srv/lar
-cd /opt/lar/infra && docker compose up -d
+ssh <usuario>@<LAR_LAN_IP>
+sudo bash /opt/lar/infra/scripts/destravar.sh
 ```
 
-Um script `infra/scripts/destravar.sh` faz os três passos e pede a frase. Até alguém destravar, os celulares seguem funcionando offline e os alarmes tocam. Ao voltar, sincronizam sozinhos.
+O script abre o disco (pede a frase), monta e sobe os serviços. Até alguém destravar, os celulares seguem funcionando offline e os alarmes tocam. Ao voltar, sincronizam sozinhos.
+
+## Teste da F0.2
+
+Regras: a VPN antiga (51820) não é tocada até o fim; manter uma segunda sessão SSH aberta e teclado e monitor por perto; não mexer em sshd, firewall do host, fstab ou crypttab.
+
+| # | Fazer | Esperado |
+|---|---|---|
+| 0 | Só consultar: `snap list docker`, `ip -br a`, `ls /lib/modules/$(uname -r)/kernel/net/ipv4/netfilter/`, `sudo vgs`, `dig NS <dominio> +short`, `dig <LAR_DOMAIN> +short` | Docker não é snap; portas 443, 51821 e `WG_PORT` livres; zona na Cloudflare; o nome resolve no Wi-Fi de casa (DNS rebinding). Registro `lar` em "DNS only" |
+| 1 | CI do PR | Job "Servidor em contêiner" verde |
+| 2 | `criar-disco.sh`, clone e `.env` com `ACME_CA_SERVER` de teste | `/srv/lar` montado |
+| 3 | `sudo umount /srv/lar && sudo cryptsetup close lar-dados`, depois `docker compose up -d postgres` | Erro "bind source path does not exist" e `/srv/lar` vazio. Voltar com `destravar.sh` |
+| 4 | Assistente do painel (seção 6) e `docker compose exec wireguard wg show` | Porta igual a `WG_PORT`; `iptables -S` mostra as regras. Se o módulo `iptables` legado faltar, parar aqui |
+| 5 | `docker run --rm --network lar_vpn curlimages/curl -sk --resolve <LAR_DOMAIN>:443:<LAR_LAN_IP> https://<LAR_DOMAIN>/api/v1/hello` | JSON do hello. Se der timeout, o container da VPN não alcança o Traefik: ajustar a rede no Compose |
+| 6 | Certificado de teste emitido: apagar `acme.json`, esvaziar `ACME_CA_SERVER`, `docker compose up -d traefik` | `curl` na rede de casa com certificado válido |
+| 7 | Roteador: redirecionar `WG_PORT`/UDP | Desfazer: apagar a regra |
+| 8 | Um cliente do Warley e um de família, em dados móveis e depois no Wi-Fi de casa (NAT loopback) | Testes 8 e 9 de `06-seguranca.md`; a navegação sai pela operadora |
+| 9 | `sudo reboot` com o disco travado, depois `destravar.sh` | Antes: VPN e Home Assistant funcionam, postgres e traefik parados. Depois: tudo no ar |
+| 10 | Só se tudo passou: desligar a VPN antiga e apagar a regra 51820 | |
 
 ## Atualizar
 
 ### Servidor
 
 ```
+# se estiver conectado pela VPN, rodar dentro do tmux
 cd /opt/lar && git pull
 cd infra && docker compose build && docker compose up -d
 ```
@@ -138,7 +189,7 @@ Perder a chave de assinatura obriga a desinstalar e reinstalar o app em todos os
 
 - Dump do Postgres (`pg_dump -Fc`), feito pelo container `backup` às 03:00.
 - A pasta de arquivos (`/srv/lar/files`).
-- A configuração do WireGuard e o `.env` (cifrados pelo restic, como todo o resto).
+- A configuração do WireGuard (`LAR_VPN_DIR`, que o container `backup` monta só para leitura) e o `.env` (cifrados pelo restic, como todo o resto).
 - A chave de assinatura do APK, copiada à mão uma vez para `/srv/lar/secrets/` (fora do repositório).
 
 Não entra: o cache do ntfy e os certificados (são refeitos sozinhos).
@@ -192,7 +243,7 @@ Se passar de 100 dias sem teste, o Hoje do admin avisa.
 ### Restauração de verdade (máquina nova)
 
 1. Instalar sistema, disco cifrado e Docker (passos 1 a 3 da instalação).
-2. Restaurar o último snapshot (do HD se estiver à mão, senão do B2) para `/srv/lar`.
+2. Restaurar o último snapshot (do HD se estiver à mão, senão do B2) para `/srv/lar`. O `wg-config` volta para `LAR_VPN_DIR`, antes de subir o Compose, para a VPN usar as mesmas chaves.
 3. Restaurar o banco com `pg_restore` no container `postgres` antes de subir a API.
 4. `docker compose up -d`.
 5. Os celulares continuam pareados (os tokens estão no banco). A VPN volta se o `wg-config` foi restaurado e o IP público não mudou.

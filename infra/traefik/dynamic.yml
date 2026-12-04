@@ -1,0 +1,13 @@
+http:
+  routers:
+    api:
+      rule: 'Host(`{{ env "LAR_DOMAIN" }}`)'
+      entryPoints: [websecure]
+      service: api
+      tls:
+        certResolver: le
+  services:
+    api:
+      loadBalancer:
+        servers:
+          - url: http://api:3000

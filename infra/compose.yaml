@@ -1,0 +1,117 @@
+# Serviços da F0.2. ntfy entra na F0.6 e backup na F0.7.
+#
+# Disco cifrado: tudo que usa LAR_DATA_DIR monta pastas com `create_host_path: false`.
+# Com o disco travado, as pastas não existem e o contêiner não sobe, em vez de
+# criar um banco vazio no disco do sistema. O wireguard não depende do disco (ADR 0033).
+#
+# Portas: sempre presas a LAR_LAN_IP. A máquina tem IPv6 público, e porta publicada
+# pelo Docker passa por cima do firewall do sistema.
+name: lar
+
+# O disco é uma eMMC pequena: os logs têm limite.
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: 10m
+    max-file: '5'
+
+services:
+  wireguard:
+    logging: *logging
+    image: ghcr.io/wg-easy/wg-easy:15.5.0
+    restart: unless-stopped
+    environment:
+      # O painel é HTTP puro, aceitável só porque escuta apenas na rede de casa.
+      INSECURE: 'true'
+      DISABLE_IPV6: 'true'
+    ports:
+      - '${LAR_LAN_IP:?}:${WG_PORT:?}:${WG_PORT:?}/udp'
+      - '${LAR_LAN_IP:?}:51821:51821/tcp'
+    volumes:
+      - '${LAR_VPN_DIR:?}:/etc/wireguard'
+      - /lib/modules:/lib/modules:ro
+    cap_add:
+      - NET_ADMIN
+      - SYS_MODULE
+    sysctls:
+      net.ipv4.ip_forward: 1
+      net.ipv4.conf.all.src_valid_mark: 1
+    networks: [vpn]
+
+  traefik:
+    logging: *logging
+    image: traefik:v3.8
+    restart: unless-stopped
+    command:
+      - --providers.file.filename=/etc/traefik/dynamic.yml
+      - --entrypoints.websecure.address=:443
+      - --certificatesresolvers.le.acme.email=${ACME_EMAIL:?}
+      - --certificatesresolvers.le.acme.storage=/certs/acme.json
+      - --certificatesresolvers.le.acme.caserver=${ACME_CA_SERVER:-https://acme-v02.api.letsencrypt.org/directory}
+      - --certificatesresolvers.le.acme.dnschallenge.provider=cloudflare
+      - --certificatesresolvers.le.acme.dnschallenge.resolvers=1.1.1.1:53
+      - --ping=true
+    environment:
+      CF_DNS_API_TOKEN: '${DNS_API_TOKEN:?}'
+      LAR_DOMAIN: '${LAR_DOMAIN:?}'
+    ports:
+      - '${LAR_LAN_IP:?}:443:443/tcp'
+    volumes:
+      - ./traefik/dynamic.yml:/etc/traefik/dynamic.yml:ro
+      - type: bind
+        source: '${LAR_DATA_DIR:?}/traefik-certs'
+        target: /certs
+        bind:
+          create_host_path: false
+    healthcheck:
+      test: [CMD, traefik, healthcheck, --ping]
+      interval: 30s
+    depends_on:
+      api:
+        condition: service_healthy
+    networks: [front]
+
+  api:
+    logging: *logging
+    build:
+      context: ..
+      dockerfile: server/Dockerfile
+    restart: unless-stopped
+    init: true
+    environment:
+      LAR_HOME_NAME: '${LAR_HOME_NAME:-Nosso Lar}'
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch('http://127.0.0.1:3000/api/v1/hello').then((r)=>process.exit(r.ok?0:1),()=>process.exit(1))"
+      interval: 30s
+      start_period: 10s
+      start_interval: 2s
+    networks: [front, db]
+
+  postgres:
+    logging: *logging
+    image: postgres:17
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: lar
+      POSTGRES_DB: lar
+      POSTGRES_PASSWORD: '${POSTGRES_PASSWORD:?}'
+    volumes:
+      - type: bind
+        source: '${LAR_DATA_DIR:?}/pgdata'
+        target: /var/lib/postgresql/data
+        bind:
+          create_host_path: false
+    healthcheck:
+      test: [CMD, pg_isready, -U, lar, -d, lar]
+      interval: 10s
+    networks: [db]
+
+networks:
+  vpn:
+  front:
+  db:
+    internal: true

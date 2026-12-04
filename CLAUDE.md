@@ -20,6 +20,12 @@ Este repositório é o gerenciador familiar de uma família só: um servidor em 
 - **Nada sai de casa.** Nenhum serviço de terceiros guarda dados da família, exceto o backup criptografado no Backblaze B2 (ADR 0015). Nada de Firebase, analytics ou crash reporting externo.
 - **Português nas telas e nos docs.** Código, nomes de tabela e de função em inglês; textos que o usuário vê em português do Brasil.
 
+## Ciclo de cada fatia
+
+1. **Planejar com o Opus 5.5.** Antes de escrever código, um agente de planejamento (`Plan`, com `model: "opus"`) lê as specs e os ADRs da fatia e devolve o plano, incluindo como testar. O plano é mostrado ao Warley, e o código só começa com o ok dele.
+2. **Escrever com o Sonnet.** A implementação segue o plano aprovado, na sessão com o modelo Sonnet.
+3. **Testar a fatia.** Testes automatizados e o "Pronta quando" de `docs/roadmap.md`. A próxima fatia só começa depois disso.
+
 ## Mapa do repositório
 
 ```
@@ -48,5 +54,4 @@ infra/                    Docker Compose, scripts de backup e de instalação �
 ## O que ainda está em aberto
 
 - Identificador do pacote Android, a partir do domínio, na F0.4 (ADR 0032).
-- Se a internet de casa tem IP público ou CGNAT. Confirmar ao montar o servidor (ADR 0023).
 - Licença de uso da TBCA, antes da fase 3.
