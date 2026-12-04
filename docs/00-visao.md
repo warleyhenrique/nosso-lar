@@ -35,7 +35,7 @@ Detalhes em `02-permissoes.md` e ADRs 0001, 0007 e 0017.
 | Servidor | Node + TypeScript + Fastify, Postgres, em Docker Compose num mini PC Beelink T4 Pro dedicado | n/a | 0004, 0022, 0025 |
 | App | Android nativo: Kotlin, Jetpack Compose, Room. Android 14 ou mais novo | Sim | 0016 |
 | Web | React + TypeScript no navegador | Não, só online | 0017, 0025 |
-| Rede | VPN WireGuard sempre ligada no celular, só com o tráfego de casa | n/a | 0023 |
+| Rede | VPN WireGuard sempre ligada no celular, só com o tráfego de casa | n/a | 0033 |
 
 ## Módulos
 

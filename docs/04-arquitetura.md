@@ -1,6 +1,6 @@
 # Arquitetura
 
-Status: v1.0 (04/12/2026). Base: ADRs 0003, 0004, 0016, 0017, 0022, 0023, 0024, 0025, 0026, 0027.
+Status: v1.0 (04/12/2026). Base: ADRs 0003, 0004, 0016, 0017, 0022, 0024, 0025, 0026, 0027, 0033.
 
 ## Visão de componentes
 
@@ -19,12 +19,12 @@ Status: v1.0 (04/12/2026). Base: ADRs 0003, 0004, 0016, 0017, 0022, 0023, 0024, 
 │ Web React             │─────────────▶│ backup (restic + cron) ──▶ Backblaze B2   │
 └──────────────────────┘              │                         └─▶ HD em casa     │
                                        └──────────────────────────────────────────┘
- Mini PC 1: Home Assistant (não muda)
+ Mini PC 1: Home Assistant (de fora, acessado pela mesma VPN)
 ```
 
 - O app grava sempre no banco local e sincroniza em segundo plano.
 - A web não tem banco local: chama a API direto.
-- Tudo que é do servidor fica no mini PC 2. O Home Assistant segue no mini PC 1, sem integração por enquanto.
+- Tudo que é do servidor fica no mini PC 2. O Home Assistant segue no mini PC 1, sem integração por enquanto; a VPN do mini PC 2 também dá acesso a ele (ADR 0033).
 
 ## Repositório
 
@@ -76,7 +76,7 @@ O CI (`.github/workflows/ci.yml`) roda tudo isso em cada PR e em cada push na `m
 | `postgres` | Postgres 17 | Banco | Só rede interna do Compose |
 | `backup` | construída de `infra/backup/` | restic + cron, 03:00 todo dia | Sai só para o B2 |
 
-Volumes: `pgdata`, `files` (os blobs), `ntfy-cache`, `wg-config`, `traefik-certs`, `backup-status`. O volume `files` e o `pgdata` ficam no disco de dados criptografado (ADR 0028).
+Volumes: `pgdata`, `files` (os blobs), `ntfy-cache`, `wg-config`, `traefik-certs`, `backup-status`. O volume `files` e o `pgdata` ficam no disco de dados criptografado (ADR 0028). O `wg-config` fica fora dele (ADR 0033).
 
 A web é servida pela própria `api` (build estático de `web/` em `/`, API em `/api`). Um contêiner a menos para manter.
 
@@ -141,11 +141,14 @@ Pacotes do app por módulo, espelhando o servidor: `pessoas`, `documentos`, `age
 | Rede da VPN | Uma faixa privada só dela, por exemplo `10.13.13.0/24` |
 | Porta aberta no roteador | Só a UDP do WireGuard |
 
-### Túnel dividido (ADR 0023)
+### Túnel dividido e alcance (ADR 0033)
 
 A configuração de cada celular no WireGuard:
 
-- `AllowedIPs`: só o IP do servidor (`/32`) e a faixa da VPN. Nada de `0.0.0.0/0`.
+- `AllowedIPs`, nos celulares da família: o IP do servidor (`/32`), o IP do Home Assistant (`/32`) e a faixa da VPN. No celular do Warley: a rede de casa e a faixa da VPN. Nada de `0.0.0.0/0`.
+- O servidor impõe o mesmo limite por firewall, para cada celular.
+- Um acesso por celular. Configuração nunca é copiada de um aparelho para outro.
+- No app do Home Assistant, o endereço é o IP dele.
 - Sem `DNS`: o celular continua usando o DNS de sempre. O nome do servidor resolve no DNS público para o IP interno.
 - No Android, "VPN sempre ativa" ligada e "bloquear conexões sem VPN" desligada.
 

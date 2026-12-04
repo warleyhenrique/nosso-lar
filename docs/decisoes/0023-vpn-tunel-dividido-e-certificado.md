@@ -1,6 +1,6 @@
 # 0023. VPN sempre ligada, só para o tráfego de casa, com certificado público
 
-- **Status:** aceita
+- **Status:** substituída por 0033
 - **Data:** 04/12/2026
 - **Origem:** Decidido por Warley (P4: sempre ligada, sem atrapalhar o resto do celular). Forma técnica: Proposta aceita em 04/12/2026 (recomendação do doc de pendências, vale até Warley dizer o contrário) (T2).
 

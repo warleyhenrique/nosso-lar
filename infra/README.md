@@ -1,3 +1,11 @@
 # infra
 
-Docker Compose, backup e scripts de instalação (`../docs/04-arquitetura.md`). Começa na fatia F0.2.
+Docker Compose e scripts do servidor. O passo a passo está em `../docs/08-operacao.md`.
+
+| Arquivo | O que é |
+|---|---|
+| `compose.yaml` | wireguard (wg-easy), traefik, api e postgres |
+| `traefik/dynamic.yml` | Rota HTTPS para a API |
+| `.env.example` | Variáveis, sem segredos |
+| `scripts/criar-disco.sh` | Cria o disco cifrado, uma vez |
+| `scripts/destravar.sh` | Abre o disco e sobe tudo depois de reiniciar |

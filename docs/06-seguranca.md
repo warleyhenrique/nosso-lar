@@ -2,7 +2,7 @@
 
 Como o sistema protege os dados da família: quem entra, como cada celular se liga à casa, o que fica criptografado e o que acontece ao apagar.
 
-Decisões por trás: ADR 0001, 0003, 0019, 0023, 0028, 0031. Quem vê o quê está em `02-permissoes.md`.
+Decisões por trás: ADR 0001, 0003, 0019, 0028, 0031, 0033. Quem vê o quê está em `02-permissoes.md`.
 
 ## Ameaças que importam
 
@@ -14,7 +14,7 @@ O sistema é de uma família, numa rede de casa, sem acesso pela internet aberta
 | Alguém da casa abrindo o que não deve (saúde de outro adulto) | Regra na API, sync seletivo, mascaramento, teste por caso |
 | Criança mexendo no celular do pai ou da mãe | PIN do app; saúde pede de novo após 15 min |
 | Servidor exposto na internet | Só a porta do WireGuard aberta; API só dentro da VPN |
-| Mini PC roubado ou disco descartado | Disco de dados criptografado; backup criptografado |
+| Mini PC roubado ou disco descartado | Disco de dados criptografado; backup criptografado; chaves novas na VPN, que ficam fora do disco criptografado (ADR 0033) |
 | Perder tudo (disco morre, casa pega fogo) | Backup diário no B2 e num HD (`08-operacao.md`) |
 
 Fora de alcance, e dito com honestidade (ADR 0019): quem administra o servidor tem acesso técnico ao banco. A regra de privacidade da saúde vale dentro do app, não contra o dono da máquina.
@@ -150,7 +150,7 @@ restic cifra tudo antes de sair (AES-256). A senha do repositório fica no servi
 | Senha do restic | `.env` do servidor | Papel guardado em casa |
 | Chave de assinatura do APK | Fora do repositório, no computador do admin | Backup cifrado e papel com a senha do keystore |
 | Token da API do provedor de DNS | `.env` do servidor | Pode ser gerado de novo |
-| Chaves do WireGuard | Volume `wg-config` | No backup |
+| Chaves do WireGuard | Volume `wg-config`, fora do disco criptografado (ADR 0033) | No backup |
 
 Nenhum segredo entra no repositório. O `.env.example` traz só os nomes das variáveis.
 
@@ -163,4 +163,5 @@ Nenhum segredo entra no repositório. O `.env.example` traz só os nomes das var
 5. Saúde na web sem senha confirmada há mais de 15 min devolve `403 health_locked`.
 6. Upload com extensão `.pdf` e conteúdo de outro tipo é recusado.
 7. Nenhum log da API grava corpo de requisição, senha, token ou conteúdo de saúde.
-8. Nenhuma porta além da UDP do WireGuard responde de fora (teste manual na F0, de uma rede móvel sem VPN).
+8. Nenhuma porta além da UDP do WireGuard responde de fora (teste manual na F0, de uma rede móvel sem VPN). Vale também para o IPv6 público da máquina: 22, 443 e 51821 não respondem.
+9. De um celular da família na VPN, só respondem o servidor do Nosso Lar e o Home Assistant; o resto da rede de casa não (ADR 0033). Conferir um a um: SSH e painel do servidor (pelo IP de casa e pelo IP da VPN), roteador e outro aparelho.

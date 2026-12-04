@@ -41,3 +41,42 @@ jobs:
       # Gera o cliente a partir do contrato, roda o ktlint, compila e testa.
       - run: gradle build --no-daemon
         working-directory: android
+
+  infra:
+    name: Servidor em contêiner
+    runs-on: ubuntu-latest
+    env:
+      LAR_DOMAIN: casa.example.test
+      LAR_LAN_IP: 127.0.0.1
+      LAR_DATA_DIR: /tmp/lar-dados
+      LAR_VPN_DIR: /tmp/lar-vpn
+      WG_PORT: '51830'
+      DNS_API_TOKEN: ci-sem-valor
+      ACME_EMAIL: ci@example.test
+      POSTGRES_PASSWORD: ci-sem-valor
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: shellcheck infra/scripts/*.sh
+      - run: docker compose config --quiet
+        working-directory: infra
+      - name: Com o disco travado, o banco não sobe
+        run: |
+          docker compose pull --quiet postgres
+          if saida=$(docker compose up -d --wait postgres 2>&1); then
+            echo "O postgres subiu sem a pasta de dados." >&2
+            exit 1
+          fi
+          echo "$saida"
+          grep -q "bind source path does not exist" <<<"$saida"
+          test ! -e "$LAR_DATA_DIR/pgdata"
+          docker compose down
+        working-directory: infra
+      - name: Com a pasta, API e banco ficam saudáveis
+        run: |
+          mkdir -p "$LAR_DATA_DIR/pgdata"
+          docker compose up -d --build --wait postgres api
+          docker compose exec -T api node -e "fetch('http://127.0.0.1:3000/api/v1/hello').then((r)=>r.text()).then(console.log)"
+        working-directory: infra
+      - if: failure()
+        run: docker compose logs
+        working-directory: infra
