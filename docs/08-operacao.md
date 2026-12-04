@@ -101,7 +101,7 @@ A partir da F0.3.
 docker compose exec api node dist/cli.js create-admin --login <login> --name "<nome>"
 ```
 
-Mostra uma senha temporária uma vez. No primeiro login, a pessoa troca. O comando recusa se já houver um admin. O login só tem letras minúsculas, números e ponto.
+Mostra uma senha temporária uma vez. No primeiro login, a pessoa troca. O comando recusa se já houver um admin. O login tem de 3 a 64 letras minúsculas, números ou ponto.
 
 Depois, abrir `https://<LAR_DOMAIN>/` e entrar.
 
