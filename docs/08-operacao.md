@@ -302,7 +302,16 @@ Depois, os passos 4 a 6 da seção 7. A migração é só para frente. Depois do
 | 8 | Com a VPN desligada no celular, mudar algo na web; ligar a VPN | O app sincroniza sozinho |
 | 9 | Deixar o ntfy conectado 10 min | Não fica reconectando |
 | 10 | Um dia inteiro com a VPN e o ntfy | Anotar o gasto de bateria (teste 4 de `04-arquitetura.md`) |
-| 11 | Ler o logcat (marcas `NossoLar` e `AndroidRuntime`) | "push recebido"; sem endereço, token nem dados |
+| 11 | Se houver como ler o logcat (marcas `NossoLar` e `AndroidRuntime`) | "push recebido"; sem endereço, token nem dados |
+
+Quando não funciona:
+
+| Sintoma | O que conferir |
+|---|---|
+| "A casa não aceitou o endereço do ntfy" no app | O "Default server" do ntfy e o `NTFY_PUBLISH_TOKEN` no `.env`. Depois, fechar e abrir o Nosso Lar |
+| `push enviado` no log da API e o celular não sincroniza | Ligar "Record logs" no ntfy e copiar (nunca "upload", que publica num site de terceiros). `403 User not authorized`: o usuário em "Manage users" falta ou está com outra URL; corrigir e forçar a parada do ntfy |
+
+Resultados: em 05/12/2026, com um celular, o Warley informou que a pessoa criada na web chegou sem abrir o app (passo 4). No caminho, a casa recusou o primeiro endereço (resolvido ajustando o ntfy do celular) e o ntfy deu 403 até o usuário ser acertado em "Manage users". Com um segundo celular ainda não testado, e sem resultado dos passos 6 a 11.
 
 ## Atualizar
 
