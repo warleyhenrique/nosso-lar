@@ -1,4 +1,4 @@
-# Serviços da F0.2. ntfy entra na F0.6 e backup na F0.7.
+# Serviços da F0.2, com o ntfy da F0.6. O backup entra na F0.7.
 #
 # Disco cifrado: tudo que usa LAR_DATA_DIR monta pastas com `create_host_path: false`.
 # Com o disco travado, as pastas não existem e o contêiner não sobe, em vez de
@@ -81,6 +81,10 @@ services:
     environment:
       LAR_HOME_NAME: '${LAR_HOME_NAME:-Nosso Lar}'
       DATABASE_URL: 'postgres://lar:${POSTGRES_PASSWORD:?}@postgres:5432/lar'
+      # Push (docs/05-sync.md). Sem o token, a API funciona e o push fica desligado.
+      LAR_PUSH_ORIGIN: 'https://push.${LAR_DOMAIN:?}'
+      NTFY_URL: 'http://ntfy:80'
+      NTFY_PUBLISH_TOKEN: '${NTFY_PUBLISH_TOKEN:-}'
     depends_on:
       postgres:
         condition: service_healthy
@@ -94,6 +98,37 @@ services:
       start_period: 10s
       start_interval: 2s
     networks: [front, db]
+
+  # Push dos celulares (ADR 0026). Os usuários e o token se criam com o comando `ntfy`
+  # (docs/08-operacao.md). Nunca use log em debug: ele registra as mensagens.
+  ntfy:
+    logging: *logging
+    image: binwiederhier/ntfy:v2.38.3
+    command: [serve]
+    restart: unless-stopped
+    init: true
+    environment:
+      NTFY_BASE_URL: 'https://push.${LAR_DOMAIN:?}'
+      NTFY_BEHIND_PROXY: 'true'
+      NTFY_AUTH_FILE: /var/cache/ntfy/user.db
+      NTFY_AUTH_DEFAULT_ACCESS: deny-all
+      NTFY_CACHE_FILE: /var/cache/ntfy/cache.db
+      NTFY_CACHE_DURATION: 12h
+      NTFY_WEB_ROOT: disable
+      NTFY_LOG_FORMAT: json
+      NTFY_LOG_LEVEL: info
+    volumes:
+      - type: bind
+        source: '${LAR_DATA_DIR:?}/ntfy-cache'
+        target: /var/cache/ntfy
+        bind:
+          create_host_path: false
+    healthcheck:
+      test: [CMD-SHELL, "wget -q -O - http://127.0.0.1:80/v1/health | grep -q '\"healthy\":true'"]
+      interval: 30s
+      start_period: 10s
+      start_interval: 2s
+    networks: [front]
 
   postgres:
     logging: *logging

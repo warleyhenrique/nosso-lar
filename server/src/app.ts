@@ -12,6 +12,8 @@ import { secure } from './http/security.js';
 import { deviceRoutes } from './modules/devices/routes.js';
 import { helloRoutes } from './modules/hello/routes.js';
 import { peopleRoutes } from './modules/people/routes.js';
+import { Notifier } from './push/notifier.js';
+import type { PushOptions } from './push/notifier.js';
 import { syncRoutes } from './sync/routes.js';
 import { serveWeb, WEB_ROOT } from './web.js';
 
@@ -23,12 +25,15 @@ export interface AppOptions {
   now?: () => Date;
   hashParams?: HashParams;
   webRoot?: string;
+  /** Sem isto, a casa não aceita endereço de push nem avisa ninguém. */
+  push?: PushOptions;
 }
 
 declare module 'fastify' {
   interface FastifyInstance {
     requireSession: ReturnType<typeof sessionGuard>;
     requireActor: ReturnType<typeof actorGuard>;
+    notifier: Notifier | null;
   }
 }
 
@@ -39,6 +44,7 @@ export async function buildApp({
   now = () => new Date(),
   hashParams = DEFAULT_HASH_PARAMS,
   webRoot = WEB_ROOT,
+  push,
 }: AppOptions): Promise<FastifyInstance> {
   const contract = await loadContract();
   const app = Fastify({
@@ -53,6 +59,9 @@ export async function buildApp({
   app.decorate('requireSession', sessionGuard(db, now));
   app.decorateRequest('actor', null);
   app.decorate('requireActor', actorGuard(db, now));
+  const notifier = push ? new Notifier(db, push, app.log) : null;
+  app.decorate('notifier', notifier);
+  app.addHook('onClose', async () => notifier?.close());
 
   await app.register(helloRoutes, {
     prefix: '/api/v1',
@@ -61,7 +70,14 @@ export async function buildApp({
     schema: responseSchema(contract, '/hello', 'get'),
   });
   await app.register(authRoutes, { prefix: '/api/v1', db, now, hashParams, contract });
-  await app.register(deviceRoutes, { prefix: '/api/v1', db, now, hashParams, contract });
+  await app.register(deviceRoutes, {
+    prefix: '/api/v1',
+    db,
+    now,
+    hashParams,
+    contract,
+    pushOrigin: push?.origin,
+  });
   await app.register(peopleRoutes, { prefix: '/api/v1', db, now, contract });
   await app.register(syncRoutes, { prefix: '/api/v1', db, now, contract });
   await serveWeb(app, webRoot);

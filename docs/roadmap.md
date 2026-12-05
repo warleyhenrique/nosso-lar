@@ -22,7 +22,7 @@ Objetivo: servidor no ar, acesso pela VPN, login, pareamento e o sync funcionand
 | F0.3 | **Login e primeiro admin.** CLI `create-admin` e `reset-password`, Argon2id, sessão web, tela Entrar e troca de senha obrigatória | Ana entra na web, troca a senha temporária e a sessão fecha após 15 min parada | Pronta em 2026-12-04 |
 | F0.4 | **App: conectar e parear.** Telas Conectar, Quem está usando? e Desbloquear; token no Keystore; PIN e digital; banco SQLCipher vazio | O celular da Ana pareia, pede PIN ao voltar e aparece em Família > Celulares na web, onde pode ser desconectado | Pronta em 2026-12-04 |
 | F0.5 | **Sync de Pessoa.** `change_log`, push e pull, versões por campo, WorkManager, tela simples de pessoas no app e na web | Critério da F0: Ana cadastra uma pessoa no app **offline** e ela aparece na web depois do sync. Cenários 1, 3, 5 e 13 de `05-sync.md` passam | Pronta em 2026-12-05 |
-| F0.6 | **Push.** ntfy no Compose, UnifiedPush no app, push para acordar o sync | Com os dois celulares na VPN, uma pessoa criada na web aparece no celular em poucos segundos sem abrir o app | Pendente |
+| F0.6 | **Push.** ntfy no Compose, UnifiedPush no app, push para acordar o sync | Com os dois celulares na VPN, uma pessoa criada na web aparece no celular em poucos segundos sem abrir o app | Em andamento |
 | F0.7 | **Backup.** Container `backup` com restic para o B2 e o HD, arquivo de situação, primeiro teste de restauração | Existe um snapshot no B2, a restauração num container separado traz o banco, e o tempo gasto está anotado em `08-operacao.md` | Pendente |
 
 F0.6 e F0.7 podem andar juntas depois da F0.5.

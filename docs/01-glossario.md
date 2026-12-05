@@ -100,9 +100,10 @@ Um termo, um significado. Se um termo mudar aqui, muda no código, nos testes, n
 | **Sincronização** | `sync` | Troca de mudanças entre o banco local do celular e o servidor. A web não sincroniza: lê e grava direto na API. |
 | **Registro de mudanças** | `change_log` | Tabela do servidor onde cada mudança aceita ganha um número sequencial. |
 | **Mudança** | `change` | Uma criação, edição ou exclusão de um item, com só os campos mudados. |
+| **Envio** | `sync_push` | A parte do sync em que o celular manda as mudanças pendentes, antes do pull. A rota é `/sync/push`; apesar do nome no código, não é o push. |
 | **Mudança pendente** | `pending_change` | Mudança gravada no celular que o servidor ainda não aceitou nem rejeitou. |
 | **Valor confirmado** | `confirmed` | O último valor de um campo aceito pelo servidor. O app volta para ele se a mudança for rejeitada. |
-| **Lote** | `batch` | As mudanças mandadas num mesmo push. |
+| **Lote** | `batch` | As mudanças mandadas num mesmo envio. |
 | **Mudança aplicada** | `applied_change` | Memória do servidor das mudanças já aceitas, para responder igual quando chegam de novo. |
 | **Rejeição** | `rejection` | Resposta do servidor que recusa uma mudança, com o motivo. |
 | **Cursor** | `cursor` | O último número do registro de mudanças que um celular já recebeu. |
@@ -111,4 +112,6 @@ Um termo, um significado. Se um termo mudar aqui, muda no código, nos testes, n
 | **Sync seletivo** | `scoped_sync` | Cada celular só recebe o que o usuário dele pode ver. |
 | **Só acréscimo** | `append_only` | Tipo de registro que nunca é editado por duas pessoas: medições, doses, histórico de acesso. Não passa pela regra de conflito. |
 | **Push** | `push` | Mensagem do servidor ao celular pelo servidor ntfy dentro da VPN (padrão UnifiedPush). Acelera sync e "tomei"; nunca é a única forma de avisar (ADR 0026). |
+| **Distribuidor** | `distributor` | O app que mantém a conexão com o ntfy e entrega o push ao Nosso Lar: o app ntfy, instalado em cada celular. |
+| **Endereço de push** | `push_endpoint` | Endereço que o distribuidor dá a um celular pareado, no ntfy da casa, para o servidor avisá-lo. |
 | **Arquivo de situação** | `status_file` | Arquivo que o script de backup grava e a API só lê, para mostrar o último backup e o disco ao admin. |

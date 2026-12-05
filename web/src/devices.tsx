@@ -66,6 +66,7 @@ export function DevicesScreen({ me, onExpired }: { me: Me; onExpired: () => void
                   <th>Celular</th>
                   <th>Último acesso</th>
                   <th>Versão</th>
+                  <th>Avisos na hora</th>
                   <th aria-label="Ações" />
                 </tr>
               </thead>
@@ -81,6 +82,7 @@ export function DevicesScreen({ me, onExpired }: { me: Me; onExpired: () => void
                     <td>{device.name}</td>
                     <td>{formatSeen(new Date(device.last_seen_at), new Date())}</td>
                     <td>{device.app_version ?? '—'}</td>
+                    <td>{device.push ? 'Sim' : 'Não'}</td>
                     <td>
                       <LarButton variant="ghost" onClick={() => setAsking(device)}>
                         Desconectar

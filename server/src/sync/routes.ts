@@ -50,6 +50,7 @@ export async function syncRoutes(app: FastifyInstance, { db, now, contract }: Op
         requestSchema(contract, '/people/{person_id}', 'patch'),
       );
 
+      let wrote = false;
       const apply = (change: Change) =>
         transaction(db, async (client): Promise<Result> => {
           const id = change.change_id;
@@ -96,11 +97,14 @@ export async function syncRoutes(app: FastifyInstance, { db, now, contract }: Op
             'insert into applied_change (change_id, user_id, device_id, result, at) values ($1, $2, $3, $4, $5)',
             [id, me.user_id, deviceId, JSON.stringify(result), time],
           );
+          wrote = true;
           return result;
         });
 
       const results: Result[] = [];
       for (const change of changes) results.push(await apply(change));
+      // Depois dos commits, para o pull de quem acordar já enxergar tudo. Reenvio não avisa de novo.
+      if (wrote) app.notifier?.changed(deviceId);
       await db.query('delete from applied_change where at < $1', [new Date(now().getTime() - MEMORY)]);
       return { results };
     },

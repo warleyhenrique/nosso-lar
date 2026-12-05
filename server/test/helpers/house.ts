@@ -1,6 +1,7 @@
 import { Writable } from 'node:stream';
 import { expect } from 'vitest';
 import { buildApp } from '../../src/app.js';
+import type { AppOptions } from '../../src/app.js';
 import type { Db } from '../../src/db/pool.js';
 import { FAST_HASH } from './db.js';
 import { addUser, PASSWORD } from './family.js';
@@ -10,7 +11,7 @@ export const csrf = { 'x-requested-with': 'lar' };
 export const NOW = Date.parse('2027-06-10T09:00:00-03:00');
 
 /** Casa de teste: banco limpo, relógio parado em "hoje", Ana (admin) e Bruno (member). */
-export async function openHouse(db: Db) {
+export async function openHouse(db: Db, options: Partial<AppOptions> = {}) {
   await db.query(
     `truncate person, "user", web_session, login_throttle, device, device_token, change_log,
      applied_change restart identity cascade`,
@@ -29,6 +30,7 @@ export async function openHouse(db: Db) {
     hashParams: FAST_HASH,
     now: () => new Date(clock.now),
     logger: { stream },
+    ...options,
   });
   const ana = await addUser(db, 'ana');
   const bruno = await addUser(db, 'bruno', { role: 'member' });

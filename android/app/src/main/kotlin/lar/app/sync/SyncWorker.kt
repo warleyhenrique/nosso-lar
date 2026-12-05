@@ -8,6 +8,7 @@ import androidx.work.ExistingPeriodicWorkPolicy
 import androidx.work.ExistingWorkPolicy
 import androidx.work.NetworkType
 import androidx.work.OneTimeWorkRequestBuilder
+import androidx.work.OutOfQuotaPolicy
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
@@ -35,6 +36,7 @@ class SyncWorker(
 object SyncScheduler {
     private const val ONCE = "sync-once"
     private const val PERIODIC = "sync-periodic"
+    private const val PUSH = "sync-push"
     private val connected = Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()
 
     /** Depois de uma gravação. Os 2 s juntam gravações seguidas. */
@@ -46,6 +48,20 @@ object SyncScheduler {
                 .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, BACKOFF_SECONDS, TimeUnit.SECONDS)
                 .build()
         WorkManager.getInstance(context).enqueueUniqueWork(ONCE, ExistingWorkPolicy.REPLACE, request)
+    }
+
+    /**
+     * Chegou um push. Vai para o fim da fila, para haver um pull que comece depois dele,
+     * mesmo que outro sync esteja no meio.
+     */
+    fun now(context: Context) {
+        val request =
+            OneTimeWorkRequestBuilder<SyncWorker>()
+                .setExpedited(OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST)
+                .setConstraints(connected)
+                .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, BACKOFF_SECONDS, TimeUnit.SECONDS)
+                .build()
+        WorkManager.getInstance(context).enqueueUniqueWork(PUSH, ExistingWorkPolicy.APPEND_OR_REPLACE, request)
     }
 
     fun periodic(context: Context) {
@@ -62,5 +78,6 @@ object SyncScheduler {
         val manager = WorkManager.getInstance(context)
         manager.cancelUniqueWork(ONCE)
         manager.cancelUniqueWork(PERIODIC)
+        manager.cancelUniqueWork(PUSH)
     }
 }

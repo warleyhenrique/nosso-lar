@@ -74,7 +74,7 @@ O CI (`.github/workflows/ci.yml`) roda tudo isso em cada PR e em cada push na `m
 | `wireguard` | WireGuard (sugestão: wg-easy, com a tela de administração só na rede de casa) | VPN; gera o QR code de cada celular | Internet: só a porta UDP do WireGuard |
 | `traefik` | Traefik v3 | HTTPS com certificado Let's Encrypt validado por DNS; encaminha para `api` e `ntfy` | Rede de casa e VPN, porta 443 |
 | `api` | construída de `server/` | API REST, sync, arquivos, e os arquivos estáticos da web | Só via traefik |
-| `ntfy` | ntfy | Push para os celulares (UnifiedPush) | Só via traefik |
+| `ntfy` | ntfy | Push para os celulares (UnifiedPush) | Via traefik, em `push.<LAR_DOMAIN>`; a `api` publica pela rede interna |
 | `postgres` | Postgres 17 | Banco | Só rede interna do Compose |
 | `backup` | construída de `infra/backup/` | restic + cron, 03:00 todo dia | Sai só para o B2 |
 
@@ -169,7 +169,7 @@ A configuração de cada celular no WireGuard:
 1. O usuário salva. O app grava no Room, marca a linha como pendente e atualiza a tela na hora.
 2. O WorkManager agenda um sync em poucos segundos.
 3. O sync envia as pendências, recebe as mudanças desde o cursor e aplica (`05-sync.md`).
-4. A API grava, numera no `change_log` e manda um push para os celulares de quem pode ver aquele item.
+4. A API grava, numera no `change_log` e manda um push para os celulares de quem pode ver aquele item, menos o que fez a mudança.
 5. Os outros celulares acordam e sincronizam.
 
 Sem rede ou sem VPN, o passo 3 em diante espera, e o app continua funcionando.

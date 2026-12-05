@@ -114,6 +114,7 @@ private fun PeopleList(
             if (away.isNotEmpty()) Section("De fora da casa", away, edit)
             Button(onClick = { edit("") }) { Text("Nova pessoa") }
             state.lastOk?.let { Text("Sincronizado às ${clockTime(it)}", style = MaterialTheme.typography.bodySmall) }
+            state.pushHint?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
             leaveButton()
         }
     }

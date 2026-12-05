@@ -155,6 +155,26 @@ jobs:
           senha=${saida##*: }
           docker compose exec -T -e "SENHA_TEMPORARIA=$senha" api node --input-type=module < ../.github/login-smoke.mjs
         working-directory: infra
+      - name: ntfy fechado, e só a API publica
+        run: |
+          mkdir -p "$LAR_DATA_DIR/ntfy-cache"
+          docker compose up -d --wait ntfy
+          docker compose exec -T -e NTFY_PASSWORD=ci-sem-valor ntfy ntfy user add lar-api
+          docker compose exec -T ntfy ntfy access lar-api 'up*' write-only
+          token=$(docker compose exec -T ntfy ntfy token add lar-api 2>&1 | grep -o 'tk_[A-Za-z0-9]*')
+          test -n "$token"
+          docker compose exec -T -e "TOKEN=$token" api node --input-type=module <<'JS'
+          const post = (headers) =>
+            fetch('http://ntfy:80/upci?up=1', { method: 'POST', headers, body: '1' });
+          const got = [
+            (await post({})).status,
+            (await post({ authorization: `Bearer ${process.env.TOKEN}` })).status,
+            (await fetch('http://ntfy:80/upci/json?poll=1')).status,
+          ];
+          console.log(got.join(' '));
+          if (got.join(' ') !== '403 200 403') process.exit(1);
+          JS
+        working-directory: infra
       - if: failure()
         run: docker compose logs
         working-directory: infra

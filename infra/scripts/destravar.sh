@@ -15,6 +15,6 @@ mountpoint -q "$pasta" || mount "/dev/mapper/$mapa" "$pasta"
 
 cd "$infra"
 # A VPN não é recriada aqui: quem roda o script pode estar conectado por ela.
-docker compose up -d --wait postgres api traefik
+docker compose up -d --wait postgres api traefik ntfy
 docker compose up -d --no-recreate wireguard
 docker compose ps

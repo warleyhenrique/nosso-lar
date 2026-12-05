@@ -33,6 +33,9 @@ import lar.app.data.toLocal
 import lar.app.flow.AppFlow
 import lar.app.flow.Screen
 import lar.app.network.HttpHouse
+import lar.app.push.PushKeys
+import lar.app.push.PushSetup
+import lar.app.push.pushHint
 import lar.app.security.KeystorePinHasher
 import lar.app.security.LockTimer
 import lar.app.sync.LocalPerson
@@ -51,6 +54,7 @@ data class HomeState(
     val failed: Boolean,
     val notice: String?,
     val firstSync: Boolean,
+    val pushHint: String?,
 )
 
 private fun watchHome(database: LarDatabase): Flow<HomeState> {
@@ -65,6 +69,7 @@ private fun watchHome(database: LarDatabase): Flow<HomeState> {
             failed = failed,
             notice = meta[MetaKeys.NOTICE],
             firstSync = MetaKeys.LAST_OK !in meta && !failed,
+            pushHint = pushHint(meta[PushKeys.PROBLEM]),
         )
     }
 }
@@ -101,6 +106,7 @@ class LarViewModel(
             atHome.collect { open ->
                 if (open) {
                     SyncScheduler.periodic(getApplication())
+                    PushSetup.ensure(getApplication())
                     syncIfStale()
                 }
             }
@@ -117,7 +123,11 @@ class LarViewModel(
         if (timer.onStart()) flow.lock()
         // Voltou sem travar: a casa pode ter desconectado o celular nesse meio-tempo.
         run { checkDevice() }
-        if (flow.screen.value is Screen.Home) syncIfStale()
+        if (flow.screen.value is Screen.Home) {
+            // O ntfy pode ter sido instalado enquanto o app estava fora da frente.
+            PushSetup.ensure(getApplication())
+            syncIfStale()
+        }
     }
 
     override fun onCleared() = ProcessLifecycleOwner.get().lifecycle.removeObserver(this)

@@ -90,7 +90,10 @@ private class FakeHouse : House {
     override suspend fun checkDevice(
         host: String,
         token: String,
-    ) = fail()
+    ): Boolean {
+        fail()
+        return true
+    }
 
     override suspend fun revoke(
         host: String,

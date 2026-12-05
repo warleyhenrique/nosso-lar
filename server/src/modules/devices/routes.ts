@@ -13,15 +13,20 @@ import { transaction } from '../../db/pool.js';
 import type { Db } from '../../db/pool.js';
 import { uuidv7 } from '../../db/uuid.js';
 import { canSeeDevice } from '../../permissions/devices.js';
+import { parsePushEndpoint } from '../../push/endpoint.js';
+import { validKeys } from '../../push/webpush.js';
 
 type PairRequest = components['schemas']['PairRequest'];
 type Device = components['schemas']['Device'];
+type PushRegistration = components['schemas']['PushRegistration'];
 
 interface Options {
   db: Db;
   now: () => Date;
   hashParams: HashParams;
   contract: Contract;
+  /** Ausente quando a casa não tem ntfy configurado. */
+  pushOrigin: string | undefined;
 }
 
 interface DeviceRow {
@@ -34,10 +39,11 @@ interface DeviceRow {
   name: string;
   nickname: string | null;
   color: string | null;
+  push: boolean;
 }
 
 const SELECT_DEVICES = `select d.id, d.user_id, d.name as device_name, d.paired_at, d.last_seen_at,
-  d.app_version, p.name, p.nickname, p.color
+  d.app_version, d.push_endpoint is not null as push, p.name, p.nickname, p.color
   from device d join "user" u on u.id = d.user_id join person p on p.id = u.person_id
   where d.revoked_at is null and u.active and p.deleted_at is null`;
 
@@ -54,8 +60,11 @@ function toDevice(row: DeviceRow, current: string | null): Device {
     last_seen_at: row.last_seen_at.toISOString(),
     ...(row.app_version === null ? {} : { app_version: row.app_version }),
     current: row.id === current,
+    push: row.push,
   };
 }
+
+const FORGET_PUSH = 'push_endpoint = null, push_key = null, push_auth = null';
 
 const idParams = {
   type: 'object',
@@ -65,7 +74,10 @@ const idParams = {
   },
 } as const;
 
-export async function deviceRoutes(app: FastifyInstance, { db, now, hashParams, contract }: Options) {
+export async function deviceRoutes(
+  app: FastifyInstance,
+  { db, now, hashParams, contract, pushOrigin }: Options,
+) {
   const dummyHash = await hashPassword('usuario que nao existe', hashParams);
 
   app.post<{ Body: PairRequest }>(
@@ -140,6 +152,36 @@ export async function deviceRoutes(app: FastifyInstance, { db, now, hashParams, 
     },
   );
 
+  app.put<{ Body: PushRegistration }>(
+    '/devices/current/push',
+    {
+      schema: { body: requestSchema(contract, '/devices/current/push', 'put') },
+      preHandler: app.requireActor({ deviceOnly: true }),
+    },
+    async (request, reply) => {
+      const { key, auth } = request.body;
+      const endpoint = pushOrigin && parsePushEndpoint(request.body.endpoint, pushOrigin);
+      if (!endpoint) return reply.code(400).send({ error: 'push_endpoint_not_allowed' });
+      if (!validKeys(key, auth)) return reply.code(400).send({ error: 'invalid_request' });
+      await db.query('update device set push_endpoint = $2, push_key = $3, push_auth = $4 where id = $1', [
+        request.actor!.deviceId,
+        endpoint,
+        key,
+        auth,
+      ]);
+      return reply.code(204).send();
+    },
+  );
+
+  app.delete(
+    '/devices/current/push',
+    { preHandler: app.requireActor({ deviceOnly: true }) },
+    async (request, reply) => {
+      await db.query(`update device set ${FORGET_PUSH} where id = $1`, [request.actor!.deviceId]);
+      return reply.code(204).send();
+    },
+  );
+
   app.delete<{ Params: { device_id: string } }>(
     '/devices/:device_id',
     {
@@ -155,7 +197,10 @@ export async function deviceRoutes(app: FastifyInstance, { db, now, hashParams, 
       if (!rows[0] || !canSeeDevice(request.actor!.me, rows[0])) {
         return reply.code(404).send({ error: 'not_found' });
       }
-      await db.query('update device set revoked_at = $2 where id = $1 and revoked_at is null', [id, now()]);
+      await db.query(
+        `update device set revoked_at = coalesce(revoked_at, $2), ${FORGET_PUSH} where id = $1`,
+        [id, now()],
+      );
       return reply.code(204).send();
     },
   );

@@ -26,10 +26,13 @@ const STATUS = { invalid: 400, forbidden: 403, deleted: 409 } as const;
 
 /** Rotas da web. Gravam pela mesma função do push, para a mudança chegar aos celulares. */
 export async function peopleRoutes(app: FastifyInstance, { db, now, contract }: Options) {
-  const write = (userId: string, role: Role, change: PersonChange) =>
-    transaction(db, (client) =>
+  const write = async (userId: string, role: Role, change: PersonChange) => {
+    const result = await transaction(db, (client) =>
       applyPersonChange(client, { userId, role, deviceId: null }, change, now()),
     );
+    if (result.status === 'accepted') app.notifier?.changed(null);
+    return result;
+  };
 
   const read = async (id: string, role: Role) => {
     const { rows } = await db.query<PersonRow>(`select ${PERSON_COLUMNS} from person where id = $1`, [id]);
