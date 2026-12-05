@@ -15,6 +15,8 @@ mountpoint -q "$pasta" || mount "/dev/mapper/$mapa" "$pasta"
 
 cd "$infra"
 # A VPN não é recriada aqui: quem roda o script pode estar conectado por ela.
-docker compose up -d --wait postgres api traefik ntfy
+docker compose up -d --wait postgres api traefik
+# O push não segura a recuperação: nada depende dele (ADR 0026).
+docker compose up -d ntfy || echo "ntfy não subiu; o resto está no ar."
 docker compose up -d --no-recreate wireguard
 docker compose ps
