@@ -367,7 +367,7 @@ Depois, os comandos da seção 8. Depois do merge: `git checkout main && git pul
 | 2 | `/init.sh b2` e `/backup.sh` (seção 8) | "Repositório de b2 criado"; "b2: cópia … guardada"; "hd: sem cópia (hd_absent)" |
 | 3 | `cat /srv/lar/backup-status/status.json` | `ok: true`, com `snapshot` e `size_bytes` |
 | 4 | Painel do B2, no bucket | A pasta `nosso-lar/` com arquivos |
-| 5 | `docker compose exec -e RESTIC_PASSWORD= -e RESTIC_REPOSITORY=s3:https://<endpoint>/<bucket>/nosso-lar backup restic snapshots`, digitando a senha **do papel** | Lista a cópia: o papel está certo |
+| 5 | `docker compose exec -e RESTIC_PASSWORD= backup /restic.sh b2 snapshots`, digitando a senha **do papel** quando pedir | Lista a cópia: o papel está certo. Se não pedir a senha, avisar |
 | 6 | `sudo bash scripts/testar-restauracao.sh b2` | Números iguais, "Arquivos, VPN e .env iguais"; anotar o tempo |
 | 7 | No dia seguinte: `docker compose logs backup --since 24h` | Uma execução às 03:00 |
 | 8 | (com HD) desmontar, `/backup.sh`, montar de novo, `/backup.sh` | Primeiro `hd_absent` com o B2 certo; depois o HD recebe a cópia |

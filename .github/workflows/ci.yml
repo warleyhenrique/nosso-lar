@@ -226,7 +226,7 @@ jobs:
           docker compose exec -T backup /check.sh
           cat "$LAR_DATA_DIR/backup-status/status.json"
           jq -e '.ok and .hd.ok and .b2.check_ok and .hd.check_ok' "$LAR_DATA_DIR/backup-status/status.json"
-          test -f "$BACKUP_HD_DIR/backup-casa/nosso-lar/config"
+          sudo test -f "$BACKUP_HD_DIR/backup-casa/nosso-lar/config"
         working-directory: infra
         env:
           COMPOSE_FILE: compose.yaml:../.github/backup-ci.compose.yaml
@@ -252,8 +252,8 @@ jobs:
       - name: Sem banco não há cópia nova, e nenhum segredo no log
         run: |
           antes=$(docker compose exec -T backup /restic.sh b2 snapshots --json | jq length)
-          docker compose stop postgres
-          if saida=$(docker compose exec -T backup /backup.sh 2>&1); then exit 1; fi
+          # Um endereço onde não há banco faz o dump falhar.
+          if saida=$(docker compose exec -T -e PGHOST=127.0.0.1 backup /backup.sh 2>&1); then exit 1; fi
           echo "$saida"
           jq -e '.ok == false and .dump.ok == false and .b2.reason == "failed" and (.b2.last_ok_at != null)' \
             "$LAR_DATA_DIR/backup-status/status.json"
@@ -262,7 +262,6 @@ jobs:
           for segredo in "$RESTIC_PASSWORD" "$B2_APP_KEY"; do
             if grep -qF "$segredo" <<<"$tudo"; then echo "Um segredo apareceu no log." >&2; exit 1; fi
           done
-          docker compose start postgres
         working-directory: infra
         env:
           COMPOSE_FILE: compose.yaml:../.github/backup-ci.compose.yaml
