@@ -54,7 +54,10 @@ private fun LocalPerson.toEntity() =
         rejection = rejection,
     )
 
-private fun PendingChange.toMutation() = PendingMutation(changeId, entityId, op, parse(fields), versionsOf(baseVersions))
+private fun PendingChange.toMutation(): PendingMutation {
+    val base = versionsOf(baseVersions)
+    return PendingMutation(changeId, entityId, op, parse(fields), base)
+}
 
 class RoomSyncStore(
     private val database: LarDatabase,
