@@ -113,6 +113,11 @@ jobs:
           arch: x86_64
           working-directory: android
           script: gradle :app:connectedDebugAndroidTest --no-daemon
+      # O Gradle só diz que um teste falhou: isto mostra qual e por quê.
+      - name: Testes que falharam
+        if: failure()
+        run: grep -rh -A15 -B1 '<failure' app/build/outputs/androidTest-results || true
+        working-directory: android
 
   infra:
     name: Servidor em contêiner
