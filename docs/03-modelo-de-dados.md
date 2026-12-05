@@ -91,7 +91,7 @@ O celular recebe de cada usuário só `id`, `person_id`, `login`, `role`, `activ
 
 ### `device` (só servidor)
 
-`user_id`, `name` ("Celular da Ana"), `paired_at`, `last_seen_at`, `app_version`, `push_endpoint` (UnifiedPush), `revoked_at`. O token do celular fica em `device_token`, guardado só como hash.
+`id`, `user_id`, `name` ("Celular de Ana", 1 a 60 caracteres), `paired_at`, `last_seen_at` (no máximo uma vez por hora), `app_version`, `push_endpoint` (UnifiedPush, a partir da F0.6), `revoked_at`. O token do celular fica em `device_token`, guardado só como hash.
 
 ## Documentos e arquivos
 

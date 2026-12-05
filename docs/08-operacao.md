@@ -188,6 +188,34 @@ docker compose exec api node -e "import('./dist/auth/password.js').then(async (p
 
 Resultados: Argon2 com 64 MB e 3 passadas levou 450 ms por cálculo no Beelink; baixou para 2 passadas e a nova medida foi 326,8 ms, aceita. Em 04/12/2026, informado pelo Warley: entrar, trocar a senha temporária, sair e entrar com a nova (passos 3, 4 e 6), a sessão parada fechar (7) e a espera depois de 5 erros (8) funcionaram. As recusas de senha curta ou comum (5) e o `reset-password` (9) não foram informados no servidor; estão cobertos pelos testes automatizados.
 
+## Teste da F0.4
+
+No servidor, com a branch da fatia (dentro do tmux, se estiver pela VPN):
+
+```
+cd /opt/lar && git fetch && git checkout f0-4-app-conectar-e-parear && git pull
+cd infra && docker compose exec -T postgres pg_dump -U lar -Fc lar > ~/antes-f0-4.dump
+docker compose build api && docker compose up -d --wait api
+docker compose logs api --since 5m | grep 0002_device
+```
+
+Depois do merge: `git checkout main && git pull` e o mesmo `build` e `up`.
+
+O APK sai no artefato `nosso-lar-apk` da execução mais recente do CI (ADR 0035). Baixar no celular, extrair e permitir "instalar apps desconhecidos".
+
+| # | Fazer | Esperado |
+|---|---|---|
+| 1 | VPN ligada, abrir o app e digitar o `LAR_DOMAIN` | Lista de quem tem usuário. Sem a VPN, fora de casa, pede para ligá-la |
+| 2 | Escolher o nome, senha, nome do celular, PIN e digital | Início com "Conectado à casa." |
+| 3 | Sair do app por 30 s e voltar; depois por 70 s | Sem PIN; com PIN ou digital |
+| 4 | Errar o PIN 5 vezes | Espera de 30 s |
+| 5 | Na web, Família | O celular aparece, com versão e último acesso |
+| 6 | "Desconectar" na web e abrir o app | "Este celular foi desconectado da casa." |
+| 7 | Parear de novo e instalar um APK mais novo por cima | Continua pareado |
+| 8 | Ler o logcat no celular (marcas `NossoLar` e `AndroidRuntime`) | Sem erros, sem token nem senha |
+
+Resultados: em 04/12/2026, o Warley informou que os passos 1 a 8 funcionaram no celular dele, com o Beelink na branch da fatia.
+
 ## Atualizar
 
 ### Servidor
@@ -204,7 +232,9 @@ cd infra && docker compose build && docker compose up -d
 
 ### App (ADR 0029)
 
-1. Gerar o APK assinado no computador do admin (`./gradlew assembleRelease`), com a chave fora do repositório.
+Até a F1.8, baixar o APK dos artefatos do GitHub Actions e instalar à mão (ADR 0035). A partir da F1.8:
+
+1. Baixar o APK assinado dos artefatos do GitHub Actions.
 2. Publicar no servidor:
 
 ```

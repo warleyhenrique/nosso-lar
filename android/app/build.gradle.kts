@@ -1,0 +1,93 @@
+plugins {
+    // O AGP 9 já traz o Kotlin: o plugin org.jetbrains.kotlin.android não entra.
+    id("com.android.application")
+    id("org.jetbrains.kotlin.plugin.compose")
+    kotlin("plugin.serialization")
+    id("com.google.devtools.ksp")
+    id("org.jlleitschuh.gradle.ktlint")
+}
+
+val build = System.getenv("GITHUB_RUN_NUMBER")?.toInt() ?: 1
+val commit = System.getenv("LAR_COMMIT")?.take(7) ?: "local"
+
+android {
+    namespace = "lar.app"
+    compileSdk {
+        version =
+            release(37) {
+                minorApiLevel = 1
+            }
+    }
+
+    defaultConfig {
+        applicationId = "br.app.quintaldigital.nossolar"
+        minSdk = 34
+        targetSdk = 37
+        // O Android só instala por cima com um número maior e a mesma assinatura (ADR 0035).
+        versionCode = build
+        versionName = "0.4.0-$commit"
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+    }
+
+    buildTypes {
+        release {
+            // Sem R8 por enquanto: as pilhas de erro ficam legíveis no logcat.
+            // A assinatura é feita no CI, fora do Gradle (ADR 0035).
+            isMinifyEnabled = false
+        }
+    }
+
+    buildFeatures {
+        compose = true
+        buildConfig = true
+    }
+
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_21
+        targetCompatibility = JavaVersion.VERSION_21
+    }
+}
+
+kotlin {
+    jvmToolchain(21)
+}
+
+ksp {
+    arg("room.schemaLocation", "$projectDir/schemas")
+}
+
+ktlint {
+    filter {
+        exclude { it.file.path.contains("generated") }
+    }
+}
+
+dependencies {
+    implementation(project(":api-client"))
+    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.11.0")
+
+    implementation(platform("androidx.compose:compose-bom:2026.12.00"))
+    implementation("androidx.compose.material3:material3")
+    implementation("androidx.compose.ui:ui")
+    implementation("androidx.activity:activity-compose:1.13.0")
+    implementation("androidx.fragment:fragment-ktx:1.9.1")
+    implementation("androidx.core:core-ktx:1.19.1")
+    implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.13.0")
+    implementation("androidx.lifecycle:lifecycle-process:2.11.1")
+    implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.11.1")
+    implementation("androidx.lifecycle:lifecycle-runtime-compose:2.11.1")
+    implementation("androidx.biometric:biometric:1.4.0")
+
+    implementation("androidx.room:room-runtime:2.8.5")
+    ksp("androidx.room:room-compiler:2.8.5")
+    implementation("net.zetetic:sqlcipher-android:4.21.0")
+
+    testImplementation(kotlin("test-junit"))
+    testImplementation("junit:junit:4.13.2")
+    testImplementation("com.squareup.okhttp3:mockwebserver:5.5.1")
+    testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.11.0")
+
+    androidTestImplementation(kotlin("test"))
+    androidTestImplementation("androidx.test:runner:1.7.0")
+    androidTestImplementation("androidx.test.ext:junit:1.3.0")
+}

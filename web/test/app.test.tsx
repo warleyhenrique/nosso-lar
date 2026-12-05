@@ -174,3 +174,54 @@ describe('sessão parada', () => {
     expect(screen.getByText('Olá, Ana')).toBeTruthy();
   });
 });
+
+describe('Família > Celulares', () => {
+  const phone = (id: string, name: string, person: string) => ({
+    id,
+    name,
+    user_id: '019c0000-0000-7000-8000-000000000001',
+    person_name: person,
+    initial: person[0]!,
+    color: 'person.1',
+    paired_at: '2027-06-10T12:00:00.000Z',
+    last_seen_at: '2027-06-10T12:00:00.000Z',
+    app_version: '0.4.0',
+    current: false,
+  });
+  const mine = phone('019c0000-0000-7000-8000-0000000000a1', 'Celular da Ana', 'Ana');
+  const other = phone('019c0000-0000-7000-8000-0000000000b1', 'Celular do Bruno', 'Bruno');
+
+  const open = async (me: Me, devices: object[]) => {
+    routes['GET /api/v1/session'] = json(me);
+    routes['GET /api/v1/devices'] = json(devices);
+    render(<App />);
+    await screen.findByText(`Olá, ${me.name}`);
+    fireEvent.click(screen.getByRole('link', { name: 'Família' }));
+  };
+  afterEach(() => window.history.replaceState(null, '', '/'));
+
+  it.each([
+    ['desconecta', () => new Response(null, { status: 204 })],
+    ['recarrega quando já não existe', () => Response.json({ error: 'not_found' }, { status: 404 })],
+  ])('pede confirmação, %s e atualiza a lista', async (_label, answer) => {
+    await open(ana, [mine, other]);
+    await screen.findByText('Celular do Bruno');
+    routes[`DELETE /api/v1/devices/${other.id}`] = answer;
+    fireEvent.click(screen.getAllByRole('button', { name: 'Desconectar' })[1]!);
+    expect(screen.getByText('Desconectar o Celular do Bruno?')).toBeTruthy();
+    routes['GET /api/v1/devices'] = json([mine]);
+    const buttons = screen.getAllByRole('button', { name: 'Desconectar' });
+    await act(async () => {
+      fireEvent.click(buttons[buttons.length - 1]!);
+    });
+    await screen.findByText('Celular da Ana');
+    expect(screen.queryByText('Celular do Bruno')).toBeNull();
+    expect(calls.find((c) => c.method === 'DELETE')!.headers.get('x-requested-with')).toBe('lar');
+  });
+
+  it('membro vê "Seus celulares"; sem nenhum, a tela explica o que fazer', async () => {
+    await open({ ...ana, role: 'member', name: 'Bruno' }, []);
+    expect(await screen.findByText(/Nenhum celular conectado ainda/)).toBeTruthy();
+    expect(screen.getByText('Seus celulares')).toBeTruthy();
+  });
+});

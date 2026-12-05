@@ -6,7 +6,7 @@ describe('getHello', () => {
   it('chama /api/v1/hello e devolve a casa', async () => {
     const hello: Hello = {
       home_name: 'Casa Souza',
-      users: [{ name: 'Ana', initial: 'A', color: 'person.1', role: 'admin' }],
+      users: [{ user_id: '019c0000-0000-7000-8000-000000000001', name: 'Ana', initial: 'A', color: 'person.1', role: 'admin' }],
     };
     let requested = '';
 

@@ -56,11 +56,10 @@ docs/
 contract/                 openapi.yaml, a fonte da verdade da API
 server/                   API (Node + TypeScript + Fastify)
 web/                      site (React + TypeScript)
-android/                  app (Kotlin + Compose + Room); por enquanto só o cliente da API
+android/                  app (Kotlin + Compose + Room) e o cliente da API
 infra/                    Docker Compose, scripts de backup e de instalação — começa na F0.2
 ```
 
 ## O que ainda está em aberto
 
-- Identificador do pacote Android, a partir do domínio, na F0.4 (ADR 0032).
 - Licença de uso da TBCA, antes da fase 3.

@@ -82,7 +82,7 @@ Não estão nos quadros e serão feitas seguindo `tokens.md` e `componentes.md`,
 | Histórico de acesso ("Quem abriu") | F2 | App e web |
 | Notificação de dose em tela cheia | F2 | App |
 
-A tela Entrar da web, na F0.3, pede login e senha (`../06-seguranca.md`), e não a escolha da pessoa do quadro; o símbolo da casa entra na F0.4.
+A tela Entrar da web, na F0.3, pede login e senha (`../06-seguranca.md`), e não a escolha da pessoa do quadro; o símbolo da casa na web ainda falta (o app usa um ícone provisório), à espera do SVG do quadro.
 
 ## Tom de voz
 

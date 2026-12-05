@@ -6,7 +6,7 @@ info:
     Toda chamada que muda dados leva o cabeçalho `X-Requested-With: lar`; sem ele a resposta é
     403 `csrf`. Com a senha temporária ainda não trocada, as rotas que não são de sessão nem de
     troca de senha respondem 403 `password_change_required`.
-  version: 0.2.0
+  version: 0.3.0
 servers:
   - url: /api/v1
 tags:
@@ -16,6 +16,8 @@ tags:
     description: Sessão web.
   - name: me
     description: O próprio usuário.
+  - name: devices
+    description: Celulares pareados.
 paths:
   /hello:
     get:
@@ -107,8 +109,98 @@ paths:
           $ref: '#/components/responses/Error'
         '429':
           $ref: '#/components/responses/Error'
+  /devices:
+    post:
+      tags: [devices]
+      operationId: pairDevice
+      summary: Parear um celular
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PairRequest'
+      responses:
+        '201':
+          description: Pareado. O token só aparece nesta resposta.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PairResponse'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/Error'
+    get:
+      tags: [devices]
+      operationId: listDevices
+      summary: Celulares conectados que o usuário pode ver
+      security:
+        - webSession: []
+        - deviceToken: []
+      responses:
+        '200':
+          description: O admin vê todos; os outros, os próprios.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Device'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+  /devices/current:
+    get:
+      tags: [devices]
+      operationId: getCurrentDevice
+      summary: O celular que está chamando
+      security:
+        - deviceToken: []
+      responses:
+        '200':
+          description: O celular continua conectado.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CurrentDevice'
+        '401':
+          $ref: '#/components/responses/Error'
+  /devices/{device_id}:
+    delete:
+      tags: [devices]
+      operationId: revokeDevice
+      summary: Desconectar um celular
+      security:
+        - webSession: []
+        - deviceToken: []
+      parameters:
+        - name: device_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '204':
+          description: Desconectado (ou já estava).
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
 components:
   securitySchemes:
+    deviceToken:
+      type: http
+      scheme: bearer
     webSession:
       type: apiKey
       in: cookie
@@ -131,7 +223,7 @@ components:
           description: >-
             invalid_request, invalid_credentials, unauthenticated, session_expired, csrf,
             web_not_allowed, too_many_attempts, password_change_required, too_short, too_long,
-            too_common, same_as_current, not_found ou internal.
+            too_common, same_as_current, device_revoked, not_found ou internal.
         retry_after_seconds:
           type: integer
           description: Só em too_many_attempts.
@@ -203,8 +295,11 @@ components:
     HelloUser:
       type: object
       additionalProperties: false
-      required: [name, initial, color, role]
+      required: [user_id, name, initial, color, role]
       properties:
+        user_id:
+          type: string
+          format: uuid
         name:
           type: string
         initial:
@@ -215,6 +310,79 @@ components:
           description: Nome do token da cor da pessoa, de person.1 a person.5.
         role:
           $ref: '#/components/schemas/Role'
+    PairRequest:
+      type: object
+      additionalProperties: false
+      required: [user_id, password, device_name, app_version]
+      properties:
+        user_id:
+          type: string
+          format: uuid
+        password:
+          type: string
+          minLength: 1
+          maxLength: 1024
+        device_name:
+          type: string
+          minLength: 1
+          maxLength: 60
+          pattern: '^\S(.*\S)?$'
+        app_version:
+          type: string
+          minLength: 1
+          maxLength: 40
+    PairResponse:
+      type: object
+      additionalProperties: false
+      required: [device_id, token, me]
+      properties:
+        device_id:
+          type: string
+          format: uuid
+        token:
+          type: string
+        me:
+          $ref: '#/components/schemas/Me'
+    Device:
+      type: object
+      additionalProperties: false
+      required: [id, name, user_id, person_name, initial, color, paired_at, last_seen_at, current]
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        user_id:
+          type: string
+          format: uuid
+        person_name:
+          type: string
+          description: Apelido ou primeiro nome.
+        initial:
+          type: string
+        color:
+          type: string
+        paired_at:
+          type: string
+          format: date-time
+        last_seen_at:
+          type: string
+          format: date-time
+        app_version:
+          type: string
+        current:
+          type: boolean
+          description: É o celular que está chamando.
+    CurrentDevice:
+      type: object
+      additionalProperties: false
+      required: [device, me]
+      properties:
+        device:
+          $ref: '#/components/schemas/Device'
+        me:
+          $ref: '#/components/schemas/Me'
     Role:
       type: string
       enum: [admin, member, child]

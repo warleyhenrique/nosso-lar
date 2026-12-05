@@ -12,6 +12,22 @@
   --lar-state-error: #a63a2c;
   --lar-state-error-container: #f6dfd6;
 
+  --lar-person-1: #c9821f;
+  --lar-person-1-container: #fbebcb;
+  --lar-person-1-on: #7a4a0e;
+  --lar-person-2: #3f78a6;
+  --lar-person-2-container: #dce8f2;
+  --lar-person-2-on: #23506f;
+  --lar-person-3: #5e8a3a;
+  --lar-person-3-container: #e2edd6;
+  --lar-person-3-on: #3b5a22;
+  --lar-person-4: #b0476c;
+  --lar-person-4-container: #f6dde6;
+  --lar-person-4-on: #7e2848;
+  --lar-person-5: #8b8178;
+  --lar-person-5-container: #ece7e1;
+  --lar-person-5-on: #4a433c;
+
   --lar-space-1: 4px;
   --lar-space-2: 8px;
   --lar-space-3: 12px;

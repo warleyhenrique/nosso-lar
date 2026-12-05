@@ -45,7 +45,7 @@ infra/
 ```
 
 - `server/` e `web/` num workspace pnpm, com os tipos gerados do contrato num pacote compartilhado, `@lar/contract` (em `contract/`).
-- `android/` gera o cliente da API a partir do mesmo `contract/openapi.yaml`. Na F0 o único módulo é `api-client` (Kotlin/JVM, pacote `lar.api`); o módulo do app entra na F0.4.
+- `android/` gera o cliente da API a partir do mesmo `contract/openapi.yaml`. Dois módulos: `api-client` (Kotlin/JVM, pacote `lar.api`) e `app` (o aplicativo, pacote `lar.app`). O APK é montado no CI (ADR 0035).
 - Código gerado não vai para o Git: é refeito a cada build, na máquina e no CI. O contrato é OpenAPI 3.0.3.
 - Segredos nunca entram no repositório: `.env` real, chave de assinatura do APK e senha do restic ficam no servidor e no papel guardado em casa.
 

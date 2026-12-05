@@ -37,8 +37,61 @@ jobs:
       - run: pnpm test
       - run: pnpm build
 
-  kotlin:
-    name: Cliente Kotlin
+  android:
+    name: Cliente Kotlin e app
+    runs-on: ubuntu-latest
+    env:
+      LAR_COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+        with:
+          gradle-version: 9.9.3
+      # Gera o cliente a partir do contrato, roda o ktlint e o lint, compila e testa.
+      - run: gradle build --no-daemon
+        working-directory: android
+      - name: Esquema do banco do app
+        run: find app/schemas -name '*.json' -exec cat {} +
+        working-directory: android
+      - run: gradle :app:assembleRelease --no-daemon
+        working-directory: android
+      # A chave só existe neste passo, e o Gradle e os plugins não a veem (ADR 0035).
+      # Sem ela nos secrets, não há APK para instalar. O de depuração nunca sai.
+      - name: Assinar o APK
+        id: apk
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          if [ -z "$ANDROID_KEYSTORE_BASE64" ]; then
+            echo "Sem a chave nos secrets: nenhum APK."
+            exit 0
+          fi
+          chave="$RUNNER_TEMP/lar.p12"
+          trap 'rm -f "$chave"' EXIT
+          base64 -d <<<"$ANDROID_KEYSTORE_BASE64" > "$chave"
+          apksigner="$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -1)"
+          saida="nosso-lar-${GITHUB_RUN_NUMBER}.apk"
+          "$apksigner" sign --ks "$chave" --ks-key-alias nossolar --ks-pass env:ANDROID_KEYSTORE_PASSWORD \
+            --out "$saida" app/build/outputs/apk/release/app-release-unsigned.apk
+          "$apksigner" verify --print-certs "$saida"
+          echo "pronto=true" >> "$GITHUB_OUTPUT"
+        working-directory: android
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: steps.apk.outputs.pronto == 'true'
+        with:
+          name: nosso-lar-apk
+          path: android/nosso-lar-*.apk
+          retention-days: 30
+          if-no-files-found: error
+
+  # Keystore e SQLCipher de verdade só rodam num Android.
+  emulator:
+    name: Android no emulador
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -49,9 +102,17 @@ jobs:
       - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
         with:
           gradle-version: 9.9.3
-      # Gera o cliente a partir do contrato, roda o ktlint, compila e testa.
-      - run: gradle build --no-daemon
-        working-directory: android
+      - name: Liberar o KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: ReactiveCircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
+        with:
+          api-level: 34
+          arch: x86_64
+          working-directory: android
+          script: gradle :app:connectedDebugAndroidTest --no-daemon
 
   infra:
     name: Servidor em contêiner

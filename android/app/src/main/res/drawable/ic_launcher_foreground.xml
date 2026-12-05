@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Provisório até chegar o SVG do quadro "Guia · fundamentos". -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:pathData="M32,52 L54,33 L76,52 M37,49 L37,74 L71,74 L71,49"
+        android:strokeColor="#F6F1E9"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:strokeWidth="5" />
+    <path
+        android:fillColor="#E9A23B"
+        android:pathData="M47,55 h14 v14 h-14 z" />
+</vector>

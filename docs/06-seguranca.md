@@ -14,6 +14,7 @@ O sistema é de uma família, numa rede de casa, sem acesso pela internet aberta
 | Alguém da casa abrindo o que não deve (saúde de outro adulto) | Regra na API, sync seletivo, mascaramento, teste por caso |
 | Criança mexendo no celular do pai ou da mãe | PIN do app; saúde pede de novo após 15 min |
 | Servidor exposto na internet | Só a porta do WireGuard aberta; API só dentro da VPN |
+| Celular com root | Aceito (ADR 0036): um app com root alcança o token e os dados. Dar root só a apps conhecidos; desconectar pela web se houver suspeita |
 | Mini PC roubado ou disco descartado | Disco de dados criptografado; backup criptografado; chaves novas na VPN, que ficam fora do disco criptografado (ADR 0033) |
 | Perder tudo (disco morre, casa pega fogo) | Backup diário no B2 e num HD (`08-operacao.md`) |
 
@@ -53,23 +54,35 @@ O comando mostra uma senha temporária uma vez, no terminal, e marca `must_chang
 O celular não guarda a senha. Ele troca a senha uma vez por um **token do celular** de longa duração.
 
 1. Na tela "Conectar ao servidor", o usuário digita o endereço da casa (o nome do domínio, `casa.<dominio>`). A VPN precisa estar ligada.
-2. O app confere o certificado (Let's Encrypt comum, sem certificado instalado à mão) e chama `GET /api/v1/hello`, que responde o nome da casa e a lista de quem tem usuário (só nome, inicial, cor e papel; dentro da VPN).
-3. Tela "Quem está usando este celular?": o app mostra as pessoas da casa que têm usuário (avatar, nome e papel), vindas de `GET /api/v1/hello`. A pessoa toca no próprio nome e digita a senha. O app envia junto o nome do celular ("Celular da Ana") e a chave pública de push (UnifiedPush). O celular fica com essa pessoa; para trocar, Mais > Sair.
+2. O app confere o certificado (Let's Encrypt comum, sem certificado instalado à mão) e chama `GET /api/v1/hello`, que responde o nome da casa e a lista de quem tem usuário (só `user_id`, nome, inicial, cor e papel; dentro da VPN). A resposta é a mesma com ou sem credencial: a rota não lê cookie nem `Authorization`.
+3. Tela "Quem está usando este celular?": o app mostra as pessoas da casa que têm usuário (avatar, nome e papel), vindas de `GET /api/v1/hello`. A pessoa toca no próprio nome e digita a senha. O app envia junto o nome do celular (começa como "Celular de Ana" e pode ser mudado) e a versão do app. A chave de push entra na F0.6. O celular fica com essa pessoa; para trocar, "Sair deste celular".
 4. A API cria um `device`, gera um token aleatório de 32 bytes, guarda só o hash (`device_token`) e devolve o token.
 5. O app guarda o token no **Android Keystore** (chave AES do Keystore cifrando o token, que fica no armazenamento do app).
-6. O app pede para criar o PIN (ou usar a digital) e faz o primeiro sync.
+6. O app pede para criar o PIN, oferece a digital e cria o banco local vazio. O primeiro sync entra na F0.5.
+
+Regras do pareamento (`POST /api/v1/devices`):
+
+- Usa o mesmo contador de tentativas do login da web. Para um `user_id` que não existe, o contador é do próprio id.
+- Quem ainda tem a senha temporária recebe `403 password_change_required` e troca a senha no site antes.
+- Aceita qualquer papel. Antes da F4 nenhuma criança tem usuário.
 
 Regras do token:
 
 - Vai no cabeçalho `Authorization: Bearer` de toda chamada do app.
 - Não expira por tempo. Termina quando o celular é revogado, ou quando o usuário sai da conta no app.
-- `last_seen_at` é atualizado no máximo uma vez por hora.
+- `last_seen_at` é atualizado no máximo uma vez por hora. `app_version` vem no cabeçalho `X-Lar-App-Version` e é gravado quando muda.
+- Com o cabeçalho `Authorization` presente, vale só o token; o cookie é ignorado.
+- Token desconhecido: `401 unauthenticated`. O app avisa que a casa não reconhece o celular e só apaga quando a pessoa tocar em "Conectar de novo".
+- Celular desconectado, usuário desativado ou pessoa apagada: `401 device_revoked`, e o app apaga sozinho.
+- `reset-password` e senha temporária não derrubam o celular.
 - Um usuário pode ter vários celulares. Cada um é um `device` próprio.
 
 ### Revogar um celular
 
-- Em Família (web ou app), o admin vê os celulares de cada pessoa, com o último acesso, e pode revogar. Cada adulto pode revogar os próprios.
-- Revogar marca `revoked_at`. A próxima chamada do celular recebe `401 device_revoked`, e o app apaga o banco local, os arquivos e a chave.
+- Em Família (web ou app), o admin vê os celulares de cada pessoa, com o último acesso, e pode revogar. Quem não é admin vê e desconecta só os próprios (matriz de `02-permissoes.md`).
+- Revogar marca `revoked_at`. A próxima chamada do celular recebe `401 device_revoked`, e o app apaga o banco local, os arquivos e as chaves.
+- Desconectar duas vezes não dá erro. O celular de outra pessoa, para quem não é admin, responde `404`.
+- "Sair deste celular" desconecta o próprio celular e apaga os dados. Sem conexão, apaga do mesmo jeito, mas o celular continua na lista do servidor até ser desconectado pela web.
 - Celular perdido: revogar pela web assim que der. Até lá, o PIN e a criptografia seguram.
 
 ## Celular: PIN e digital (ADR 0031)
@@ -77,8 +90,9 @@ Regras do token:
 - O app todo abre com PIN de 6 dígitos ou digital (BiometricPrompt, classe forte). O PIN é do celular, não vai ao servidor.
 - Pede o PIN ao abrir o app e quando ele volta depois de 1 min em segundo plano.
 - A área de Saúde pede de novo (PIN ou digital) após 15 min sem mexer nela.
-- PIN errado 5 vezes: espera de 30 s, que dobra a cada nova série. Depois de 20 erros, o app oferece sair da conta (apaga os dados locais; precisa parear de novo).
+- PIN errado 5 vezes: espera de 30 s, que dobra a cada nova série. São, portanto, 30 s no 5º erro, 60 s no 10º, 120 s no 15º e 240 s no 20º. Depois de 20 erros, o app oferece sair da conta (apaga os dados locais; precisa parear de novo).
 - PIN esquecido: sair da conta e parear de novo com a senha.
+- O app nunca registra token, senha nem PIN no logcat.
 - Alarmes de lembrete tocam e mostram título e pessoa com o app travado. "Tomei" pela notificação funciona sem PIN, porque marcar uma dose é seguro e é o que importa na hora. Abrir o detalhe pede o PIN.
 - Notificação na tela de bloqueio do Android: lembrete de saúde de adulto mostra "Lembrete · [nome]", sem o nome do remédio. Lembrete de criança mostra completo para os responsáveis.
 
@@ -109,7 +123,7 @@ Regras do token:
 | Banco local | Room sobre **SQLCipher**. Chave aleatória de 32 bytes, cifrada por uma chave AES do Keystore |
 | Arquivos baixados | Pasta interna do app, cada arquivo cifrado com AES-GCM (Jetpack Security ou equivalente), chave no Keystore |
 | Token do celular | Cifrado com chave do Keystore |
-| Backup do Android | Desligado (`allowBackup=false`); nada vai para o Google |
+| Backup do Android | Desligado (`allowBackup=false` e `dataExtractionRules` excluindo nuvem e cópia entre aparelhos); nada vai para o Google |
 | Capturas de tela | Bloqueadas (`FLAG_SECURE`) nas telas de saúde e documento |
 
 A chave do Keystore não exige autenticação do usuário a cada uso, para que o sync e os alarmes funcionem em segundo plano. O PIN protege a interface; o Keystore protege o disco.
@@ -154,7 +168,7 @@ restic cifra tudo antes de sair (AES-256). A senha do repositório fica no servi
 |---|---|---|
 | Frase do LUKS | Só na cabeça e no papel do admin | Papel guardado em casa |
 | Senha do restic | `.env` do servidor | Papel guardado em casa |
-| Chave de assinatura do APK | Fora do repositório, no computador do admin | Backup cifrado e papel com a senha do keystore |
+| Chave de assinatura do APK | GitHub Secrets e com o admin, fora do repositório (ADR 0035) | Backup cifrado e papel com a senha do keystore |
 | Token da API do provedor de DNS | `.env` do servidor | Pode ser gerado de novo |
 | Chaves do WireGuard | Volume `wg-config`, fora do disco criptografado (ADR 0033) | No backup |
 

@@ -4,6 +4,7 @@ import type { ClientOptions } from 'openapi-fetch';
 
 export type Hello = components['schemas']['Hello'];
 export type Me = components['schemas']['Me'];
+export type Device = components['schemas']['Device'];
 export type ApiError = components['schemas']['Error'];
 
 export const IDLE_MS = 15 * 60_000;
@@ -71,6 +72,18 @@ export async function logout(): Promise<void> {
 export async function changePassword(newPassword: string): Promise<ApiError | null> {
   const { response, error } = await client().POST('/me/password', {
     body: { new_password: newPassword },
+  });
+  return response.ok ? null : failure(error).error;
+}
+
+export async function listDevices(): Promise<Result<Device[]>> {
+  const { data, error } = await client().GET('/devices');
+  return data ? { data } : failure(error);
+}
+
+export async function revokeDevice(id: string): Promise<ApiError | null> {
+  const { response, error } = await client().DELETE('/devices/{device_id}', {
+    params: { path: { device_id: id } },
   });
   return response.ok ? null : failure(error).error;
 }

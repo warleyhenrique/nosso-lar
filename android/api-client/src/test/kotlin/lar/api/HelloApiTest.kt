@@ -10,7 +10,8 @@ class HelloApiTest {
     @Test
     fun `le a resposta de hello`() {
         val body =
-            """{"home_name":"Casa Souza","users":[{"name":"Ana","initial":"A","color":"person.1","role":"admin"}]}"""
+            """{"home_name":"Casa Souza","users":[{"user_id":"019c0000-0000-7000-8000-000000000001",""" +
+                """"name":"Ana","initial":"A","color":"person.1","role":"admin"}]}"""
 
         MockWebServer().use { server ->
             server.enqueue(MockResponse().setHeader("Content-Type", "application/json").setBody(body))
@@ -22,6 +23,7 @@ class HelloApiTest {
             assertEquals("Casa Souza", hello.homeName)
             val user = hello.users.single()
             assertEquals("admin", user.role.value)
+            assertEquals("019c0000-0000-7000-8000-000000000001", user.userId.toString())
         }
     }
 }
