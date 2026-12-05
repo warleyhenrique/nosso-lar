@@ -1,0 +1,64 @@
+#!/usr/bin/env bash
+# Teste de restauração: traz a última cópia, restaura o banco num Postgres descartável
+# e confere os arquivos. Não mexe no banco da casa. Uso: sudo bash testar-restauracao.sh b2|hd
+set -euo pipefail
+
+destino=${1:?Uso: $0 b2|hd}
+infra=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
+cd "$infra"
+
+banco=lar-restaura
+# Dentro do contêiner de backup, em /work, que fica no disco cifrado.
+pasta=/work/teste-restauracao
+no_backup() { docker compose exec -T backup "$@"; }
+
+limpar() {
+  docker rm -f "$banco" >/dev/null 2>&1 || true
+  no_backup rm -rf "$pasta" || echo "Apague à mão: $pasta no contêiner backup." >&2
+}
+trap limpar EXIT
+
+SECONDS=0
+no_backup rm -rf "$pasta"
+echo "Baixando a última cópia de $destino..."
+no_backup /restic.sh "$destino" restore latest --host lar --target "$pasta"
+
+echo "Subindo um Postgres descartável, em memória e sem rede..."
+docker rm -f "$banco" >/dev/null 2>&1 || true
+docker run -d --name "$banco" --network none --tmpfs /var/lib/postgresql/data:size=512m \
+  -e POSTGRES_USER=lar -e POSTGRES_DB=lar -e POSTGRES_HOST_AUTH_METHOD=trust postgres:17 >/dev/null
+# Por TCP: o servidor provisório da inicialização só atende pelo socket.
+for tentativa in $(seq 60); do
+  docker exec "$banco" pg_isready -q -h 127.0.0.1 -U lar -d lar && break
+  [[ $tentativa -lt 60 ]] || { echo "O Postgres descartável não subiu." >&2; exit 1; }
+  sleep 1
+done
+
+no_backup cat "$pasta/work/lar.dump" |
+  docker exec -i "$banco" pg_restore -U lar -d lar --no-owner --exit-on-error
+
+contar='select (select count(*) from person), (select count(*) from "user"), (select count(*) from device)'
+restaurado=$(docker exec "$banco" psql -U lar -d lar -At -F ' ' -c "$contar")
+agora=$(docker compose exec -T postgres psql -U lar -d lar -At -F ' ' -c "$contar")
+echo "pessoas, usuários e celulares na cópia: $restaurado"
+echo "pessoas, usuários e celulares agora:    $agora"
+
+# Os arquivos restaurados têm de ser iguais aos de agora, a não ser o que mudou depois da cópia.
+diferencas=0
+for par in files:data/files secrets:data/secrets; do
+  no_backup diff -r "/data/${par%%:*}" "$pasta/${par#*:}" || diferencas=1
+done
+no_backup diff -r /vpn "$pasta/vpn" || diferencas=1
+no_backup cmp /config/.env "$pasta/config/.env" || diferencas=1
+
+tempo=$SECONDS
+data=$(date +%F)
+printf '{"date":"%s","destination":"%s","seconds":%d}\n' "$data" "$destino" "$tempo" |
+  no_backup sh -c 'cat > /status/restore-test.json && chmod 644 /status/restore-test.json'
+
+if [[ $diferencas -eq 0 ]]; then
+  echo "Arquivos, VPN e .env iguais aos de agora."
+else
+  echo "ATENÇÃO: há diferenças acima. Confira se mudaram depois da cópia."
+fi
+echo "Restauração de $destino concluída em $tempo segundos ($data). Anote em docs/08-operacao.md."

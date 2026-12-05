@@ -1,4 +1,4 @@
-# Serviços da F0.2, com o ntfy da F0.6. O backup entra na F0.7.
+# Serviços da F0.2, com o ntfy da F0.6 e o backup da F0.7.
 #
 # Disco cifrado: tudo que usa LAR_DATA_DIR monta pastas com `create_host_path: false`.
 # Com o disco travado, as pastas não existem e o contêiner não sobe, em vez de
@@ -149,8 +149,79 @@ services:
       interval: 10s
     networks: [db]
 
+  # Backup diário às 03:00 (ADR 0015, docs/08-operacao.md). As variáveis do backup usam `:-`:
+  # sem elas o resto continua subindo, e a situação registra "not_configured".
+  backup:
+    logging: *logging
+    build: ./backup
+    restart: unless-stopped
+    init: true
+    # Nome fixo: o restic reconhece por ele uma trava deixada para trás.
+    hostname: lar-backup
+    mem_limit: 768m
+    environment:
+      TZ: America/Sao_Paulo
+      PGHOST: postgres
+      PGUSER: lar
+      PGDATABASE: lar
+      PGPASSWORD: '${POSTGRES_PASSWORD:?}'
+      RESTIC_PASSWORD: '${RESTIC_PASSWORD:-}'
+      B2_S3_ENDPOINT: '${B2_S3_ENDPOINT:-}'
+      B2_BUCKET: '${B2_BUCKET:-}'
+      # O restic fala com o B2 pela API compatível com S3, que usa estes nomes.
+      AWS_ACCESS_KEY_ID: '${B2_KEY_ID:-}'
+      AWS_SECRET_ACCESS_KEY: '${B2_APP_KEY:-}'
+    volumes:
+      - type: bind
+        source: '${LAR_DATA_DIR:?}/backup-status'
+        target: /status
+        bind:
+          create_host_path: false
+      # Dump e cache ficam no disco cifrado, nunca na camada do contêiner.
+      - type: bind
+        source: '${LAR_DATA_DIR:?}/backup-work'
+        target: /work
+        bind:
+          create_host_path: false
+      - type: bind
+        source: '${LAR_DATA_DIR:?}/files'
+        target: /data/files
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: '${LAR_DATA_DIR:?}/secrets'
+        target: /data/secrets
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: '${LAR_VPN_DIR:?}'
+        target: /vpn
+        read_only: true
+        bind:
+          create_host_path: false
+      # A pasta, e não só o .env: um editor que troca o arquivo não deixa a cópia velha.
+      - type: bind
+        source: .
+        target: /config
+        read_only: true
+      # A pasta acima do ponto de montagem, com `rslave`: um HD ligado depois aparece.
+      - type: bind
+        source: '${BACKUP_HD_DIR:-/var/lib/lar/hd}'
+        target: /hd
+        bind:
+          create_host_path: false
+          propagation: rslave
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks: [db, backup-out]
+
 networks:
   vpn:
   front:
   db:
     internal: true
+  # Só para o backup sair até o B2; nenhuma porta publicada.
+  backup-out:

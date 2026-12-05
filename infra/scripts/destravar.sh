@@ -18,5 +18,6 @@ cd "$infra"
 docker compose up -d --wait postgres api traefik
 # O push não segura a recuperação: nada depende dele (ADR 0026).
 docker compose up -d ntfy || echo "ntfy não subiu; o resto está no ar."
+docker compose up -d backup || echo "backup não subiu; o resto está no ar."
 docker compose up -d --no-recreate wireguard
 docker compose ps

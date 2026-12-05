@@ -47,6 +47,9 @@ trap - EXIT
 mkdir -p "$pasta"
 chattr +i "$pasta"
 mount "/dev/mapper/$mapa" "$pasta"
-mkdir -p "$pasta/pgdata" "$pasta/traefik-certs" "$pasta/ntfy-cache"
+mkdir -p "$pasta/pgdata" "$pasta/traefik-certs" "$pasta/ntfy-cache" "$pasta/backup-status"
+install -d -m 700 "$pasta/files" "$pasta/secrets" "$pasta/backup-work"
+# Onde o HD do backup será montado; fica fora do disco cifrado.
+mkdir -p /var/lib/lar/hd/backup-casa
 
 echo "Pronto. $pasta está montada."

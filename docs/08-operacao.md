@@ -35,7 +35,7 @@ Criar conta, comprar domínio ou nobreak é decisão do Warley. O Claude Code n�
 ### 2. Disco de dados cifrado
 
 - Criar com `sudo bash infra/scripts/criar-disco.sh ubuntu-vg 25G` (volume `lar-cifrado` no grupo LVM).
-- Partição (ou disco) de dados com LUKS2, montada em `/srv/lar`. Ali ficam os volumes do Docker: `pgdata`, `files`, `ntfy-cache`, `traefik-certs`, `backup-status` (na F0.2, só `pgdata` e `traefik-certs`; o `ntfy-cache` chega na F0.6).
+- Partição (ou disco) de dados com LUKS2, montada em `/srv/lar`. Ali ficam os volumes do Docker: `pgdata`, `files`, `ntfy-cache`, `traefik-certs`, `backup-status`, `backup-work`, `secrets` (na F0.2, só `pgdata` e `traefik-certs`; o `ntfy-cache` chega na F0.6).
 - Com o disco travado essas pastas não existem, e o Compose não sobe quem depende delas.
 - O `wg-config` fica fora dessa partição, em `LAR_VPN_DIR` (ADR 0033).
 - Não entra no `/etc/crypttab` com abertura automática. Abre à mão (ver "Depois de uma queda de luz").
@@ -82,8 +82,8 @@ Variáveis do `.env` (nomes; valores nunca no repositório):
 | `POSTGRES_PASSWORD` | Senha do banco |
 | `NTFY_PUBLISH_TOKEN` | Token com que a API publica no ntfy (ver "Push"). Vazio deixa o push desligado |
 | `RESTIC_PASSWORD` | Chave do backup |
-| `B2_ACCOUNT_ID`, `B2_ACCOUNT_KEY`, `B2_BUCKET` | Destino na nuvem |
-| `BACKUP_HD_LABEL` | Rótulo do HD, `backup-casa` |
+| `B2_KEY_ID`, `B2_APP_KEY`, `B2_BUCKET`, `B2_S3_ENDPOINT` | Destino na nuvem (API do B2 compatível com S3, a recomendada pelo restic) |
+| `BACKUP_HD_DIR` | Pasta acima do ponto de montagem do HD, `/var/lib/lar/hd` |
 
 ### 4. Subir
 
@@ -164,6 +164,44 @@ Ao trocar ou perder um celular: `docker compose exec ntfy ntfy user del celular-
 Os usuários ficam no `ntfy-cache`, que não entra no backup: numa máquina nova, repetir os passos 4 a 6.
 
 Nunca ligar o log do ntfy em `debug` ou `trace`: ele registra as mensagens.
+
+### 8. Preparar o backup
+
+A partir da F0.7. Faça com o disco destravado.
+
+**Antes, fora do servidor** (criar conta é passo do Warley):
+
+1. No Backblaze B2: bucket **privado**, Object Lock desligado, ciclo de vida **"Keep only the last version"** (sem isso, o que o restic apaga continua guardado e cobrado). Em "Caps & Alerts", um limite de gasto baixo.
+2. Application key **restrita a esse bucket**, com leitura e escrita (a retenção precisa apagar). Guardar o `keyID`, a `applicationKey` (aparece uma vez só) e o endpoint S3 do bucket.
+3. Gerar a senha do restic (`openssl rand -hex 16`) e **anotar no papel antes** de criar o repositório, junto da frase do LUKS. Sem ela, o backup não abre. É uma só para o B2 e o HD.
+
+**No servidor:**
+
+```
+cd /opt/lar/infra
+# em disco criado antes da F0.7
+sudo install -d /srv/lar/backup-status
+sudo install -d -m 700 /srv/lar/files /srv/lar/secrets /srv/lar/backup-work
+sudo mkdir -p /var/lib/lar/hd/backup-casa
+nano .env    # RESTIC_PASSWORD, B2_KEY_ID, B2_APP_KEY, B2_BUCKET, B2_S3_ENDPOINT
+docker compose build backup && docker compose up -d backup
+docker compose exec backup /init.sh b2
+docker compose exec backup /backup.sh
+```
+
+Copiar o `.p12` da chave de assinatura do APK para `/srv/lar/secrets/` (ADR 0035).
+
+**HD (quando houver).** Formatar **apaga tudo** o que está nele; conferir o dispositivo com `lsblk` antes. A linha no `fstab` faz o Linux montar o HD sozinho; `nofail` deixa a máquina ligar sem ele.
+
+```
+sudo mkfs.ext4 -L backup-casa /dev/<particao-do-hd>
+sudo chattr +i /var/lib/lar/hd/backup-casa    # sem o HD, ninguém grava na pasta
+echo 'LABEL=backup-casa /var/lib/lar/hd/backup-casa ext4 nofail,x-systemd.device-timeout=5s 0 2' | sudo tee -a /etc/fstab
+sudo systemctl daemon-reload && sudo mount /var/lib/lar/hd/backup-casa
+cd /opt/lar/infra && docker compose exec backup /init.sh hd && docker compose exec backup /backup.sh
+```
+
+Antes de desligar o cabo do HD, desmontar: `sudo umount /var/lib/lar/hd/backup-casa`. Depois de religar: `sudo mount /var/lib/lar/hd/backup-casa`.
 
 ## Depois de uma queda de luz
 
@@ -313,6 +351,32 @@ Quando não funciona:
 
 Resultados: em 05/12/2026, com um celular, o Warley informou que a pessoa criada na web chegou sem abrir o app (passo 4). No caminho, a casa recusou o primeiro endereço (resolvido ajustando o ntfy do celular) e o ntfy deu 403 até o usuário ser acertado em "Manage users". Com um segundo celular ainda não testado, e sem resultado dos passos 6 a 11.
 
+## Teste da F0.7
+
+No servidor, com a branch da fatia (dentro do tmux, se estiver pela VPN), com a conta do B2 e a senha no papel prontas (seção 8):
+
+```
+cd /opt/lar && git fetch && git checkout f0-7-backup && git pull
+```
+
+Depois, os comandos da seção 8. Depois do merge: `git checkout main && git pull` e `docker compose build backup && docker compose up -d backup`.
+
+| # | Fazer | Esperado |
+|---|---|---|
+| 1 | `docker compose ps backup` e `docker compose logs backup` | `running`, sem erros |
+| 2 | `/init.sh b2` e `/backup.sh` (seção 8) | "Repositório de b2 criado"; "b2: cópia … guardada"; "hd: sem cópia (hd_absent)" |
+| 3 | `cat /srv/lar/backup-status/status.json` | `ok: true`, com `snapshot` e `size_bytes` |
+| 4 | Painel do B2, no bucket | A pasta `nosso-lar/` com arquivos |
+| 5 | `docker compose exec -e RESTIC_PASSWORD= -e RESTIC_REPOSITORY=s3:https://<endpoint>/<bucket>/nosso-lar backup restic snapshots`, digitando a senha **do papel** | Lista a cópia: o papel está certo |
+| 6 | `sudo bash scripts/testar-restauracao.sh b2` | Números iguais, "Arquivos, VPN e .env iguais"; anotar o tempo |
+| 7 | No dia seguinte: `docker compose logs backup --since 24h` | Uma execução às 03:00 |
+| 8 | (com HD) desmontar, `/backup.sh`, montar de novo, `/backup.sh` | Primeiro `hd_absent` com o B2 certo; depois o HD recebe a cópia |
+| 9 | Com o 6 certo: `rm ~/antes-f0-*.dump` | Somem as cópias do banco sem cifra |
+
+Daqui em diante, o dump de antes de atualizar é o backup à mão, e não mais um `pg_dump` na pasta do usuário.
+
+Resultados: a preencher (incluindo o tempo da restauração).
+
 ## Atualizar
 
 ### Servidor
@@ -350,7 +414,7 @@ Perder a chave de assinatura obriga a desinstalar e reinstalar o app em todos os
 
 ### O que entra
 
-- Dump do Postgres (`pg_dump -Fc`), feito pelo container `backup` às 03:00.
+- Dump do Postgres (`pg_dump -Fc`), feito pelo container `backup` às 03:00 em `/srv/lar/backup-work` (disco cifrado) e apagado depois da cópia. Se o dump falhar, nada é enviado.
 - A pasta de arquivos (`/srv/lar/files`).
 - A configuração do WireGuard (`LAR_VPN_DIR`, que o container `backup` monta só para leitura) e o `.env` (cifrados pelo restic, como todo o resto).
 - A chave de assinatura do APK, copiada à mão uma vez para `/srv/lar/secrets/` (fora do repositório).
@@ -370,7 +434,9 @@ Não entra: o cache do ntfy e os certificados (são refeitos sozinhos).
 restic forget --keep-daily 30 --keep-monthly 12 --prune
 ```
 
-Roda depois de cada backup, nos dois destinos. `restic check` uma vez por semana (domingo).
+Roda depois de cada backup, nos dois destinos (com `--host lar --group-by host --prune`). `restic check` uma vez por semana (domingo, 04:30).
+
+Backup à mão: `docker compose exec backup /backup.sh`. Ver as cópias: `docker compose exec backup /restic.sh b2 snapshots` (ou `hd`).
 
 ### Arquivo de situação
 
@@ -380,33 +446,40 @@ O script grava `/srv/lar/backup-status/status.json` ao fim de cada execução:
 {
   "finished_at": "2027-06-10T03:07:12-03:00",
   "ok": true,
-  "b2": { "ok": true, "size_bytes": 3221225472, "snapshot": "a1b2c3d4" },
-  "hd": { "ok": false, "reason": "hd_absent" },
+  "dump": { "ok": true },
+  "b2": { "ok": true, "size_bytes": 3221225472, "snapshot": "a1b2c3d4",
+          "last_ok_at": "2027-06-10T03:06:40-03:00", "check_ok": true, "checked_at": "2027-06-06T04:31:02-03:00" },
+  "hd": { "ok": false, "reason": "hd_absent", "last_ok_at": "2027-06-01T03:07:02-03:00" },
   "last_restore_test": "2027-04-02",
   "disk": { "data_used_pct": 41 }
 }
 ```
 
-A API só lê esse arquivo (`status/`) para mostrar ao admin, em Ajustes, o último backup, o tamanho no B2, o último teste de restauração e o uso do disco. O app nunca faz backup.
+- `ok`: o dump e o B2 deram certo, e a última conferência do B2 não falhou. O HD tem a situação própria.
+- `reason`: `hd_absent`, `not_configured` (falta no `.env` ou o repositório não foi criado) ou `failed`.
+- `last_ok_at`: a última cópia que deu certo naquele destino.
+- `last_restore_test`: vem do `restore-test.json`, gravado pelo script de teste e copiado no backup seguinte.
+
+A partir da F1, a API só lê esse arquivo (`status/`) para mostrar ao admin, em Ajustes, o último backup, o tamanho no B2, o último teste de restauração e o uso do disco. Até lá, olhar com `cat /srv/lar/backup-status/status.json`. O app nunca faz backup.
 
 ## Restaurar
 
 ### Teste trimestral (obrigatório)
 
-A cada três meses, num computador qualquer ou num container separado:
+A cada três meses, no servidor:
 
-1. `restic -r <b2> snapshots` e escolher o mais recente.
-2. `restic restore latest --target /tmp/teste-lar`.
-3. Subir um Postgres descartável, `pg_restore` do dump e conferir: número de pessoas, de documentos e um arquivo aberto ao acaso.
-4. Registrar a data: `docker compose exec api node dist/cli.js mark-restore-test`.
-5. Apagar a pasta de teste.
+```
+sudo bash /opt/lar/infra/scripts/testar-restauracao.sh b2
+```
 
-Se passar de 100 dias sem teste, o Hoje do admin avisa.
+O script baixa a última cópia para o disco cifrado, restaura o banco num Postgres descartável (em memória e sem rede), compara o número de pessoas, usuários e celulares e os arquivos com os de agora, grava a data em `restore-test.json`, mostra o tempo e apaga o que baixou. O banco da casa não é tocado. Quando houver documentos (F1.6), conferir também o número deles e abrir um arquivo ao acaso.
+
+Se passar de 100 dias sem teste, o Hoje do admin avisa (F1).
 
 ### Restauração de verdade (máquina nova)
 
 1. Instalar sistema, disco cifrado e Docker (passos 1 a 3 da instalação).
-2. Restaurar o último snapshot (do HD se estiver à mão, senão do B2) para `/srv/lar`. O `wg-config` volta para `LAR_VPN_DIR`, antes de subir o Compose, para a VPN usar as mesmas chaves.
+2. Com a senha do papel e uma chave do B2 (criar outra no painel se preciso), restaurar o último snapshot (do HD se estiver à mão, senão do B2) para uma pasta **dentro do disco cifrado**, por exemplo `sudo restic -r s3:https://<endpoint>/<bucket>/nosso-lar restore latest --target /srv/lar/restaurado` (pacote `restic`, com `AWS_ACCESS_KEY_ID` e `AWS_SECRET_ACCESS_KEY`). Dela: `config/.env` vai para `/opt/lar/infra/.env`; `data/files` e `data/secrets` para `/srv/lar/`; `vpn/` para `LAR_VPN_DIR`, antes de subir o Compose, para a VPN usar as mesmas chaves. O dump é `work/lar.dump`.
 3. Restaurar o banco com `pg_restore` no container `postgres` antes de subir a API.
 4. `docker compose up -d`.
 5. Os celulares continuam pareados (os tokens estão no banco). A VPN volta se o `wg-config` foi restaurado e o IP público não mudou.
@@ -449,6 +522,5 @@ Logs:
 | `create-admin` | Primeiro admin |
 | `reset-password --user <login>` | Admin que esqueceu a senha |
 | `publish-apk <arquivo>` | Publicar versão nova do app |
-| `mark-restore-test` | Registrar o teste trimestral |
 | `revoke-device --device <id>` | Revogar um celular sem abrir a web |
 | `seed-sample-family` | Carregar a família de exemplo (só em ambiente de teste; recusa se já houver dados) |

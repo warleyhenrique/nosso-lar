@@ -76,9 +76,9 @@ O CI (`.github/workflows/ci.yml`) roda tudo isso em cada PR e em cada push na `m
 | `api` | construída de `server/` | API REST, sync, arquivos, e os arquivos estáticos da web | Só via traefik |
 | `ntfy` | ntfy | Push para os celulares (UnifiedPush) | Via traefik, em `push.<LAR_DOMAIN>`; a `api` publica pela rede interna |
 | `postgres` | Postgres 17 | Banco | Só rede interna do Compose |
-| `backup` | construída de `infra/backup/` | restic + cron, 03:00 todo dia | Sai só para o B2 |
+| `backup` | construída de `infra/backup/` | restic + cron, 03:00 todo dia | Sai só para o B2 (rede `backup-out`, sem porta publicada) |
 
-Volumes: `pgdata`, `files` (os blobs), `ntfy-cache`, `wg-config`, `traefik-certs`, `backup-status`. O volume `files` e o `pgdata` ficam no disco de dados criptografado (ADR 0028). O `wg-config` fica fora dele (ADR 0033).
+Volumes: `pgdata`, `files` (os blobs), `ntfy-cache`, `wg-config`, `traefik-certs`, `backup-status`, `backup-work` (dump e cache do restic), `secrets`. O volume `files` e o `pgdata` ficam no disco de dados criptografado (ADR 0028). O `wg-config` fica fora dele (ADR 0033).
 
 A web é servida pela própria `api` (build estático de `web/` em `/`, API em `/api`). Um contêiner a menos para manter.
 
