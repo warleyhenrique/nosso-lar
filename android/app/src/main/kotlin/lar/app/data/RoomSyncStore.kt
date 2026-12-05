@@ -6,12 +6,17 @@ import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
+import kotlinx.serialization.json.doubleOrNull
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.long
+import kotlinx.serialization.json.longOrNull
 import lar.app.files.PHOTO
 import lar.app.sync.GROUP
+import lar.app.sync.LIST
+import lar.app.sync.LIST_FAVORITE
+import lar.app.sync.LIST_ITEM
 import lar.app.sync.LocalRow
 import lar.app.sync.PERSON
 import lar.app.sync.PendingMutation
@@ -24,6 +29,9 @@ object MetaKeys {
     const val LAST_OK = "sync.last_ok_at"
     const val FAILED = "sync.last_failed"
     const val NOTICE = "sync.notice"
+
+    /** A última lista aberta. */
+    const val LAST_LIST = "lists.last"
 
     /** O papel de quem usa este celular, perguntado à casa a cada sync. */
     const val ROLE = "me.role"
@@ -92,6 +100,84 @@ fun UserEntity.toLocal(): LocalRow {
     return LocalRow(id, values, versionsOf(versions), parse(confirmed), isNew, rejection, USER)
 }
 
+private fun LocalRow.number(field: String): Double = (values[field] as? JsonPrimitive)?.doubleOrNull ?: 0.0
+
+fun ListEntity.toLocal(): LocalRow {
+    val values = mutableMapOf<String, JsonElement>()
+    values.putText("name", name)
+    values.putText("kind", kind)
+    values.putText("icon", icon)
+    values["position"] = JsonPrimitive(position)
+    values["archived"] = JsonPrimitive(archived)
+    return LocalRow(id, values, versionsOf(versions), parse(confirmed), isNew, rejection, LIST)
+}
+
+fun ListItemEntity.toLocal(): LocalRow {
+    val values = mutableMapOf<String, JsonElement>()
+    values.putText("list_id", listId)
+    values.putText("text", text)
+    values.putText("quantity", quantity)
+    values["checked"] = JsonPrimitive(checked)
+    values.putText("checked_by", checkedBy)
+    values.putText("checked_at", checkedAt)
+    values.putText("requested_by_person_id", requestedByPersonId)
+    values["position"] = JsonPrimitive(position)
+    return LocalRow(id, values, versionsOf(versions), parse(confirmed), isNew, rejection, LIST_ITEM)
+}
+
+fun ListFavoriteEntity.toLocal(): LocalRow {
+    val values = mutableMapOf<String, JsonElement>()
+    values.putText("list_id", listId)
+    values.putText("text", text)
+    values.putText("quantity", quantity)
+    values["use_count"] = JsonPrimitive(useCount)
+    return LocalRow(id, values, versionsOf(versions), parse(confirmed), isNew, rejection, LIST_FAVORITE)
+}
+
+private fun LocalRow.toList() =
+    ListEntity(
+        id = id,
+        name = text("name").orEmpty(),
+        kind = text("kind") ?: "shopping",
+        icon = text("icon") ?: "list",
+        position = number("position"),
+        archived = flag("archived", false),
+        versions = versionsJson(versions),
+        confirmed = JsonObject(confirmed).toString(),
+        isNew = isNew,
+        rejection = rejection,
+    )
+
+private fun LocalRow.toItem() =
+    ListItemEntity(
+        id = id,
+        listId = text("list_id").orEmpty(),
+        text = text("text").orEmpty(),
+        quantity = text("quantity"),
+        checked = flag("checked", false),
+        checkedBy = text("checked_by"),
+        checkedAt = text("checked_at"),
+        requestedByPersonId = text("requested_by_person_id"),
+        position = number("position"),
+        versions = versionsJson(versions),
+        confirmed = JsonObject(confirmed).toString(),
+        isNew = isNew,
+        rejection = rejection,
+    )
+
+private fun LocalRow.toFavorite() =
+    ListFavoriteEntity(
+        id = id,
+        listId = text("list_id").orEmpty(),
+        text = text("text").orEmpty(),
+        quantity = text("quantity"),
+        useCount = (values["use_count"] as? JsonPrimitive)?.longOrNull ?: 0,
+        versions = versionsJson(versions),
+        confirmed = JsonObject(confirmed).toString(),
+        isNew = isNew,
+        rejection = rejection,
+    )
+
 private fun LocalRow.toPerson() =
     PersonEntity(
         id = id,
@@ -155,14 +241,22 @@ class RoomSyncStore(
         when (entity) {
             PERSON -> dao.person(id)?.toLocal()
             GROUP -> dao.group(id)?.toLocal()
-            else -> dao.user(id)?.toLocal()
+            USER -> dao.user(id)?.toLocal()
+            LIST -> dao.list(id)?.toLocal()
+            LIST_ITEM -> dao.item(id)?.toLocal()
+            LIST_FAVORITE -> dao.favorite(id)?.toLocal()
+            else -> error("entidade desconhecida: $entity")
         }
 
     override fun save(row: LocalRow) =
         when (row.entity) {
             PERSON -> dao.save(row.toPerson())
             GROUP -> dao.save(row.toGroup())
-            else -> dao.save(row.toUser())
+            USER -> dao.save(row.toUser())
+            LIST -> dao.save(row.toList())
+            LIST_ITEM -> dao.save(row.toItem())
+            LIST_FAVORITE -> dao.save(row.toFavorite())
+            else -> error("entidade desconhecida: ${row.entity}")
         }
 
     override fun drop(
@@ -173,7 +267,11 @@ class RoomSyncStore(
         when (entity) {
             PERSON -> dao.deletePerson(id)
             GROUP -> dao.deleteGroup(id)
-            else -> dao.deleteUser(id)
+            USER -> dao.deleteUser(id)
+            LIST -> dao.deleteList(id)
+            LIST_ITEM -> dao.deleteItem(id)
+            LIST_FAVORITE -> dao.deleteFavorite(id)
+            else -> error("entidade desconhecida: $entity")
         }
     }
 

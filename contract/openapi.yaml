@@ -6,7 +6,7 @@ info:
     Toda chamada que muda dados leva o cabeçalho `X-Requested-With: lar`; sem ele a resposta é
     403 `csrf`. Com a senha temporária ainda não trocada, as rotas que não são de sessão nem de
     troca de senha respondem 403 `password_change_required`.
-  version: 0.8.0
+  version: 0.9.0
 servers:
   - url: /api/v1
 tags:
@@ -22,6 +22,8 @@ tags:
     description: Pessoas da família.
   - name: groups
     description: Grupos de pessoas.
+  - name: lists
+    description: Listas, itens e favoritos (docs/modulos/listas.md).
   - name: users
     description: Quem entra no sistema.
   - name: blobs
@@ -344,6 +346,391 @@ paths:
       responses:
         '204':
           description: Apagada.
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+  /lists:
+    get:
+      tags: [lists]
+      operationId: listLists
+      summary: Listas
+      security:
+        - webSession: []
+        - deviceToken: []
+      responses:
+        '200':
+          description: Os não apagados.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/LarList'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+    post:
+      tags: [lists]
+      operationId: createList
+      summary: Criar uma lista pela web
+      security:
+        - webSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LarListCreate'
+      responses:
+        '201':
+          description: Criado.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LarList'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+  /lists/{list_id}:
+    patch:
+      tags: [lists]
+      operationId: updateList
+      summary: Editar uma lista pela web
+      security:
+        - webSession: []
+      parameters:
+        - name: list_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LarListFields'
+      responses:
+        '200':
+          description: Gravado. Só os campos enviados mudam.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LarList'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+    delete:
+      tags: [lists]
+      operationId: deleteList
+      summary: Apagar uma lista
+      security:
+        - webSession: []
+      parameters:
+        - name: list_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '204':
+          description: Apagado.
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+  /lists/{list_id}/items:
+    get:
+      tags: [lists]
+      operationId: listListItems
+      summary: Itens de uma lista
+      security:
+        - webSession: []
+        - deviceToken: []
+      parameters:
+        - name: list_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Os não apagados.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ListItem'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+    post:
+      tags: [lists]
+      operationId: createListItem
+      summary: Criar um item pela web
+      security:
+        - webSession: []
+      parameters:
+        - name: list_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ListItemCreate'
+      responses:
+        '201':
+          description: Criado.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ListItem'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+  /lists/{list_id}/items/{item_id}:
+    patch:
+      tags: [lists]
+      operationId: updateListItem
+      summary: Editar um item pela web
+      security:
+        - webSession: []
+      parameters:
+        - name: list_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: item_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ListItemFields'
+      responses:
+        '200':
+          description: Gravado. Só os campos enviados mudam.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ListItem'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+    delete:
+      tags: [lists]
+      operationId: deleteListItem
+      summary: Apagar um item
+      security:
+        - webSession: []
+      parameters:
+        - name: list_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: item_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '204':
+          description: Apagado.
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+  /lists/{list_id}/favorites:
+    get:
+      tags: [lists]
+      operationId: listListFavorites
+      summary: Favoritos de uma lista
+      security:
+        - webSession: []
+        - deviceToken: []
+      parameters:
+        - name: list_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Os não apagados.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ListFavorite'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+    post:
+      tags: [lists]
+      operationId: createListFavorite
+      summary: Criar um favorito pela web
+      security:
+        - webSession: []
+      parameters:
+        - name: list_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ListFavoriteCreate'
+      responses:
+        '201':
+          description: Criado.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ListFavorite'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+  /lists/{list_id}/favorites/{favorite_id}:
+    patch:
+      tags: [lists]
+      operationId: updateListFavorite
+      summary: Editar um favorito pela web
+      security:
+        - webSession: []
+      parameters:
+        - name: list_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: favorite_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ListFavoriteFields'
+      responses:
+        '200':
+          description: Gravado. Só os campos enviados mudam.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ListFavorite'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+    delete:
+      tags: [lists]
+      operationId: deleteListFavorite
+      summary: Apagar um favorito
+      security:
+        - webSession: []
+      parameters:
+        - name: list_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: favorite_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '204':
+          description: Apagado.
         '401':
           $ref: '#/components/responses/Error'
         '403':
@@ -1154,6 +1541,199 @@ components:
           items:
             type: string
             format: uuid
+    ListKind:
+      type: string
+      enum: [shopping, other]
+      description: Compras ou outra. Não muda depois de criada.
+    ListIcon:
+      type: string
+      enum: [cart, pill, gift, suitcase, home, list]
+    LarList:
+      type: object
+      additionalProperties: false
+      required: [id, name, kind, icon, position, archived]
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        kind:
+          $ref: '#/components/schemas/ListKind'
+        icon:
+          $ref: '#/components/schemas/ListIcon'
+        position:
+          type: number
+          format: double
+        archived:
+          type: boolean
+    LarListFields:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      description: Campos que se podem gravar. Ausente não muda.
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 60
+          pattern: '^\S(.*\S)?$'
+        kind:
+          $ref: '#/components/schemas/ListKind'
+        icon:
+          $ref: '#/components/schemas/ListIcon'
+        position:
+          type: number
+          format: double
+        archived:
+          type: boolean
+    LarListCreate:
+      type: object
+      additionalProperties: false
+      required: [name, kind]
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 60
+          pattern: '^\S(.*\S)?$'
+        kind:
+          $ref: '#/components/schemas/ListKind'
+        icon:
+          $ref: '#/components/schemas/ListIcon'
+        position:
+          type: number
+          format: double
+    ListItem:
+      type: object
+      additionalProperties: false
+      required: [id, list_id, text, checked, position]
+      description: Campo sem valor não vem.
+      properties:
+        id:
+          type: string
+          format: uuid
+        list_id:
+          type: string
+          format: uuid
+        text:
+          type: string
+        quantity:
+          type: string
+        checked:
+          type: boolean
+        checked_by:
+          type: string
+          format: uuid
+        checked_at:
+          type: string
+          format: date-time
+        requested_by_person_id:
+          type: string
+          format: uuid
+        position:
+          type: number
+          format: double
+    ListItemFields:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      description: Campos que se podem gravar. Ausente não muda.
+      # checked_by e checked_at o celular manda com o valor local; a casa grava os dela.
+      properties:
+        list_id:
+          type: string
+          format: uuid
+        text:
+          type: string
+          minLength: 1
+          maxLength: 120
+          pattern: '^\S(.*\S)?$'
+        quantity:
+          type: string
+          nullable: true
+          maxLength: 40
+          pattern: '^\S(.*\S)?$'
+        checked:
+          type: boolean
+        checked_by:
+          type: string
+          format: uuid
+          nullable: true
+        checked_at:
+          type: string
+          format: date-time
+          nullable: true
+        position:
+          type: number
+          format: double
+    ListItemCreate:
+      type: object
+      additionalProperties: false
+      required: [text]
+      properties:
+        text:
+          type: string
+          minLength: 1
+          maxLength: 120
+          pattern: '^\S(.*\S)?$'
+        quantity:
+          type: string
+          maxLength: 40
+          pattern: '^\S(.*\S)?$'
+        position:
+          type: number
+          format: double
+    ListFavorite:
+      type: object
+      additionalProperties: false
+      required: [id, list_id, text, use_count]
+      properties:
+        id:
+          type: string
+          format: uuid
+        list_id:
+          type: string
+          format: uuid
+        text:
+          type: string
+        quantity:
+          type: string
+        use_count:
+          type: integer
+    ListFavoriteFields:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      description: Campos que se podem gravar. Ausente não muda.
+      properties:
+        list_id:
+          type: string
+          format: uuid
+        text:
+          type: string
+          minLength: 1
+          maxLength: 120
+          pattern: '^\S(.*\S)?$'
+        quantity:
+          type: string
+          nullable: true
+          maxLength: 40
+          pattern: '^\S(.*\S)?$'
+    ListFavoriteCreate:
+      type: object
+      additionalProperties: false
+      required: [text]
+      properties:
+        text:
+          type: string
+          minLength: 1
+          maxLength: 120
+          pattern: '^\S(.*\S)?$'
+        quantity:
+          type: string
+          maxLength: 40
+          pattern: '^\S(.*\S)?$'
     User:
       type: object
       additionalProperties: false
@@ -1229,7 +1809,7 @@ components:
       description: Para cada campo, o número do registro de mudanças que o gravou por último.
     SyncEntity:
       type: string
-      enum: [person, group, user]
+      enum: [person, group, user, list, list_item, list_favorite]
     SyncPushRequest:
       type: object
       additionalProperties: false

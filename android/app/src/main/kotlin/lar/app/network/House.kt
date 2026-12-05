@@ -32,6 +32,9 @@ import lar.app.push.PushTransport
 import lar.app.sync.DELETE
 import lar.app.sync.GROUP
 import lar.app.sync.Incoming
+import lar.app.sync.LIST
+import lar.app.sync.LIST_FAVORITE
+import lar.app.sync.LIST_ITEM
 import lar.app.sync.Outcome
 import lar.app.sync.PERSON
 import lar.app.sync.Page
@@ -93,7 +96,7 @@ interface House {
     )
 }
 
-private val ENTITIES = setOf(PERSON, GROUP, USER)
+private val ENTITIES = setOf(PERSON, GROUP, USER, LIST, LIST_ITEM, LIST_FAVORITE)
 private val OPS = setOf(UPSERT, DELETE, "revoke")
 
 /** "https://Casa.Exemplo/" vira "casa.exemplo". */

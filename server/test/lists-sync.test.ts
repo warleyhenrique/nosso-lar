@@ -1,0 +1,122 @@
+// Listas no sync: critérios 1 e 4 de docs/modulos/listas.md e cenários de docs/05-sync.md.
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { migrate } from '../src/db/migrate.js';
+import { createTestDb } from './helpers/db.js';
+import { openHouse } from './helpers/house.js';
+import type { SyncClient } from './helpers/sync-client.js';
+
+let database: Awaited<ReturnType<typeof createTestDb>>;
+let house: Awaited<ReturnType<typeof openHouse>>;
+let ana: SyncClient;
+let bruno: SyncClient;
+let market: string;
+let milk: string;
+let bread: string;
+
+beforeAll(async () => {
+  database = await createTestDb();
+  await migrate(database.db);
+});
+afterAll(async () => {
+  await house.app.close();
+  await database.drop();
+});
+beforeEach(async () => {
+  await house?.app.close();
+  house = await openHouse(database.db);
+  ana = (await house.phone(house.ana)).client;
+  bruno = (await house.phone(house.bruno)).client;
+  market = ana.create({ name: 'Mercado', kind: 'shopping' }, 'list');
+  milk = ana.create({ list_id: market, text: 'leite', quantity: '2', checked: false, position: 0 }, 'list_item');
+  bread = ana.create({ list_id: market, text: 'pão', checked: false, position: 1 }, 'list_item');
+  expect((await ana.sync()).map((result) => result.status)).toEqual(Array(3).fill('accepted'));
+  await bruno.sync();
+});
+
+/** Como o celular manda: o valor local de quem marcou vai junto, e a casa o ignora. */
+const mark = (client: SyncClient, id: string, checked: boolean) =>
+  client.change(
+    id,
+    { checked, checked_by: checked ? house.ana : null, checked_at: checked ? '2020-01-01T00:00:00.000Z' : null },
+    'list_item',
+  );
+
+const state = (client: SyncClient, id: string) => {
+  const { checked, checked_by: by, checked_at: at } = client.rows.get(id)!.values;
+  return { checked, by, at };
+};
+
+describe('listas no sync', () => {
+  it('critério 1: Bruno marca sem sinal e Ana vê depois, com quem marcou dito pela casa', async () => {
+    mark(bruno, milk, true);
+    mark(bruno, bread, true);
+    await ana.pull();
+    expect(ana.rows.get(milk)!.values.checked).toBe(false);
+
+    await bruno.sync();
+    await ana.pull();
+    const expected = { checked: true, by: house.bruno, at: '2027-06-10T12:00:00.000Z' };
+    for (const client of [ana, bruno]) {
+      expect(state(client, milk)).toEqual(expected);
+      expect(state(client, bread)).toEqual(expected);
+    }
+  });
+
+  it.each(['ana primeiro', 'bruno primeiro'])('critério 4: vence quem chega por último (%s)', async (order) => {
+    mark(ana, milk, true);
+    await ana.sync();
+    await bruno.pull();
+    mark(ana, milk, true);
+    mark(bruno, milk, false);
+    const [first, last] = order === 'ana primeiro' ? [ana, bruno] : [bruno, ana];
+    await first.sync();
+    await last.sync();
+    await first.pull();
+
+    const checked = last === ana;
+    for (const client of [ana, bruno]) {
+      expect(client.rows.get(milk)!.values.checked).toBe(checked);
+      expect(client.rows.get(milk)!.values.checked_by).toBe(checked ? house.ana : null);
+    }
+  });
+
+  it('cenário 3: campos diferentes do mesmo item ficam os dois', async () => {
+    mark(bruno, milk, true);
+    ana.change(milk, { quantity: '3' }, 'list_item');
+    await bruno.sync();
+    await ana.sync();
+    await bruno.pull();
+    for (const client of [ana, bruno]) {
+      expect(client.rows.get(milk)!.values).toMatchObject({ checked: true, quantity: '3' });
+    }
+  });
+
+  it('cenário 4: apagar vence a edição que chega depois', async () => {
+    ana.remove(milk, 'list_item');
+    mark(bruno, milk, true);
+    await ana.sync();
+    const [result] = await bruno.sync();
+    expect(result).toMatchObject({ status: 'rejected', reason: 'deleted' });
+    expect(bruno.rows.has(milk)).toBe(false);
+  });
+
+  it('item novo numa lista apagada enquanto o celular estava sem rede volta como apagado', async () => {
+    const eggs = bruno.create({ list_id: market, text: 'ovos' }, 'list_item');
+    ana.remove(market, 'list');
+    await ana.sync();
+    const [result] = await bruno.sync();
+    expect(result).toMatchObject({ status: 'rejected', reason: 'deleted' });
+    for (const id of [market, milk, bread, eggs]) expect(bruno.rows.has(id)).toBe(false);
+  });
+
+  it('quem marcou não se grava sem marcar', async () => {
+    bruno.change(milk, { checked_by: house.ana }, 'list_item');
+    expect((await bruno.push())[0]).toMatchObject({ status: 'rejected', reason: 'invalid' });
+  });
+
+  it('ninguém grava o uso do favorito nem o pedido', async () => {
+    bruno.change(milk, { requested_by_person_id: milk }, 'list_item');
+    bruno.create({ list_id: market, text: 'café', use_count: 9 }, 'list_favorite');
+    expect((await bruno.push()).map((result) => result.reason)).toEqual(['invalid', 'invalid']);
+  });
+});

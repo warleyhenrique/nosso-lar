@@ -16,12 +16,35 @@ const val DELETE = "delete"
 const val PERSON = "person"
 const val GROUP = "group"
 const val USER = "user"
+const val LIST = "list"
+const val LIST_ITEM = "list_item"
+const val LIST_FAVORITE = "list_favorite"
+
+/** Sem este campo ainda não há o que mostrar. */
+private fun mainField(entity: String) =
+    when (entity) {
+        USER -> "person_id"
+        LIST_ITEM, LIST_FAVORITE -> "text"
+        else -> "name"
+    }
+
+private fun refusedNew(row: LocalRow): String? {
+    val name = row.text(mainField(row.entity)).orEmpty()
+    return when (row.entity) {
+        GROUP -> "O grupo “$name” não entrou no cadastro da casa."
+        LIST -> "A lista “$name” não entrou na casa."
+        LIST_ITEM -> "O item “$name” não entrou na lista."
+        // Outro celular já tinha dado a estrela: o favorito dele chega pelo pull.
+        LIST_FAVORITE -> null
+        else -> "A pessoa “$name” não entrou no cadastro da casa."
+    }
+}
 
 /** Motivo guardado quando a casa recusa a foto, para a tela dizer o que fazer. */
 const val PHOTO_REFUSED = "photo"
 private const val BATCH = 200
 
-/** Uma pessoa, um grupo ou um usuário no banco do celular. Em `values` só os campos que têm valor. */
+/** Uma coisa sincronizada no banco do celular. Em `values` só os campos que têm valor. */
 data class LocalRow(
     val id: String,
     val values: Map<String, JsonElement> = emptyMap(),
@@ -122,7 +145,10 @@ class SyncEngine(
         return store.transaction {
             val existing = id?.let { store.row(entity, it) }
             val row = existing ?: LocalRow(id ?: newId(), isNew = true, entity = entity)
-            val changed = fields.filter { (field, value) -> differs(row.values[field], value) }
+            val different = fields.filter { (field, value) -> differs(row.values[field], value) }
+            // Quem e quando só vão junto de `checked`: sozinhos a casa recusa.
+            val changed =
+                if ("checked" in different) different else different - setOf("checked_by", "checked_at")
             if (changed.isEmpty()) return@transaction row.id
             val confirmed = row.confirmed.toMutableMap()
             if (!row.isNew) {
@@ -249,8 +275,7 @@ class SyncEngine(
             outcome.reason == "deleted" -> store.drop(row.entity, row.id)
 
             row.isNew -> {
-                val what = if (row.entity == GROUP) "O grupo" else "A pessoa"
-                store.notify("$what “${row.text("name").orEmpty()}” não entrou no cadastro da casa.")
+                refusedNew(row)?.let(store::notify)
                 store.drop(row.entity, row.id)
             }
 
@@ -295,7 +320,7 @@ class SyncEngine(
             if (field in pending) confirmed[field] = value else values.set(field, value)
         }
         // Sem o campo principal ainda não há o que mostrar.
-        if ((if (row.entity == USER) "person_id" else "name") !in values) return
+        if (mainField(row.entity) !in values) return
         store.save(row.copy(values = values, versions = versions, confirmed = confirmed, isNew = false))
     }
 }

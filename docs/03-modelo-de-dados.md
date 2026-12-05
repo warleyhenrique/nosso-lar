@@ -183,13 +183,15 @@ Calculado de `person.birth_date`. Não é gravado. Aparece na agenda como evento
 | `text` | texto | "Leite" |
 | `quantity` | texto | Livre: "2", "1 kg" |
 | `checked` | booleano | |
-| `checked_by`, `checked_at` | id, instante | Preenchidos ao marcar |
+| `checked_by`, `checked_at` | id de usuário, instante | Preenchidos pela casa ao marcar; nulos ao desmarcar |
 | `requested_by_person_id` | id | Pedido de criança |
 | `position` | número | Ordem manual |
 
+No servidor há também `text_key`: o texto sem acento, caixa e espaços repetidos, para comparar. Não sincroniza.
+
 ### `list_favorite`
 
-`list_id`, `text`, `quantity`, `use_count`. Ao marcar um item, o app soma em `use_count` do favorito com o mesmo texto, se existir. Favoritos aparecem em "sempre compramos", por uso.
+`list_id`, `text`, `quantity`, `use_count`. Ao marcar um item, a casa soma em `use_count` do favorito com o mesmo texto, se existir (ADR 0038). Favoritos aparecem em "sempre compramos", por uso.
 
 ## Tarefas
 
@@ -252,6 +254,8 @@ Lembretes `expiry` são criados e atualizados pela API quando muda uma validade.
 | Tabela | Para quê |
 |---|---|
 | `person` | Cópia local (com `photo_sha256`; a imagem fica cifrada numa pasta do app), com `versions`, `confirmed` (valores confirmados dos campos pendentes), `is_new` (criada aqui e ainda não aceita) e `rejection` |
+| `list`, `list_item`, `list_favorite` | Cópias locais, como a de `person` |
+| `list_mark_count` | Quantas vezes cada texto foi marcado neste celular, por lista, para a sugestão de favorito (F1.2b). Não sincroniza |
 | `pending_change` | Fila do envio: `ordinal` (a ordem de envio), `change_id`, `entity`, `entity_id`, `op`, `fields`, `base_versions` |
 | `local_meta` | Chave e valor: cursor e situação do último sync |
 
@@ -283,4 +287,4 @@ Lembretes `expiry` são criados e atualizados pela API quando muda uma validade.
 
 ## Carga inicial
 
-Instalar o servidor cria: tipos de documento e etiquetas de fábrica, e o primeiro admin (comando no servidor, `08-operacao.md`). Em desenvolvimento e testes, a carga é a família de exemplo (`familia-de-exemplo.md`).
+Instalar o servidor cria: a lista "Mercado" (compras), tipos de documento e etiquetas de fábrica, e o primeiro admin (comando no servidor, `08-operacao.md`). Em desenvolvimento e testes, a carga é a família de exemplo (`familia-de-exemplo.md`).

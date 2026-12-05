@@ -5,6 +5,7 @@ import { changePassword, login } from './api';
 import type { Me } from './api';
 import { LarButton, LarTextField, Notice } from './components';
 import { DevicesScreen } from './devices';
+import { ListsScreen } from './lists';
 import { errorMessage, MISMATCH, OFFLINE } from './messages';
 import { PeopleSection } from './people';
 
@@ -150,6 +151,7 @@ export function ChangePasswordScreen({
 }
 
 const DEVICES_PATH = '/familia/celulares';
+const LISTS_PATH = '/listas';
 const TABS = ['Pessoas', 'Acesso', 'Celulares'] as const;
 type Tab = (typeof TABS)[number];
 
@@ -189,16 +191,19 @@ export function HomeScreen({
   );
 
   return (
-    <main className={path === DEVICES_PATH ? 'home home--wide' : 'home'}>
+    <main className={path === DEVICES_PATH || path === LISTS_PATH ? 'home home--wide' : 'home'}>
       <nav className="home__nav">
         {link('/', 'Início')}
+        {link(LISTS_PATH, 'Listas')}
         {link(DEVICES_PATH, 'Família')}
         <LarButton variant="ghost" onClick={onLogout}>
           Sair
         </LarButton>
       </nav>
       {error && <Notice kind="error">{error}</Notice>}
-      {path === DEVICES_PATH ? (
+      {path === LISTS_PATH ? (
+        <ListsScreen onExpired={onExpired} />
+      ) : path === DEVICES_PATH ? (
         <>
           <h1>Família</h1>
           {me.role === 'admin' && (

@@ -126,7 +126,7 @@ class LocalSecurityTest {
         val database = LarDatabase.open(context, key)
         try {
             val sync = RoomSyncStore(database)
-            // A migração para a versão 4 zera o cursor, para o sync trazer as fotos (ADR 0037).
+            // As migrações para as versões 4 e 5 zeram o cursor, para o sync trazer fotos e listas.
             assertEquals(0, sync.cursor)
             val engine = SyncEngine(sync)
             val id = engine.write(null, mapOf("name" to JsonPrimitive("Helena Prado")))

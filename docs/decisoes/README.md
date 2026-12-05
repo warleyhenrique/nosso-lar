@@ -54,3 +54,4 @@ Cada arquivo registra uma decisão: contexto, decisão e consequências. Os ADRs
 | [0035](0035-apk-montado-no-ci.md) | O APK é montado e assinado no CI | Warley |
 | [0036](0036-celular-com-root.md) | Celular com root é aceito, sem detecção | Warley |
 | [0037](0037-foto-de-perfil.md) | Foto de perfil não é anexo | Proposta aceita |
+| [0038](0038-uso-dos-favoritos-contado-pela-casa.md) | O uso dos favoritos é contado pela casa | Proposta aceita |

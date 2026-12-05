@@ -1,7 +1,7 @@
 # Listas
 
 - **Fase:** F1
-- **Decisões:** ADR 0007, 0011
+- **Decisões:** ADR 0007, 0011, 0038
 - **Modelo:** `list`, `list_item`, `list_favorite` (`../03-modelo-de-dados.md`)
 - **Permissões:** linhas "Listas de compras", "Outras listas" e "Favoritos" de `../02-permissoes.md`
 - **Telas:** app [Lista de compras](https://claude.ai/artifact/6DsvoBdmTtsfsshqZNxSci#artboard-Compras); web [Listas](https://claude.ai/artifact/61jeyiYNaCoVoHBwz4XpYq#artboard-Listas)
@@ -27,23 +27,25 @@ Lista não é tarefa (ADR 0011): o que tem responsável e prazo é tarefa (`tare
 
 - Tipo: **compras** (`shopping`) ou **outra** (`other`). O tipo decide o que a criança vê (só compras) e se a lista tem favoritos.
 - Carga inicial: uma lista "Mercado" do tipo compras.
-- Nome, ícone (da lista de ícones do design) e ordem manual. Arquivar tira da tela sem apagar; apagar pede confirmação e apaga os itens.
+- Nome (até 60 caracteres), ícone e ordem manual. Ícones: `cart` (compras), `pill` (farmácia), `gift` (presentes), `suitcase` (viagem), `home` (casa) e `list` (o padrão).
+- O tipo é escolhido ao criar e não muda depois.
+- Arquivar tira da tela sem apagar (as arquivadas ficam na seção "Arquivadas"); apagar pede confirmação e apaga os itens e os favoritos.
 
 ### Itens
 
-- Texto e quantidade livre ("2", "1 kg", "pacote grande").
+- Texto (até 120 caracteres) e quantidade livre (até 40: "2", "1 kg", "pacote grande"). Item novo entra no fim dos abertos. Um item não muda de lista.
 - Adicionar: campo no topo, Enter adiciona e mantém o campo aberto para o próximo.
-- Item igual a um que já está aberto na lista (mesmo texto, sem diferenciar maiúsculas e acentos): o app avisa "Leite já está na lista" e oferece somar a quantidade.
-- Marcar: o item vai para "Pegos", riscado, com quem marcou. Desmarcar volta.
-- "Limpar pegos" apaga os itens marcados (com "Desfazer" por 4 s).
+- Item igual a um que já está aberto na lista (mesmo texto, sem diferenciar maiúsculas e acentos): o app avisa "Leite já está na lista" e oferece somar a quantidade. Espaços nas pontas ou repetidos também não diferenciam. Somar: sem quantidade vale 1; dois números inteiros, ou número com a mesma unidade, somam ("2" + "" = "3", "2 kg" + "1 kg" = "3 kg"); o resto fica junto ("1 kg + 2").
+- Marcar: o item vai para "Pegos", riscado, com quem marcou. Desmarcar volta. Quem marcou e quando são gravados pela casa, na hora em que a mudança chega a ela.
+- "Limpar pegos" apaga os itens marcados (com "Desfazer" por 4 s). O app e a web só apagam depois dos 4 s; se forem fechados antes, os itens continuam em "Pegos".
 - Ordem: os abertos por ordem manual (arrastar), os pegos por hora de marcação.
 - Conflito: marcar é um campo comum, última mudança vence (`../05-sync.md`).
 
 ### Favoritos ("sempre compramos")
 
 - Só em listas de compras. Cada lista tem os seus.
-- Um item vira favorito ao tocar na estrela, ou sozinho depois de marcado 3 vezes (o app sugere: "Leite já foi 3 vezes. Pôr em sempre compramos?"; só vira com o sim).
-- Ao marcar um item, soma 1 no uso do favorito de mesmo texto.
+- Um item vira favorito ao tocar na estrela, ou sozinho depois de marcado 3 vezes (cada celular conta as próprias marcações, sem sincronizar; o app sugere: "Leite já foi 3 vezes. Pôr em sempre compramos?"; só vira com o sim).
+- Ao marcar um item, soma 1 no uso do favorito de mesmo texto (quem soma é a casa, ADR 0038).
 - A seção "Sempre compramos" mostra os favoritos que não estão na lista, por uso. Um toque põe na lista com a quantidade salva.
 
 ### Pedido de criança (F4, regra pronta desde a F1)
@@ -51,6 +53,7 @@ Lista não é tarefa (ADR 0011): o que tem responsável e prazo é tarefa (`tare
 - A criança adiciona item em lista de compras; ele aparece com "pedido por Clara" e o avatar dela.
 - Ela edita e apaga só os próprios pedidos; não marca nem mexe nos itens dos outros (ADR 0007, P9).
 - Adultos tratam o pedido como item comum.
+- Se a pessoa que pediu for apagada, o item fica, sem o "pedido por".
 
 ### Imprimir (F1, web)
 

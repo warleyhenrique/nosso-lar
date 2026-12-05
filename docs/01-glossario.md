@@ -49,6 +49,7 @@ Um termo, um significado. Se um termo mudar aqui, muda no código, nos testes, n
 | **Etiqueta** | `tag` | Marcador livre em evento ou tarefa ("escola", "saúde", "casa"). Serve para filtrar. Escola é uma etiqueta, não um módulo (ADR 0005). |
 | **Lista** | `list` | Coleção de itens para marcar: compras, farmácia, presentes, mala de viagem. Não guarda tarefas (ADR 0011). |
 | **Item** | `list_item` | Uma linha de uma lista, que se marca e desmarca. |
+| **Pego** | `checked` | Item já marcado na lista. Fica na seção "Pegos". |
 | **Pedido** | `requested_by` | Item de lista posto por uma criança. Aparece como "pedido por [nome]". |
 | **Favorito** | `favorite` | Item que volta sempre a uma lista ("sempre compramos"). Fica guardado na lista para ser readicionado com um toque. |
 | **Tarefa** | `task` | Algo a fazer, com responsável, prazo, etiqueta e repetição opcionais. Não mora dentro de lista. |

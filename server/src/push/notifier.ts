@@ -41,12 +41,12 @@ export class Notifier {
   }
 
   /** Houve gravação. Chame depois do commit, com o celular que a fez, se foi um. */
-  changed(exceptDevice: string | null): void {
+  changed(exceptDevice: string | null, audience: 'all' | 'adults' = 'all'): void {
     this.track(async () => {
-      // Todo papel vê pessoa. Com os próximos módulos, o filtro passa a ser por quem vê o item.
+      // Só quem pode ver o que mudou é avisado.
       const { rows } = await this.db.query<{ id: string }>(
-        `select d.id ${ACTIVE} and d.id is distinct from $1`,
-        [exceptDevice],
+        `select d.id ${ACTIVE} and d.id is distinct from $1 and ($2 or u.role <> 'child')`,
+        [exceptDevice, audience === 'all'],
       );
       for (const row of rows) this.wake(row.id);
     });

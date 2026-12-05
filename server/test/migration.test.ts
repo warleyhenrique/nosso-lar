@@ -37,6 +37,17 @@ it('quem já tinha usuário antes da F1.1 chega aos celulares já pareados', asy
   await db.query(await sql('0006_blob.sql'));
   expect((await db.query('select photo_sha256 from person')).rows).toEqual([{ photo_sha256: null }]);
 
+  // A 0007 (listas) roda sobre o mesmo banco: a "Mercado" nasce no registro de mudanças.
+  await db.query(await sql('0007_lists.sql'));
+  const market = await db.query('select id, name, kind, versions from list');
+  expect(market.rows).toMatchObject([{ name: 'Mercado', kind: 'shopping' }]);
+  const logged = await db.query("select seq::int as seq, entity_id, fields from change_log where entity = 'list'");
+  expect(logged.rows).toHaveLength(1);
+  expect(logged.rows[0].entity_id).toBe(market.rows[0].id);
+  expect(market.rows[0].versions).toEqual(
+    Object.fromEntries(logged.rows[0].fields.map((field: string) => [field, logged.rows[0].seq])),
+  );
+
   const log = await db.query("select seq::int as seq, fields from change_log where entity = 'user'");
   expect(log.rows).toHaveLength(1);
   const { seq, fields } = log.rows[0];
