@@ -321,8 +321,58 @@ h2 {
   background: rgba(42, 36, 29, 0.42);
 }
 
-.lar-dialog p {
+.lar-dialog__body {
   margin: var(--lar-space-3) 0 var(--lar-space-6);
+}
+
+.home--wide {
+  max-width: 1100px;
+}
+
+.family {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--lar-space-6);
+}
+
+.family__list {
+  flex: 3 1 480px;
+  min-width: 0;
+}
+
+.family__detail {
+  flex: 2 1 280px;
+}
+
+.family__list,
+.family__detail {
+  display: flex;
+  flex-direction: column;
+  gap: var(--lar-space-4);
+}
+
+.family__chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--lar-space-2);
+}
+
+.family__chip {
+  min-height: 36px;
+  padding: 0 var(--lar-space-4);
+  border: 1px solid var(--lar-outline);
+  border-radius: var(--lar-radius-pill);
+  background: var(--lar-surface);
+  color: var(--lar-on-background);
+  cursor: pointer;
+}
+
+.family__chip[aria-pressed='true'] {
+  background: var(--lar-primary-container);
+  color: var(--lar-primary);
+  font-weight: 700;
 }
 
 .lar-dialog__actions {

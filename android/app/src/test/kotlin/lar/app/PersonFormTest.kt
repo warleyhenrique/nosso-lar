@@ -5,7 +5,7 @@ import kotlinx.serialization.json.JsonPrimitive
 import lar.app.people.PersonForm
 import lar.app.people.age
 import lar.app.people.isoDate
-import lar.app.sync.LocalPerson
+import lar.app.sync.LocalRow
 import java.time.LocalDate
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -15,7 +15,7 @@ import kotlin.test.assertNull
 class PersonFormTest {
     @Test
     fun `pessoa nova manda so o preenchido, com a primeira cor livre`() {
-        val ana = LocalPerson("1", mapOf("color" to JsonPrimitive("person.1")))
+        val ana = LocalRow("1", mapOf("color" to JsonPrimitive("person.1")))
         val form = PersonForm(name = " Helena Prado ", birth = "30/01/1959", livesHere = false)
         val fields = form.fields(null, listOf(ana))
 
@@ -27,7 +27,7 @@ class PersonFormTest {
 
     @Test
     fun `na edicao, o campo esvaziado vira null`() {
-        val person = LocalPerson("1", mapOf("name" to JsonPrimitive("Davi Souza"), "phone" to JsonPrimitive("1")))
+        val person = LocalRow("1", mapOf("name" to JsonPrimitive("Davi Souza"), "phone" to JsonPrimitive("1")))
         val fields = PersonForm.of(person).copy(phone = "").fields(person, emptyList())
 
         assertEquals(JsonNull, fields["phone"])
@@ -36,7 +36,7 @@ class PersonFormTest {
 
     @Test
     fun `um sync com o editor aberto nao vira mudanca de quem edita`() {
-        val opened = LocalPerson("1", mapOf("name" to JsonPrimitive("Davi Souza")))
+        val opened = LocalRow("1", mapOf("name" to JsonPrimitive("Davi Souza")))
 
         val changes = PersonForm.of(opened).copy(nickname = "Dadá").changes(opened)
 

@@ -214,9 +214,10 @@ describe('protocolo', () => {
     const { client, auth } = await house.phone(house.ana);
     expect(await client.page(3)).toMatchObject({ next_cursor: 3, has_more: true });
     await client.pull(3);
-    expect(client.rows.size).toBe(7);
-    expect(client.cursor).toBe(7);
-    expect(await client.page()).toMatchObject({ changes: [], next_cursor: 7, has_more: false });
+    // 7 pessoas e os 2 usuários.
+    expect(client.rows.size).toBe(9);
+    expect(client.cursor).toBe(9);
+    expect(await client.page()).toMatchObject({ changes: [], next_cursor: 9, has_more: false });
 
     for (const query of ['', 'after=-1', 'after=x', 'after=0&limit=0', 'after=0&limit=501']) {
       const url = `/api/v1/sync/changes?${query}`;
@@ -242,7 +243,7 @@ describe('protocolo', () => {
     })();
     await Promise.all([...writes, reads]);
     await client.pull();
-    expect(client.rows.size).toBe(22);
+    expect(client.rows.size).toBe(24);
   });
 
   it('esquece o change_id depois de 30 dias', async () => {

@@ -6,7 +6,7 @@ info:
     Toda chamada que muda dados leva o cabeçalho `X-Requested-With: lar`; sem ele a resposta é
     403 `csrf`. Com a senha temporária ainda não trocada, as rotas que não são de sessão nem de
     troca de senha respondem 403 `password_change_required`.
-  version: 0.5.0
+  version: 0.6.0
 servers:
   - url: /api/v1
 tags:
@@ -20,6 +20,10 @@ tags:
     description: Celulares pareados.
   - name: people
     description: Pessoas da família.
+  - name: groups
+    description: Grupos de pessoas.
+  - name: users
+    description: Quem entra no sistema.
   - name: sync
     description: Troca de mudanças entre o celular e o servidor (docs/05-sync.md).
 paths:
@@ -321,6 +325,159 @@ paths:
           $ref: '#/components/responses/Error'
         '409':
           $ref: '#/components/responses/Error'
+    delete:
+      tags: [people]
+      operationId: deletePerson
+      summary: Apagar uma pessoa de verdade (só admin)
+      description: Com usuário ativo, 409 `has_active_user`. A pessoa sai dos grupos.
+      security:
+        - webSession: []
+      parameters:
+        - name: person_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '204':
+          description: Apagada.
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+  /groups:
+    get:
+      tags: [groups]
+      operationId: listGroups
+      summary: Grupos
+      security:
+        - webSession: []
+        - deviceToken: []
+      responses:
+        '200':
+          description: Os grupos não apagados.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Group'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+    post:
+      tags: [groups]
+      operationId: createGroup
+      summary: Criar um grupo pela web
+      security:
+        - webSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GroupCreate'
+      responses:
+        '201':
+          description: Criado.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Group'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+  /groups/{group_id}:
+    patch:
+      tags: [groups]
+      operationId: updateGroup
+      summary: Editar um grupo pela web
+      security:
+        - webSession: []
+      parameters:
+        - name: group_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GroupFields'
+      responses:
+        '200':
+          description: Gravado. Só os campos enviados mudam.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Group'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+    delete:
+      tags: [groups]
+      operationId: deleteGroup
+      summary: Apagar um grupo (as pessoas continuam)
+      security:
+        - webSession: []
+      parameters:
+        - name: group_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '204':
+          description: Apagado.
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+  /users:
+    get:
+      tags: [users]
+      operationId: listUsers
+      summary: Usuários, com os campos que o papel pode ver
+      security:
+        - webSession: []
+        - deviceToken: []
+      responses:
+        '200':
+          description: Todos, ativos e desativados. Login e papel só vêm para o admin.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/User'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
   /sync/push:
     post:
       tags: [sync]
@@ -413,7 +570,7 @@ components:
             invalid_request, invalid_credentials, unauthenticated, session_expired, csrf,
             web_not_allowed, too_many_attempts, password_change_required, too_short, too_long,
             too_common, same_as_current, device_revoked, not_found, forbidden, deleted, too_large,
-            push_endpoint_not_allowed ou internal.
+            push_endpoint_not_allowed, has_active_user ou internal.
         retry_after_seconds:
           type: integer
           description: Só em too_many_attempts.
@@ -620,6 +777,12 @@ components:
           type: string
         notes:
           type: string
+        guardian_user_ids:
+          type: array
+          items:
+            type: string
+            format: uuid
+          description: Usuários adultos responsáveis pela pessoa.
     PersonFields:
       type: object
       additionalProperties: false
@@ -665,6 +828,14 @@ components:
           nullable: true
           minLength: 1
           maxLength: 4000
+        guardian_user_ids:
+          type: array
+          maxItems: 20
+          uniqueItems: true
+          items:
+            type: string
+            format: uuid
+          description: Só o admin grava.
     PersonCreate:
       type: object
       additionalProperties: false
@@ -703,6 +874,91 @@ components:
           type: string
           minLength: 1
           maxLength: 4000
+        guardian_user_ids:
+          type: array
+          maxItems: 20
+          uniqueItems: true
+          items:
+            type: string
+            format: uuid
+    Group:
+      type: object
+      additionalProperties: false
+      required: [id, name]
+      description: Campo sem valor não vem.
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        color:
+          type: string
+        member_person_ids:
+          type: array
+          items:
+            type: string
+            format: uuid
+    GroupFields:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      description: Campos que se podem gravar. Ausente não muda; `null` apaga a cor.
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 60
+          pattern: '^\S(.*\S)?$'
+        color:
+          type: string
+          nullable: true
+          pattern: '^person\.[1-5]$'
+        member_person_ids:
+          type: array
+          maxItems: 200
+          uniqueItems: true
+          items:
+            type: string
+            format: uuid
+    GroupCreate:
+      type: object
+      additionalProperties: false
+      required: [name]
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 60
+          pattern: '^\S(.*\S)?$'
+        color:
+          type: string
+          pattern: '^person\.[1-5]$'
+        member_person_ids:
+          type: array
+          maxItems: 200
+          uniqueItems: true
+          items:
+            type: string
+            format: uuid
+    User:
+      type: object
+      additionalProperties: false
+      required: [id, person_id, active]
+      properties:
+        id:
+          type: string
+          format: uuid
+        person_id:
+          type: string
+          format: uuid
+        active:
+          type: boolean
+        login:
+          type: string
+          description: Só para o admin.
+        role:
+          $ref: '#/components/schemas/Role'
     FieldMap:
       type: object
       additionalProperties: true
@@ -715,7 +971,7 @@ components:
       description: Para cada campo, o número do registro de mudanças que o gravou por último.
     SyncEntity:
       type: string
-      enum: [person]
+      enum: [person, group, user]
     SyncPushRequest:
       type: object
       additionalProperties: false

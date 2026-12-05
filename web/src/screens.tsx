@@ -183,7 +183,7 @@ export function HomeScreen({
   );
 
   return (
-    <main className="home">
+    <main className={path === DEVICES_PATH ? 'home home--wide' : 'home'}>
       <nav className="home__nav">
         {link('/', 'Início')}
         {link(DEVICES_PATH, 'Família')}
@@ -195,7 +195,7 @@ export function HomeScreen({
       {path === DEVICES_PATH ? (
         <>
           <h1>Família</h1>
-          <PeopleSection onExpired={onExpired} />
+          <PeopleSection me={me} onExpired={onExpired} />
           <DevicesScreen me={me} onExpired={onExpired} />
         </>
       ) : (

@@ -142,6 +142,16 @@ class HttpHouse(
         call { DevicesApi(baseUrl(host), client(token)).revokeDevice(UUID.fromString(deviceId)) }
     }
 
+    /** O papel de quem usa este celular. */
+    suspend fun role(
+        host: String,
+        token: String,
+    ): String =
+        call { DevicesApi(baseUrl(host), client(token)).getCurrentDevice() }
+            .me
+            .role
+            .value
+
     /** O endereço de push de um celular pareado. */
     fun push(
         host: String,
@@ -181,7 +191,13 @@ class HttpHouse(
                 val page = call { api.pullChanges(after) }
                 val changes =
                     page.changes.map {
-                        Incoming(it.entityId.toString(), it.op.value, it.fields, it.versions.toVersions())
+                        Incoming(
+                            entityId = it.entityId.toString(),
+                            op = it.op.value,
+                            fields = it.fields,
+                            versions = it.versions.toVersions(),
+                            entity = it.entity.value,
+                        )
                     }
                 return Page(changes, page.nextCursor, page.hasMore)
             }
@@ -190,7 +206,7 @@ class HttpHouse(
     private fun outgoing(change: PendingMutation) =
         SyncChangeOut(
             changeId = UUID.fromString(change.changeId),
-            entity = SyncEntity.person,
+            entity = SyncEntity.entries.first { it.value == change.entity },
             entityId = UUID.fromString(change.entityId),
             op = SyncChangeOut.Op.entries.first { it.value == change.op },
             fields = change.fields,

@@ -129,7 +129,7 @@ class LocalSecurityTest {
             assertEquals(7, sync.cursor)
             val engine = SyncEngine(sync)
             val id = engine.write(null, mapOf("name" to JsonPrimitive("Helena Prado")))
-            assertEquals("Helena Prado", sync.person(id)?.text("name"))
+            assertEquals("Helena Prado", sync.row("person", id)?.text("name"))
             assertEquals(listOf(id), sync.pending(10).map { it.entityId })
         } finally {
             database.close()

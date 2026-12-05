@@ -1,5 +1,6 @@
 package lar.app.sync
 
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
@@ -10,10 +11,14 @@ import java.security.SecureRandom
 import java.util.UUID
 
 const val UPSERT = "upsert"
+const val DELETE = "delete"
+const val PERSON = "person"
+const val GROUP = "group"
+const val USER = "user"
 private const val BATCH = 200
 
-/** Uma pessoa no banco do celular. Em `values` só os campos que têm valor. */
-data class LocalPerson(
+/** Uma pessoa, um grupo ou um usuário no banco do celular. Em `values` só os campos que têm valor. */
+data class LocalRow(
     val id: String,
     val values: Map<String, JsonElement> = emptyMap(),
     val versions: Map<String, Long> = emptyMap(),
@@ -23,6 +28,7 @@ data class LocalPerson(
     val isNew: Boolean = false,
     /** Motivo da última rejeição. */
     val rejection: String? = null,
+    val entity: String = PERSON,
 ) {
     fun text(field: String): String? = (values[field] as? JsonPrimitive)?.contentOrNull
 }
@@ -33,6 +39,7 @@ data class PendingMutation(
     val op: String,
     val fields: JsonObject,
     val baseVersions: Map<String, Long>,
+    val entity: String = PERSON,
 )
 
 data class Outcome(
@@ -47,6 +54,7 @@ data class Incoming(
     val op: String,
     val fields: JsonObject,
     val versions: Map<String, Long>,
+    val entity: String = PERSON,
 )
 
 data class Page(
@@ -66,12 +74,18 @@ interface SyncTransport {
 interface SyncStore {
     fun <T> transaction(block: () -> T): T
 
-    fun person(id: String): LocalPerson?
+    fun row(
+        entity: String,
+        id: String,
+    ): LocalRow?
 
-    fun save(person: LocalPerson)
+    fun save(row: LocalRow)
 
-    /** Apaga a pessoa e as mudanças pendentes dela. */
-    fun drop(id: String)
+    /** Apaga o item e as mudanças pendentes dele. */
+    fun drop(
+        entity: String,
+        id: String,
+    )
 
     /** As mais antigas primeiro. A ordem é a de gravação, nunca a do relógio. */
     fun pending(limit: Int): List<PendingMutation>
@@ -97,30 +111,50 @@ class SyncEngine(
     fun write(
         id: String?,
         fields: Map<String, JsonElement>,
-    ): String =
-        store.transaction {
-            val existing = id?.let(store::person)
-            val person = existing ?: LocalPerson(id ?: newId(), isNew = true)
-            val changed = fields.filter { (field, value) -> (person.values[field] ?: JsonNull) != value }
-            if (changed.isEmpty()) return@transaction person.id
-            val confirmed = person.confirmed.toMutableMap()
-            if (!person.isNew) {
-                changed.keys.forEach { confirmed.getOrPut(it) { person.values[it] ?: JsonNull } }
+        entity: String = PERSON,
+    ): String {
+        // A cópia de usuário é só para ler.
+        require(entity != USER)
+        return store.transaction {
+            val existing = id?.let { store.row(entity, it) }
+            val row = existing ?: LocalRow(id ?: newId(), isNew = true, entity = entity)
+            val changed = fields.filter { (field, value) -> differs(row.values[field], value) }
+            if (changed.isEmpty()) return@transaction row.id
+            val confirmed = row.confirmed.toMutableMap()
+            if (!row.isNew) {
+                changed.keys.forEach { confirmed.getOrPut(it) { row.values[it] ?: JsonNull } }
             }
-            store.save(
-                person.copy(values = person.values.with(changed), confirmed = confirmed, rejection = null),
-            )
+            store.save(row.copy(values = row.values.with(changed), confirmed = confirmed, rejection = null))
             store.add(
                 PendingMutation(
                     changeId = newId(),
-                    entityId = person.id,
+                    entityId = row.id,
                     op = UPSERT,
                     fields = JsonObject(changed),
-                    baseVersions = changed.keys.associateWith { person.versions[it] ?: 0 },
+                    baseVersions = changed.keys.associateWith { row.versions[it] ?: 0 },
+                    entity = entity,
                 ),
             )
-            person.id
+            row.id
         }
+    }
+
+    /**
+     * Deixa o apagar na fila. O item continua no banco até a casa aceitar, para voltar se ela
+     * recusar; as telas escondem o que está para ser apagado.
+     */
+    fun delete(
+        entity: String,
+        id: String,
+    ) {
+        store.transaction {
+            val row = store.row(entity, id)
+            if (row != null && store.pendingFor(id).none { it.op == DELETE }) {
+                store.add(PendingMutation(newId(), id, DELETE, JsonObject(emptyMap()), emptyMap(), entity))
+                if (row.rejection != null) store.save(row.copy(rejection = null))
+            }
+        }
+    }
 
     /** Push e depois pull, na mesma execução. */
     suspend fun sync(transport: SyncTransport) {
@@ -157,18 +191,31 @@ class SyncEngine(
         change: PendingMutation,
         outcome: Outcome,
     ) {
-        // Já saiu da fila junto com a pessoa, por uma resposta anterior deste lote.
+        // Já saiu da fila junto com o item, por uma resposta anterior deste lote.
         if (store.pendingFor(change.entityId).none { it.changeId == change.changeId }) return
         store.remove(change.changeId)
-        val person = store.person(change.entityId) ?: return
-        val stillPending = store.pendingFor(person.id).flatMap { it.fields.keys }.toSet()
-        val values = person.values.toMutableMap()
-        val versions = person.versions.toMutableMap()
-        val confirmed = person.confirmed.toMutableMap()
+        val row = store.row(change.entity, change.entityId) ?: return
+        if (change.op == DELETE) {
+            if (outcome.accepted || outcome.reason == "deleted") {
+                store.drop(row.entity, row.id)
+            } else {
+                store.save(row.copy(rejection = outcome.reason))
+            }
+            return
+        }
+        val stillPending = store.pendingFor(row.id).flatMap { it.fields.keys }.toSet()
+        val values = row.values.toMutableMap()
+        val versions = row.versions.toMutableMap()
+        val confirmed = row.confirmed.toMutableMap()
 
         if (outcome.accepted) {
             change.fields.forEach { (field, sent) ->
-                val version = outcome.versions[field] ?: return@forEach
+                val version = outcome.versions[field]
+                if (version == null) {
+                    // A casa gravou outro valor, que chega pelo pull.
+                    if (field !in stillPending) confirmed.remove(field)
+                    return@forEach
+                }
                 val known = versions[field] ?: 0
                 // Resposta repetida e velha: a casa já mandou um valor mais novo pelo pull.
                 val current = if (version < known) confirmed[field] ?: sent else sent
@@ -180,22 +227,25 @@ class SyncEngine(
                     confirmed.remove(field)
                 }
             }
-            store.save(person.copy(values = values, versions = versions, confirmed = confirmed, isNew = false))
+            store.save(row.copy(values = values, versions = versions, confirmed = confirmed, isNew = false))
             return
         }
 
         when {
-            outcome.reason == "deleted" -> store.drop(person.id)
-            person.isNew -> {
-                store.notify("“${person.text("name").orEmpty()}” não pôde ser cadastrada.")
-                store.drop(person.id)
+            outcome.reason == "deleted" -> store.drop(row.entity, row.id)
+
+            row.isNew -> {
+                val what = if (row.entity == GROUP) "O grupo" else "A pessoa"
+                store.notify("$what “${row.text("name").orEmpty()}” não entrou no cadastro da casa.")
+                store.drop(row.entity, row.id)
             }
+
             else -> {
                 change.fields.keys.filter { it !in stillPending }.forEach { field ->
                     // Sem valor confirmado, a casa nunca teve esse campo.
                     values.set(field, confirmed.remove(field) ?: JsonNull)
                 }
-                store.save(person.copy(values = values, confirmed = confirmed, rejection = outcome.reason))
+                store.save(row.copy(values = values, confirmed = confirmed, rejection = outcome.reason))
             }
         }
     }
@@ -213,14 +263,14 @@ class SyncEngine(
 
     private fun apply(change: Incoming) {
         if (change.op != UPSERT) {
-            store.drop(change.entityId)
+            store.drop(change.entity, change.entityId)
             return
         }
-        val person = store.person(change.entityId) ?: LocalPerson(change.entityId)
-        val pending = store.pendingFor(person.id).flatMap { it.fields.keys }.toSet()
-        val values = person.values.toMutableMap()
-        val versions = person.versions.toMutableMap()
-        val confirmed = person.confirmed.toMutableMap()
+        val row = store.row(change.entity, change.entityId) ?: LocalRow(change.entityId, entity = change.entity)
+        val pending = store.pendingFor(row.id).flatMap { it.fields.keys }.toSet()
+        val values = row.values.toMutableMap()
+        val versions = row.versions.toMutableMap()
+        val confirmed = row.confirmed.toMutableMap()
         change.fields.forEach { (field, value) ->
             val version = change.versions[field] ?: return@forEach
             if (version <= (versions[field] ?: 0)) return@forEach
@@ -228,9 +278,19 @@ class SyncEngine(
             // Com mudança pendente, a tela continua com o que a pessoa digitou.
             if (field in pending) confirmed[field] = value else values.set(field, value)
         }
-        if ("name" !in values) return
-        store.save(person.copy(values = values, versions = versions, confirmed = confirmed, isNew = false))
+        // Sem o campo principal ainda não há o que mostrar.
+        if ((if (row.entity == USER) "person_id" else "name") !in values) return
+        store.save(row.copy(values = values, versions = versions, confirmed = confirmed, isNew = false))
     }
+}
+
+/** Lista vazia e campo sem valor são a mesma coisa. */
+private fun differs(
+    current: JsonElement?,
+    next: JsonElement,
+): Boolean {
+    if (current == null && next is JsonArray && next.isEmpty()) return false
+    return (current ?: JsonNull) != next
 }
 
 private fun MutableMap<String, JsonElement>.set(

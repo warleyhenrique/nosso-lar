@@ -8,7 +8,38 @@ let database: Awaited<ReturnType<typeof createTestDb>>;
 beforeAll(async () => {
   database = await createTestDb();
 });
-afterAll(() => database.drop());
+let extra: Awaited<ReturnType<typeof createTestDb>> | undefined;
+afterAll(async () => {
+  await extra?.drop();
+  await database.drop();
+});
+
+it('quem já tinha usuário antes da F1.1 chega aos celulares já pareados', async () => {
+  const { db } = await createTestDb().then((other) => {
+    extra = other;
+    return other;
+  });
+  for (const name of ['0001_auth.sql', '0002_device.sql', '0003_sync.sql', '0004_push.sql']) {
+    await db.query(await sql(name));
+  }
+  await db.query(
+    `insert into person (id, name, created_at, updated_at)
+     values ('019c0000-0000-7000-8000-000000000001', 'Ana Souza', now(), now())`,
+  );
+  await db.query(
+    `insert into "user" (id, person_id, login, password_hash, role, created_at, updated_at)
+     values ('019c0000-0000-7000-8000-00000000000a', '019c0000-0000-7000-8000-000000000001', 'ana', 'x',
+             'admin', now(), now())`,
+  );
+
+  await db.query(await sql('0005_family.sql'));
+
+  const log = await db.query("select seq::int as seq, fields from change_log where entity = 'user'");
+  expect(log.rows).toHaveLength(1);
+  const { seq, fields } = log.rows[0];
+  const user = await db.query('select versions from "user"');
+  expect(user.rows[0].versions).toEqual(Object.fromEntries(fields.map((field: string) => [field, seq])));
+});
 
 it('quem já existia antes do sync entra no registro de mudanças, com versões', async () => {
   const { db } = database;

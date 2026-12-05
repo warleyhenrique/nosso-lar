@@ -2,7 +2,7 @@ import { hashPassword } from '../../src/auth/password.js';
 import { transaction } from '../../src/db/pool.js';
 import type { Db } from '../../src/db/pool.js';
 import { uuidv7 } from '../../src/db/uuid.js';
-import { applyPersonChange } from '../../src/sync/apply.js';
+import { applyPersonChange, recordUser } from '../../src/sync/apply.js';
 import type { PersonChange } from '../../src/sync/apply.js';
 import { FAST_HASH } from './db.js';
 
@@ -32,5 +32,6 @@ export async function addUser(
      values ($1, $2, $3, $4, $5, $6, $7, now(), now())`,
     [userId, personId, login, await hashPassword(PASSWORD, FAST_HASH), role, active, mustChange],
   );
+  await transaction(db, (client) => recordUser(client, userId, new Date()));
   return userId;
 }

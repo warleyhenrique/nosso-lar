@@ -4,12 +4,12 @@ import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
-import lar.app.sync.LocalPerson
+import lar.app.sync.LocalRow
 import java.time.DateTimeException
 import java.time.LocalDate
 import java.time.Period
 
-private val COLORS = listOf("person.1", "person.2", "person.3", "person.4", "person.5")
+val COLORS = listOf("person.1", "person.2", "person.3", "person.4", "person.5")
 
 /** O que está digitado no formulário de pessoa. */
 data class PersonForm(
@@ -21,6 +21,8 @@ data class PersonForm(
     val phone: String = "",
     val livesHere: Boolean = true,
     val notes: String = "",
+    /** Vazio numa pessoa nova: o app escolhe. */
+    val color: String = "",
 ) {
     /** Mensagem do que falta, ou nulo se dá para salvar. */
     fun problem(): String? =
@@ -32,8 +34,8 @@ data class PersonForm(
 
     /** Os campos a gravar. Numa pessoa nova, o que está vazio não vai. */
     fun fields(
-        person: LocalPerson?,
-        people: List<LocalPerson>,
+        person: LocalRow?,
+        people: List<LocalRow>,
     ): Map<String, JsonElement> {
         val texts =
             mapOf(
@@ -48,18 +50,21 @@ data class PersonForm(
                 if (value.isEmpty()) JsonNull else JsonPrimitive(value)
             }
         val all = texts + ("lives_here" to JsonPrimitive(livesHere))
-        if (person != null) return all
-        return all.filterValues { it != JsonNull } + ("color" to JsonPrimitive(freeColor(people)))
+        if (person != null) {
+            return if (color.isEmpty()) all else all + ("color" to JsonPrimitive(color))
+        }
+        val chosen = color.ifEmpty { freeColor(people) }
+        return all.filterValues { it != JsonNull } + ("color" to JsonPrimitive(chosen))
     }
 
     /** Na edição, só o que foi mexido em relação ao que estava na tela ao abrir. */
-    fun changes(opened: LocalPerson): Map<String, JsonElement> {
+    fun changes(opened: LocalRow): Map<String, JsonElement> {
         val before = of(opened).fields(opened, emptyList())
         return fields(opened, emptyList()).filter { (field, value) -> before[field] != value }
     }
 
     companion object {
-        fun of(person: LocalPerson) =
+        fun of(person: LocalRow) =
             PersonForm(
                 name = person.text("name").orEmpty(),
                 nickname = person.text("nickname").orEmpty(),
@@ -68,18 +73,19 @@ data class PersonForm(
                 phone = person.text("phone").orEmpty(),
                 livesHere = livesHere(person),
                 notes = person.text("notes").orEmpty(),
+                color = person.text("color").orEmpty(),
             )
     }
 }
 
-fun livesHere(person: LocalPerson): Boolean = (person.values["lives_here"] as? JsonPrimitive)?.booleanOrNull ?: true
+fun livesHere(person: LocalRow): Boolean = (person.values["lives_here"] as? JsonPrimitive)?.booleanOrNull ?: true
 
 /** A primeira cor que ninguém usa ainda (docs/modulos/familia-e-pessoas.md). */
-fun freeColor(people: List<LocalPerson>): String =
+fun freeColor(people: List<LocalRow>): String =
     COLORS.firstOrNull { color -> people.none { it.text("color") == color } } ?: COLORS.first()
 
 /** Apelido, ou o primeiro nome. */
-fun shownName(person: LocalPerson): String =
+fun shownName(person: LocalRow): String =
     person.text("nickname")
         ?: person
             .text("name")
@@ -110,7 +116,7 @@ fun age(
 
 /** "Clara · filha · 9 anos", sem o nome. */
 fun details(
-    person: LocalPerson,
+    person: LocalRow,
     today: LocalDate,
 ): String {
     val years = person.text("birth_date")?.let { age(it, today) }

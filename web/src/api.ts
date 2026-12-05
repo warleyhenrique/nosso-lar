@@ -9,6 +9,10 @@ export type ApiError = components['schemas']['Error'];
 export type Person = components['schemas']['Person'];
 export type PersonCreate = components['schemas']['PersonCreate'];
 export type PersonFields = components['schemas']['PersonFields'];
+export type Group = components['schemas']['Group'];
+export type GroupCreate = components['schemas']['GroupCreate'];
+export type GroupFields = components['schemas']['GroupFields'];
+export type User = components['schemas']['User'];
 
 export const IDLE_MS = 15 * 60_000;
 export const ACTIVITY_KEY = 'lar.lastCall';
@@ -21,7 +25,9 @@ export const lastCall = (): number => Number(localStorage.getItem(ACTIVITY_KEY) 
 function track(request: Request, response: Response): void {
   const path = new URL(request.url).pathname;
   if (path.endsWith('/hello')) return;
-  const ended = response.ok ? request.method === 'DELETE' : response.status === 401 && request.method !== 'POST';
+  // Sair é o único DELETE que encerra a sessão: apagar pessoa, grupo ou celular não.
+  const logout = request.method === 'DELETE' && path.endsWith('/session');
+  const ended = response.ok ? logout : response.status === 401 && request.method !== 'POST';
   if (ended) localStorage.removeItem(ACTIVITY_KEY);
   else if (response.ok) localStorage.setItem(ACTIVITY_KEY, String(Date.now()));
 }
@@ -98,6 +104,43 @@ export async function updatePerson(id: string, body: PersonFields): Promise<ApiE
   const { response, error } = await client().PATCH('/people/{person_id}', {
     params: { path: { person_id: id } },
     body,
+  });
+  return response.ok ? null : failure(error).error;
+}
+
+export async function deletePerson(id: string): Promise<ApiError | null> {
+  const { response, error } = await client().DELETE('/people/{person_id}', {
+    params: { path: { person_id: id } },
+  });
+  return response.ok ? null : failure(error).error;
+}
+
+export async function listGroups(): Promise<Result<Group[]>> {
+  const { data, error } = await client().GET('/groups');
+  return data ? { data } : failure(error);
+}
+
+export async function listUsers(): Promise<Result<User[]>> {
+  const { data, error } = await client().GET('/users');
+  return data ? { data } : failure(error);
+}
+
+export async function createGroup(body: GroupCreate): Promise<ApiError | null> {
+  const { response, error } = await client().POST('/groups', { body });
+  return response.ok ? null : failure(error).error;
+}
+
+export async function updateGroup(id: string, body: GroupFields): Promise<ApiError | null> {
+  const { response, error } = await client().PATCH('/groups/{group_id}', {
+    params: { path: { group_id: id } },
+    body,
+  });
+  return response.ok ? null : failure(error).error;
+}
+
+export async function deleteGroup(id: string): Promise<ApiError | null> {
+  const { response, error } = await client().DELETE('/groups/{group_id}', {
+    params: { path: { group_id: id } },
   });
   return response.ok ? null : failure(error).error;
 }

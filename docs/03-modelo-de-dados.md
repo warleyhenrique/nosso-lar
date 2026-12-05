@@ -40,9 +40,9 @@ Entidades, campos e relações. Nomes de tabela e coluna em inglês, como no glo
 ## Diagrama (fase 0 e 1)
 
 ```
-person ─┬─< group_member >── group
+person ─┬─< group (member_person_ids)
         ├── user ──< device
-        ├─< guardian >── user
+        ├─< user (guardian_user_ids)
         ├─< document >── document_type
         │       └─< attachment >── blob
         ├─< event (participants) ──< event_exception
@@ -68,12 +68,13 @@ tag  (usado por event.tag_ids e task.tag_ids)
 | `lives_here` | booleano | sim | Mora na casa. Padrão: sim |
 | `color` | texto | não | Nome do token da cor da pessoa (`person.1` a `person.5`, `design/tokens.md`) |
 | `notes` | texto | não | |
+| `guardian_user_ids` | ids de usuário | não | Responsáveis: usuários adultos ativos que respondem pela pessoa, nunca ela mesma. Só o admin grava. Usados nos avisados padrão de lembretes (fase 1) e na regra da saúde (fase 2). A criança não recebe |
 
 Limites de tela: nome 120 caracteres, apelido e parentesco 60, telefone 40, notas 4000. A API recusa como `invalid` texto com o caractere nulo e nascimento com ano que não comece em 1 ou 2.
 
-### `group` e `group_member`
+### `group`
 
-`group`: `name`, `color`. `group_member`: `group_id`, `person_id`. Uma pessoa pode estar em vários grupos. Grupo não dá permissão (ADR 0013).
+`name` (até 60 caracteres, não precisa ser único), `color` (`person.1` a `person.5`) e `member_person_ids`. Uma pessoa pode estar em vários grupos. Grupo não dá permissão (ADR 0013). A lista conta como um campo só no conflito: se dois celulares sem rede mudarem os membros, vale a última. Apagar uma pessoa a tira de todos os grupos.
 
 ### `user` (só servidor, com cópia parcial no celular)
 
@@ -86,11 +87,7 @@ Limites de tela: nome 120 caracteres, apelido e parentesco 60, telefone 40, nota
 | `active` | booleano | Desativado não entra e perde os celulares |
 | `must_change_password` | booleano | Com senha temporária: no primeiro admin e depois de uma redefinição |
 
-O celular recebe de cada usuário só `id`, `person_id`, `login`, `role`, `active`.
-
-### `guardian`
-
-`person_id`, `user_id`. O usuário responde pela pessoa. Usado nos avisados padrão de lembretes da pessoa (fase 1) e na regra da saúde (fase 2). Só adultos.
+O celular recebe uma cópia só de leitura. O do admin recebe `id`, `person_id`, `login`, `role` e `active`; os outros, só `id`, `person_id` e `active`, o bastante para mostrar o nome de um responsável.
 
 ### `device` (só servidor)
 

@@ -4,11 +4,13 @@ import { requestSchema, responseSchema } from '../contract.js';
 import type { Contract } from '../contract.js';
 import { transaction } from '../db/pool.js';
 import type { Db } from '../db/pool.js';
+import { GROUP_FIELDS } from '../permissions/groups.js';
 import { visiblePersonFields } from '../permissions/people.js';
-import { applyPersonChange, lockSync } from './apply.js';
-import type { PersonChange } from './apply.js';
-import { PERSON_COLUMNS } from './read.js';
-import type { PersonRow } from './read.js';
+import { visibleUserFields } from '../permissions/users.js';
+import { applyChange, lockSync } from './apply.js';
+import type { EntityChange } from './apply.js';
+import { SYNC_SELECT } from './read.js';
+import type { SyncRow } from './read.js';
 
 type PushRequest = components['schemas']['SyncPushRequest'];
 type Change = components['schemas']['SyncChangeOut'];
@@ -46,9 +48,10 @@ export async function syncRoutes(app: FastifyInstance, { db, now, contract }: Op
       if (changes.length > MAX_BATCH) return reply.code(413).send({ error: 'too_large' });
       const { me, deviceId } = request.actor!;
       // Os campos de cada mudança são conferidos um a um: uma ruim não derruba o lote.
-      const validFields = request.compileValidationSchema(
-        requestSchema(contract, '/people/{person_id}', 'patch'),
-      );
+      const validFields = {
+        person: request.compileValidationSchema(requestSchema(contract, '/people/{person_id}', 'patch')),
+        group: request.compileValidationSchema(requestSchema(contract, '/groups/{group_id}', 'patch')),
+      };
 
       let wrote = false;
       const apply = (change: Change) =>
@@ -66,18 +69,24 @@ export async function syncRoutes(app: FastifyInstance, { db, now, contract }: Op
               ? before.result
               : { change_id: id, status: 'rejected', reason: 'invalid' };
           }
+          const { entity } = change;
+          // A cópia de usuário é só para ler: quem muda usuário é a rota própria.
+          if (entity === 'user') return { change_id: id, status: 'rejected', reason: 'forbidden' };
           const fieldsOk =
-            change.op === 'delete' ? Object.keys(change.fields).length === 0 : validFields(change.fields);
+            change.op === 'delete'
+              ? Object.keys(change.fields).length === 0
+              : validFields[entity](change.fields);
           if (!fieldsOk) return { change_id: id, status: 'rejected', reason: 'invalid' };
 
           const time = now();
-          const outcome = await applyPersonChange(
+          const outcome = await applyChange(
             client,
             { userId: me.user_id, role: me.role, deviceId },
             {
+              entity,
               entityId: change.entity_id,
               op: change.op,
-              fields: change.fields as PersonChange['fields'],
+              fields: change.fields as EntityChange['fields'],
               baseVersions: change.base_versions,
             },
             time,
@@ -133,31 +142,44 @@ export async function syncRoutes(app: FastifyInstance, { db, now, contract }: Op
       const after = Number(request.query.after);
       const limit = Number(request.query.limit ?? PAGE);
       if (limit < 1 || limit > PAGE) return reply.code(400).send({ error: 'invalid_request' });
-      const visible: readonly string[] = visiblePersonFields(request.actor!.me);
+      const { me } = request.actor!;
+      const visible = {
+        person: visiblePersonFields(me) as readonly string[],
+        group: GROUP_FIELDS as readonly string[],
+        user: visibleUserFields(me) as readonly string[],
+      };
 
       // Um a mais só para saber se há outra página.
-      const log = await db.query<{ seq: string; entity_id: string; fields: string[] }>(
-        'select seq, entity_id, fields from change_log where seq > $1 order by seq limit $2',
-        [after, limit + 1],
-      );
+      const log = await db.query<{
+        seq: string;
+        entity: keyof typeof SYNC_SELECT;
+        entity_id: string;
+        fields: string[];
+      }>('select seq, entity, entity_id, fields from change_log where seq > $1 order by seq limit $2', [
+        after,
+        limit + 1,
+      ]);
       const entries = log.rows.slice(0, limit);
-      const people = await db.query<PersonRow>(
-        `select ${PERSON_COLUMNS} from person where id = any($1::uuid[])`,
-        [entries.map((entry) => entry.entity_id)],
-      );
-      const byId = new Map(people.rows.map((row) => [row.id, row]));
+      const byId = new Map<string, SyncRow>();
+      for (const entity of Object.keys(SYNC_SELECT) as (keyof typeof SYNC_SELECT)[]) {
+        const ids = entries.filter((entry) => entry.entity === entity).map((entry) => entry.entity_id);
+        if (!ids.length) continue;
+        const { rows } = await db.query<SyncRow>(`${SYNC_SELECT[entity]} where id = any($1::uuid[])`, [ids]);
+        for (const row of rows) byId.set(`${entity}:${row.id}`, row);
+      }
 
       const changes = entries.flatMap((entry): Incoming[] => {
-        const person = byId.get(entry.entity_id)!;
-        const base = { seq: Number(entry.seq), entity: 'person' as const, entity_id: person.id };
-        if (person.deleted_at) {
-          const deletedAt = person.deleted_at.toISOString();
+        const row = byId.get(`${entry.entity}:${entry.entity_id}`)!;
+        const base = { seq: Number(entry.seq), entity: entry.entity, entity_id: row.id };
+        if (row.deleted_at) {
+          const deletedAt = row.deleted_at.toISOString();
           return [{ ...base, op: 'delete', fields: {}, versions: {}, deleted_at: deletedAt }];
         }
-        const names = entry.fields.filter((field) => visible.includes(field)) as (keyof PersonRow)[];
+        const names = entry.fields.filter((field) => visible[entry.entity].includes(field));
         if (!names.length) return [];
-        const fields = Object.fromEntries(names.map((field) => [field, person[field]]));
-        const versions = Object.fromEntries(names.map((field) => [field, person.versions[field]!]));
+        const source = row as unknown as Record<string, unknown>;
+        const fields = Object.fromEntries(names.map((field) => [field, source[field]]));
+        const versions = Object.fromEntries(names.map((field) => [field, row.versions[field]!]));
         return [{ ...base, op: 'upsert', fields, versions } as Incoming];
       });
 
