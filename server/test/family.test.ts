@@ -186,7 +186,7 @@ describe('responsáveis', () => {
   });
 });
 
-describe('usuários (só leitura nesta fatia)', () => {
+describe('usuários: o que cada papel lê', () => {
   it('o admin vê login e papel; membro e criança, só pessoa e se está ativo', async () => {
     const seen = (await call('GET', '/users', ana)).json() as object[];
     expect(seen[0]).toMatchObject({ login: 'ana', role: 'admin', active: true });
@@ -195,7 +195,9 @@ describe('usuários (só leitura nesta fatia)', () => {
     }
     for (const phone of [await house.phone(house.bruno), await childPhone()]) {
       await phone.client.pull();
-      expect(Object.keys(phone.client.rows.get(house.ana)!.values).sort()).toEqual(['active', 'person_id']);
+      // O campo escondido vem como `null`, para apagar o que o celular tivesse.
+      const { values } = phone.client.rows.get(house.ana)!;
+      expect(values).toMatchObject({ login: null, role: null, active: true });
     }
     const admin = await house.phone(house.ana);
     await admin.client.pull();

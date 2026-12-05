@@ -104,7 +104,16 @@ fun HomeScreen(
                                     home()
                                 },
                             ),
-                    )
+                    ) {
+                        val account = state.users.find { it.text("person_id") == person.id }
+                        val active = userOf(person, state.users) != null
+                        val admin = state.role == "admin"
+                        if (admin) AccessSection(person, account, active, state.userId, model.access)
+                        // Cada um vê os próprios; o admin vê os de todos.
+                        if (account != null && active && (admin || account.id == state.userId)) {
+                            DevicesSection(account.id, model.access)
+                        }
+                    }
                 }
             }
 

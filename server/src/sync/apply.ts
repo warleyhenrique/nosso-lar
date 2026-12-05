@@ -97,15 +97,22 @@ const SPECS: Record<EntityName, Spec> = {
       values.lives_here ??= true;
     },
     prune: async () => [],
-    // Responsável é um usuário adulto ativo, e ninguém responde por si mesmo.
+    // Quem entra como responsável é um usuário adulto ativo, e ninguém responde por si mesmo.
+    // Quem já era continua valendo, mesmo desativado, para a lista poder ser editada.
     check: async (client, entityId, values) => {
       const ids = values.guardian_user_ids as string[] | undefined;
       if (!ids) return true;
+      if (new Set(ids.map((id) => id.toLowerCase())).size !== ids.length) return false;
+      const { rows } = await client.query<{ guardian_user_ids: string[] }>(
+        'select guardian_user_ids from person where id = $1',
+        [entityId],
+      );
+      const kept = new Set(rows[0]?.guardian_user_ids);
       return allMatch(
         client,
         `select 1 from "user" where id = any($1::uuid[]) and active and role in ('admin', 'member')
          and person_id <> $2`,
-        ids,
+        ids.filter((id) => !kept.has(id.toLowerCase())),
         entityId,
       );
     },

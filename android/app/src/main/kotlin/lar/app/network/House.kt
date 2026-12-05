@@ -10,17 +10,22 @@ import kotlinx.serialization.json.long
 import lar.api.client.DevicesApi
 import lar.api.client.HelloApi
 import lar.api.client.SyncApi
+import lar.api.client.UsersApi
 import lar.api.infrastructure.ClientError
 import lar.api.infrastructure.ClientException
 import lar.api.infrastructure.ServerException
+import lar.api.model.AdultRole
+import lar.api.model.Device
 import lar.api.model.Error
 import lar.api.model.Hello
+import lar.api.model.Me
 import lar.api.model.PairRequest
 import lar.api.model.PairResponse
 import lar.api.model.PushRegistration
 import lar.api.model.SyncChangeOut
 import lar.api.model.SyncEntity
 import lar.api.model.SyncPushRequest
+import lar.api.model.UserCreate
 import lar.app.push.PushAddress
 import lar.app.push.PushTransport
 import lar.app.sync.Incoming
@@ -142,15 +147,51 @@ class HttpHouse(
         call { DevicesApi(baseUrl(host), client(token)).revokeDevice(UUID.fromString(deviceId)) }
     }
 
-    /** O papel de quem usa este celular. */
-    suspend fun role(
+    /** Quem usa este celular. */
+    suspend fun me(
         host: String,
         token: String,
+    ): Me = call { DevicesApi(baseUrl(host), client(token)).getCurrentDevice() }.me
+
+    suspend fun devices(
+        host: String,
+        token: String,
+    ): List<Device> = call { DevicesApi(baseUrl(host), client(token)).listDevices() }
+
+    /** Dá acesso a uma pessoa e devolve a senha temporária. */
+    suspend fun createUser(
+        host: String,
+        token: String,
+        personId: String,
+        login: String,
+        role: String,
     ): String =
-        call { DevicesApi(baseUrl(host), client(token)).getCurrentDevice() }
-            .me
-            .role
-            .value
+        call {
+            val body = UserCreate(UUID.fromString(personId), login, AdultRole.entries.first { it.value == role })
+            UsersApi(baseUrl(host), client(token)).createUser(body)
+        }.temporaryPassword
+
+    /** Só vai o que foi informado. */
+    suspend fun updateUser(
+        host: String,
+        token: String,
+        userId: String,
+        role: String? = null,
+        active: Boolean? = null,
+    ) {
+        val fields = mutableMapOf<String, JsonPrimitive>()
+        if (role != null) fields["role"] = JsonPrimitive(role)
+        if (active != null) fields["active"] = JsonPrimitive(active)
+        call { UsersApi(baseUrl(host), client(token)).updateUser(UUID.fromString(userId), JsonObject(fields)) }
+    }
+
+    suspend fun resetUserPassword(
+        host: String,
+        token: String,
+        userId: String,
+    ): String =
+        call { UsersApi(baseUrl(host), client(token)).resetUserPassword(UUID.fromString(userId)) }
+            .temporaryPassword
 
     /** O endereço de push de um celular pareado. */
     fun push(

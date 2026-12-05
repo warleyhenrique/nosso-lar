@@ -4,6 +4,8 @@ import type { Me } from '../auth/session.js';
 export const USER_FIELDS = ['person_id', 'login', 'role', 'active'] as const;
 export type UserField = (typeof USER_FIELDS)[number];
 
+export const canManageUsers = (actor: Pick<Me, 'role'>): boolean => actor.role === 'admin';
+
 /** Os outros recebem o bastante para mostrar o nome de um responsável. */
 const OTHERS_FIELDS: readonly UserField[] = ['person_id', 'active'];
 

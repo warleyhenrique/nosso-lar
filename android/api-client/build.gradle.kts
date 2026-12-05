@@ -23,6 +23,8 @@ openApiGenerate {
         mapOf(
             "FieldMap" to "kotlinx.serialization.json.JsonObject",
             "VersionMap" to "kotlinx.serialization.json.JsonObject",
+            // Mudança parcial: o app manda só o que mudou, sem `null` no lugar do resto.
+            "UserFields" to "kotlinx.serialization.json.JsonObject",
         ),
     )
     configOptions.set(

@@ -1,5 +1,6 @@
 import type { FormEvent, ReactNode } from 'react';
 import { useEffect, useState } from 'react';
+import { AccessScreen } from './access';
 import { changePassword, login } from './api';
 import type { Me } from './api';
 import { LarButton, LarTextField, Notice } from './components';
@@ -149,18 +150,23 @@ export function ChangePasswordScreen({
 }
 
 const DEVICES_PATH = '/familia/celulares';
+const TABS = ['Pessoas', 'Acesso', 'Celulares'] as const;
+type Tab = (typeof TABS)[number];
 
 export function HomeScreen({
   me,
   error,
   onLogout,
   onExpired,
+  onSelfChanged,
 }: {
   me: Me;
   error: string;
   onLogout: () => void;
   onExpired: () => void;
+  onSelfChanged: () => void;
 }) {
+  const [tab, setTab] = useState<Tab>('Pessoas');
   const [path, setPath] = useState(window.location.pathname);
   useEffect(() => {
     const back = () => setPath(window.location.pathname);
@@ -195,8 +201,33 @@ export function HomeScreen({
       {path === DEVICES_PATH ? (
         <>
           <h1>Família</h1>
-          <PeopleSection me={me} onExpired={onExpired} />
-          <DevicesScreen me={me} onExpired={onExpired} />
+          {me.role === 'admin' && (
+            <div className="family__chips" role="group" aria-label="Partes da Família">
+              {TABS.map((name) => (
+                <button
+                  key={name}
+                  type="button"
+                  className="family__chip"
+                  aria-pressed={name === tab}
+                  onClick={() => setTab(name)}
+                >
+                  {name}
+                </button>
+              ))}
+            </div>
+          )}
+          {me.role !== 'admin' ? (
+            <>
+              <PeopleSection me={me} onExpired={onExpired} />
+              <DevicesScreen me={me} onExpired={onExpired} />
+            </>
+          ) : tab === 'Pessoas' ? (
+            <PeopleSection me={me} onExpired={onExpired} onSelfChanged={onSelfChanged} />
+          ) : tab === 'Acesso' ? (
+            <AccessScreen me={me} onSelfChanged={onSelfChanged} onExpired={onExpired} />
+          ) : (
+            <DevicesScreen me={me} onExpired={onExpired} />
+          )}
         </>
       ) : (
         <>

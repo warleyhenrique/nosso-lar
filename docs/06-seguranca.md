@@ -41,6 +41,7 @@ Fora de alcance, e dito com honestidade (ADR 0019): quem administra o servidor t
 
 - O admin redefine a senha de outro usuário em Família. A pessoa entra com a senha temporária e precisa trocar (`must_change_password`).
 - Redefinir a senha encerra as sessões web dessa pessoa. Os celulares pareados continuam, porque usam o token do celular.
+- Desativar um usuário revoga os celulares e encerra as sessões web. Reativar não devolve nenhum dos dois e mantém a senha; se for preciso, o admin a redefine.
 - Admin que esqueceu a própria senha: comando no servidor, com acesso ao terminal do Beelink:
 
 ```
@@ -54,7 +55,7 @@ O comando mostra uma senha temporária uma vez, no terminal, e marca `must_chang
 O celular não guarda a senha. Ele troca a senha uma vez por um **token do celular** de longa duração.
 
 1. Na tela "Conectar ao servidor", o usuário digita o endereço da casa (o nome do domínio, `casa.<dominio>`). A VPN precisa estar ligada.
-2. O app confere o certificado (Let's Encrypt comum, sem certificado instalado à mão) e chama `GET /api/v1/hello`, que responde o nome da casa e a lista de quem tem usuário (só `user_id`, nome, inicial, cor e papel; dentro da VPN). A resposta é a mesma com ou sem credencial: a rota não lê cookie nem `Authorization`.
+2. O app confere o certificado (Let's Encrypt comum, sem certificado instalado à mão) e chama `GET /api/v1/hello`, que responde o nome da casa e a lista de quem mora na casa e tem usuário (só `user_id`, nome, inicial, cor e papel; dentro da VPN). A resposta é a mesma com ou sem credencial: a rota não lê cookie nem `Authorization`.
 3. Tela "Quem está usando este celular?": o app mostra as pessoas da casa que têm usuário (avatar, nome e papel), vindas de `GET /api/v1/hello`. A pessoa toca no próprio nome e digita a senha. O app envia junto o nome do celular (começa como "Celular de Ana" e pode ser mudado) e a versão do app. O endereço de push vai depois, numa chamada própria (ver "Push"). O celular fica com essa pessoa; para trocar, "Sair deste celular".
 4. A API cria um `device`, gera um token aleatório de 32 bytes, guarda só o hash (`device_token`) e devolve o token.
 5. O app guarda o token no **Android Keystore** (chave AES do Keystore cifrando o token, que fica no armazenamento do app).

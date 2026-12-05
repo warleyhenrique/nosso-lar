@@ -143,7 +143,8 @@ O servidor só manda a cada celular o que o usuário daquele celular pode ver. A
 
 - O `change_log` é global. No pull, a API filtra as mudanças pelo usuário do token do celular.
 - Itens de saúde de um adulto não vão para o celular de outro adulto. O evento de saúde desse adulto vai **mascarado**: título "Compromisso · [nome]", sem etiqueta, sem notas e sem local.
-- Quando a permissão muda (alguém vira responsável, deixa de ser, muda de papel), a API escreve no `change_log` um registro de `grant` ou `revoke` para o usuário afetado. No `grant`, o pull seguinte manda os itens que passaram a ser visíveis como `upsert`.
+- Usuário (F1.1b): quando um papel muda, a API reescreve no `change_log` o `login` e o `role` de todos os usuários, e o pull manda `null` nos campos que quem pede não pode ver. Assim quem vira admin recebe e quem deixa de ser apaga a cópia, no sync seguinte.
+- Para a saúde (F2), quando a permissão muda (alguém vira responsável, deixa de ser, muda de papel), a API escreve no `change_log` um registro de `grant` ou `revoke` para o usuário afetado. No `grant`, o pull seguinte manda os itens que passaram a ser visíveis como `upsert`.
 - Teste obrigatório: para cada linha da matriz de permissões, um teste de pull que confirma que o item vai ou não vai.
 
 ## Arquivos

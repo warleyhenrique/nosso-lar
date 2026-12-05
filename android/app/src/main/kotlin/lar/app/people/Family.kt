@@ -4,6 +4,7 @@ import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.contentOrNull
+import lar.app.network.HouseException
 import lar.app.sync.LocalRow
 import java.time.LocalDate
 import java.time.Period
@@ -36,6 +37,29 @@ fun guardiansOf(
         val user = users.find { it.id == id && isActive(it) }
         people.find { it.id == user?.text("person_id") }
     }
+
+/** A lista a gravar. Responsável desativado não aparece para marcar, mas continua. */
+fun keptGuardians(
+    person: LocalRow,
+    users: List<LocalRow>,
+    chosen: List<String>,
+): List<String> =
+    chosen +
+        person.ids("guardian_user_ids").filter { id ->
+            id !in chosen && users.any { it.id == id && !isActive(it) }
+        }
+
+/** O que mostrar quando a casa não aceita, ou não responde, uma ação de acesso. */
+fun accessMessage(error: HouseException): String {
+    if (error !is HouseException.Refused) return "Isso precisa da conexão com a casa."
+    return when (error.code) {
+        "login_taken" -> "Esse login já é de outra pessoa."
+        "invalid_request" -> "Use de 3 a 64 letras minúsculas, números ou ponto."
+        "already_has_access" -> "Essa pessoa já tem acesso."
+        "last_admin" -> "A casa precisa de pelo menos um admin. Dê o papel a outra pessoa antes."
+        else -> "Algo deu errado. Tente de novo."
+    }
+}
 
 /** Menor de 18 anos sem ninguém que responda por ele. */
 fun needsGuardian(

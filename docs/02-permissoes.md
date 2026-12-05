@@ -54,6 +54,7 @@ V = vê, C = cria, E = edita, A = apaga, — = nada.
 Notas:
 
 - **Usuários**: o "—" vale para ver login e papel e para mudar qualquer coisa. Todos recebem quais pessoas têm acesso, para mostrar o nome dos responsáveis.
+- **O próprio acesso**: o admin não desativa a si mesmo nem redefine a própria senha por Família (403); pode passar o próprio papel para membro, se houver outro admin.
 - **Apagar uma pessoa** é só do admin, porque apaga junto tudo o que é dela (`06-seguranca.md`).
 - **Adultos veem os documentos de todos**, inclusive os do outro adulto. A restrição de documentos é só para a criança (ADR 0007).
 - **Lembrete** é visto por quem o criou e pelos seus avisados. Um adulto pode criar lembrete com qualquer avisado; a criança só para si.
