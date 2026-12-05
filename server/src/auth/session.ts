@@ -27,7 +27,7 @@ declare module 'fastify' {
   }
 }
 
-const hashToken = (token: string): Buffer => createHash('sha256').update(token).digest();
+export const hashToken = (token: string): Buffer => createHash('sha256').update(token).digest();
 
 export interface UserRow {
   user_id: string;

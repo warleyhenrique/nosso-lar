@@ -62,7 +62,7 @@ describe('migrações e CLI', () => {
 
   it('rodam uma vez só, mesmo chamadas ao mesmo tempo', async () => {
     const [first, second] = await Promise.all([migrate(database.db), migrate(database.db)]);
-    expect([...first, ...second]).toEqual(['0001_auth.sql']);
+    expect([...first, ...second]).toEqual(['0001_auth.sql', '0002_device.sql']);
     expect(await migrate(database.db)).toEqual([]);
   });
 

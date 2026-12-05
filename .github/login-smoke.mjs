@@ -31,4 +31,25 @@ assert.match(page.headers.get('content-security-policy'), /script-src 'self'/);
 const script = /src="(\/assets\/[^"]+\.js)"/.exec(html)[1];
 assert.equal((await fetch(`${base}${script}`)).status, 200);
 
-console.log('Login, troca de senha e site funcionando.');
+// Parear, usar o token e desconectar pela web: prova a migração dos celulares na imagem.
+const pair = await fetch(`${base}/api/v1/devices`, {
+  method: 'POST',
+  headers,
+  body: JSON.stringify({
+    user_id: me.user_id,
+    password: 'telhado-azul-77',
+    device_name: 'Celular do CI',
+    app_version: 'ci',
+  }),
+});
+assert.equal(pair.status, 201);
+const { device_id: deviceId, token } = await pair.json();
+const auth = { authorization: `Bearer ${token}` };
+assert.equal((await fetch(`${base}/api/v1/devices/current`, { headers: auth })).status, 200);
+const revoke = await fetch(`${base}/api/v1/devices/${deviceId}`, { method: 'DELETE', headers: { ...headers, cookie } });
+assert.equal(revoke.status, 204);
+const after = await fetch(`${base}/api/v1/devices/current`, { headers: auth });
+assert.equal(after.status, 401);
+assert.equal((await after.json()).error, 'device_revoked');
+
+console.log('Login, troca de senha, site e pareamento funcionando.');

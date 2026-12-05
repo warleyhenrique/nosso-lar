@@ -5,10 +5,10 @@ import type { Contract } from '../contract.js';
 import { transaction } from '../db/pool.js';
 import type { Db } from '../db/pool.js';
 import { normalizeLogin } from './accounts.js';
+import { checkPassword } from './credentials.js';
 import { checkPolicy, hashPassword, needsRehash, verifyPassword } from './password.js';
 import type { HashParams } from './password.js';
-import { clearCookie, closeSession, openSession, toMe, USER_COLUMNS } from './session.js';
-import type { UserRow } from './session.js';
+import { clearCookie, closeSession, openSession, toMe } from './session.js';
 import { clearAttempts, takeAttempt } from './throttle.js';
 
 type LoginRequest = components['schemas']['LoginRequest'];
@@ -21,7 +21,7 @@ interface Options {
   contract: Contract;
 }
 
-const tooMany = (reply: FastifyReply, seconds: number) =>
+export const tooMany = (reply: FastifyReply, seconds: number) =>
   reply
     .code(429)
     .header('Retry-After', seconds)
@@ -42,19 +42,10 @@ export async function authRoutes(app: FastifyInstance, { db, now, hashParams, co
     async (request, reply) => {
       const { password, remember } = request.body;
       const login = normalizeLogin(request.body.login);
-      const wait = await takeAttempt(db, login, now());
-      if (wait !== null) return tooMany(reply, wait);
-
-      const { rows } = await db.query<UserRow>(
-        `select ${USER_COLUMNS} from "user" u join person p on p.id = u.person_id where u.login = $1`,
-        [login],
-      );
-      const user = rows[0];
-      const matches = await verifyPassword(password, user?.password_hash ?? dummyHash);
-      if (!user || !matches || !user.active || user.deleted_at) {
-        return reply.code(401).send({ error: 'invalid_credentials' });
-      }
-      await clearAttempts(db, login);
+      const result = await checkPassword(db, now(), { login }, password, dummyHash);
+      if ('wait' in result) return tooMany(reply, result.wait);
+      const { user } = result;
+      if (!user) return reply.code(401).send({ error: 'invalid_credentials' });
       if (user.role === 'child') return reply.code(403).send({ error: 'web_not_allowed' });
 
       const rehashed = needsRehash(user.password_hash, hashParams)
