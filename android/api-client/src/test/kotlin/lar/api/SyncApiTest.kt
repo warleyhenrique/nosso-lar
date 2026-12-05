@@ -45,7 +45,8 @@ class SyncApiTest {
                     .pushChanges(SyncPushRequest(changes = listOf(change)))
 
             val sent = Json.parseToJsonElement(server.takeRequest().body.readUtf8()).jsonObject
-            val fields = sent.getValue("changes").jsonArray[0].jsonObject.getValue("fields").jsonObject
+            val first = sent.getValue("changes").jsonArray[0]
+            val fields = first.jsonObject["fields"]!!.jsonObject
             assertEquals(JsonNull, fields["nickname"])
             assertEquals(JsonPrimitive(false), fields["lives_here"])
             assertFalse("name" in fields)
