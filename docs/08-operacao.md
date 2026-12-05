@@ -204,7 +204,9 @@ cd infra && docker compose build && docker compose up -d
 
 ### App (ADR 0029)
 
-1. Gerar o APK assinado no computador do admin (`./gradlew assembleRelease`), com a chave fora do repositório.
+Até a F1.8, baixar o APK dos artefatos do GitHub Actions e instalar à mão (ADR 0035). A partir da F1.8:
+
+1. Baixar o APK assinado dos artefatos do GitHub Actions.
 2. Publicar no servidor:
 
 ```

@@ -25,6 +25,8 @@ Um termo, um significado. Se um termo mudar aqui, muda no código, nos testes, n
 | **Sessão web** | `web_session` | Uma entrada aberta no site, num navegador. Fecha por tempo ou ao sair. |
 | **Espera por tentativas** | `login_throttle` | Tempo em que um login não aceita nova tentativa, depois de vários erros seguidos. |
 | **Celular pareado** | `device` | Um aparelho Android ligado a um usuário depois do primeiro login. Tem token próprio e pode ser revogado. |
+| **Token do celular** | `device_token` | Segredo que o celular recebe ao parear e manda em toda chamada. O servidor guarda só o hash. |
+| **Desconectar** | `revoke` | Encerrar o acesso de um celular pareado. O app apaga os dados dele na conexão seguinte. É o "revogar" dos ADRs. |
 | **PIN** | `pin` | Código numérico curto que destrava o app num celular já pareado. Não vale na web. |
 | **Família de exemplo** | `sample_family` | A família fictícia usada em telas, testes e carga inicial. Uma só. |
 

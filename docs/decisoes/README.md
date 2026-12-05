@@ -50,3 +50,6 @@ Cada arquivo registra uma decisão: contexto, decisão e consequências. Os ADRs
 | [0031](0031-sessao-e-pin.md) | Sessão da web, PIN do app e senha esquecida | Proposta aceita |
 | [0032](0032-nome-nosso-lar.md) | Nome do app: Nosso Lar | Warley |
 | [0033](0033-uma-vpn-com-alcance-por-celular.md) | Uma VPN só, com alcance por celular (substitui a 0023) | Warley |
+| [0034](0034-identificador-do-pacote.md) | Identificador do pacote Android | Warley |
+| [0035](0035-apk-montado-no-ci.md) | O APK é montado e assinado no CI | Warley |
+| [0036](0036-celular-com-root.md) | Celular com root é aceito, sem detecção | Warley |
