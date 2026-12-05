@@ -1,13 +1,21 @@
 openapi: 3.0.3
 info:
   title: Nosso Lar
-  description: Contrato da API. É a fonte da verdade; os tipos da web e o cliente Kotlin são gerados daqui.
-  version: 0.1.0
+  description: >-
+    Contrato da API. É a fonte da verdade; os tipos da web e o cliente Kotlin são gerados daqui.
+    Toda chamada que muda dados leva o cabeçalho `X-Requested-With: lar`; sem ele a resposta é
+    403 `csrf`. Com a senha temporária ainda não trocada, as rotas que não são de sessão nem de
+    troca de senha respondem 403 `password_change_required`.
+  version: 0.2.0
 servers:
   - url: /api/v1
 tags:
   - name: hello
     description: Apresentação da casa, antes do login.
+  - name: session
+    description: Sessão web.
+  - name: me
+    description: O próprio usuário.
 paths:
   /hello:
     get:
@@ -22,8 +30,163 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Hello'
+  /session:
+    post:
+      tags: [session]
+      operationId: login
+      summary: Entrar na web
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+      responses:
+        '200':
+          description: Entrou. O cookie da sessão vem no cabeçalho Set-Cookie.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Me'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/Error'
+    get:
+      tags: [session]
+      operationId: getSession
+      summary: Quem está na sessão
+      security:
+        - webSession: []
+      responses:
+        '200':
+          description: A sessão está aberta.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Me'
+        '401':
+          $ref: '#/components/responses/Error'
+    delete:
+      tags: [session]
+      operationId: logout
+      summary: Sair
+      security:
+        - webSession: []
+      responses:
+        '204':
+          description: A sessão acabou (ou já não existia).
+        '403':
+          $ref: '#/components/responses/Error'
+  /me/password:
+    post:
+      tags: [me]
+      operationId: changePassword
+      summary: Trocar a própria senha
+      security:
+        - webSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ChangePasswordRequest'
+      responses:
+        '204':
+          description: Senha trocada.
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/Error'
 components:
+  securitySchemes:
+    webSession:
+      type: apiKey
+      in: cookie
+      name: __Host-lar_session
+  responses:
+    Error:
+      description: Não deu certo. O campo `error` diz por quê.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
   schemas:
+    Error:
+      type: object
+      additionalProperties: false
+      required: [error]
+      properties:
+        error:
+          type: string
+          description: >-
+            invalid_request, invalid_credentials, unauthenticated, session_expired, csrf,
+            web_not_allowed, too_many_attempts, password_change_required, too_short, too_long,
+            too_common, same_as_current, not_found ou internal.
+        retry_after_seconds:
+          type: integer
+          description: Só em too_many_attempts.
+    LoginRequest:
+      type: object
+      additionalProperties: false
+      required: [login, password, remember]
+      properties:
+        login:
+          type: string
+          minLength: 1
+          maxLength: 64
+        password:
+          type: string
+          minLength: 1
+          maxLength: 1024
+        remember:
+          type: boolean
+          description: Lembrar por 30 dias.
+    ChangePasswordRequest:
+      type: object
+      additionalProperties: false
+      required: [new_password]
+      properties:
+        current_password:
+          type: string
+          maxLength: 1024
+          description: Dispensada na troca obrigatória da senha temporária.
+        new_password:
+          type: string
+          maxLength: 1024
+    Me:
+      type: object
+      additionalProperties: false
+      required: [user_id, person_id, login, name, initial, color, role, must_change_password]
+      properties:
+        user_id:
+          type: string
+          format: uuid
+        person_id:
+          type: string
+          format: uuid
+        login:
+          type: string
+        name:
+          type: string
+          description: Apelido ou primeiro nome.
+        initial:
+          type: string
+        color:
+          type: string
+        role:
+          $ref: '#/components/schemas/Role'
+        must_change_password:
+          type: boolean
     Hello:
       type: object
       additionalProperties: false

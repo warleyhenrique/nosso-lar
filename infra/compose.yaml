@@ -80,6 +80,10 @@ services:
     init: true
     environment:
       LAR_HOME_NAME: '${LAR_HOME_NAME:-Nosso Lar}'
+      DATABASE_URL: 'postgres://lar:${POSTGRES_PASSWORD:?}@postgres:5432/lar'
+    depends_on:
+      postgres:
+        condition: service_healthy
     healthcheck:
       test:
         - CMD

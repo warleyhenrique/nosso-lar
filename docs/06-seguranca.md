@@ -22,8 +22,9 @@ Fora de alcance, e dito com honestidade (ADR 0019): quem administra o servidor t
 ## Contas e senhas
 
 - Só o admin cria usuários, em Família. Não existe cadastro aberto.
-- A senha tem no mínimo 10 caracteres. Sem regra de maiúscula ou símbolo. A API recusa as 10.000 senhas mais comuns (lista embutida no servidor).
-- Guardada com **Argon2id** (`password_hash`), parâmetros iniciais: 64 MB de memória, 3 passadas, paralelismo 1. Medir no Beelink na F0 e ajustar para cerca de 250 ms por login.
+- O login tem de 3 a 64 letras minúsculas, números ou ponto.
+- A senha tem no mínimo 10 caracteres. Sem regra de maiúscula ou símbolo. No máximo 256. A API recusa as 10.000 senhas mais comuns (lista embutida no servidor, `server/src/auth/NOTICE.md`), uma lista curta de senhas óbvias em português e qualquer senha que contenha o login. A comparação ignora maiúsculas. A senha é normalizada (Unicode NFC) antes de contar e de guardar.
+- Guardada com **Argon2id** (`password_hash`), parâmetros: 64 MB de memória, 2 passadas, paralelismo 1 (começou em 3 passadas; no Beelink deu 450 ms). Usa o `crypto.argon2` do Node (24.7 ou mais novo) e guarda no formato PHC; quando os parâmetros mudam, o hash é refeito no login seguinte. No máximo 2 cálculos ao mesmo tempo, por causa da memória. Medir no Beelink na F0 e ajustar para cerca de 250 ms por login.
 - O hash nunca sai do servidor, nem vai no sync.
 - Na fase 4, a criança tem senha curta definida pelo admin (mínimo 6). Ela só entra pelo app, já pareado.
 
@@ -31,7 +32,9 @@ Fora de alcance, e dito com honestidade (ADR 0019): quem administra o servidor t
 
 - 5 erros seguidos no mesmo usuário: espera de 1 min. Cada novo bloco de 5 dobra a espera, até 1 h.
 - Bloqueio por usuário, não por IP (dentro da VPN os IPs são poucos e conhecidos).
-- A mensagem é a mesma para usuário que não existe e senha errada.
+- A mensagem é a mesma para usuário que não existe, desativado e senha errada, e o bloqueio também vale para login que não existe.
+- Errar a senha atual na troca de senha conta no mesmo contador do login.
+- Durante a espera a API responde `429` sem conferir a senha, e essa tentativa não conta. Um acerto ou `reset-password` zera o contador.
 
 ### Senha esquecida (ADR 0031)
 
@@ -87,10 +90,13 @@ Regras do token:
 
 ## Web: sessão (ADR 0031)
 
-- Entrar com login e senha. A API cria uma `web_session` e manda um cookie `HttpOnly`, `Secure`, `SameSite=Strict`, com id aleatório de 32 bytes.
-- A sessão fecha após 15 min parada. "Lembrar por 30 dias" é uma caixa na tela de entrada, desmarcada por padrão. Mesmo lembrada, a sessão fecha após 30 dias.
+- Entrar com login e senha. A API cria uma `web_session` e manda o cookie `__Host-lar_session`, `HttpOnly`, `Secure`, `SameSite=Strict`, com id aleatório de 32 bytes. O banco guarda só o SHA-256 dele. Cada entrada cria um id novo. Só admin e membro entram na web.
+- A sessão comum fecha após 15 min parada e, mesmo em uso, 12 h depois de aberta.
+- "Lembrar por 30 dias" é uma caixa na tela de entrada, desmarcada por padrão. A sessão lembrada não fecha por ficar parada; fecha 30 dias depois de aberta.
+- Com `must_change_password`, a API só aceita ver a própria sessão, sair e trocar a senha (`403 password_change_required` no resto). Essa primeira troca não pede a senha atual; as outras pedem.
+- Trocar a senha encerra as outras sessões web da pessoa.
 - Saúde pede a senha de novo: abrir a área de saúde exige senha se a última confirmação (`health_unlocked_at`) tem mais de 15 min.
-- Proteção contra CSRF: `SameSite=Strict` mais cabeçalho `X-Requested-With` em toda chamada que muda dados.
+- Proteção contra CSRF: `SameSite=Strict` mais cabeçalho `X-Requested-With: lar` em toda chamada que muda dados.
 - Cabeçalhos: `Content-Security-Policy` sem scripts de fora, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`.
 - Sair encerra a sessão no servidor, não só no navegador.
 

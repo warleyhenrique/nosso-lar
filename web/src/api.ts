@@ -3,10 +3,74 @@ import createClient from 'openapi-fetch';
 import type { ClientOptions } from 'openapi-fetch';
 
 export type Hello = components['schemas']['Hello'];
+export type Me = components['schemas']['Me'];
+export type ApiError = components['schemas']['Error'];
+
+export const IDLE_MS = 15 * 60_000;
+export const ACTIVITY_KEY = 'lar.lastCall';
+
+/** Quando este navegador falou com a casa pela última vez, em qualquer aba. */
+export const lastCall = (): number => Number(localStorage.getItem(ACTIVITY_KEY) ?? 0);
+
+// Só resposta autenticada que deu certo renova a sessão no servidor. Quando a sessão acaba, a marca
+// some, e as outras abas ficam sabendo pelo evento `storage`.
+function track(request: Request, response: Response): void {
+  const path = new URL(request.url).pathname;
+  if (path.endsWith('/hello')) return;
+  const ended = response.ok ? request.method === 'DELETE' : response.status === 401 && request.method !== 'POST';
+  if (ended) localStorage.removeItem(ACTIVITY_KEY);
+  else if (response.ok) localStorage.setItem(ACTIVITY_KEY, String(Date.now()));
+}
+
+function client(options: ClientOptions = {}) {
+  return createClient<paths>({
+    baseUrl: '/api/v1',
+    credentials: 'same-origin',
+    headers: { 'X-Requested-With': 'lar' },
+    fetch: async (request) => {
+      const response = await globalThis.fetch(request);
+      track(request, response);
+      return response;
+    },
+    ...options,
+  });
+}
 
 export async function getHello(options: ClientOptions = {}): Promise<Hello> {
-  const client = createClient<paths>({ baseUrl: '/api/v1', ...options });
-  const { data } = await client.GET('/hello');
+  const { data } = await client(options).GET('/hello');
   if (!data) throw new Error('A casa não respondeu.');
   return data;
+}
+
+type Result<T> = { data: T; error?: undefined } | { data?: undefined; error: ApiError };
+
+// Sem corpo de erro reconhecível (proxy fora do ar, por exemplo), é falha de conexão.
+function failure(error: unknown): { error: ApiError } {
+  // Um erro interno também é "a casa não respondeu", e não sessão encerrada.
+  if (error && typeof error === 'object' && 'error' in error && error.error !== 'internal') {
+    return { error: error as ApiError };
+  }
+  throw new Error('A casa não respondeu.');
+}
+
+export async function getSession(): Promise<Result<Me>> {
+  const { data, error } = await client().GET('/session');
+  return data ? { data } : failure(error);
+}
+
+export async function login(body: components['schemas']['LoginRequest']): Promise<Result<Me>> {
+  const { data, error } = await client().POST('/session', { body });
+  return data ? { data } : failure(error);
+}
+
+export async function logout(): Promise<void> {
+  const { response } = await client().DELETE('/session');
+  if (!response.ok) throw new Error('Não deu para sair.');
+}
+
+export async function changePassword(newPassword: string): Promise<ApiError | null> {
+  const { response, error } = await client().POST('/me/password', {
+    body: { new_password: newPassword },
+  });
+  return response.ok ? null : failure(error).error;
 }

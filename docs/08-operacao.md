@@ -101,7 +101,11 @@ A partir da F0.3.
 docker compose exec api node dist/cli.js create-admin --login <login> --name "<nome>"
 ```
 
-Mostra uma senha temporária uma vez. No primeiro login, a pessoa troca. O comando recusa se já houver um admin.
+Mostra uma senha temporária uma vez. No primeiro login, a pessoa troca. O comando recusa se já houver um admin. O login tem de 3 a 64 letras minúsculas, números ou ponto.
+
+Depois, abrir `https://<LAR_DOMAIN>/` e entrar.
+
+A `POSTGRES_PASSWORD` vai dentro do endereço do banco: usar só letras e números (o `openssl rand -hex 32` do `.env.example` já serve). Num servidor que já tem banco, mudar o `.env` não muda a senha do Postgres: se a atual tiver outros caracteres, trocar primeiro no banco (`ALTER USER lar PASSWORD ...`) e depois no `.env`.
 
 ### 6. VPN de cada celular
 
@@ -161,6 +165,28 @@ Regras: a VPN antiga (51820) não é tocada até o fim; manter uma segunda sess�
 | 10 | Só se tudo passou: desligar a VPN antiga e apagar a regra 51820 | |
 
 Resultados em 04/12/2026: passos 0, 2, 4, 6 e 7 feitos, com certificado verdadeiro. Do 8, com o celular do Warley em dados móveis o `hello` abre pela VPN com certificado válido e não abre sem ela, e a navegação sai pela operadora; com um celular de teste da família, o Home Assistant abriu e o roteador e o painel não. Teste 8 pelo IPv6, partindo de outra rede: a porta 22 não respondeu. Passo 9 feito: com o disco travado, VPN e API subiram sozinhas, postgres e traefik ficaram parados e `/srv/lar` vazio; o `destravar.sh` subiu tudo. Falta: o 443 com um celular da família, o passo 10 e a opção da BIOS.
+
+## Teste da F0.3
+
+No servidor, com a branch da fatia:
+
+| # | Fazer | Esperado |
+|---|---|---|
+| 1 | `docker compose build && docker compose up -d --wait` | API `healthy`, migrações no log |
+| 2 | Medir o Argon2 (comando abaixo) | Perto de 250 ms |
+| 3 | `create-admin` (seção 5) | Senha temporária uma vez |
+| 4 | Abrir `https://<LAR_DOMAIN>/` pela VPN ou em casa e entrar | Tela "Crie sua senha" |
+| 5 | Tentar uma senha curta e uma comum; depois uma boa | As duas recusadas; a boa leva ao Início |
+| 6 | Sair; entrar com a senha nova e com a temporária | Só a nova entra |
+| 7 | Deixar a aba parada 16 min | Volta sozinha para Entrar, avisando |
+| 8 | Errar a senha 5 vezes | Espera de 1 min |
+| 9 | Com a web aberta, `reset-password --user <login>` | A sessão aberta cai no próximo uso |
+
+```
+docker compose exec api node -e "import('./dist/auth/password.js').then(async (p)=>{const t=Date.now();for(let i=0;i<5;i++)await p.hashPassword('medida-de-tempo');console.log((Date.now()-t)/5,'ms')})"
+```
+
+Resultados: Argon2 com 64 MB e 3 passadas levou 450 ms por cálculo no Beelink; baixou para 2 passadas e a nova medida foi 326,8 ms, aceita. Em 04/12/2026, informado pelo Warley: entrar, trocar a senha temporária, sair e entrar com a nova (passos 3, 4 e 6), a sessão parada fechar (7) e a espera depois de 5 erros (8) funcionaram. As recusas de senha curta ou comum (5) e o `reset-password` (9) não foram informados no servidor; estão cobertos pelos testes automatizados.
 
 ## Atualizar
 
