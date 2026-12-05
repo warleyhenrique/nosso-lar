@@ -9,6 +9,12 @@ export type ApiError = components['schemas']['Error'];
 export type Person = components['schemas']['Person'];
 export type PersonCreate = components['schemas']['PersonCreate'];
 export type PersonFields = components['schemas']['PersonFields'];
+export type List = components['schemas']['List'];
+export type ListCreate = components['schemas']['ListCreate'];
+export type ListFields = components['schemas']['ListFields'];
+export type ListItem = components['schemas']['ListItem'];
+export type ListItemCreate = components['schemas']['ListItemCreate'];
+export type ListItemFields = components['schemas']['ListItemFields'];
 export type Group = components['schemas']['Group'];
 export type GroupCreate = components['schemas']['GroupCreate'];
 export type GroupFields = components['schemas']['GroupFields'];
@@ -135,6 +141,54 @@ export async function uploadBlob(blob: Blob): Promise<Result<string>> {
 export async function deletePerson(id: string): Promise<ApiError | null> {
   const { response, error } = await client().DELETE('/people/{person_id}', {
     params: { path: { person_id: id } },
+  });
+  return response.ok ? null : failure(error).error;
+}
+
+export async function listLists(): Promise<Result<List[]>> {
+  const { data, error } = await client().GET('/lists');
+  return data ? { data } : failure(error);
+}
+
+export async function createList(body: ListCreate): Promise<Result<List>> {
+  const { data, error } = await client().POST('/lists', { body });
+  return data ? { data } : failure(error);
+}
+
+export async function updateList(id: string, body: ListFields): Promise<ApiError | null> {
+  const { response, error } = await client().PATCH('/lists/{list_id}', { params: { path: { list_id: id } }, body });
+  return response.ok ? null : failure(error).error;
+}
+
+export async function deleteList(id: string): Promise<ApiError | null> {
+  const { response, error } = await client().DELETE('/lists/{list_id}', { params: { path: { list_id: id } } });
+  return response.ok ? null : failure(error).error;
+}
+
+export async function listItems(listId: string): Promise<Result<ListItem[]>> {
+  const { data, error } = await client().GET('/lists/{list_id}/items', { params: { path: { list_id: listId } } });
+  return data ? { data } : failure(error);
+}
+
+export async function createItem(listId: string, body: ListItemCreate): Promise<ApiError | null> {
+  const { response, error } = await client().POST('/lists/{list_id}/items', {
+    params: { path: { list_id: listId } },
+    body,
+  });
+  return response.ok ? null : failure(error).error;
+}
+
+export async function updateItem(listId: string, id: string, body: ListItemFields): Promise<ApiError | null> {
+  const { response, error } = await client().PATCH('/lists/{list_id}/items/{item_id}', {
+    params: { path: { list_id: listId, item_id: id } },
+    body,
+  });
+  return response.ok ? null : failure(error).error;
+}
+
+export async function deleteItem(listId: string, id: string): Promise<ApiError | null> {
+  const { response, error } = await client().DELETE('/lists/{list_id}/items/{item_id}', {
+    params: { path: { list_id: listId, item_id: id } },
   });
   return response.ok ? null : failure(error).error;
 }
