@@ -17,3 +17,11 @@ export function formatSeen(seen: Date, now: Date): string {
   const name = weekday.format(seen).replace('-feira', '');
   return `${name[0]!.toUpperCase()}${name.slice(1)}, ${day.format(seen)}, ${time.format(seen)}`;
 }
+
+/** Idade completa, de uma data `AAAA-MM-DD` que não vira instante. */
+export function ageOn(birthDate: string, today: Date): string {
+  const [year, month, day] = birthDate.split('-').map(Number) as [number, number, number];
+  const before = today.getMonth() + 1 < month || (today.getMonth() + 1 === month && today.getDate() < day);
+  const age = today.getFullYear() - year - (before ? 1 : 0);
+  return age === 1 ? '1 ano' : `${age} anos`;
+}

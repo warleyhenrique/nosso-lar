@@ -6,6 +6,9 @@ export type Hello = components['schemas']['Hello'];
 export type Me = components['schemas']['Me'];
 export type Device = components['schemas']['Device'];
 export type ApiError = components['schemas']['Error'];
+export type Person = components['schemas']['Person'];
+export type PersonCreate = components['schemas']['PersonCreate'];
+export type PersonFields = components['schemas']['PersonFields'];
 
 export const IDLE_MS = 15 * 60_000;
 export const ACTIVITY_KEY = 'lar.lastCall';
@@ -79,6 +82,24 @@ export async function changePassword(newPassword: string): Promise<ApiError | nu
 export async function listDevices(): Promise<Result<Device[]>> {
   const { data, error } = await client().GET('/devices');
   return data ? { data } : failure(error);
+}
+
+export async function listPeople(): Promise<Result<Person[]>> {
+  const { data, error } = await client().GET('/people');
+  return data ? { data } : failure(error);
+}
+
+export async function createPerson(body: PersonCreate): Promise<ApiError | null> {
+  const { response, error } = await client().POST('/people', { body });
+  return response.ok ? null : failure(error).error;
+}
+
+export async function updatePerson(id: string, body: PersonFields): Promise<ApiError | null> {
+  const { response, error } = await client().PATCH('/people/{person_id}', {
+    params: { path: { person_id: id } },
+    body,
+  });
+  return response.ok ? null : failure(error).error;
 }
 
 export async function revokeDevice(id: string): Promise<ApiError | null> {
