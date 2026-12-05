@@ -111,16 +111,18 @@ export function DevicesScreen({ me, onExpired }: { me: Me; onExpired: () => void
   );
 }
 
-function ConfirmDialog({
+export function ConfirmDialog({
   title,
   action,
   children,
   onCancel,
   onConfirm,
+  disabled = false,
 }: {
   title: string;
   action: string;
   children: React.ReactNode;
+  disabled?: boolean;
   onCancel: () => void;
   onConfirm: () => void;
 }) {
@@ -131,12 +133,12 @@ function ConfirmDialog({
   return (
     <dialog ref={ref} className="lar-dialog" aria-labelledby="dialog-title" onClose={onCancel}>
       <h2 id="dialog-title">{title}</h2>
-      <p>{children}</p>
+      <div className="lar-dialog__body">{children}</div>
       <div className="lar-dialog__actions">
         <LarButton variant="ghost" onClick={onCancel}>
           Cancelar
         </LarButton>
-        <LarButton variant="danger" onClick={onConfirm}>
+        <LarButton variant="danger" disabled={disabled} onClick={onConfirm}>
           {action}
         </LarButton>
       </div>

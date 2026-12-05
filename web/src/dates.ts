@@ -18,10 +18,14 @@ export function formatSeen(seen: Date, now: Date): string {
   return `${name[0]!.toUpperCase()}${name.slice(1)}, ${day.format(seen)}, ${time.format(seen)}`;
 }
 
-/** Idade completa, de uma data `AAAA-MM-DD` que não vira instante. */
-export function ageOn(birthDate: string, today: Date): string {
+/** Anos completos, de uma data `AAAA-MM-DD` que não vira instante. */
+export function yearsOn(birthDate: string, today: Date): number {
   const [year, month, day] = birthDate.split('-').map(Number) as [number, number, number];
   const before = today.getMonth() + 1 < month || (today.getMonth() + 1 === month && today.getDate() < day);
-  const age = today.getFullYear() - year - (before ? 1 : 0);
+  return today.getFullYear() - year - (before ? 1 : 0);
+}
+
+export function ageOn(birthDate: string, today: Date): string {
+  const age = yearsOn(birthDate, today);
   return age === 1 ? '1 ano' : `${age} anos`;
 }
