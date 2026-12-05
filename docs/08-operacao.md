@@ -244,6 +244,8 @@ Instalar o APK do CI por cima do da F0.4.
 
 Se a faixa aparecer com a VPN desligada mas o Wi-Fi ligado, o app tenta de novo sozinho em 30 s a alguns minutos depois de a VPN voltar.
 
+Resultados: em 05/12/2026, o Warley informou que testou no servidor e no celular e que está tudo certo.
+
 ## Atualizar
 
 ### Servidor
