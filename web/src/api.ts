@@ -112,6 +112,26 @@ export async function updatePerson(id: string, body: PersonFields): Promise<ApiE
   return response.ok ? null : failure(error).error;
 }
 
+export const photoUrl = (sha256: string) => `/api/v1/blobs/${sha256}`;
+
+/** Envia os bytes, se a casa ainda não os tem, e devolve o hash que os identifica. */
+export async function uploadBlob(blob: Blob): Promise<Result<string>> {
+  const bytes = await blob.arrayBuffer();
+  const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes));
+  const sha256 = [...digest].map((byte) => byte.toString(16).padStart(2, '0')).join('');
+  const params = { path: { sha256 } };
+  const known = await client().HEAD('/blobs/{sha256}', { params });
+  if (known.response.ok) return { data: sha256 };
+  const { response, error } = await client().PUT('/blobs/{sha256}', {
+    params,
+    // O tipo gerado diz texto; vão os bytes crus.
+    body: bytes as unknown as string,
+    bodySerializer: (body) => body as unknown as BodyInit,
+    headers: { 'Content-Type': 'application/octet-stream' },
+  });
+  return response.ok ? { data: sha256 } : failure(error);
+}
+
 export async function deletePerson(id: string): Promise<ApiError | null> {
   const { response, error } = await client().DELETE('/people/{person_id}', {
     params: { path: { person_id: id } },

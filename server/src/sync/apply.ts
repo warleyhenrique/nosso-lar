@@ -54,6 +54,8 @@ export type ApplyResult =
       versions: Record<string, number>;
       /** Campos que alguém mudou depois da versão que o celular conhecia. Só para o log. */
       conflicts: { field: string; base: number; current: number }[];
+      /** Blobs que ficaram sem uso: apagar do disco depois do commit (`discardFiles`). */
+      removedBlobs: string[];
     }
   | { status: 'rejected'; reason: Rejection };
 
@@ -100,6 +102,14 @@ const SPECS: Record<EntityName, Spec> = {
     // Quem entra como responsável é um usuário adulto ativo, e ninguém responde por si mesmo.
     // Quem já era continua valendo, mesmo desativado, para a lista poder ser editada.
     check: async (client, entityId, values) => {
+      // A foto tem de já estar na casa e servir de foto de perfil (ADR 0037).
+      if (typeof values.photo_sha256 === 'string') {
+        const photo = await client.query(
+          'select 1 from blob where sha256 = $1 and width = height and width <= 512 and not has_metadata',
+          [values.photo_sha256],
+        );
+        if (!photo.rowCount) return false;
+      }
       const ids = values.guardian_user_ids as string[] | undefined;
       if (!ids) return true;
       if (new Set(ids.map((id) => id.toLowerCase())).size !== ids.length) return false;
@@ -121,7 +131,7 @@ const SPECS: Record<EntityName, Spec> = {
       return !user.rowCount;
     },
     blank: `name = '', nickname = null, birth_date = null, kinship = null, phone = null, color = null,
-      notes = null, guardian_user_ids = '{}'`,
+      notes = null, guardian_user_ids = '{}', photo_sha256 = null`,
     // A pessoa sai dos grupos, e cada grupo mudado chega aos celulares.
     afterDelete: async (client, writer, entityId, now) => {
       const { rows } = await client.query<{ id: string }>(
@@ -169,6 +179,16 @@ const SPECS: Record<EntityName, Spec> = {
     afterDelete: async () => {},
   },
 };
+
+/** Tira o registro do blob que ninguém mais usa. Chamar com `lockSync`. */
+async function release(client: pg.PoolClient, sha256: string | null | undefined): Promise<string[]> {
+  if (!sha256) return [];
+  const { rowCount } = await client.query(
+    'delete from blob where sha256 = $1 and not exists (select 1 from person where photo_sha256 = $1)',
+    [sha256],
+  );
+  return rowCount ? [sha256] : [];
+}
 
 async function record(
   client: pg.PoolClient,
@@ -222,6 +242,12 @@ export async function applyChange(
   );
   const row = rows[0];
   if (row?.deleted_at) return rejected('deleted');
+  // A foto de antes, para sair do disco se esta mudança a deixar sem uso.
+  const photo =
+    entity === 'person' && row
+      ? (await client.query<{ photo_sha256: string | null }>('select photo_sha256 from person where id = $1', [entityId]))
+          .rows[0]?.photo_sha256
+      : null;
   // Um id é de uma coisa só: o celular guarda a fila por id.
   if (!row) {
     const taken = await client.query(
@@ -241,7 +267,7 @@ export async function applyChange(
       [entityId, now, writer.userId],
     );
     await spec.afterDelete(client, writer, entityId, now);
-    return { status: 'accepted', versions: {}, conflicts: [] };
+    return { status: 'accepted', versions: {}, conflicts: [], removedBlobs: await release(client, photo) };
   }
 
   const values: Values = { ...fields };
@@ -284,7 +310,8 @@ export async function applyChange(
   const sent = Object.fromEntries(
     Object.entries(versions).filter(([field]) => field in fields && !pruned.includes(field)),
   );
-  return { status: 'accepted', versions: sent, conflicts };
+  const removedBlobs = values.photo_sha256 === undefined ? [] : await release(client, photo);
+  return { status: 'accepted', versions: sent, conflicts, removedBlobs };
 }
 
 export const applyPersonChange = (client: pg.PoolClient, writer: Writer, change: PersonChange, now: Date) =>

@@ -262,6 +262,7 @@ h2 {
 }
 
 .lar-avatar {
+  vertical-align: middle;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -270,6 +271,28 @@ h2 {
   margin-right: var(--lar-space-3);
   border-radius: var(--lar-radius-pill);
   font: 800 13px var(--lar-font-title);
+}
+
+.lar-avatar img {
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  object-fit: cover;
+}
+
+.photo-field {
+  margin: 0 0 var(--lar-space-3);
+  padding: 0;
+  border: 0;
+}
+
+.photo-field__preview {
+  display: block;
+  width: 128px;
+  height: 128px;
+  margin: var(--lar-space-3) 0;
+  border-radius: var(--lar-radius-pill);
+  object-fit: cover;
 }
 
 .lar-avatar--person-1 {

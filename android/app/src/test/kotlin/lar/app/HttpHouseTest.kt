@@ -9,6 +9,8 @@ import okhttp3.mockwebserver.MockWebServer
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
+import kotlin.test.assertNull
 
 private const val ID = "01890000-0000-7000-8000-000000000001"
 
@@ -79,6 +81,56 @@ class HttpHouseTest {
                 assertEquals("Bearer segredo", sent.getHeader("Authorization"))
                 assertEquals("lar", sent.getHeader("X-Requested-With"))
                 assertEquals("0.4.0 (7)", sent.getHeader("X-Lar-App-Version"))
+            }
+        }
+
+    @Test
+    fun `envia a foto como bytes e trata a que nao existe`() =
+        runTest {
+            MockWebServer().use { server ->
+                server.enqueue(MockResponse().setResponseCode(404))
+                server.enqueue(MockResponse().setResponseCode(201))
+                server.enqueue(MockResponse().setResponseCode(404))
+                server.start()
+                val house = HttpHouse("0.9.0 (10)") { server.url("/api/v1").toString() }
+                val blobs = house.blobs("casa", "segredo")
+
+                assertFalse(blobs.exists("abc"))
+                blobs.upload("abc", "foto".toByteArray())
+                assertNull(blobs.download("abc"))
+
+                assertEquals("HEAD", server.takeRequest().method)
+                val put = server.takeRequest()
+                assertEquals("PUT", put.method)
+                assertEquals("/api/v1/blobs/abc", put.path)
+                assertEquals("Bearer segredo", put.getHeader("Authorization"))
+                assertEquals("foto", put.body.readUtf8())
+            }
+        }
+
+    @Test
+    fun `pula o que um servidor mais novo mandar no sync`() =
+        runTest {
+            fun change(
+                entity: String,
+                op: String,
+            ) = """{"seq":1,"entity":"$entity","entity_id":"$ID","op":"$op","fields":{},"versions":{}}"""
+            val changes = listOf(change("novidade", "upsert"), change("person", "outra"), change("person", "upsert"))
+            val tail = """"next_cursor":3,"has_more":false,"server_time":"2026-12-05T10:00:00Z""""
+            val body = """{"changes":[${changes.joinToString(",")}],$tail}"""
+            MockWebServer().use { server ->
+                server.enqueue(
+                    MockResponse()
+                        .setHeader("Content-Type", "application/json")
+                        .setBody(body),
+                )
+                server.start()
+                val house = HttpHouse("0.9.0 (10)") { server.url("/api/v1").toString() }
+
+                val page = house.transport("casa", "segredo").pull(0)
+
+                assertEquals(listOf("person"), page.changes.map { it.entity })
+                assertEquals(3L, page.nextCursor)
             }
         }
 }

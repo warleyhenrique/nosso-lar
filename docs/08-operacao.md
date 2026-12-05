@@ -182,6 +182,8 @@ cd /opt/lar/infra
 # em disco criado antes da F0.7
 sudo install -d /srv/lar/backup-status
 sudo install -d -m 700 /srv/lar/files /srv/lar/secrets /srv/lar/backup-work
+# a API roda como o usuário 1000 (o `node` da imagem) e é quem grava os arquivos
+sudo chown 1000:1000 /srv/lar/files
 sudo mkdir -p /var/lib/lar/hd/backup-casa
 nano .env    # RESTIC_PASSWORD, B2_KEY_ID, B2_APP_KEY, B2_BUCKET, B2_S3_ENDPOINT
 # a chave de assinatura do APK (ADR 0035), antes da primeira cópia
@@ -378,6 +380,33 @@ Daqui em diante, o dump de antes de atualizar é o backup à mão, e não mais u
 Resultados em 05/12/2026, no servidor, com a saída mostrada pelo Warley: repositório criado no B2; primeira cópia (`ea92c219`) com `ok: true` e `hd_absent`; a senha digitada listou a cópia (passo 5); a restauração trouxe 5 pessoas, 1 usuário e 3 celulares, os mesmos números do banco da casa, com arquivos, VPN e `.env` iguais, em **9 segundos** (banco ainda pequeno, sem documentos). Falta conferir: a execução sozinha às 03:00 (7), o HD (8) e apagar os dumps antigos (9).
 
 Na primeira tentativa o `.env` tinha o nome errado do bucket e o `init.sh` falhou com `client.MakeBucket: not entitled`. Depois de mudar o `.env`, é preciso recriar o contêiner (`docker compose up -d backup`). A linha "repository does not exist" antes de criar o repositório é normal.
+
+## Teste da F1.1c
+
+No servidor, com a branch da fatia (dentro do tmux, se estiver pela VPN):
+
+```
+cd /opt/lar && git fetch && git checkout f1-1c-foto && git pull
+cd infra && docker compose exec backup /backup.sh
+sudo chown 1000:1000 /srv/lar/files
+docker compose build api && docker compose up -d --wait api
+```
+
+Sem o `chown`, a API não sobe e o log diz o que rodar. A migração é só para frente. Depois do merge: `git checkout main && git pull` e o mesmo `build` e `up`.
+
+| # | Fazer | Esperado |
+|---|---|---|
+| 1 | Na web, cadastrar o que faltar da família de exemplo, com foto em cada um | Foto no avatar da tabela e do detalhe, com o anel da cor |
+| 2 | Ainda com o app antigo: puxar a tela e editar o telefone do Davi | Sincroniza normal; a foto do Davi continua na web |
+| 3 | Instalar o app 0.9.0 por cima | Continua pareado, e as fotos do passo 1 aparecem |
+| 4 | Modo avião; na Clara, "Usar a câmera" | Aparece na hora; "1 mudança esperando a VPN" |
+| 5 | Voltar a rede e a VPN, puxar a tela | A faixa some; na web (recarregar), a foto nova |
+| 6 | Contar `sudo find /srv/lar/files -type f \| wc -l`, trocar a foto da Vó Helena pela galeria, contar de novo | O número não cresce |
+| 7 | Na web, escolher um `.pdf` renomeado para `.jpg` | "Só dá para usar foto JPG ou PNG." |
+| 8 | Criar "Teste Foto" com foto e apagar | Some da web e do celular; o arquivo some da pasta |
+| 9 | Com o segundo celular, se houver | As fotos chegam |
+| 10 | `docker compose exec backup /backup.sh` e `sudo bash scripts/testar-restauracao.sh b2` | "Arquivos, VPN e .env iguais" |
+| 11 | Logcat (marcas `NossoLar` e `AndroidRuntime`) | Sem erros e sem token |
 
 ## Atualizar
 

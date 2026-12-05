@@ -1,3 +1,6 @@
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import cookie from '@fastify/cookie';
 import Fastify from 'fastify';
 import type { FastifyInstance, FastifyServerOptions } from 'fastify';
@@ -8,6 +11,8 @@ import { authRoutes } from './auth/routes.js';
 import { sessionGuard } from './auth/session.js';
 import { loadContract, responseSchema } from './contract.js';
 import type { Db } from './db/pool.js';
+import { fileRoutes } from './files/routes.js';
+import { FileStore } from './files/store.js';
 import { secure } from './http/security.js';
 import { deviceRoutes } from './modules/devices/routes.js';
 import { groupRoutes } from './modules/groups/routes.js';
@@ -29,6 +34,8 @@ export interface AppOptions {
   webRoot?: string;
   /** Sem isto, a casa não aceita endereço de push nem avisa ninguém. */
   push?: PushOptions;
+  /** A pasta de arquivos. Sem isto (nos testes), uma temporária que some ao fechar. */
+  filesDir?: string;
 }
 
 declare module 'fastify' {
@@ -36,6 +43,7 @@ declare module 'fastify' {
     requireSession: ReturnType<typeof sessionGuard>;
     requireActor: ReturnType<typeof actorGuard>;
     notifier: Notifier | null;
+    files: FileStore;
   }
 }
 
@@ -47,6 +55,7 @@ export async function buildApp({
   hashParams = DEFAULT_HASH_PARAMS,
   webRoot = WEB_ROOT,
   push,
+  filesDir,
 }: AppOptions): Promise<FastifyInstance> {
   const contract = await loadContract();
   const app = Fastify({
@@ -64,6 +73,11 @@ export async function buildApp({
   const notifier = push ? new Notifier(db, push, app.log) : null;
   app.decorate('notifier', notifier);
   app.addHook('onClose', async () => notifier?.close());
+  const directory = filesDir ?? (await mkdtemp(join(tmpdir(), 'lar-files-')));
+  const files = new FileStore(directory);
+  await files.assertWritable();
+  app.decorate('files', files);
+  if (!filesDir) app.addHook('onClose', async () => rm(directory, { recursive: true, force: true }));
 
   await app.register(helloRoutes, {
     prefix: '/api/v1',
@@ -84,6 +98,7 @@ export async function buildApp({
   await app.register(groupRoutes, { prefix: '/api/v1', db, now, contract });
   await app.register(userRoutes, { prefix: '/api/v1', db, now, hashParams, contract });
   await app.register(syncRoutes, { prefix: '/api/v1', db, now, contract });
+  await app.register(fileRoutes, { prefix: '/api/v1', db, now });
   await serveWeb(app, webRoot);
 
   return app;

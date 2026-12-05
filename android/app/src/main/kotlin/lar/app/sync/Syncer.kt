@@ -13,6 +13,10 @@ import lar.app.data.Local
 import lar.app.data.LocalMeta
 import lar.app.data.MetaKeys
 import lar.app.data.RoomSyncStore
+import lar.app.data.toLocal
+import lar.app.files.PhotoSync
+import lar.app.files.Photos
+import lar.app.files.referencedPhotos
 import lar.app.network.HouseException
 import lar.app.network.HttpHouse
 import lar.app.push.RoomPushMeta
@@ -40,7 +44,17 @@ object Syncer {
             val dao = database.sync()
             try {
                 val house = HttpHouse(appVersion)
-                SyncEngine(RoomSyncStore(database)).sync(house.transport(vault.host, vault.token))
+                val blobs = house.blobs(vault.host, vault.token)
+                val photos = PhotoSync(Photos.store(context), blobs)
+                val local = RoomSyncStore(database)
+                val transport = house.transport(vault.host, vault.token)
+                SyncEngine(local).sync(transport, photos::upload)
+                val people = dao.people().map { it.toLocal() }
+                val wanted = referencedPhotos(people, local.pending(Int.MAX_VALUE))
+                photos.download(wanted)
+                photos.clean(wanted)
+                Photos.changed()
+                Photos.dropStaleCapture(context)
                 try {
                     val me = house.me(vault.host, vault.token)
                     dao.put(LocalMeta(MetaKeys.ROLE, me.role.value))

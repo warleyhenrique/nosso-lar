@@ -33,6 +33,7 @@ import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonPrimitive
+import lar.app.files.PHOTO
 import lar.app.people.COLORS
 import lar.app.people.PersonForm
 import lar.app.people.details
@@ -47,6 +48,7 @@ import lar.app.people.needsGuardian
 import lar.app.people.shownName
 import lar.app.people.userOf
 import lar.app.sync.LocalRow
+import lar.app.sync.PHOTO_REFUSED
 import java.time.LocalDate
 
 /** O que a tela de uma pessoa pode pedir. */
@@ -55,6 +57,8 @@ class PersonActions(
     val edit: () -> Unit,
     val guardians: (List<String>) -> Unit,
     val delete: () -> Unit,
+    /** Nulo tira a foto. */
+    val photo: (ByteArray?) -> Unit,
 )
 
 @Composable
@@ -80,13 +84,14 @@ fun PersonScreen(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             val name = shownName(person)
-            Avatar(person.text("color"), name.take(1).uppercase())
+            Avatar(person.text("color"), name.take(1).uppercase(), person.text(PHOTO))
             Column {
                 Text(person.text("name").orEmpty(), style = MaterialTheme.typography.headlineSmall)
                 val about = details(person, today)
                 if (about.isNotEmpty()) Text(about)
             }
         }
+        PhotoButtons(person.text(PHOTO) != null, actions.photo)
         person.rejection?.let { Text(rejectionText(it), color = MaterialTheme.colorScheme.error) }
         if (missing) {
             Text(
@@ -344,5 +349,6 @@ private fun Input(
 fun rejectionText(reason: String) =
     when (reason) {
         "forbidden" -> "Você não tem permissão para essa mudança."
+        PHOTO_REFUSED -> "Essa foto não ficou boa para o perfil. Escolha outra."
         else -> "A casa recusou a última mudança. Confira os dados."
     }

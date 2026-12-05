@@ -25,12 +25,17 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonPrimitive
 import lar.api.model.Device
 import lar.app.data.LarDatabase
 import lar.app.data.Local
 import lar.app.data.MetaKeys
 import lar.app.data.RoomSyncStore
 import lar.app.data.toLocal
+import lar.app.files.PHOTO
+import lar.app.files.Photos
+import lar.app.files.sha256
 import lar.app.flow.AppFlow
 import lar.app.flow.Screen
 import lar.app.network.HouseException
@@ -244,6 +249,23 @@ class LarViewModel(
         entity: String,
         id: String,
     ) = change { it.delete(entity, id) }
+
+    /** A imagem vai para o disco antes da mudança entrar na fila. Nulo tira a foto. */
+    fun setPhoto(
+        personId: String,
+        jpeg: ByteArray?,
+    ) = change { engine ->
+        val value =
+            if (jpeg == null) {
+                JsonNull
+            } else {
+                val hash = sha256(jpeg)
+                Photos.store(getApplication()).write(hash, jpeg)
+                JsonPrimitive(hash)
+            }
+        engine.write(personId, mapOf(PHOTO to value))
+        Photos.changed()
+    }
 
     private fun change(write: (SyncEngine) -> Unit) {
         val database = store.current() ?: return

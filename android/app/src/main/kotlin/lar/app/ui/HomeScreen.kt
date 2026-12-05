@@ -26,12 +26,15 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.listSaver
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import lar.app.HomeState
 import lar.app.LarViewModel
+import lar.app.files.PHOTO
 import lar.app.people.details
 import lar.app.people.idList
 import lar.app.people.inGroup
@@ -66,6 +69,27 @@ private sealed interface Place {
     ) : Place
 }
 
+/** Guarda o lugar quando a Activity é recriada (voltando da câmera), para a foto ter onde chegar. */
+private val PlaceSaver =
+    listSaver<Place, String?>(
+        save = {
+            when (it) {
+                Place.People -> listOf("people", null)
+                is Place.Person -> listOf("person", it.id)
+                is Place.EditPerson -> listOf("editPerson", it.id)
+                is Place.EditGroup -> listOf("editGroup", it.id)
+            }
+        },
+        restore = { (kind, id) ->
+            when (kind) {
+                "person" -> Place.Person(id!!)
+                "editPerson" -> Place.EditPerson(id)
+                "editGroup" -> Place.EditGroup(id)
+                else -> Place.People
+            }
+        },
+    )
+
 /** Família: pessoas, grupos e situação do sync. */
 @Composable
 fun HomeScreen(
@@ -74,7 +98,7 @@ fun HomeScreen(
     model: LarViewModel,
     leaveButton: @Composable () -> Unit,
 ) {
-    var place by remember { mutableStateOf<Place>(Place.People) }
+    var place by rememberSaveable(stateSaver = PlaceSaver) { mutableStateOf<Place>(Place.People) }
     val home = { place = Place.People }
     Surface(Modifier.fillMaxSize()) {
         when (val current = place) {
@@ -103,6 +127,7 @@ fun HomeScreen(
                                     model.delete(PERSON, person.id)
                                     home()
                                 },
+                                photo = { jpeg -> model.setPhoto(person.id, jpeg) },
                             ),
                     ) {
                         val account = state.users.find { it.text("person_id") == person.id }
@@ -239,7 +264,7 @@ private fun Section(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             val name = shownName(person)
-            Avatar(person.text("color"), name.take(1).uppercase())
+            Avatar(person.text("color"), name.take(1).uppercase(), person.text(PHOTO))
             Column {
                 Text(name, style = MaterialTheme.typography.titleMedium)
                 val about = details(person, today)

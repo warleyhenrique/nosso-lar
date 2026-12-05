@@ -3,6 +3,7 @@ import type { FastifyInstance } from 'fastify';
 import { requestSchema, responseSchema } from '../contract.js';
 import type { Contract } from '../contract.js';
 import { transaction } from '../db/pool.js';
+import { discardFiles } from '../files/cleanup.js';
 import type { Db } from '../db/pool.js';
 import { GROUP_FIELDS } from '../permissions/groups.js';
 import { visiblePersonFields } from '../permissions/people.js';
@@ -54,6 +55,7 @@ export async function syncRoutes(app: FastifyInstance, { db, now, contract }: Op
       };
 
       let wrote = false;
+      const removed: string[] = [];
       const apply = (change: Change) =>
         transaction(db, async (client): Promise<Result> => {
           const id = change.change_id;
@@ -107,6 +109,7 @@ export async function syncRoutes(app: FastifyInstance, { db, now, contract }: Op
             [id, me.user_id, deviceId, JSON.stringify(result), time],
           );
           wrote = true;
+          removed.push(...outcome.removedBlobs);
           return result;
         });
 
@@ -117,6 +120,8 @@ export async function syncRoutes(app: FastifyInstance, { db, now, contract }: Op
         // Depois dos commits, para o pull de quem acordar já enxergar tudo, mesmo que o lote falhe
         // no meio. Reenvio não avisa de novo.
         if (wrote) app.notifier?.changed(deviceId);
+        // Também depois dos commits. O que sobrar, a limpeza de hora em hora tira.
+        await discardFiles(db, app.files, removed, request.log);
       }
       await db.query('delete from applied_change where at < $1', [new Date(now().getTime() - MEMORY)]);
       return { results };

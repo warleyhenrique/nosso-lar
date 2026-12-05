@@ -19,6 +19,7 @@ export interface PersonRow extends SyncRow {
   color: string | null;
   notes: string | null;
   guardian_user_ids: string[];
+  photo_sha256: string | null;
 }
 
 export interface GroupRow extends SyncRow {
@@ -36,7 +37,7 @@ export interface UserCopyRow extends SyncRow {
 
 /** A data sai como texto `AAAA-MM-DD`: nunca vira instante (docs/03-modelo-de-dados.md). */
 export const PERSON_COLUMNS = `id, name, nickname, birth_date::text as birth_date, kinship, phone,
-  lives_here, color, notes, guardian_user_ids, versions, deleted_at`;
+  lives_here, color, notes, guardian_user_ids, photo_sha256, versions, deleted_at`;
 export const GROUP_COLUMNS = 'id, name, color, member_person_ids, versions, deleted_at';
 /** Usuário não é apagado: é desativado. Nunca selecione a senha aqui. */
 export const USER_COPY_COLUMNS = 'id, person_id, login, role, active, versions, null::timestamptz as deleted_at';

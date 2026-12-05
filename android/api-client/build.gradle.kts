@@ -31,6 +31,8 @@ openApiGenerate {
         mapOf(
             "serializationLibrary" to "kotlinx_serialization",
             "dateLibrary" to "java8",
+            // Um valor novo de enum (uma entidade nova no sync) não pode quebrar um app antigo.
+            "enumUnknownDefaultCase" to "true",
         ),
     )
 }

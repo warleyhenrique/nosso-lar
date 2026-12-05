@@ -1,10 +1,14 @@
 import { buildApp } from './app.js';
 import { migrate } from './db/migrate.js';
 import { createDb } from './db/pool.js';
+import { sweep } from './files/cleanup.js';
 import { ntfySender } from './push/ntfy.js';
 
 const url = process.env.DATABASE_URL;
 if (!url) throw new Error('Falta a variável DATABASE_URL.');
+
+const filesDir = process.env.LAR_FILES_DIR;
+if (!filesDir) throw new Error('Falta a variável LAR_FILES_DIR.');
 
 const db = createDb(url);
 const applied = await migrate(db);
@@ -14,10 +18,18 @@ const app = await buildApp({
   homeName: process.env.LAR_HOME_NAME ?? 'Nosso Lar',
   db,
   logger: true,
+  filesDir,
   ...(push && { push }),
 });
 if (!push) app.log.warn('push desligado: faltam LAR_PUSH_ORIGIN, NTFY_URL ou NTFY_PUBLISH_TOKEN');
 app.log.info({ applied }, 'migrações em dia');
+// Ao subir e de hora em hora: tira o que foi enviado e nunca usado.
+const clean = () =>
+  sweep(db, app.files, new Date()).catch((error: NodeJS.ErrnoException) =>
+    app.log.warn({ code: error.code }, 'limpeza de arquivos falhou'),
+  );
+await clean();
+setInterval(clean, 60 * 60_000).unref();
 await app.listen({
   host: process.env.HOST ?? '127.0.0.1',
   port: Number(process.env.PORT ?? 3000),

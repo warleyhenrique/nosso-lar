@@ -149,6 +149,16 @@ O servidor só manda a cada celular o que o usuário daquele celular pode ver. A
 
 ## Arquivos
 
+### Foto de perfil (ADR 0037)
+
+- A pessoa leva só o `photo_sha256`; não há entidade nova no sync.
+- No sync, **antes do envio**, o app sobe as fotos de todas as mudanças pendentes (`HEAD`, e `PUT` se faltar). Se o envio de uma falhar por rede ou erro do servidor, o sync para ali e a mudança continua esperando. Se a casa recusar a imagem, o envio segue e a mudança volta rejeitada.
+- Depois do pull, baixa as fotos que faltam e confere o hash. Uma que falhe fica para o próximo sync. As que ninguém mais usa saem do celular.
+- As fotos ficam sempre no celular, cifradas, fora do limite de espaço.
+- `PUT /api/v1/blobs/<sha256>` leva os bytes como `application/octet-stream`; o tipo sai do conteúdo. Enviar é de admin e membro. Baixar, de quem vê a pessoa que a usa; blob que ninguém usa responde `404`.
+
+### Anexos (F1.6)
+
 Dados de documentos e anexos (nome, tipo, tamanho, miniatura) vêm no sync. O arquivo em si não.
 
 ### Estados no celular (ADR 0006)
@@ -212,6 +222,7 @@ Cada um vira um teste automatizado (dois clientes simulados contra a API) e um r
 11. **Cursor velho.** Celular sem sync há mais de 180 dias faz sync completo e fica igual ao servidor.
 12. **Dose dupla.** Ana e Bruno marcam "Tomei" para a mesma dose. Os dois registros ficam; os dois celulares param o alarme.
 13. **Relógio errado.** Celular com o relógio 2 h adiantado. A ordem das mudanças segue o servidor, não o relógio.
+14. **Foto offline.** A escolhe a foto de uma pessoa sem rede. Ao voltar, a imagem sobe antes da mudança, e B a recebe.
 
 ## Limites
 

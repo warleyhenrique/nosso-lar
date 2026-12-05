@@ -85,6 +85,14 @@ services:
       LAR_PUSH_ORIGIN: 'https://push.${LAR_DOMAIN:?}'
       NTFY_URL: 'http://ntfy:80'
       NTFY_PUBLISH_TOKEN: '${NTFY_PUBLISH_TOKEN:-}'
+      LAR_FILES_DIR: /data/files
+    # Os arquivos e as fotos, no disco cifrado. A pasta é do usuário 1000 (criar-disco.sh).
+    volumes:
+      - type: bind
+        source: '${LAR_DATA_DIR:?}/files'
+        target: /data/files
+        bind:
+          create_host_path: false
     depends_on:
       postgres:
         condition: service_healthy

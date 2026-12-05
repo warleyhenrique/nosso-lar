@@ -3,6 +3,7 @@ package lar.app.data
 import android.annotation.SuppressLint
 import android.content.Context
 import android.util.Log
+import lar.app.files.Photos
 import lar.app.push.PushKeys
 import lar.app.push.PushSetup
 import lar.app.security.KeystoreCipher
@@ -98,6 +99,7 @@ class AndroidStore(
                 ?.forEach { it.deleteRecursively() }
         }
         deleteKeys()
+        Photos.forget()
     }
 
     override fun houseHasNoPush() =

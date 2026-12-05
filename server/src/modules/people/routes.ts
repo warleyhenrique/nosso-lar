@@ -4,6 +4,7 @@ import { requestSchema, responseSchema } from '../../contract.js';
 import type { Contract } from '../../contract.js';
 import { transaction } from '../../db/pool.js';
 import type { Db } from '../../db/pool.js';
+import { discardFiles } from '../../files/cleanup.js';
 import { uuidv7 } from '../../db/uuid.js';
 import { canDeletePerson, visiblePersonFields } from '../../permissions/people.js';
 import { applyPersonChange } from '../../sync/apply.js';
@@ -30,7 +31,10 @@ export async function peopleRoutes(app: FastifyInstance, { db, now, contract }: 
     const result = await transaction(db, (client) =>
       applyPersonChange(client, { userId, role, deviceId: null }, change, now()),
     );
-    if (result.status === 'accepted') app.notifier?.changed(null);
+    if (result.status === 'accepted') {
+      app.notifier?.changed(null);
+      await discardFiles(db, app.files, result.removedBlobs, app.log);
+    }
     return result;
   };
 

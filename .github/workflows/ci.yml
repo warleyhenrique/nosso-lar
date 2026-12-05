@@ -113,6 +113,11 @@ jobs:
           arch: x86_64
           working-directory: android
           script: gradle :app:connectedDebugAndroidTest --no-daemon
+      # O Gradle só diz que um teste falhou: isto mostra qual e por quê.
+      - name: Testes que falharam
+        if: failure()
+        run: grep -rh -A15 -B1 '<failure' app/build/outputs/androidTest-results || true
+        working-directory: android
 
   infra:
     name: Servidor em contêiner
@@ -150,9 +155,20 @@ jobs:
           test ! -e "$LAR_DATA_DIR/pgdata"
           docker compose down
         working-directory: infra
+      - name: Sem o dono certo na pasta de arquivos, a API não sobe e diz o que fazer
+        run: |
+          mkdir -p "$LAR_DATA_DIR/pgdata" "$LAR_DATA_DIR/files"
+          chmod 700 "$LAR_DATA_DIR/files"
+          if docker compose up -d --build --wait --wait-timeout 90 postgres api; then
+            echo "A API subiu sem poder gravar os arquivos." >&2
+            exit 1
+          fi
+          docker compose logs api | grep -q "sudo chown 1000:1000 /srv/lar/files"
+          docker compose rm -sf api
+        working-directory: infra
       - name: Com a pasta, API e banco ficam saudáveis
         run: |
-          mkdir -p "$LAR_DATA_DIR/pgdata"
+          sudo chown 1000:1000 "$LAR_DATA_DIR/files"
           docker compose up -d --build --wait postgres api
           docker compose exec -T api node -e "fetch('http://127.0.0.1:3000/api/v1/hello').then((r)=>r.text()).then(console.log)"
         working-directory: infra
@@ -161,6 +177,8 @@ jobs:
           saida=$(docker compose exec -T api node dist/cli.js create-admin --login ana --name "Ana Souza")
           senha=${saida##*: }
           docker compose exec -T -e "SENHA_TEMPORARIA=$senha" api node --input-type=module < ../.github/login-smoke.mjs
+          # A foto enviada está no disco da casa, e vai junto no backup.
+          test "$(sudo find "$LAR_DATA_DIR/files" -type f | wc -l)" -eq 1
         working-directory: infra
       - name: ntfy fechado, e só a API publica
         run: |
@@ -202,7 +220,7 @@ jobs:
       - name: Backup sem o HD, com o B2 de mentira
         run: |
           mkdir -p "$LAR_DATA_DIR/backup-status" "$LAR_DATA_DIR/backup-work" "$LAR_DATA_DIR/files" "$LAR_DATA_DIR/secrets"
-          echo documento-ci > "$LAR_DATA_DIR/files/um-documento"
+          echo documento-ci | sudo tee "$LAR_DATA_DIR/files/um-documento" >/dev/null
           echo chave-ci > "$LAR_DATA_DIR/secrets/lar.p12"
           echo vpn-ci | sudo tee "$LAR_VPN_DIR/wg-ci" >/dev/null
           docker compose up -d backup
