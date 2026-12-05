@@ -6,7 +6,7 @@
 - **Permissões:** linhas "Pessoas", "Grupos", "Usuários", "Responsáveis" e "Celulares" de `../02-permissoes.md`
 - **Telas:** app [Família](https://claude.ai/artifact/6DsvoBdmTtsfsshqZNxSci#artboard-Familia), [Pessoa](https://claude.ai/artifact/6DsvoBdmTtsfsshqZNxSci#artboard-Pessoa), [Quem está usando?](https://claude.ai/artifact/6DsvoBdmTtsfsshqZNxSci#artboard-Perfis); web [Família](https://claude.ai/artifact/61jeyiYNaCoVoHBwz4XpYq#artboard-Familia)
 
-A F1.1 sai em três partes: F1.1a (grupos, responsáveis, apagar pessoa), F1.1b (acesso e celulares por pessoa) e F1.1c (foto). Até existir Ajustes, a faixa de mudanças esperando e o "Sincronizado às" ficam na tela Família do app. Até a F1.1b, o único usuário criado é o primeiro admin, então só ele pode ser responsável.
+A F1.1 sai em três partes: F1.1a (grupos, responsáveis, apagar pessoa), F1.1b (acesso e celulares por pessoa) e F1.1c (foto). Até existir Ajustes, a faixa de mudanças esperando e o "Sincronizado às" ficam na tela Família do app.
 
 ## Objetivo
 
@@ -40,12 +40,16 @@ Ter num lugar só as pessoas da família, as que moram na casa e as de fora, e d
 - Papéis: `admin`, `member`. O papel `child` só aparece na F4 (ADR 0001).
 - Pode haver mais de um admin. O sistema não deixa ficar sem nenhum admin ativo.
 - Desativar um usuário: ele não entra mais, os celulares dele são revogados e as sessões web encerradas. A pessoa continua.
+- Cada pessoa tem no máximo um usuário. Reativar usa o mesmo, com o mesmo login e a mesma senha.
+- Pessoa de fora pode ter acesso (a tela avisa): não aparece em "Quem está usando?", então usa só o site.
+- O admin não desativa o próprio acesso nem redefine a própria senha por aqui.
+- Dar acesso, mudar papel, desativar e redefinir só funcionam com a casa ao alcance, no site e no app.
 - Redefinir senha (ADR 0031): admin, em Família > pessoa > "Redefinir senha". Mostra a senha temporária uma vez.
 
 ### Responsáveis
 
 - Um responsável é um **usuário adulto** que responde por uma pessoa (`guardian_user_ids`).
-- Toda pessoa menor de 18 anos deve ter pelo menos um responsável. A tela da pessoa mostra um aviso enquanto não tiver. Sem data de nascimento, não há aviso. Responsável sem acesso ativo não conta.
+- Toda pessoa menor de 18 anos deve ter pelo menos um responsável. A tela da pessoa mostra um aviso enquanto não tiver. Sem data de nascimento, não há aviso. Responsável sem acesso ativo não conta, mas continua na lista: se o acesso voltar, ele volta a contar. Quem entra na lista precisa ter acesso ativo.
 - Adultos podem ter responsáveis também (avó que depende de alguém), mas não é obrigatório.
 - Na F1, responsável define os avisados padrão dos lembretes da pessoa (`../07-lembretes.md`). Na F2, define quem vê a saúde dela.
 
@@ -84,7 +88,7 @@ Ter num lugar só as pessoas da família, as que moram na casa e as de fora, e d
 
 ### App — Quem está usando? (pareamento)
 
-Descrita em `../06-seguranca.md`. Mostra só pessoas com usuário ativo.
+Descrita em `../06-seguranca.md`. Mostra só pessoas que moram na casa e têm usuário ativo.
 
 ## Estados vazios e de erro
 

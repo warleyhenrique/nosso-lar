@@ -6,7 +6,7 @@ info:
     Toda chamada que muda dados leva o cabeçalho `X-Requested-With: lar`; sem ele a resposta é
     403 `csrf`. Com a senha temporária ainda não trocada, as rotas que não são de sessão nem de
     troca de senha respondem 403 `password_change_required`.
-  version: 0.6.0
+  version: 0.7.0
 servers:
   - url: /api/v1
 tags:
@@ -478,6 +478,111 @@ paths:
           $ref: '#/components/responses/Error'
         '403':
           $ref: '#/components/responses/Error'
+    post:
+      tags: [users]
+      operationId: createUser
+      summary: Dar acesso a uma pessoa (só admin)
+      description: >-
+        O login é guardado em minúsculas. 409 `login_taken` ou `already_has_access` (a pessoa já
+        tem usuário, mesmo desativado).
+      security:
+        - webSession: []
+        - deviceToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UserCreate'
+      responses:
+        '201':
+          description: Criado. A senha temporária só aparece nesta resposta.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserAccess'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+  /users/{user_id}:
+    patch:
+      tags: [users]
+      operationId: updateUser
+      summary: Mudar o papel, desativar ou reativar (só admin)
+      description: >-
+        Desativar desconecta os celulares e encerra as sessões web. 409 `last_admin` se a casa
+        ficaria sem admin; 403 `forbidden` para desativar o próprio acesso.
+      security:
+        - webSession: []
+        - deviceToken: []
+      parameters:
+        - name: user_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UserFields'
+      responses:
+        '200':
+          description: Gravado.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+  /users/{user_id}/password:
+    post:
+      tags: [users]
+      operationId: resetUserPassword
+      summary: Redefinir a senha de outro usuário (só admin)
+      description: >-
+        Encerra as sessões web da pessoa; os celulares continuam. Para a própria senha, 403
+        `forbidden`.
+      security:
+        - webSession: []
+        - deviceToken: []
+      parameters:
+        - name: user_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Senha trocada. A temporária só aparece nesta resposta.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TemporaryPassword'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
   /sync/push:
     post:
       tags: [sync]
@@ -570,7 +675,8 @@ components:
             invalid_request, invalid_credentials, unauthenticated, session_expired, csrf,
             web_not_allowed, too_many_attempts, password_change_required, too_short, too_long,
             too_common, same_as_current, device_revoked, not_found, forbidden, deleted, too_large,
-            push_endpoint_not_allowed, has_active_user ou internal.
+            push_endpoint_not_allowed, has_active_user, login_taken,
+            already_has_access, last_admin ou internal.
         retry_after_seconds:
           type: integer
           description: Só em too_many_attempts.
@@ -959,6 +1065,51 @@ components:
           description: Só para o admin.
         role:
           $ref: '#/components/schemas/Role'
+    AdultRole:
+      type: string
+      enum: [admin, member]
+      description: Os papéis que se dão pela tela. O de criança entra na fase 4.
+    UserCreate:
+      type: object
+      additionalProperties: false
+      required: [person_id, login, role]
+      properties:
+        person_id:
+          type: string
+          format: uuid
+        login:
+          type: string
+          minLength: 1
+          maxLength: 64
+          description: De 3 a 64 letras minúsculas, números ou ponto.
+        role:
+          $ref: '#/components/schemas/AdultRole'
+    UserFields:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      description: Ausente não muda.
+      properties:
+        role:
+          $ref: '#/components/schemas/AdultRole'
+        active:
+          type: boolean
+    UserAccess:
+      type: object
+      additionalProperties: false
+      required: [user, temporary_password]
+      properties:
+        user:
+          $ref: '#/components/schemas/User'
+        temporary_password:
+          type: string
+    TemporaryPassword:
+      type: object
+      additionalProperties: false
+      required: [temporary_password]
+      properties:
+        temporary_password:
+          type: string
     FieldMap:
       type: object
       additionalProperties: true

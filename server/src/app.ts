@@ -82,7 +82,7 @@ export async function buildApp({
   });
   await app.register(peopleRoutes, { prefix: '/api/v1', db, now, contract });
   await app.register(groupRoutes, { prefix: '/api/v1', db, now, contract });
-  await app.register(userRoutes, { prefix: '/api/v1', db, contract });
+  await app.register(userRoutes, { prefix: '/api/v1', db, now, hashParams, contract });
   await app.register(syncRoutes, { prefix: '/api/v1', db, now, contract });
   await serveWeb(app, webRoot);
 

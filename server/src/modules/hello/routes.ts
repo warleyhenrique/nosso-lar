@@ -19,7 +19,7 @@ export async function helloRoutes(
     }>(
       `select u.id as user_id, p.name, p.nickname, p.color, u.role
        from "user" u join person p on p.id = u.person_id
-       where u.active and p.deleted_at is null
+       where u.active and p.deleted_at is null and p.lives_here
        order by u.created_at, u.id`,
     );
     return { home_name: homeName, users: rows.map((row) => ({ user_id: row.user_id, ...shownName(row), role: row.role })) };

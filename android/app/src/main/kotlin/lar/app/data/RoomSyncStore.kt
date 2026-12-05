@@ -26,6 +26,7 @@ object MetaKeys {
 
     /** O papel de quem usa este celular, perguntado à casa a cada sync. */
     const val ROLE = "me.role"
+    const val USER_ID = "me.user_id"
 }
 
 private val TEXT_FIELDS = listOf("name", "nickname", "birth_date", "kinship", "phone", "color", "notes")

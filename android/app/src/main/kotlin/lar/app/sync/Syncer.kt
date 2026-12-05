@@ -42,7 +42,9 @@ object Syncer {
                 val house = HttpHouse(appVersion)
                 SyncEngine(RoomSyncStore(database)).sync(house.transport(vault.host, vault.token))
                 try {
-                    dao.put(LocalMeta(MetaKeys.ROLE, house.role(vault.host, vault.token)))
+                    val me = house.me(vault.host, vault.token)
+                    dao.put(LocalMeta(MetaKeys.ROLE, me.role.value))
+                    dao.put(LocalMeta(MetaKeys.USER_ID, me.userId.toString()))
                 } catch (error: HouseException) {
                     Log.w("NossoLar", "papel não conferido: ${error.javaClass.simpleName}")
                 }

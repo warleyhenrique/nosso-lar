@@ -13,6 +13,10 @@ export type Group = components['schemas']['Group'];
 export type GroupCreate = components['schemas']['GroupCreate'];
 export type GroupFields = components['schemas']['GroupFields'];
 export type User = components['schemas']['User'];
+export type UserCreate = components['schemas']['UserCreate'];
+export type UserFields = components['schemas']['UserFields'];
+export type UserAccess = components['schemas']['UserAccess'];
+export type TemporaryPassword = components['schemas']['TemporaryPassword'];
 
 export const IDLE_MS = 15 * 60_000;
 export const ACTIVITY_KEY = 'lar.lastCall';
@@ -122,6 +126,26 @@ export async function listGroups(): Promise<Result<Group[]>> {
 
 export async function listUsers(): Promise<Result<User[]>> {
   const { data, error } = await client().GET('/users');
+  return data ? { data } : failure(error);
+}
+
+export async function createUser(body: UserCreate): Promise<Result<UserAccess>> {
+  const { data, error } = await client().POST('/users', { body });
+  return data ? { data } : failure(error);
+}
+
+export async function updateUser(id: string, body: UserFields): Promise<ApiError | null> {
+  const { response, error } = await client().PATCH('/users/{user_id}', {
+    params: { path: { user_id: id } },
+    body,
+  });
+  return response.ok ? null : failure(error).error;
+}
+
+export async function resetUserPassword(id: string): Promise<Result<TemporaryPassword>> {
+  const { data, error } = await client().POST('/users/{user_id}/password', {
+    params: { path: { user_id: id } },
+  });
   return data ? { data } : failure(error);
 }
 

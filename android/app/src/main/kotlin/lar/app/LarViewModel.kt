@@ -25,6 +25,7 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonElement
+import lar.api.model.Device
 import lar.app.data.LarDatabase
 import lar.app.data.Local
 import lar.app.data.MetaKeys
@@ -32,6 +33,7 @@ import lar.app.data.RoomSyncStore
 import lar.app.data.toLocal
 import lar.app.flow.AppFlow
 import lar.app.flow.Screen
+import lar.app.network.HouseException
 import lar.app.network.HttpHouse
 import lar.app.push.PushKeys
 import lar.app.push.PushSetup
@@ -44,6 +46,7 @@ import lar.app.sync.SyncEngine
 import lar.app.sync.SyncScheduler
 import lar.app.sync.Syncer
 import lar.app.sync.appVersion
+import lar.app.ui.AccessApi
 
 /** Ao abrir o app, um pull se o último foi há mais disto. */
 private const val STALE_AFTER = 30_000L
@@ -54,6 +57,8 @@ data class HomeState(
     val users: List<LocalRow>,
     /** Nulo até o primeiro sync depois de instalar. */
     val role: String?,
+    /** O usuário deste celular. Nulo até o primeiro sync. */
+    val userId: String?,
     val pending: Int,
     val lastOk: Long?,
     val failed: Boolean,
@@ -86,6 +91,7 @@ private fun watchHome(database: LarDatabase): Flow<HomeState> {
             groups = groups,
             users = users,
             role = meta[MetaKeys.ROLE],
+            userId = meta[MetaKeys.USER_ID],
             pending = pending,
             lastOk = meta[MetaKeys.LAST_OK]?.toLong(),
             failed = failed,
@@ -118,6 +124,53 @@ class LarViewModel(
                 // O banco fecha quando o celular sai da casa.
                 database?.let { watchHome(it).catch { } } ?: flowOf(null)
             }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    private val house = HttpHouse(appVersion)
+
+    /** Usuários e celulares: nada fica pendente, ou a casa responde na hora ou não acontece. */
+    val access: AccessApi =
+        object : AccessApi {
+            override suspend fun create(
+                personId: String,
+                login: String,
+                role: String,
+            ): String = changing { host, token -> house.createUser(host, token, personId, login, role) }
+
+            override suspend fun update(
+                userId: String,
+                role: String?,
+                active: Boolean?,
+            ) = changing { host, token -> house.updateUser(host, token, userId, role, active) }
+
+            override suspend fun resetPassword(userId: String): String =
+                online { host, token -> house.resetUserPassword(host, token, userId) }
+
+            override suspend fun devices(userId: String): List<Device> =
+                online { host, token -> house.devices(host, token) }.filter { it.userId.toString() == userId }
+
+            override suspend fun disconnect(device: Device) {
+                // Desconectar o próprio celular é sair dele.
+                if (device.current) {
+                    leave()
+                } else {
+                    online { host, token -> house.revoke(host, token, device.id.toString()) }
+                }
+            }
+        }
+
+    private suspend fun <T> online(action: suspend (String, String) -> T): T {
+        val vault =
+            withContext(Dispatchers.IO) { store.peek() }
+                ?: throw HouseException.Offline(IllegalStateException())
+        return action(vault.host, vault.token)
+    }
+
+    /** Depois de mudar algo na casa, traz a mudança sem fazer a tela esperar. */
+    private suspend fun <T> changing(action: suspend (String, String) -> T): T {
+        val result = online(action)
+        viewModelScope.launch { Syncer.sync(getApplication()) }
+        return result
+    }
 
     private var lastSync = 0L
 

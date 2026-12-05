@@ -7,8 +7,8 @@ import { errorMessage, OFFLINE } from './messages';
 
 const EMPTY = 'Nenhum celular conectado ainda. Instale o Nosso Lar no celular e conecte com seu login.';
 
-/** Família > Celulares (docs/modulos/familia-e-pessoas.md). Acesso entra na F1.1. */
-export function DevicesScreen({ me, onExpired }: { me: Me; onExpired: () => void }) {
+/** Família > Celulares (docs/modulos/familia-e-pessoas.md). Com `userId`, só os dessa pessoa. */
+export function DevicesScreen({ me, userId, onExpired }: { me: Me; userId?: string; onExpired: () => void }) {
   const [devices, setDevices] = useState<Device[] | null>(null);
   const [error, setError] = useState('');
   const [asking, setAsking] = useState<Device | null>(null);
@@ -26,13 +26,13 @@ export function DevicesScreen({ me, onExpired }: { me: Me; onExpired: () => void
     try {
       const result = await listDevices();
       if (result.data) {
-        setDevices(result.data);
+        setDevices(userId ? result.data.filter((device) => device.user_id === userId) : result.data);
         setError('');
       } else fail(result.error);
     } catch {
       setError(OFFLINE);
     }
-  }, [fail]);
+  }, [fail, userId]);
 
   useEffect(() => {
     void load();
@@ -52,10 +52,10 @@ export function DevicesScreen({ me, onExpired }: { me: Me; onExpired: () => void
 
   return (
     <>
-      <h2>{me.role === 'admin' ? 'Celulares' : 'Seus celulares'}</h2>
+      {userId ? <h3>Celulares</h3> : <h2>{me.role === 'admin' ? 'Celulares' : 'Seus celulares'}</h2>}
       {error && <Notice kind="error">{error}</Notice>}
       {error && !devices && <LarButton onClick={() => void load()}>Tentar de novo</LarButton>}
-      {devices?.length === 0 && <p>{EMPTY}</p>}
+      {devices?.length === 0 && <p>{userId ? 'Nenhum celular conectado.' : EMPTY}</p>}
       {devices && devices.length > 0 && (
         <>
           <div className="lar-table">

@@ -41,6 +41,7 @@ Fora de alcance, e dito com honestidade (ADR 0019): quem administra o servidor t
 
 - O admin redefine a senha de outro usuário em Família. A pessoa entra com a senha temporária e precisa trocar (`must_change_password`).
 - Redefinir a senha encerra as sessões web dessa pessoa. Os celulares pareados continuam, porque usam o token do celular.
+- Desativar um usuário revoga os celulares e encerra as sessões web. Reativar não devolve nenhum dos dois e mantém a senha; se for preciso, o admin a redefine.
 - Admin que esqueceu a própria senha: comando no servidor, com acesso ao terminal do Beelink:
 
 ```

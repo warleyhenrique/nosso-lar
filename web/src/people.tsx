@@ -11,15 +11,15 @@ import {
   updateGroup,
   updatePerson,
 } from './api';
+import { AccessActions, ROLES } from './access';
 import type { ApiError, Group, GroupCreate, Me, Person, PersonCreate, PersonFields, User } from './api';
 import { LarButton, LarTextField, Notice } from './components';
 import { ageOn, yearsOn } from './dates';
-import { ConfirmDialog } from './devices';
+import { ConfirmDialog, DevicesScreen } from './devices';
 import { errorMessage, OFFLINE } from './messages';
 
 const COLORS = ['person.1', 'person.2', 'person.3', 'person.4', 'person.5'];
 const TEXT_FIELDS = ['name', 'nickname', 'birth_date', 'kinship', 'phone', 'notes'] as const;
-const ROLES = { admin: 'Admin', member: 'Membro', child: 'Criança' } as const;
 const ONLY_YOU =
   'Por enquanto só você. Cadastre quem mora com você e quem é de fora, para os aniversários e documentos.';
 
@@ -48,8 +48,16 @@ type Dialog =
   | { kind: 'group'; group: Group | null }
   | { kind: 'guardians'; person: Person };
 
-/** Família: pessoas à esquerda e a selecionada à direita. Acesso entra na F1.1b. */
-export function PeopleSection({ me, onExpired }: { me: Me; onExpired: () => void }) {
+/** Família: pessoas à esquerda e a selecionada à direita. */
+export function PeopleSection({
+  me,
+  onExpired,
+  onSelfChanged = () => {},
+}: {
+  me: Me;
+  onExpired: () => void;
+  onSelfChanged?: () => void;
+}) {
   const [data, setData] = useState<Data | null>(null);
   const [error, setError] = useState('');
   const [editing, setEditing] = useState<Person | 'new' | null>(null);
@@ -102,6 +110,8 @@ export function PeopleSection({ me, onExpired }: { me: Me; onExpired: () => void
   const group = data?.groups.find((item) => item.id === groupId);
   const shown = group ? people.filter((person) => group.member_person_ids?.includes(person.id)) : people;
   const selected = people.find((person) => person.id === selectedId);
+  // Ativo ou não: é o que a seção Acesso e a de Celulares mostram.
+  const account = data?.users.find((user) => user.person_id === selected?.id);
 
   const userOf = (person: Person) => data?.users.find((user) => user.person_id === person.id && user.active);
   /** Só responsável com acesso ativo conta. */
@@ -263,6 +273,28 @@ export function PeopleSection({ me, onExpired }: { me: Me; onExpired: () => void
                       .map((item) => item.name)
                       .join(', ') || 'Nenhum'}
                   </p>
+                  {admin && (
+                    <>
+                      <h3>Acesso</h3>
+                      <p>
+                        {account
+                          ? `Login: ${account.login} · ${account.role ? ROLES[account.role] : ''}${account.active ? '' : ' · Desativado'}`
+                          : 'Sem acesso'}
+                      </p>
+                      <AccessActions
+                        key={selected.id}
+                        me={me}
+                        person={selected}
+                        user={account}
+                        onChanged={() => void load()}
+                        onSelfChanged={onSelfChanged}
+                        onExpired={onExpired}
+                      />
+                    </>
+                  )}
+                  {account?.active && (admin || account.id === me.user_id) && (
+                    <DevicesScreen key={account.id} me={me} userId={account.id} onExpired={onExpired} />
+                  )}
                   <LarButton onClick={() => setEditing(selected)}>Editar</LarButton>
                   {admin && (
                     <LarButton
@@ -306,7 +338,11 @@ export function PeopleSection({ me, onExpired }: { me: Me; onExpired: () => void
           onCancel={close}
           onSave={(ids) => {
             close();
-            void run(() => updatePerson(dialog.person.id, { guardian_user_ids: ids }));
+            // Responsável desativado não aparece para marcar, mas continua: reativar traz de volta.
+            const inactive = (dialog.person.guardian_user_ids ?? []).filter((id) =>
+              data.users.some((user) => user.id === id && !user.active),
+            );
+            void run(() => updatePerson(dialog.person.id, { guardian_user_ids: [...ids, ...inactive] }));
           }}
         />
       )}
@@ -390,7 +426,6 @@ function GuardiansDialog({
   onCancel: () => void;
   onSave: (ids: string[]) => void;
 }) {
-  // Quem perdeu o acesso sai da lista ao salvar: o servidor não o aceita de volta.
   const { chosen, box } = useChosen(
     (person.guardian_user_ids ?? []).filter((id) => choices.some((choice) => choice.id === id)),
   );

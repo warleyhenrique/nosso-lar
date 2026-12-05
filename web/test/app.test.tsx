@@ -201,6 +201,7 @@ describe('Família > Celulares', () => {
     render(<App />);
     await screen.findByText(`Olá, ${me.name}`);
     fireEvent.click(screen.getByRole('link', { name: 'Família' }));
+    if (me.role === 'admin') press('Celulares');
   };
   afterEach(() => window.history.replaceState(null, '', '/'));
 

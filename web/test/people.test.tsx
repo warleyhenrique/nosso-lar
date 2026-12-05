@@ -196,3 +196,62 @@ describe('idade', () => {
     expect(ageOn(birth, new Date(2027, 5, 10))).toBe(age);
   });
 });
+
+describe('Família > Acesso', () => {
+  const brunoPerson: Person = { id: '019c0000-0000-7000-8000-000000000002', name: 'Bruno Souza' };
+  const brunoUser: User = {
+    id: '019c0000-0000-7000-8000-00000000000b',
+    person_id: brunoPerson.id,
+    active: true,
+    login: 'bruno',
+    role: 'member',
+  };
+  const home = (write: () => Response) => {
+    answer = (request) => {
+      const path = new URL(request.url).pathname;
+      if (request.method !== 'GET') return write();
+      if (path.endsWith('/users')) return Response.json([anaUser, brunoUser]);
+      if (path.endsWith('/devices') || path.endsWith('/groups')) return Response.json([]);
+      return Response.json([ana, brunoPerson, clara]);
+    };
+  };
+
+  it('dá acesso e mostra a senha temporária', async () => {
+    home(() => Response.json({ user: brunoUser, temporary_password: 'abcd-efgh-jkmn' }, { status: 201 }));
+    await open();
+    detail();
+    press('Dar acesso');
+    type('Login', 'clara');
+    fireEvent.click(screen.getAllByRole('button', { name: 'Dar acesso' }).at(-1)!);
+    expect(await screen.findByText('abcd-efgh-jkmn')).toBeTruthy();
+    expect(await sent('POST').json()).toEqual({ person_id: clara.id, login: 'clara', role: 'member' });
+  });
+
+  it('explica o login repetido', async () => {
+    home(() => Response.json({ error: 'login_taken' }, { status: 409 }));
+    await open();
+    detail();
+    press('Dar acesso');
+    type('Login', 'bruno');
+    fireEvent.click(screen.getAllByRole('button', { name: 'Dar acesso' }).at(-1)!);
+    expect(await screen.findByText('Esse login já é de outra pessoa.')).toBeTruthy();
+  });
+
+  it('critério 4: explica por que o último admin não pode virar membro', async () => {
+    home(() => Response.json({ error: 'last_admin' }, { status: 409 }));
+    await open();
+    press('Ana');
+    press('Tornar membro');
+    expect(await screen.findByText(/A casa precisa de pelo menos um admin/)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Redefinir senha' })).toBeNull();
+  });
+
+  it('critério 2: membro não vê Acesso nem os celulares de outro', async () => {
+    home(() => Response.json({}));
+    await open('member');
+    press('Bruno');
+    expect(screen.queryByText('Acesso', { selector: 'h3' })).toBeNull();
+    expect(screen.queryByText('Redefinir senha')).toBeNull();
+    expect(screen.queryByText('Celulares')).toBeNull();
+  });
+});

@@ -41,6 +41,7 @@ import lar.app.people.guardianChoices
 import lar.app.people.guardiansOf
 import lar.app.people.idList
 import lar.app.people.ids
+import lar.app.people.keptGuardians
 import lar.app.people.nameMatches
 import lar.app.people.needsGuardian
 import lar.app.people.shownName
@@ -64,6 +65,7 @@ fun PersonScreen(
     users: List<LocalRow>,
     admin: Boolean,
     actions: PersonActions,
+    access: @Composable () -> Unit = {},
 ) {
     var choosing by remember { mutableStateOf(false) }
     var deleting by remember { mutableStateOf(false) }
@@ -112,6 +114,7 @@ fun PersonScreen(
         Title("Grupos")
         val of = groups.filter { person.id in it.ids("member_person_ids") }
         Text(of.joinToString(", ") { it.text("name").orEmpty() }.ifEmpty { "Nenhum" })
+        access()
         Button(onClick = actions.edit) { Text("Editar") }
         if (admin) TextButton(onClick = { deleting = true }) { Text("Apagar") }
     }
@@ -124,7 +127,7 @@ fun PersonScreen(
             initial = person.ids("guardian_user_ids"),
             onCancel = { choosing = false },
         ) { chosen ->
-            actions.guardians(chosen)
+            actions.guardians(keptGuardians(person, users, chosen))
             choosing = false
         }
     }

@@ -175,10 +175,12 @@ export async function syncRoutes(app: FastifyInstance, { db, now, contract }: Op
           const deletedAt = row.deleted_at.toISOString();
           return [{ ...base, op: 'delete', fields: {}, versions: {}, deleted_at: deletedAt }];
         }
-        const names = entry.fields.filter((field) => visible[entry.entity].includes(field));
+        const seen = (field: string) => visible[entry.entity].includes(field);
+        // De usuário, o campo escondido vai como `null`: quem deixou de ser admin apaga a cópia.
+        const names = entry.entity === 'user' ? entry.fields : entry.fields.filter(seen);
         if (!names.length) return [];
         const source = row as unknown as Record<string, unknown>;
-        const fields = Object.fromEntries(names.map((field) => [field, source[field]]));
+        const fields = Object.fromEntries(names.map((field) => [field, seen(field) ? source[field] : null]));
         const versions = Object.fromEntries(names.map((field) => [field, row.versions[field]!]));
         return [{ ...base, op: 'upsert', fields, versions } as Incoming];
       });

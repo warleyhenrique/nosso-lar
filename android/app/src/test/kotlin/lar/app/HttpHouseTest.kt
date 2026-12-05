@@ -10,6 +10,8 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 
+private const val ID = "01890000-0000-7000-8000-000000000001"
+
 class HttpHouseTest {
     @Test
     fun `manda e apaga o endereco de push`() =
@@ -32,6 +34,27 @@ class HttpHouseTest {
                     put.body.readUtf8(),
                 )
                 assertEquals("DELETE", server.takeRequest().method)
+            }
+        }
+
+    @Test
+    fun `muda o usuario mandando so o que mudou`() =
+        runTest {
+            MockWebServer().use { server ->
+                server.enqueue(
+                    MockResponse()
+                        .setHeader("Content-Type", "application/json")
+                        .setBody("""{"id":"$ID","person_id":"$ID","active":false}"""),
+                )
+                server.start()
+                val house = HttpHouse("0.8.0 (9)") { server.url("/api/v1").toString() }
+
+                house.updateUser("casa", "segredo", ID, active = false)
+
+                val sent = server.takeRequest()
+                assertEquals("PATCH", sent.method)
+                assertEquals("/api/v1/users/$ID", sent.path)
+                assertEquals("""{"active":false}""", sent.body.readUtf8())
             }
         }
 
