@@ -29,7 +29,7 @@ Ter num lugar só as pessoas da família, as que moram na casa e as de fora, e d
 - Campos: nome (obrigatório), apelido, nascimento, parentesco (texto livre), foto, telefone, mora na casa (padrão sim), cor, notas.
 - As telas mostram o **apelido** quando existe; senão o primeiro nome.
 - A cor vem da paleta de pessoas (`../design/tokens.md`). Ao criar, o app sugere a primeira cor ainda não usada.
-- Foto (ADR 0037): tirada ou escolhida no celular, ou escolhida no computador; JPG ou PNG. Recorta-se arrastando um quadrado do tamanho do lado menor (sem zoom), e ela é reduzida a 512 px antes de subir. "Trocar foto" e "Tirar foto" ficam na pessoa. Quem edita a pessoa troca a foto. Sem conexão, o app mostra a foto na hora e a envia no sync seguinte; o site precisa da casa.
+- Foto (ADR 0037): tirada ou escolhida no celular, ou escolhida no computador; JPG ou PNG. Recorta-se um quadrado do tamanho do lado menor, que se desliza pelo lado maior (sem zoom), e ela é reduzida a 512 px antes de subir. "Trocar foto" e "Tirar foto" ficam na pessoa. Quem edita a pessoa troca a foto. Sem conexão, o app mostra a foto na hora e a envia no sync seguinte; o site precisa da casa.
 - Pessoa de fora (`lives_here = false`) aparece em Família numa seção "De fora da casa", com aniversário e documentos, e não aparece em "Quem está usando?".
 - Apagar uma pessoa: só admin, digitando o nome para confirmar. Apaga junto documentos, participações em eventos, tarefas e lembretes dela (`../06-seguranca.md`, Apagar de verdade). Não dá para apagar a pessoa de um usuário ativo: primeiro desative o usuário.
 

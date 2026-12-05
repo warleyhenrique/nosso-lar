@@ -10,6 +10,8 @@ import {
   listUsers,
   updateGroup,
   updatePerson,
+  uploadBlob,
+  photoUrl,
 } from './api';
 import { AccessActions, ROLES } from './access';
 import type { ApiError, Group, GroupCreate, Me, Person, PersonCreate, PersonFields, User } from './api';
@@ -17,6 +19,8 @@ import { LarButton, LarTextField, Notice } from './components';
 import { ageOn, yearsOn } from './dates';
 import { ConfirmDialog, DevicesScreen } from './devices';
 import { errorMessage, OFFLINE } from './messages';
+import { PhotoField } from './photo';
+import type { PhotoChoice } from './photo';
 
 const COLORS = ['person.1', 'person.2', 'person.3', 'person.4', 'person.5'];
 const TEXT_FIELDS = ['name', 'nickname', 'birth_date', 'kinship', 'phone', 'notes'] as const;
@@ -30,9 +34,16 @@ const freeColor = (used: (string | undefined)[]) => COLORS.find((color) => !used
 
 function Avatar({ person }: { person: Person }) {
   const color = (person.color ?? 'person.1').replace('.', '-');
+  const photo = person.photo_sha256;
+  // Foto que não carregou volta à inicial; uma foto nova tenta de novo.
+  const [broken, setBroken] = useState('');
   return (
     <span className={`lar-avatar lar-avatar--${color}`} aria-hidden="true">
-      {[...shownName(person)][0]!.toUpperCase()}
+      {photo && photo !== broken ? (
+        <img src={photoUrl(photo)} alt="" onError={() => setBroken(photo)} />
+      ) : (
+        [...shownName(person)][0]!.toUpperCase()
+      )}
     </span>
   );
 }
@@ -124,20 +135,31 @@ export function PeopleSection({
   const needsGuardian = (person: Person) =>
     person.birth_date !== undefined && yearsOn(person.birth_date, new Date()) < 18 && !guardiansOf(person).length;
 
-  async function save(form: FormData) {
+  async function save(form: FormData, photo: PhotoChoice) {
     const target = editing!;
     const read = (field: string) => String(form.get(field) ?? '').trim();
     const livesHere = form.get('lives_here') === 'on';
     const color = read('color');
     let action: () => Promise<ApiError | null> = async () => null;
+    /** Sobe a foto antes de dá-la à pessoa; a recusa dela tem mensagem própria. */
+    const withPhoto = async (write: (sha256?: string) => Promise<ApiError | null>) => {
+      if (!photo) return write();
+      const sent = await uploadBlob(photo.blob);
+      if (sent.error) return sent.error;
+      const problem = await write(sent.data);
+      return problem?.error === 'invalid' ? { error: 'bad_photo' } : problem;
+    };
     if (target === 'new') {
       const filled = TEXT_FIELDS.flatMap((field) => (read(field) ? [[field, read(field)]] : []));
       action = () =>
-        createPerson({
-          ...(Object.fromEntries(filled) as PersonCreate),
-          lives_here: livesHere,
-          color: color || freeColor(people.map((person) => person.color)),
-        });
+        withPhoto((sha256) =>
+          createPerson({
+            ...(Object.fromEntries(filled) as PersonCreate),
+            lives_here: livesHere,
+            color: color || freeColor(people.map((person) => person.color)),
+            ...(sha256 && { photo_sha256: sha256 }),
+          }),
+        );
     } else {
       // Só o que mudou, para não passar por cima do que outro mudou em outro campo.
       const changed: [string, unknown][] = TEXT_FIELDS.flatMap((field) =>
@@ -145,7 +167,16 @@ export function PeopleSection({
       );
       if (livesHere !== (target.lives_here ?? true)) changed.push(['lives_here', livesHere]);
       if (color && color !== target.color) changed.push(['color', color]);
-      if (changed.length) action = () => updatePerson(target.id, Object.fromEntries(changed) as PersonFields);
+      if (photo === null && target.photo_sha256) changed.push(['photo_sha256', null]);
+      if (changed.length || photo) {
+        action = () =>
+          withPhoto((sha256) =>
+            updatePerson(target.id, {
+              ...(Object.fromEntries(changed) as PersonFields),
+              ...(sha256 && { photo_sha256: sha256 }),
+            }),
+          );
+      }
     }
     if (await run(action)) setEditing(null);
   }
@@ -521,16 +552,17 @@ function PersonForm({
   onCancel,
 }: {
   person: Person | null;
-  onSave: (form: FormData) => Promise<void>;
+  onSave: (form: FormData, photo: PhotoChoice) => Promise<void>;
   onCancel: () => void;
 }) {
   const [busy, setBusy] = useState(false);
+  const [photo, setPhoto] = useState<PhotoChoice>();
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
     setBusy(true);
-    await onSave(form);
+    await onSave(form, photo);
     setBusy(false);
   }
 
@@ -541,6 +573,7 @@ function PersonForm({
       <LarTextField label="Nascimento" name="birth_date" type="date" defaultValue={person?.birth_date} />
       <LarTextField label="Parentesco" name="kinship" defaultValue={person?.kinship} maxLength={60} />
       <LarTextField label="Telefone" name="phone" type="tel" defaultValue={person?.phone} maxLength={40} />
+      <PhotoField current={person?.photo_sha256} value={photo} onChange={setPhoto} />
       <ColorField defaultValue={person?.color ?? ''} />
       <label className="entry__remember">
         <input type="checkbox" name="lives_here" defaultChecked={person?.lives_here ?? true} />

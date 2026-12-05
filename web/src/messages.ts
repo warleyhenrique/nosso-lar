@@ -4,6 +4,8 @@ export const OFFLINE = 'Não deu para falar com a casa. Confira se a VPN está l
 export const EXPIRED = 'Sua sessão fechou por segurança. Entre de novo.';
 export const NEEDS_HOME = 'Isso precisa da conexão com a casa.';
 export const MISMATCH = 'As duas senhas não estão iguais.';
+export const BAD_TYPE = 'Só dá para usar foto JPG ou PNG.';
+export const BAD_PHOTO = 'Essa foto não ficou boa para o perfil. Escolha outra.';
 
 export function errorMessage({ error, retry_after_seconds: seconds }: ApiError): string {
   switch (error) {
@@ -27,6 +29,10 @@ export function errorMessage({ error, retry_after_seconds: seconds }: ApiError):
       return 'Use de 3 a 64 letras minúsculas, números ou ponto.';
     case 'already_has_access':
       return 'Essa pessoa já tem acesso.';
+    case 'unsupported_type':
+      return BAD_TYPE;
+    case 'bad_photo':
+      return BAD_PHOTO;
     case 'last_admin':
       return 'A casa precisa de pelo menos um admin. Dê o papel a outra pessoa antes.';
     default:
