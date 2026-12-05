@@ -280,13 +280,13 @@ private fun Section(
 }
 
 @Composable
-private fun Banner(text: String) {
+fun Banner(text: String) {
     Surface(color = MaterialTheme.colorScheme.surfaceVariant, modifier = Modifier.fillMaxWidth()) {
         Text(text, Modifier.padding(12.dp))
     }
 }
 
-private fun waiting(count: Int): String {
+fun waiting(count: Int): String {
     val changes = if (count == 1) "1 mudança" else "$count mudanças"
     return "Sem conexão com a casa. $changes esperando a VPN."
 }

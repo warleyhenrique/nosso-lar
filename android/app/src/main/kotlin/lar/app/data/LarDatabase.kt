@@ -61,6 +61,58 @@ data class GroupEntity(
     val rejection: String?,
 )
 
+@Entity(tableName = "list")
+data class ListEntity(
+    @PrimaryKey val id: String,
+    val name: String,
+    val kind: String,
+    val icon: String,
+    val position: Double,
+    val archived: Boolean,
+    val versions: String,
+    val confirmed: String,
+    @ColumnInfo(name = "is_new") val isNew: Boolean,
+    val rejection: String?,
+)
+
+@Entity(tableName = "list_item")
+data class ListItemEntity(
+    @PrimaryKey val id: String,
+    @ColumnInfo(name = "list_id") val listId: String,
+    val text: String,
+    val quantity: String?,
+    val checked: Boolean,
+    @ColumnInfo(name = "checked_by") val checkedBy: String?,
+    @ColumnInfo(name = "checked_at") val checkedAt: String?,
+    @ColumnInfo(name = "requested_by_person_id") val requestedByPersonId: String?,
+    val position: Double,
+    val versions: String,
+    val confirmed: String,
+    @ColumnInfo(name = "is_new") val isNew: Boolean,
+    val rejection: String?,
+)
+
+@Entity(tableName = "list_favorite")
+data class ListFavoriteEntity(
+    @PrimaryKey val id: String,
+    @ColumnInfo(name = "list_id") val listId: String,
+    val text: String,
+    val quantity: String?,
+    @ColumnInfo(name = "use_count") val useCount: Long,
+    val versions: String,
+    val confirmed: String,
+    @ColumnInfo(name = "is_new") val isNew: Boolean,
+    val rejection: String?,
+)
+
+/** Quantas vezes cada texto foi marcado neste celular. Usada na F1.2b; não sincroniza. */
+@Entity(tableName = "list_mark_count", primaryKeys = ["list_id", "text_key"])
+data class ListMarkCount(
+    @ColumnInfo(name = "list_id") val listId: String,
+    @ColumnInfo(name = "text_key") val textKey: String,
+    val count: Long,
+)
+
 /** Cópia só de leitura. Login e papel só chegam ao celular do admin. */
 @Entity(tableName = "app_user")
 data class UserEntity(
@@ -115,6 +167,39 @@ interface SyncDao {
 
     @Query("SELECT * FROM group_ ORDER BY name COLLATE NOCASE, id")
     fun watchGroups(): Flow<List<GroupEntity>>
+
+    @Query("SELECT * FROM list WHERE id = :id")
+    fun list(id: String): ListEntity?
+
+    @Upsert
+    fun save(list: ListEntity)
+
+    @Query("DELETE FROM list WHERE id = :id")
+    fun deleteList(id: String)
+
+    @Query("SELECT * FROM list")
+    fun watchLists(): Flow<List<ListEntity>>
+
+    @Query("SELECT * FROM list_item WHERE id = :id")
+    fun item(id: String): ListItemEntity?
+
+    @Upsert
+    fun save(item: ListItemEntity)
+
+    @Query("DELETE FROM list_item WHERE id = :id")
+    fun deleteItem(id: String)
+
+    @Query("SELECT * FROM list_item")
+    fun watchItems(): Flow<List<ListItemEntity>>
+
+    @Query("SELECT * FROM list_favorite WHERE id = :id")
+    fun favorite(id: String): ListFavoriteEntity?
+
+    @Upsert
+    fun save(favorite: ListFavoriteEntity)
+
+    @Query("DELETE FROM list_favorite WHERE id = :id")
+    fun deleteFavorite(id: String)
 
     @Query("SELECT * FROM app_user WHERE id = :id")
     fun user(id: String): UserEntity?
@@ -180,6 +265,16 @@ class PhotoMigration : AutoMigrationSpec {
     }
 }
 
+/**
+ * O app anterior pulava as listas que não conhecia, mas avançava o cursor: sem isto, as criadas
+ * antes de atualizar nunca chegariam.
+ */
+class ListsMigration : AutoMigrationSpec {
+    override fun onPostMigrate(db: SupportSQLiteDatabase) {
+        db.execSQL("DELETE FROM local_meta WHERE `key` = ?", arrayOf<Any>(MetaKeys.CURSOR))
+    }
+}
+
 @Database(
     entities = [
         LocalMeta::class,
@@ -187,12 +282,17 @@ class PhotoMigration : AutoMigrationSpec {
         GroupEntity::class,
         UserEntity::class,
         PendingChange::class,
+        ListEntity::class,
+        ListItemEntity::class,
+        ListFavoriteEntity::class,
+        ListMarkCount::class,
     ],
-    version = 4,
+    version = 5,
     autoMigrations = [
         AutoMigration(from = 1, to = 2),
         AutoMigration(from = 2, to = 3),
         AutoMigration(from = 3, to = 4, spec = PhotoMigration::class),
+        AutoMigration(from = 4, to = 5, spec = ListsMigration::class),
     ],
 )
 abstract class LarDatabase : RoomDatabase() {

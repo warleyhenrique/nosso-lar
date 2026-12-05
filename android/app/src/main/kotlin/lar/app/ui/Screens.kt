@@ -59,7 +59,7 @@ fun LarScreen(
 ) {
     // A Família tem a própria rolagem, para dar para puxar e atualizar.
     if (screen is Screen.Home) {
-        if (home != null) HomeScreen(home, refreshing, model) { LeaveButton(model) }
+        if (home != null) MainScreen(home, refreshing, model) { LeaveButton(model) }
         return
     }
     Surface(Modifier.fillMaxSize()) {

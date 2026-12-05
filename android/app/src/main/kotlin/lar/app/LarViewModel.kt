@@ -30,6 +30,7 @@ import kotlinx.serialization.json.JsonPrimitive
 import lar.api.model.Device
 import lar.app.data.LarDatabase
 import lar.app.data.Local
+import lar.app.data.LocalMeta
 import lar.app.data.MetaKeys
 import lar.app.data.RoomSyncStore
 import lar.app.data.toLocal
@@ -38,6 +39,7 @@ import lar.app.files.Photos
 import lar.app.files.sha256
 import lar.app.flow.AppFlow
 import lar.app.flow.Screen
+import lar.app.lists.PendingClear
 import lar.app.network.HouseException
 import lar.app.network.HttpHouse
 import lar.app.push.PushKeys
@@ -45,6 +47,7 @@ import lar.app.push.PushSetup
 import lar.app.push.pushHint
 import lar.app.security.KeystorePinHasher
 import lar.app.security.LockTimer
+import lar.app.sync.LIST_ITEM
 import lar.app.sync.LocalRow
 import lar.app.sync.PERSON
 import lar.app.sync.SyncEngine
@@ -70,6 +73,10 @@ data class HomeState(
     val notice: String?,
     val firstSync: Boolean,
     val pushHint: String?,
+    val lists: List<LocalRow> = emptyList(),
+    /** Os itens de todas as listas. */
+    val items: List<LocalRow> = emptyList(),
+    val lastList: String? = null,
 )
 
 private fun watchHome(database: LarDatabase): Flow<HomeState> {
@@ -88,7 +95,19 @@ private fun watchHome(database: LarDatabase): Flow<HomeState> {
                 users.map { it.toLocal() },
             )
         }
-    return combine(family, dao.watchPendingCount(), dao.watchMeta()) { (people, groups, users), pending, rows ->
+    val shopping =
+        combine(dao.watchLists(), dao.watchItems(), dao.watchDeleting()) { lists, items, deleting ->
+            val kept = lists.map { it.toLocal() }.filterNot { it.id in deleting }
+            val ids = kept.map { it.id }.toSet()
+            // Item de uma lista que já saiu da tela vai junto.
+            kept to items.map { it.toLocal() }.filter { it.id !in deleting && it.text("list_id") in ids }
+        }
+    return combine(
+        family,
+        shopping,
+        dao.watchPendingCount(),
+        dao.watchMeta(),
+    ) { (people, groups, users), (lists, items), pending, rows ->
         val meta = rows.associate { it.key to it.value }
         val failed = MetaKeys.FAILED in meta
         HomeState(
@@ -103,6 +122,9 @@ private fun watchHome(database: LarDatabase): Flow<HomeState> {
             notice = meta[MetaKeys.NOTICE],
             firstSync = MetaKeys.LAST_OK !in meta && !failed,
             pushHint = pushHint(meta[PushKeys.PROBLEM]),
+            lists = lists,
+            items = items,
+            lastList = meta[MetaKeys.LAST_LIST],
         )
     }
 }
@@ -184,6 +206,19 @@ class LarViewModel(
     }
 
     private var lastSync = 0L
+
+    /** "Limpar pegos" esperando o "Desfazer". Vive aqui para não se perder ao trocar de tela. */
+    val clearing = PendingClear(viewModelScope, ::deleteItems)
+
+    private fun deleteItems(ids: List<String>) =
+        change { engine ->
+            ids.forEach { engine.delete(LIST_ITEM, it) }
+        }
+
+    fun openList(id: String) {
+        val database = store.current() ?: return
+        viewModelScope.launch { onDatabase { database.sync().put(LocalMeta(MetaKeys.LAST_LIST, id)) } }
+    }
 
     init {
         flow.start()
