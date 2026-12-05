@@ -76,7 +76,7 @@ export const toGroup = (row: GroupRow, visible: readonly GroupField[]) =>
   pick<components['schemas']['Group']>(row, visible);
 
 export const toList = (row: SyncRow, visible: readonly (typeof LIST_FIELDS)[number][]) =>
-  pick<components['schemas']['List']>(row, visible);
+  pick<components['schemas']['LarList']>(row, visible);
 
 export const toItem = (row: SyncRow, visible: readonly (typeof ITEM_FIELDS)[number][]) =>
   pick<components['schemas']['ListItem']>(row, visible);

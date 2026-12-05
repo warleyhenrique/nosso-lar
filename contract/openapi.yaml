@@ -370,7 +370,7 @@ paths:
               schema:
                 type: array
                 items:
-                  $ref: '#/components/schemas/List'
+                  $ref: '#/components/schemas/LarList'
         '401':
           $ref: '#/components/responses/Error'
         '403':
@@ -386,14 +386,14 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/ListCreate'
+              $ref: '#/components/schemas/LarListCreate'
       responses:
         '201':
           description: Criado.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/List'
+                $ref: '#/components/schemas/LarList'
         '400':
           $ref: '#/components/responses/Error'
         '401':
@@ -419,14 +419,14 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/ListFields'
+              $ref: '#/components/schemas/LarListFields'
       responses:
         '200':
           description: Gravado. Só os campos enviados mudam.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/List'
+                $ref: '#/components/schemas/LarList'
         '400':
           $ref: '#/components/responses/Error'
         '401':
@@ -1548,7 +1548,7 @@ components:
     ListIcon:
       type: string
       enum: [cart, pill, gift, suitcase, home, list]
-    List:
+    LarList:
       type: object
       additionalProperties: false
       required: [id, name, kind, icon, position, archived]
@@ -1564,9 +1564,10 @@ components:
           $ref: '#/components/schemas/ListIcon'
         position:
           type: number
+          format: double
         archived:
           type: boolean
-    ListFields:
+    LarListFields:
       type: object
       additionalProperties: false
       minProperties: 1
@@ -1583,9 +1584,10 @@ components:
           $ref: '#/components/schemas/ListIcon'
         position:
           type: number
+          format: double
         archived:
           type: boolean
-    ListCreate:
+    LarListCreate:
       type: object
       additionalProperties: false
       required: [name, kind]
@@ -1601,6 +1603,7 @@ components:
           $ref: '#/components/schemas/ListIcon'
         position:
           type: number
+          format: double
     ListItem:
       type: object
       additionalProperties: false
@@ -1630,6 +1633,7 @@ components:
           format: uuid
         position:
           type: number
+          format: double
     ListItemFields:
       type: object
       additionalProperties: false
@@ -1662,6 +1666,7 @@ components:
           nullable: true
         position:
           type: number
+          format: double
     ListItemCreate:
       type: object
       additionalProperties: false
@@ -1678,6 +1683,7 @@ components:
           pattern: '^\S(.*\S)?$'
         position:
           type: number
+          format: double
     ListFavorite:
       type: object
       additionalProperties: false
