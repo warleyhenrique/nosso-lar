@@ -118,7 +118,7 @@ export function App() {
           onExpired={expired}
         />
       ) : (
-        <HomeScreen me={state.me} error={error} onLogout={() => void leave()} />
+        <HomeScreen me={state.me} error={error} onLogout={() => void leave()} onExpired={expired} />
       );
   }
 }

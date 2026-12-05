@@ -1,8 +1,9 @@
 import type { FormEvent, ReactNode } from 'react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { changePassword, login } from './api';
 import type { Me } from './api';
 import { LarButton, LarTextField, Notice } from './components';
+import { DevicesScreen } from './devices';
 import { errorMessage, MISMATCH, OFFLINE } from './messages';
 
 /** Moldura das telas de entrada: a casa de um lado, o formulário do outro (quadro "Entrar"). */
@@ -146,15 +147,58 @@ export function ChangePasswordScreen({
   );
 }
 
-export function HomeScreen({ me, error, onLogout }: { me: Me; error: string; onLogout: () => void }) {
+const DEVICES_PATH = '/familia/celulares';
+
+export function HomeScreen({
+  me,
+  error,
+  onLogout,
+  onExpired,
+}: {
+  me: Me;
+  error: string;
+  onLogout: () => void;
+  onExpired: () => void;
+}) {
+  const [path, setPath] = useState(window.location.pathname);
+  useEffect(() => {
+    const back = () => setPath(window.location.pathname);
+    window.addEventListener('popstate', back);
+    return () => window.removeEventListener('popstate', back);
+  }, []);
+
+  const link = (to: string, label: string) => (
+    <a
+      href={to}
+      aria-current={path === to ? 'page' : undefined}
+      onClick={(event) => {
+        event.preventDefault();
+        window.history.pushState(null, '', to);
+        setPath(to);
+      }}
+    >
+      {label}
+    </a>
+  );
+
   return (
     <main className="home">
-      <h1>Olá, {me.name}</h1>
-      <p>As próximas partes do Nosso Lar aparecem aqui.</p>
+      <nav className="home__nav">
+        {link('/', 'Início')}
+        {link(DEVICES_PATH, 'Família')}
+        <LarButton variant="ghost" onClick={onLogout}>
+          Sair
+        </LarButton>
+      </nav>
       {error && <Notice kind="error">{error}</Notice>}
-      <LarButton variant="ghost" onClick={onLogout}>
-        Sair
-      </LarButton>
+      {path === DEVICES_PATH ? (
+        <DevicesScreen me={me} onExpired={onExpired} />
+      ) : (
+        <>
+          <h1>Olá, {me.name}</h1>
+          <p>As próximas partes do Nosso Lar aparecem aqui.</p>
+        </>
+      )}
     </main>
   );
 }

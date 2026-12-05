@@ -1,0 +1,135 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { listDevices, revokeDevice } from './api';
+import type { Device, Me } from './api';
+import { LarButton, Notice } from './components';
+import { formatSeen } from './dates';
+import { OFFLINE } from './messages';
+
+const EMPTY = 'Nenhum celular conectado ainda. Instale o Nosso Lar no celular e conecte com seu login.';
+
+/** Família > Celulares (docs/modulos/familia-e-pessoas.md). Pessoas e Acesso entram na F1.1. */
+export function DevicesScreen({ me, onExpired }: { me: Me; onExpired: () => void }) {
+  const [devices, setDevices] = useState<Device[] | null>(null);
+  const [error, setError] = useState('');
+  const [asking, setAsking] = useState<Device | null>(null);
+
+  const load = useCallback(async () => {
+    try {
+      const result = await listDevices();
+      if (result.data) {
+        setDevices(result.data);
+        setError('');
+      } else onExpired();
+    } catch {
+      setError(OFFLINE);
+    }
+  }, [onExpired]);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  async function disconnect(device: Device) {
+    setAsking(null);
+    try {
+      const problem = await revokeDevice(device.id);
+      // not_found: alguém já tirou da lista; recarregar mostra o que vale.
+      if (problem && problem.error !== 'not_found') return onExpired();
+      await load();
+    } catch {
+      setError(OFFLINE);
+    }
+  }
+
+  return (
+    <>
+      <h1>Família</h1>
+      <h2>{me.role === 'admin' ? 'Celulares' : 'Seus celulares'}</h2>
+      {error && <Notice kind="error">{error}</Notice>}
+      {error && !devices && <LarButton onClick={() => void load()}>Tentar de novo</LarButton>}
+      {devices?.length === 0 && <p>{EMPTY}</p>}
+      {devices && devices.length > 0 && (
+        <>
+          <div className="lar-table">
+            <table>
+              <thead>
+                <tr>
+                  <th>Pessoa</th>
+                  <th>Celular</th>
+                  <th>Último acesso</th>
+                  <th>Versão</th>
+                  <th aria-label="Ações" />
+                </tr>
+              </thead>
+              <tbody>
+                {devices.map((device) => (
+                  <tr key={device.id}>
+                    <td>
+                      <span className={`lar-avatar lar-avatar--${device.color.replace('.', '-')}`} aria-hidden="true">
+                        {device.initial}
+                      </span>
+                      {device.person_name}
+                    </td>
+                    <td>{device.name}</td>
+                    <td>{formatSeen(new Date(device.last_seen_at), new Date())}</td>
+                    <td>{device.app_version ?? '—'}</td>
+                    <td>
+                      <LarButton variant="ghost" onClick={() => setAsking(device)}>
+                        Desconectar
+                      </LarButton>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <p className="entry__support">O último acesso é atualizado no máximo a cada hora.</p>
+        </>
+      )}
+      {asking && (
+        <ConfirmDialog
+          title={`Desconectar o ${asking.name}?`}
+          action="Desconectar"
+          onCancel={() => setAsking(null)}
+          onConfirm={() => void disconnect(asking)}
+        >
+          Na próxima conexão, o app apaga os dados da casa desse celular. Para usar de novo, é preciso conectar com a
+          senha.
+        </ConfirmDialog>
+      )}
+    </>
+  );
+}
+
+function ConfirmDialog({
+  title,
+  action,
+  children,
+  onCancel,
+  onConfirm,
+}: {
+  title: string;
+  action: string;
+  children: React.ReactNode;
+  onCancel: () => void;
+  onConfirm: () => void;
+}) {
+  const ref = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    ref.current?.showModal();
+  }, []);
+  return (
+    <dialog ref={ref} className="lar-dialog" aria-labelledby="dialog-title" onClose={onCancel}>
+      <h2 id="dialog-title">{title}</h2>
+      <p>{children}</p>
+      <div className="lar-dialog__actions">
+        <LarButton variant="ghost" onClick={onCancel}>
+          Cancelar
+        </LarButton>
+        <LarButton variant="danger" onClick={onConfirm}>
+          {action}
+        </LarButton>
+      </div>
+    </dialog>
+  );
+}

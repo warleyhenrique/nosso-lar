@@ -57,7 +57,7 @@ Cada pessoa escolhe uma cor no perfil. A cor aparece no anel do avatar e no pont
 | `person.2` | `#3F78A6` | `#DCE8F2` | `#23506F` |
 | `person.3` | `#5E8A3A` | `#E2EDD6` | `#3B5A22` |
 | `person.4` | `#B0476C` | `#F6DDE6` | `#7E2848` |
-| `person.5` | `#8B8178` | `#ECE7E1` | a definir (versão escura da cor cheia, contraste ≥ 4,5:1) |
+| `person.5` | `#8B8178` | `#ECE7E1` | `#4A433C` |
 
 Mais de 5 pessoas: as cores repetem em ordem; a inicial continua diferenciando. O campo `person.color` (`03-modelo-de-dados.md`) guarda o nome do token (`person.1` a `person.5`), não o valor, para que a paleta possa mudar sem mexer nos dados.
 

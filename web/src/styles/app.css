@@ -206,3 +206,126 @@ form {
     transition: none !important;
   }
 }
+
+.home__nav {
+  display: flex;
+  align-items: center;
+  gap: var(--lar-space-4);
+}
+
+.home__nav a {
+  padding: var(--lar-space-2) var(--lar-space-3);
+  border-radius: var(--lar-radius-pill);
+  color: var(--lar-primary);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.home__nav a[aria-current='page'] {
+  background: var(--lar-primary-container);
+}
+
+h2 {
+  margin: 0;
+  font: 800 18px/24px var(--lar-font-title);
+}
+
+.lar-table {
+  align-self: stretch;
+  overflow-x: auto;
+  border: 1px solid var(--lar-outline);
+  border-radius: var(--lar-radius-md);
+  background: var(--lar-surface);
+}
+
+.lar-table table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.lar-table th,
+.lar-table td {
+  height: 52px;
+  padding: 0 var(--lar-space-4);
+  text-align: left;
+  white-space: nowrap;
+}
+
+.lar-table th {
+  font-size: 12.5px;
+  text-transform: uppercase;
+}
+
+.lar-table tbody tr {
+  border-top: 1px solid var(--lar-outline);
+}
+
+.lar-avatar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  margin-right: var(--lar-space-3);
+  border-radius: var(--lar-radius-pill);
+  font: 800 13px var(--lar-font-title);
+}
+
+.lar-avatar--person-1 {
+  background: var(--lar-person-1-container);
+  color: var(--lar-person-1-on);
+  box-shadow: 0 0 0 2px var(--lar-surface), 0 0 0 4px var(--lar-person-1);
+}
+
+.lar-avatar--person-2 {
+  background: var(--lar-person-2-container);
+  color: var(--lar-person-2-on);
+  box-shadow: 0 0 0 2px var(--lar-surface), 0 0 0 4px var(--lar-person-2);
+}
+
+.lar-avatar--person-3 {
+  background: var(--lar-person-3-container);
+  color: var(--lar-person-3-on);
+  box-shadow: 0 0 0 2px var(--lar-surface), 0 0 0 4px var(--lar-person-3);
+}
+
+.lar-avatar--person-4 {
+  background: var(--lar-person-4-container);
+  color: var(--lar-person-4-on);
+  box-shadow: 0 0 0 2px var(--lar-surface), 0 0 0 4px var(--lar-person-4);
+}
+
+.lar-avatar--person-5 {
+  background: var(--lar-person-5-container);
+  color: var(--lar-person-5-on);
+  box-shadow: 0 0 0 2px var(--lar-surface), 0 0 0 4px var(--lar-person-5);
+}
+
+.lar-button--danger {
+  background: var(--lar-state-error);
+  color: var(--lar-surface);
+}
+
+.lar-dialog {
+  max-width: 420px;
+  padding: var(--lar-space-6);
+  border: 0;
+  border-radius: 18px;
+  background: var(--lar-surface);
+  color: var(--lar-on-background);
+  box-shadow: 0 16px 48px rgba(42, 36, 29, 0.22);
+}
+
+.lar-dialog::backdrop {
+  background: rgba(42, 36, 29, 0.42);
+}
+
+.lar-dialog p {
+  margin: var(--lar-space-3) 0 var(--lar-space-6);
+}
+
+.lar-dialog__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--lar-space-2);
+}
