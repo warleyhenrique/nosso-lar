@@ -47,6 +47,8 @@ export function ListsScreen({ onExpired }: { onExpired: () => void }) {
   const [dragged, setDragged] = useState('');
   /** Pegos escondidos, esperando os 4 s do "Desfazer". */
   const [clearing, setClearing] = useState<ListItem[]>([]);
+  /** Passados os 4 s: escondidos até a casa apagar, já sem "Desfazer". */
+  const [deleting, setDeleting] = useState<ListItem[]>([]);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
 
   const selected = lists?.find((list) => list.id === selectedId);
@@ -137,7 +139,7 @@ export function ListsScreen({ onExpired }: { onExpired: () => void }) {
     }
   }
 
-  const hidden = new Set(clearing.map((item) => item.id));
+  const hidden = new Set([...clearing, ...deleting].map((item) => item.id));
   const visible = (items ?? []).filter((item) => !hidden.has(item.id));
   const open = orderOpen(visible);
   const checked = orderChecked(visible);
@@ -174,15 +176,25 @@ export function ListsScreen({ onExpired }: { onExpired: () => void }) {
 
   /** Apaga de verdade o que estava esperando. */
   const flush = async (pending: ListItem[]) => {
-    await run(async () => {
-      for (const item of pending) {
-        const problem = await deleteItem(item.list_id, item.id);
-        // Já apagado por outro: está como se queria.
-        if (problem && problem.error !== 'deleted') return problem;
+    setClearing([]);
+    setDeleting((current) => [...current, ...pending]);
+    const ok = await run(async () => {
+      for (const listId of new Set(pending.map((item) => item.list_id))) {
+        const found = await listItems(listId);
+        if (found.error) return found.error;
+        // Quem foi desmarcado por outro durante os 4 s fica.
+        const still = new Set(found.data.filter((item) => item.checked).map((item) => item.id));
+        for (const item of pending.filter((entry) => still.has(entry.id))) {
+          const problem = await deleteItem(listId, item.id);
+          // Já apagado por outro: está como se queria.
+          if (problem && problem.error !== 'deleted') return problem;
+        }
       }
       return null;
     });
-    setClearing((current) => current.filter((item) => !pending.includes(item)));
+    // Parou no meio: busca de novo, para os já apagados não voltarem à tela.
+    if (!ok) await loadItems(wanted.current);
+    setDeleting((current) => current.filter((item) => !pending.includes(item)));
   };
 
   function clearChecked() {
@@ -240,7 +252,7 @@ export function ListsScreen({ onExpired }: { onExpired: () => void }) {
       const result =
         form === 'new'
           ? await createList({ name, icon, kind: String(data.get('kind')) as ListCreate['kind'] })
-          : { error: (await updateList(form!.id, { name, icon })) ?? undefined, data: undefined };
+          : { error: (await changedList(form!, name, icon)) ?? undefined, data: undefined };
       if (result.error) return fail(result.error);
       setForm(null);
       await load();
@@ -248,6 +260,12 @@ export function ListsScreen({ onExpired }: { onExpired: () => void }) {
     } catch {
       setError(OFFLINE);
     }
+  }
+
+  /** `opened` é a lista como estava ao abrir o formulário: só o que a pessoa mudou vai. */
+  async function changedList(opened: List, name: string, icon: Icon) {
+    const fields = { ...(name !== opened.name && { name }), ...(icon !== opened.icon && { icon }) };
+    return Object.keys(fields).length ? updateList(opened.id, fields) : null;
   }
 
   async function changeList(id: string, fields: ListFields) {
@@ -259,7 +277,9 @@ export function ListsScreen({ onExpired }: { onExpired: () => void }) {
     const active = lists!.filter((item) => !item.archived);
     const other = active[active.findIndex((item) => item.id === list.id) + step];
     if (!other) return;
-    await changeList(list.id, { position: other.position });
+    // Empate (duas criadas sem rede): passa para o outro lado da vizinha.
+    const tie = other.position === list.position;
+    await changeList(list.id, { position: tie ? other.position + step * 0.5 : other.position });
     await changeList(other.id, { position: list.position });
   }
 

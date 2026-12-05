@@ -145,7 +145,10 @@ class SyncEngine(
         return store.transaction {
             val existing = id?.let { store.row(entity, it) }
             val row = existing ?: LocalRow(id ?: newId(), isNew = true, entity = entity)
-            val changed = fields.filter { (field, value) -> differs(row.values[field], value) }
+            val different = fields.filter { (field, value) -> differs(row.values[field], value) }
+            // Quem e quando só vão junto de `checked`: sozinhos a casa recusa.
+            val changed =
+                if ("checked" in different) different else different - setOf("checked_by", "checked_at")
             if (changed.isEmpty()) return@transaction row.id
             val confirmed = row.confirmed.toMutableMap()
             if (!row.isNew) {

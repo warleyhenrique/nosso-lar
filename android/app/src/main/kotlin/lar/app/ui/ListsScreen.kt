@@ -27,6 +27,7 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
@@ -36,6 +37,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
@@ -44,6 +46,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -102,13 +105,17 @@ fun MainScreen(
     leaveButton: @Composable () -> Unit,
 ) {
     var tab by rememberSaveable { mutableStateOf("lists") }
+    // Guarda o que estava aberto em cada aba ao trocar.
+    val tabs = rememberSaveableStateHolder()
     Surface(Modifier.fillMaxSize()) {
         Column {
             Box(Modifier.weight(1f).consumeWindowInsets(WindowInsets.navigationBars)) {
-                if (tab == "lists") {
-                    ListsScreen(state, refreshing, model)
-                } else {
-                    HomeScreen(state, refreshing, model, leaveButton)
+                tabs.SaveableStateProvider(tab) {
+                    if (tab == "lists") {
+                        ListsScreen(state, refreshing, model)
+                    } else {
+                        HomeScreen(state, refreshing, model, leaveButton)
+                    }
                 }
             }
             NavigationBar {
@@ -160,6 +167,10 @@ private fun ListsScreen(
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             if (state.failed && state.pending > 0) Banner(waiting(state.pending))
+            if (state.firstSync) {
+                Text("Trazendo os dados da casa")
+                LinearProgressIndicator(Modifier.fillMaxWidth())
+            }
             state.notice?.let { notice ->
                 Banner(notice)
                 TextButton(onClick = model::dismissNotice) { Text("Entendi") }
@@ -200,7 +211,12 @@ private fun ListsScreen(
 
     editingList?.let { id ->
         val list = lists.find { it.id == id }
-        ListEditor(list, active, model) { editingList = null }
+        // Apagada por outro enquanto era editada: fecha, em vez de virar "Nova lista".
+        if (id.isNotEmpty() && list == null) {
+            LaunchedEffect(id) { editingList = null }
+        } else {
+            ListEditor(list, lists, model) { editingList = null }
+        }
     }
 }
 
@@ -438,10 +454,13 @@ private fun ItemEditor(
 @Composable
 private fun ListEditor(
     list: LocalRow?,
-    active: List<LocalRow>,
+    lists: List<LocalRow>,
     model: LarViewModel,
     close: () -> Unit,
 ) {
+    val active = lists.filterNot { it.archived() }
+    // Como a lista estava ao abrir: só o que a pessoa mudar é gravado.
+    val opened = remember(list?.id) { list }
     var name by remember(list?.id) { mutableStateOf(list?.text("name").orEmpty()) }
     var icon by remember(list?.id) { mutableStateOf(list?.text("icon") ?: "list") }
     var kind by remember(list?.id) { mutableStateOf("shopping") }
@@ -468,7 +487,9 @@ private fun ListEditor(
         val index = active.indexOfFirst { it.id == list?.id }
         val other = active.getOrNull(index + step)
         if (list == null || index < 0 || other == null) return
-        model.save(list.id, mapOf("position" to JsonPrimitive(other.position())), LIST)
+        // Empate (duas criadas sem rede): passa para o outro lado da vizinha.
+        val target = if (other.position() == list.position()) other.position() + step * 0.5 else other.position()
+        model.save(list.id, mapOf("position" to JsonPrimitive(target)), LIST)
         model.save(other.id, mapOf("position" to JsonPrimitive(list.position())), LIST)
         close()
     }
@@ -496,8 +517,10 @@ private fun ListEditor(
                         FilterChip(kind == "other", { kind = "other" }, { Text("Outra") })
                     }
                 } else {
-                    Text("Mover para a esquerda", Modifier.clickable { swap(-1) }.padding(vertical = 12.dp))
-                    Text("Mover para a direita", Modifier.clickable { swap(1) }.padding(vertical = 12.dp))
+                    if (!list.archived()) {
+                        Text("Mover para a esquerda", Modifier.clickable { swap(-1) }.padding(vertical = 12.dp))
+                        Text("Mover para a direita", Modifier.clickable { swap(1) }.padding(vertical = 12.dp))
+                    }
                     Text(
                         if (list.archived()) "Desarquivar" else "Arquivar",
                         Modifier
@@ -518,17 +541,16 @@ private fun ListEditor(
             TextButton(
                 enabled = name.isNotBlank(),
                 onClick = {
-                    val fields =
-                        mutableMapOf<String, JsonElement>(
-                            "name" to JsonPrimitive(name.trim()),
-                            "icon" to JsonPrimitive(icon),
-                        )
+                    val fields = mutableMapOf<String, JsonElement>()
+                    if (name.trim() != opened?.text("name")) fields["name"] = JsonPrimitive(name.trim())
+                    if (icon != opened?.text("icon")) fields["icon"] = JsonPrimitive(icon)
                     if (list == null) {
                         fields["kind"] = JsonPrimitive(kind)
-                        fields["position"] = JsonPrimitive(nextPosition(active))
+                        // Conta as arquivadas, para não empatar quando uma voltar.
+                        fields["position"] = JsonPrimitive(nextPosition(lists))
                         fields["archived"] = JsonPrimitive(false)
                     }
-                    model.save(list?.id, fields, LIST)
+                    if (fields.isNotEmpty()) model.save(list?.id, fields, LIST)
                     close()
                 },
             ) { Text("Salvar") }

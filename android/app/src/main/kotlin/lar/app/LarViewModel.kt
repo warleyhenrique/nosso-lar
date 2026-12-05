@@ -40,6 +40,7 @@ import lar.app.files.sha256
 import lar.app.flow.AppFlow
 import lar.app.flow.Screen
 import lar.app.lists.PendingClear
+import lar.app.lists.checked
 import lar.app.network.HouseException
 import lar.app.network.HttpHouse
 import lar.app.push.PushKeys
@@ -210,10 +211,18 @@ class LarViewModel(
     /** "Limpar pegos" esperando o "Desfazer". Vive aqui para não se perder ao trocar de tela. */
     val clearing = PendingClear(viewModelScope, ::deleteItems)
 
-    private fun deleteItems(ids: List<String>) =
-        change { engine ->
-            ids.forEach { engine.delete(LIST_ITEM, it) }
+    /** Só volta depois de a fila ter os apagamentos, para os itens não piscarem na tela. */
+    private suspend fun deleteItems(ids: List<String>) {
+        val database = store.current() ?: return
+        onDatabase {
+            val rows = RoomSyncStore(database)
+            val engine = SyncEngine(rows)
+            // Quem foi desmarcado por outro durante os 4 s fica.
+            ids.filter { rows.row(LIST_ITEM, it)?.checked() == true }.forEach { engine.delete(LIST_ITEM, it) }
         }
+        SyncScheduler.afterWrite(getApplication())
+        viewModelScope.launch { Syncer.sync(getApplication()) }
+    }
 
     fun openList(id: String) {
         val database = store.current() ?: return

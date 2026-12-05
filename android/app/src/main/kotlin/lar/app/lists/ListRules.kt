@@ -113,7 +113,7 @@ fun markFields(
 /** "Limpar pegos": os itens somem na hora e só são apagados depois dos 4 s do "Desfazer". */
 class PendingClear(
     private val scope: CoroutineScope,
-    private val delete: (List<String>) -> Unit,
+    private val delete: suspend (List<String>) -> Unit,
 ) {
     private val waiting = MutableStateFlow(emptySet<String>())
     val hidden = waiting.asStateFlow()

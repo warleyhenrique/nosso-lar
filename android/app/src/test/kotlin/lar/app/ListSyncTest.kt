@@ -99,6 +99,15 @@ class ListSyncTest {
     }
 
     @Test
+    fun `marcar o que ja esta marcado nao entra na fila`() {
+        val milk = add("leite")
+        engine.write(milk, markFields(true, "bruno"), LIST_ITEM)
+        engine.write(milk, markFields(true, "bruno", java.time.Instant.EPOCH), LIST_ITEM)
+
+        assertEquals(2, store.queue.size)
+    }
+
+    @Test
     fun `quem marcou passa a ser o que a casa disser`() =
         runTest {
             val milk = add("leite")
