@@ -3,10 +3,14 @@ package lar.app.data
 import android.annotation.SuppressLint
 import android.content.Context
 import android.util.Log
+import lar.app.push.PushKeys
+import lar.app.push.PushSetup
 import lar.app.security.KeystoreCipher
 import lar.app.security.Vault
 import lar.app.security.VaultData
 import lar.app.security.deleteKeys
+import lar.app.sync.SyncScheduler
+import org.unifiedpush.android.connector.UnifiedPush
 import java.io.File
 import java.util.Base64
 
@@ -28,6 +32,9 @@ interface LocalStore {
     fun wasRevoked(): Boolean = false
 
     fun clearRevoked() = Unit
+
+    /** A casa não tem o endereço de push: se o celular tem um, manda de novo. */
+    fun houseHasNoPush() = Unit
 }
 
 /** Um cofre e um banco só por processo, divididos entre a tela e o sync em segundo plano. */
@@ -77,6 +84,9 @@ class AndroidStore(
 
     @Synchronized
     override fun wipe() {
+        // Quem sai da casa para de receber push. O conector não guarda nada nas pastas apagadas abaixo.
+        runCatching { UnifiedPush.unregister(context) }
+            .onFailure { Log.e("NossoLar", "push falhou: ${it.javaClass.name}") }
         opened?.close()
         opened = null
         context.deleteDatabase(LarDatabase.NAME)
@@ -89,6 +99,14 @@ class AndroidStore(
         }
         deleteKeys()
     }
+
+    override fun houseHasNoPush() =
+        PushSetup.onPaired(context) { meta ->
+            if (meta.read(PushKeys.ADDRESS) != null) {
+                meta.write(PushKeys.SENT, null)
+                SyncScheduler.afterWrite(context)
+            }
+        }
 
     override fun markRevoked() {
         revokedMark.createNewFile()

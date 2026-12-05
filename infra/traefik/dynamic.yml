@@ -6,7 +6,17 @@ http:
       service: api
       tls:
         certResolver: le
+    push:
+      rule: 'Host(`push.{{ env "LAR_DOMAIN" }}`)'
+      entryPoints: [websecure]
+      service: ntfy
+      tls:
+        certResolver: le
   services:
+    ntfy:
+      loadBalancer:
+        servers:
+          - url: http://ntfy:80
     api:
       loadBalancer:
         servers:

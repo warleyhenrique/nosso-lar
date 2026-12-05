@@ -35,7 +35,7 @@ Criar conta, comprar domínio ou nobreak é decisão do Warley. O Claude Code n�
 ### 2. Disco de dados cifrado
 
 - Criar com `sudo bash infra/scripts/criar-disco.sh ubuntu-vg 25G` (volume `lar-cifrado` no grupo LVM).
-- Partição (ou disco) de dados com LUKS2, montada em `/srv/lar`. Ali ficam os volumes do Docker: `pgdata`, `files`, `ntfy-cache`, `traefik-certs`, `backup-status` (na F0.2, só `pgdata` e `traefik-certs`).
+- Partição (ou disco) de dados com LUKS2, montada em `/srv/lar`. Ali ficam os volumes do Docker: `pgdata`, `files`, `ntfy-cache`, `traefik-certs`, `backup-status` (na F0.2, só `pgdata` e `traefik-certs`; o `ntfy-cache` chega na F0.6).
 - Com o disco travado essas pastas não existem, e o Compose não sobe quem depende delas.
 - O `wg-config` fica fora dessa partição, em `LAR_VPN_DIR` (ADR 0033).
 - Não entra no `/etc/crypttab` com abertura automática. Abre à mão (ver "Depois de uma queda de luz").
@@ -80,6 +80,7 @@ Variáveis do `.env` (nomes; valores nunca no repositório):
 | `ACME_EMAIL` | E-mail do Let's Encrypt |
 | `ACME_CA_SERVER` | Só no primeiro teste: `https://acme-staging-v02.api.letsencrypt.org/directory` |
 | `POSTGRES_PASSWORD` | Senha do banco |
+| `NTFY_PUBLISH_TOKEN` | Token com que a API publica no ntfy (ver "Push"). Vazio deixa o push desligado |
 | `RESTIC_PASSWORD` | Chave do backup |
 | `B2_ACCOUNT_ID`, `B2_ACCOUNT_KEY`, `B2_BUCKET` | Destino na nuvem |
 | `BACKUP_HD_LABEL` | Rótulo do HD, `backup-casa` |
@@ -132,8 +133,37 @@ O servidor e o Home Assistant veem todos os celulares da VPN com um mesmo endere
 2. Conferir na configuração: `AllowedIPs` conforme o celular (`04-arquitetura.md`, "Túnel dividido e alcance"), sem `DNS` (ADR 0033), e a regra de firewall correspondente no servidor.
 3. No celular, instalar o app WireGuard (ou o WG Tunnel, se o teste de NAT loopback pedir) e ler o QR.
 4. Android: Ajustes > Rede > VPN > ligar "VPN sempre ativa" e deixar **desligado** "Bloquear conexões sem VPN".
-5. Instalar o app ntfy (distribuidor do UnifiedPush) e apontar para `https://<LAR_DOMAIN>/ntfy`.
+5. Preparar o distribuidor, **antes** de abrir o Nosso Lar: instalar o app ntfy pelo F-Droid (sem Firebase); em Settings > Default server, pôr `https://push.<LAR_DOMAIN>`; em Settings > Manage users, entrar com o usuário deste celular (ver "Push"); e deixar o ntfy sem restrição de bateria.
 6. Instalar o APK do Nosso Lar (ver "Atualizar o app") e parear (`06-seguranca.md`).
+
+### 7. Push (ntfy)
+
+A partir da F0.6.
+
+1. Na Cloudflare, criar o registro A `push.<LAR_DOMAIN>` apontando para `LAR_LAN_IP`, em "DNS only". Conferir que o nome resolve no Wi-Fi de casa (DNS rebinding).
+2. Em disco criado antes da F0.6: `sudo mkdir /srv/lar/ntfy-cache`.
+3. `docker compose up -d --wait ntfy && docker compose up -d --force-recreate traefik`. O Traefik precisa ser recriado para ler o `dynamic.yml` novo.
+4. Criar o usuário da API e o token. O primeiro comando pede uma senha que ninguém vai usar: pôr uma longa e aleatória.
+
+```
+docker compose exec ntfy ntfy user add lar-api
+docker compose exec ntfy ntfy access lar-api 'up*' write-only
+docker compose exec ntfy ntfy token add lar-api
+```
+
+5. Pôr o token (`tk_…`) em `NTFY_PUBLISH_TOKEN` no `.env` e rodar `docker compose up -d --wait api`.
+6. Criar um usuário por celular (a senha é a que vai no app ntfy dele):
+
+```
+docker compose exec ntfy ntfy user add celular-ana
+docker compose exec ntfy ntfy access celular-ana 'up*' read-only
+```
+
+Ao trocar ou perder um celular: `docker compose exec ntfy ntfy user del celular-ana` e criar de novo para o aparelho novo.
+
+Os usuários ficam no `ntfy-cache`, que não entra no backup: numa máquina nova, repetir os passos 4 a 6.
+
+Nunca ligar o log do ntfy em `debug` ou `trace`: ele registra as mensagens.
 
 ## Depois de uma queda de luz
 
@@ -246,6 +276,43 @@ Se a faixa aparecer com a VPN desligada mas o Wi-Fi ligado, o app tenta de novo 
 
 Resultados: em 05/12/2026, o Warley informou que testou no servidor e no celular e que está tudo certo.
 
+## Teste da F0.6
+
+No servidor, com a branch da fatia (dentro do tmux, se estiver pela VPN), depois do DNS (seção 7, passo 1):
+
+```
+cd /opt/lar && git fetch && git checkout f0-6-push && git pull
+cd infra && docker compose exec -T postgres pg_dump -U lar -Fc lar > ~/antes-f0-6.dump
+sudo mkdir -p /srv/lar/ntfy-cache
+docker compose build api && docker compose up -d --wait postgres api ntfy
+docker compose up -d --force-recreate traefik
+```
+
+Depois, os passos 4 a 6 da seção 7. A migração é só para frente. Depois do merge: `git checkout main && git pull` e os mesmos `build` e `up`.
+
+| # | Fazer | Esperado |
+|---|---|---|
+| 1 | Com a VPN, abrir `https://push.<LAR_DOMAIN>/v1/health` | `{"healthy":true}`, certificado válido |
+| 2 | Preparar o app ntfy (seção 6, passo 5) e instalar o APK do CI por cima | Continua pareado; sem aviso sobre o ntfy no Início |
+| 3 | Na web, Família > Celulares | "Avisos na hora: Sim" no celular |
+| 4 | Tirar o Nosso Lar dos recentes (sem "forçar parada"), apagar a tela e, na web, cadastrar "Teste Push". Esperar 10 s, **ligar o modo avião** e só então abrir o app | "Teste Push" já está lá |
+| 5 | No servidor: `docker compose logs api --since 2m` | `push enviado` e, logo depois, um `GET /api/v1/sync/changes` do celular |
+| 6 | Mudar uma pessoa no próprio celular e olhar o log | Nenhum push para ele; com um segundo celular, só o outro recebe |
+| 7 | Repetir o 4 com a tela apagada há mais de 30 min | Anotar se chega e em quanto tempo |
+| 8 | Com a VPN desligada no celular, mudar algo na web; ligar a VPN | O app sincroniza sozinho |
+| 9 | Deixar o ntfy conectado 10 min | Não fica reconectando |
+| 10 | Um dia inteiro com a VPN e o ntfy | Anotar o gasto de bateria (teste 4 de `04-arquitetura.md`) |
+| 11 | Se houver como ler o logcat (marcas `NossoLar` e `AndroidRuntime`) | "push recebido"; sem endereço, token nem dados |
+
+Quando não funciona:
+
+| Sintoma | O que conferir |
+|---|---|
+| "A casa não aceitou o endereço do ntfy" no app | O "Default server" do ntfy e o `NTFY_PUBLISH_TOKEN` no `.env`. Depois, fechar e abrir o Nosso Lar |
+| `push enviado` no log da API e o celular não sincroniza | Ligar "Record logs" no ntfy e copiar (nunca "upload", que publica num site de terceiros). `403 User not authorized`: o usuário em "Manage users" falta ou está com outra URL; corrigir e forçar a parada do ntfy |
+
+Resultados: em 05/12/2026, com um celular, o Warley informou que a pessoa criada na web chegou sem abrir o app (passo 4). No caminho, a casa recusou o primeiro endereço (resolvido ajustando o ntfy do celular) e o ntfy deu 403 até o usuário ser acertado em "Manage users". Com um segundo celular ainda não testado, e sem resultado dos passos 6 a 11.
+
 ## Atualizar
 
 ### Servidor
@@ -254,6 +321,8 @@ Resultados: em 05/12/2026, o Warley informou que testou no servidor e no celular
 # se estiver conectado pela VPN, rodar dentro do tmux
 cd /opt/lar && git pull
 cd infra && docker compose build && docker compose up -d
+# se infra/traefik/dynamic.yml mudou:
+docker compose up -d --force-recreate traefik
 ```
 
 - As migrações rodam ao subir a API. Toda migração é só para frente e testada com uma cópia do banco de exemplo.

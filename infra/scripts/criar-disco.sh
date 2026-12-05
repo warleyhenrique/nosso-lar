@@ -47,6 +47,6 @@ trap - EXIT
 mkdir -p "$pasta"
 chattr +i "$pasta"
 mount "/dev/mapper/$mapa" "$pasta"
-mkdir -p "$pasta/pgdata" "$pasta/traefik-certs"
+mkdir -p "$pasta/pgdata" "$pasta/traefik-certs" "$pasta/ntfy-cache"
 
 echo "Pronto. $pasta está montada."

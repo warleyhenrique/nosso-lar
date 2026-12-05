@@ -17,9 +17,12 @@ import lar.api.model.Error
 import lar.api.model.Hello
 import lar.api.model.PairRequest
 import lar.api.model.PairResponse
+import lar.api.model.PushRegistration
 import lar.api.model.SyncChangeOut
 import lar.api.model.SyncEntity
 import lar.api.model.SyncPushRequest
+import lar.app.push.PushAddress
+import lar.app.push.PushTransport
 import lar.app.sync.Incoming
 import lar.app.sync.Outcome
 import lar.app.sync.Page
@@ -63,10 +66,11 @@ interface House {
         deviceName: String,
     ): PairResponse
 
+    /** Devolve se a casa tem o endereço de push deste celular. */
     suspend fun checkDevice(
         host: String,
         token: String,
-    )
+    ): Boolean
 
     suspend fun revoke(
         host: String,
@@ -128,9 +132,7 @@ class HttpHouse(
     override suspend fun checkDevice(
         host: String,
         token: String,
-    ) {
-        call { DevicesApi(baseUrl(host), client(token)).getCurrentDevice() }
-    }
+    ): Boolean = call { DevicesApi(baseUrl(host), client(token)).getCurrentDevice() }.device.push
 
     override suspend fun revoke(
         host: String,
@@ -139,6 +141,23 @@ class HttpHouse(
     ) {
         call { DevicesApi(baseUrl(host), client(token)).revokeDevice(UUID.fromString(deviceId)) }
     }
+
+    /** O endereço de push de um celular pareado. */
+    fun push(
+        host: String,
+        token: String,
+    ): PushTransport =
+        object : PushTransport {
+            private val api = DevicesApi(baseUrl(host), client(token))
+
+            override suspend fun register(address: PushAddress) {
+                call { api.registerPush(PushRegistration(address.endpoint, address.key, address.auth)) }
+            }
+
+            override suspend fun unregister() {
+                call { api.unregisterPush() }
+            }
+        }
 
     /** O sync de um celular pareado. */
     fun transport(

@@ -15,6 +15,8 @@ import lar.app.data.MetaKeys
 import lar.app.data.RoomSyncStore
 import lar.app.network.HouseException
 import lar.app.network.HttpHouse
+import lar.app.push.RoomPushMeta
+import lar.app.push.reportPush
 
 enum class SyncOutcome { Done, Failed, Revoked, NotPaired }
 
@@ -37,8 +39,14 @@ object Syncer {
             val (vault, database) = store.openPaired() ?: return SyncOutcome.NotPaired
             val dao = database.sync()
             try {
-                val transport = HttpHouse(appVersion).transport(vault.host, vault.token)
-                SyncEngine(RoomSyncStore(database)).sync(transport)
+                val house = HttpHouse(appVersion)
+                SyncEngine(RoomSyncStore(database)).sync(house.transport(vault.host, vault.token))
+                try {
+                    reportPush(RoomPushMeta(database), house.push(vault.host, vault.token))
+                } catch (error: HouseException) {
+                    // Os dados já foram; o endereço de push vai no próximo sync.
+                    Log.w("NossoLar", "endereço de push não enviado: ${error.javaClass.simpleName}")
+                }
                 dao.put(LocalMeta(MetaKeys.LAST_OK, System.currentTimeMillis().toString()))
                 dao.clear(MetaKeys.FAILED)
                 SyncOutcome.Done

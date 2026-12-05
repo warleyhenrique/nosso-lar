@@ -206,8 +206,9 @@ class AppFlow(
         val saved = data ?: return
         if (state.value !is Screen.Home) return
         try {
-            house.checkDevice(saved.host, saved.token)
+            val hasPush = house.checkDevice(saved.host, saved.token)
             updateHome(true)
+            if (!hasPush && data?.token == saved.token) store.houseHasNoPush()
         } catch (error: HouseException) {
             // A pessoa saiu enquanto a casa respondia.
             if (data?.token != saved.token) return

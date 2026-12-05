@@ -6,7 +6,7 @@ info:
     Toda chamada que muda dados leva o cabeçalho `X-Requested-With: lar`; sem ele a resposta é
     403 `csrf`. Com a senha temporária ainda não trocada, as rotas que não são de sessão nem de
     troca de senha respondem 403 `password_change_required`.
-  version: 0.4.0
+  version: 0.5.0
 servers:
   - url: /api/v1
 tags:
@@ -175,6 +175,44 @@ paths:
               schema:
                 $ref: '#/components/schemas/CurrentDevice'
         '401':
+          $ref: '#/components/responses/Error'
+  /devices/current/push:
+    put:
+      tags: [devices]
+      operationId: registerPush
+      summary: Informar o endereço de push deste celular
+      description: >-
+        Só vale endereço do ntfy da casa; outro, ou casa sem push configurado, dá 400
+        `push_endpoint_not_allowed`.
+      security:
+        - deviceToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PushRegistration'
+      responses:
+        '204':
+          description: Guardado.
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+    delete:
+      tags: [devices]
+      operationId: unregisterPush
+      summary: Parar de receber push neste celular
+      security:
+        - deviceToken: []
+      responses:
+        '204':
+          description: Esquecido (ou já não havia).
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
           $ref: '#/components/responses/Error'
   /devices/{device_id}:
     delete:
@@ -374,8 +412,8 @@ components:
           description: >-
             invalid_request, invalid_credentials, unauthenticated, session_expired, csrf,
             web_not_allowed, too_many_attempts, password_change_required, too_short, too_long,
-            too_common, same_as_current, device_revoked, not_found, forbidden, deleted, too_large ou
-            internal.
+            too_common, same_as_current, device_revoked, not_found, forbidden, deleted, too_large,
+            push_endpoint_not_allowed ou internal.
         retry_after_seconds:
           type: integer
           description: Só em too_many_attempts.
@@ -498,7 +536,7 @@ components:
     Device:
       type: object
       additionalProperties: false
-      required: [id, name, user_id, person_name, initial, color, paired_at, last_seen_at, current]
+      required: [id, name, user_id, person_name, initial, color, paired_at, last_seen_at, current, push]
       properties:
         id:
           type: string
@@ -526,6 +564,27 @@ components:
         current:
           type: boolean
           description: É o celular que está chamando.
+        push:
+          type: boolean
+          description: A casa tem o endereço de push deste celular.
+    PushRegistration:
+      type: object
+      additionalProperties: false
+      required: [endpoint, key, auth]
+      description: O que o distribuidor UnifiedPush entregou ao app.
+      properties:
+        endpoint:
+          type: string
+          minLength: 1
+          maxLength: 512
+        key:
+          type: string
+          description: Chave pública do celular (P-256), em base64url.
+          pattern: '^[A-Za-z0-9_-]{87}$'
+        auth:
+          type: string
+          description: Segredo de autenticação, em base64url.
+          pattern: '^[A-Za-z0-9_-]{22}$'
     CurrentDevice:
       type: object
       additionalProperties: false

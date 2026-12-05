@@ -57,7 +57,7 @@ Ter num lugar só as pessoas da família, as que moram na casa e as de fora, e d
 
 ### Celulares
 
-- Em Família > pessoa > "Celulares": nome, último acesso, versão do app, botão "Desconectar".
+- Em Família > pessoa > "Celulares": nome, último acesso, versão do app, "Avisos na hora" (se a casa tem o endereço de push dele), botão "Desconectar".
 - O admin vê e desconecta os de todos; cada um vê e desconecta os próprios.
 - Desconectar = revogar (`../06-seguranca.md`).
 

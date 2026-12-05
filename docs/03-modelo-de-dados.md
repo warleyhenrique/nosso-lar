@@ -94,7 +94,7 @@ O celular recebe de cada usuário só `id`, `person_id`, `login`, `role`, `activ
 
 ### `device` (só servidor)
 
-`id`, `user_id`, `name` ("Celular de Ana", 1 a 60 caracteres), `paired_at`, `last_seen_at` (no máximo uma vez por hora), `app_version`, `push_endpoint` (UnifiedPush, a partir da F0.6), `revoked_at`. O token do celular fica em `device_token`, guardado só como hash.
+`id`, `user_id`, `name` ("Celular de Ana", 1 a 60 caracteres), `paired_at`, `last_seen_at` (no máximo uma vez por hora), `app_version`, `push_endpoint`, `push_key` e `push_auth` (endereço de push e as chaves para cifrar, entregues pelo distribuidor; os três juntos ou nenhum, apagados ao desconectar), `revoked_at`. O token do celular fica em `device_token`, guardado só como hash.
 
 ## Documentos e arquivos
 
@@ -253,7 +253,7 @@ Lembretes `expiry` são criados e atualizados pela API quando muda uma validade.
 | Tabela | Para quê |
 |---|---|
 | `person` | Cópia local, com `versions`, `confirmed` (valores confirmados dos campos pendentes), `is_new` (criada aqui e ainda não aceita) e `rejection` |
-| `pending_change` | Fila do push: `ordinal` (a ordem de envio), `change_id`, `entity`, `entity_id`, `op`, `fields`, `base_versions` |
+| `pending_change` | Fila do envio: `ordinal` (a ordem de envio), `change_id`, `entity`, `entity_id`, `op`, `fields`, `base_versions` |
 | `local_meta` | Chave e valor: cursor e situação do último sync |
 
 ## Fase 2: saúde (resumo, revisar antes da fase)

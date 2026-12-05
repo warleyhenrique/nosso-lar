@@ -187,6 +187,7 @@ describe('Família > Celulares', () => {
     paired_at: '2027-06-10T12:00:00.000Z',
     last_seen_at: '2027-06-10T12:00:00.000Z',
     app_version: '0.4.0',
+    push: false,
     current: false,
   });
   const mine = phone('019c0000-0000-7000-8000-0000000000a1', 'Celular da Ana', 'Ana');

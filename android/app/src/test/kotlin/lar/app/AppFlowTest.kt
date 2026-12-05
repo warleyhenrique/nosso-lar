@@ -26,6 +26,11 @@ private class FakeStore : LocalStore {
     var data: VaultData? = null
     var opened = false
     var revoked = false
+    var askedPush = 0
+
+    override fun houseHasNoPush() {
+        askedPush++
+    }
 
     override fun load() = data
 
@@ -55,6 +60,7 @@ private class FakeStore : LocalStore {
 
 private class FakeHouse : House {
     var failure: HouseException? = null
+    var hasPush = true
 
     private fun fail() {
         failure?.let { throw it }
@@ -90,7 +96,10 @@ private class FakeHouse : House {
     override suspend fun checkDevice(
         host: String,
         token: String,
-    ) = fail()
+    ): Boolean {
+        fail()
+        return hasPush
+    }
 
     override suspend fun revoke(
         host: String,
@@ -100,6 +109,19 @@ private class FakeHouse : House {
 }
 
 class AppFlowTest {
+    @Test
+    fun `casa sem o endereco de push pede para mandar de novo`() =
+        runTest {
+            pair()
+            flow.checkDevice()
+            assertEquals(0, store.askedPush)
+
+            house.hasPush = false
+            flow.checkDevice()
+
+            assertEquals(1, store.askedPush)
+        }
+
     private val store = FakeStore()
     private val house = FakeHouse()
     private var now = 1_000_000L

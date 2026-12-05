@@ -16,7 +16,7 @@ Decisões por trás: ADR 0006, 0012, 0018, 0027. Termos no `01-glossario.md`.
 | Gatilho | O que acontece |
 |---|---|
 | Gravação local | WorkManager agenda um sync único, com atraso de 2 s (junta gravações seguidas). Com o app aberto, o próprio app também tenta depois de 2 s, porque sem rede o WorkManager nem roda |
-| Push do ntfy | O app acorda e faz um pull. O push não traz dado nenhum (ADR 0026) |
+| Push do ntfy | O app acorda e faz um sync. O push não traz dado nenhum (ADR 0026) |
 | App aberto ou volta para a frente | Pull, se o último foi há mais de 30 s |
 | Periódico | WorkManager a cada 15 min (o mínimo do Android), com rede |
 | Puxar a tela para baixo | Sync completo, na hora |
@@ -25,9 +25,9 @@ Restrições do WorkManager: só com rede. Sem exigir Wi-Fi nem carregando. Rete
 
 ## O ciclo de um sync
 
-Um sync é sempre **push e depois pull**, na mesma execução:
+Um sync é sempre **envio e depois pull**, na mesma execução:
 
-1. **Push.** O app manda as mudanças pendentes, em lotes de até 200, na ordem em que foram feitas.
+1. **Envio.** O app manda as mudanças pendentes, em lotes de até 200, na ordem em que foram feitas.
 2. A API valida cada mudança: contrato, permissão (`02-permissoes.md`) e regras do módulo. Aceita ou rejeita uma a uma.
 3. Para as aceitas, grava, dá a nova versão de cada campo mudado e numera no `change_log`.
 4. A resposta diz, para cada mudança: `accepted` com as versões novas, ou `rejected` com o motivo.
@@ -37,7 +37,7 @@ Um sync é sempre **push e depois pull**, na mesma execução:
 
 O app avança o cursor pelo `next_cursor`, e não pelo último `seq` recebido: uma página pode não ter nada que o usuário possa ver.
 
-O push vem antes para que o pull já traga o resultado do que o próprio celular mandou, junto com o resto.
+O envio vem antes para que o pull já traga o resultado do que o próprio celular mandou, junto com o resto.
 
 ### Formato de uma mudança enviada
 
@@ -78,9 +78,19 @@ O push vem antes para que o pull já traga o resultado do que o próprio celular
 
 ### O registro de mudanças
 
-- Toda gravação passa por ele, venha do push, de uma rota da web ou do CLI.
+- Toda gravação passa por ele, venha do envio, de uma rota da web ou do CLI.
 - Guarda só os nomes dos campos mudados, nunca os valores (ADR 0028).
 - As gravações são feitas uma de cada vez, para a ordem do `seq` ser a ordem em que ficam visíveis. Sem isso, um pull poderia pular uma mudança.
+
+## Push: quem é avisado
+
+- Depois de gravar (nunca antes do commit), a API avisa os celulares que têm endereço de push, que não foram desconectados e cujo usuário está ativo, **menos o celular que fez a mudança**. Gravação pela web avisa todos. Na F0.6 só existe pessoa, que todo papel vê; com os próximos módulos, só é avisado quem pode ver o item.
+- Um envio avisa uma vez, se aceitou alguma mudança nova. Reenvio de mudança já aplicada e lote todo rejeitado não avisam.
+- Rajadas viram no máximo um push a cada 2 s por celular, e sempre sai um depois da última gravação.
+- O corpo é uma constante, cifrada como o UnifiedPush exige (RFC 8291). Nunca leva id, nome nem entidade.
+- Sem retentativa. Se o ntfy responder que o endereço não existe mais (404 ou 410), a API o apaga, e o app o manda de novo quando vir que a casa não o tem.
+- ntfy fora do ar não atrapalha gravar. O sync periódico cobre.
+- O `create-admin` não avisa ninguém: no primeiro admin ainda não há celular pareado.
 
 ## Conflitos (ADR 0012)
 
@@ -151,7 +161,7 @@ Dados de documentos e anexos (nome, tipo, tamanho, miniatura) vêm no sync. O ar
 1. O app reduz fotos para no máximo 2.560 px no lado maior, JPG qualidade 85. PDFs vão como estão.
 2. Calcula o SHA-256 e pergunta à API se o blob já existe (`HEAD /api/v1/blobs/<sha256>`). Se existir, pula o envio.
 3. Envia o arquivo (`PUT /api/v1/blobs/<sha256>`). A API confere o hash, o tipo (pelo conteúdo, não pela extensão) e o tamanho (até 20 MB).
-4. Só depois do blob aceito, o app manda a mudança do `attachment` no push.
+4. Só depois do blob aceito, o app manda a mudança do `attachment` no envio.
 5. Envio de arquivo é um trabalho próprio do WorkManager, separado do sync de dados, e retoma do zero se cair.
 
 ### Baixar um arquivo
@@ -190,7 +200,7 @@ Cada um vira um teste automatizado (dois clientes simulados contra a API) e um r
 2. **Campos diferentes.** A muda o título de uma tarefa, B marca como feita, os dois offline. Ao voltar, a tarefa tem o título novo e está feita.
 3. **Mesmo campo.** A e B mudam o título offline. Fica o de quem sincronizou por último. Os dois celulares terminam iguais.
 4. **Apagar contra editar.** A apaga um item, B edita offline. B recebe `deleted` e o item some dos dois.
-5. **Mudança repetida.** O push cai depois de a API aceitar. O app reenvia o mesmo lote. Nada duplica.
+5. **Mudança repetida.** O envio cai depois de a API aceitar. O app reenvia o mesmo lote. Nada duplica.
 6. **Perder permissão.** Bruno deixa de ser responsável por Davi. O celular de Bruno recebe `revoke` e os itens de saúde de Davi somem, com os arquivos.
 7. **Ganhar permissão.** O inverso: os itens chegam no pull seguinte.
 8. **Mascaramento.** Consulta de saúde da Ana aparece para Bruno como "Compromisso · Ana", sem etiqueta, e nunca com o título real, nem no banco local dele.
@@ -204,7 +214,7 @@ Cada um vira um teste automatizado (dois clientes simulados contra a API) e um r
 
 | Coisa | Valor |
 |---|---|
-| Mudanças por lote no push | 200 |
+| Mudanças por lote no envio | 200 |
 | Mudanças por página no pull | 500 |
 | Tamanho de um arquivo | 20 MB |
 | Memória de `change_id` repetidos | 30 dias |
