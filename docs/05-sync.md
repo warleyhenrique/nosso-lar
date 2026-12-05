@@ -82,6 +82,8 @@ O envio vem antes para que o pull já traga o resultado do que o próprio celula
 - Guarda só os nomes dos campos mudados, nunca os valores (ADR 0028).
 - As gravações são feitas uma de cada vez, para a ordem do `seq` ser a ordem em que ficam visíveis. Sem isso, um pull poderia pular uma mudança.
 
+Num grupo, um membro que foi apagado enquanto a mudança esperava sai da lista e o resto é aceito; a resposta não traz a versão desse campo, para o valor da casa chegar pelo pull.
+
 ## Push: quem é avisado
 
 - Depois de gravar (nunca antes do commit), a API avisa os celulares que têm endereço de push, que não foram desconectados e cujo usuário está ativo, **menos o celular que fez a mudança**. Gravação pela web avisa todos. Na F0.6 só existe pessoa, que todo papel vê; com os próximos módulos, só é avisado quem pode ver o item.

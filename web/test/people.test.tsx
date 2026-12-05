@@ -164,7 +164,7 @@ describe('Família > Pessoas', () => {
     press('Salvar');
 
     await vi.waitFor(() => expect(sent('PATCH')).toBeTruthy());
-    expect(await sent('PATCH').json()).toMatchObject({ member_person_ids: [clara.id, ana.id] });
+    expect(await sent('PATCH').json()).toEqual({ member_person_ids: [clara.id, ana.id] });
   });
 
   it('mostra o erro e mantém o formulário', async () => {

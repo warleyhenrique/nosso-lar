@@ -1,6 +1,7 @@
 package lar.app
 
 import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
@@ -384,6 +385,38 @@ class SyncEngineTest {
             a.sync()
 
             assertEquals("group", a.sent.single().single().entity)
+        }
+
+    @Test
+    fun `grupo e usuario que chegam da casa ficam cada um com a sua entidade`() =
+        runTest {
+            val incoming =
+                listOf(
+                    Incoming("g", "upsert", JsonObject(text("name" to "filhos")), mapOf("name" to 1L), "group"),
+                    Incoming("u", "upsert", JsonObject(text("person_id" to "p")), mapOf("person_id" to 2L), "user"),
+                )
+            val transport =
+                object : SyncTransport {
+                    override suspend fun push(changes: List<PendingMutation>) = emptyList<Outcome>()
+
+                    override suspend fun pull(after: Long) = Page(incoming, 2, hasMore = false)
+                }
+
+            a.engine.sync(transport)
+
+            assertEquals("group", a.store.people["g"]?.entity)
+            assertEquals("user", a.store.people["u"]?.entity)
+        }
+
+    @Test
+    fun `lista vazia num item sem lista nao vira mudanca`() =
+        runTest {
+            val id = a.engine.write(null, text("name" to "filhos"), "group")
+            a.sync()
+
+            a.engine.write(id, mapOf("member_person_ids" to JsonArray(emptyList())), "group")
+
+            assertEquals(0, a.store.queue.size)
         }
 
     @Test

@@ -2,7 +2,7 @@
 
 - **Fase:** F0 (pessoa, usuário, pareamento) e F1 (grupos, responsáveis, celulares, perfil completo)
 - **Decisões:** ADR 0001, 0002, 0013, 0014, 0031
-- **Modelo:** `person`, `group`, `group_member`, `user`, `guardian`, `device` (`../03-modelo-de-dados.md`)
+- **Modelo:** `person`, `group`, `user`, `device` (`../03-modelo-de-dados.md`)
 - **Permissões:** linhas "Pessoas", "Grupos", "Usuários", "Responsáveis" e "Celulares" de `../02-permissoes.md`
 - **Telas:** app [Família](https://claude.ai/artifact/6DsvoBdmTtsfsshqZNxSci#artboard-Familia), [Pessoa](https://claude.ai/artifact/6DsvoBdmTtsfsshqZNxSci#artboard-Pessoa), [Quem está usando?](https://claude.ai/artifact/6DsvoBdmTtsfsshqZNxSci#artboard-Perfis); web [Família](https://claude.ai/artifact/61jeyiYNaCoVoHBwz4XpYq#artboard-Familia)
 
@@ -44,7 +44,7 @@ Ter num lugar só as pessoas da família, as que moram na casa e as de fora, e d
 
 ### Responsáveis
 
-- Um responsável é um **usuário adulto** que responde por uma pessoa (`guardian`).
+- Um responsável é um **usuário adulto** que responde por uma pessoa (`guardian_user_ids`).
 - Toda pessoa menor de 18 anos deve ter pelo menos um responsável. A tela da pessoa mostra um aviso enquanto não tiver. Sem data de nascimento, não há aviso. Responsável sem acesso ativo não conta.
 - Adultos podem ter responsáveis também (avó que depende de alguém), mas não é obrigatório.
 - Na F1, responsável define os avisados padrão dos lembretes da pessoa (`../07-lembretes.md`). Na F2, define quem vê a saúde dela.

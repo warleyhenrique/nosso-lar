@@ -205,7 +205,9 @@ fun GroupEditor(
     var color by remember { mutableStateOf(group?.text("color") ?: freeColor(groups)) }
     val before = group?.ids("member_person_ids").orEmpty()
     // Quem foi apagado sai: a casa não aceitaria o grupo com ele.
-    var members by remember { mutableStateOf(before.filter { id -> people.any { it.id == id } }) }
+    val initial = remember { before.filter { id -> people.any { it.id == id } } }
+    var members by remember { mutableStateOf(initial) }
+    val openedColor = remember { color }
     var error by remember { mutableStateOf("") }
     ScreenColumn {
         Text(if (group == null) "Novo grupo" else "Editar grupo", style = MaterialTheme.typography.headlineSmall)
@@ -222,13 +224,14 @@ fun GroupEditor(
             if (name.isBlank()) {
                 error = "Digite o nome."
             } else {
-                onSave(
-                    mapOf(
-                        "name" to JsonPrimitive(name.trim()),
-                        "color" to JsonPrimitive(color),
-                        "member_person_ids" to idList(members),
-                    ),
-                )
+                // Na edição, só o que foi mexido: o resto pode ter mudado em outro lugar.
+                val fields = mutableMapOf<String, JsonElement>()
+                if (group == null || name.trim() != group.text("name")) fields["name"] = JsonPrimitive(name.trim())
+                if (group == null || color != openedColor) fields["color"] = JsonPrimitive(color)
+                if (group == null || members.toSet() != initial.toSet()) {
+                    fields["member_person_ids"] = idList(members)
+                }
+                onSave(fields)
             }
         }) { Text("Salvar") }
         TextButton(onClick = onCancel) { Text("Cancelar") }

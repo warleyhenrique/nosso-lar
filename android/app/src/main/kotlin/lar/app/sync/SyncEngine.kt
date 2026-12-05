@@ -1,5 +1,6 @@
 package lar.app.sync
 
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
@@ -117,7 +118,7 @@ class SyncEngine(
         return store.transaction {
             val existing = id?.let { store.row(entity, it) }
             val row = existing ?: LocalRow(id ?: newId(), isNew = true, entity = entity)
-            val changed = fields.filter { (field, value) -> (row.values[field] ?: JsonNull) != value }
+            val changed = fields.filter { (field, value) -> differs(row.values[field], value) }
             if (changed.isEmpty()) return@transaction row.id
             val confirmed = row.confirmed.toMutableMap()
             if (!row.isNew) {
@@ -209,7 +210,12 @@ class SyncEngine(
 
         if (outcome.accepted) {
             change.fields.forEach { (field, sent) ->
-                val version = outcome.versions[field] ?: return@forEach
+                val version = outcome.versions[field]
+                if (version == null) {
+                    // A casa gravou outro valor, que chega pelo pull.
+                    if (field !in stillPending) confirmed.remove(field)
+                    return@forEach
+                }
                 val known = versions[field] ?: 0
                 // Resposta repetida e velha: a casa já mandou um valor mais novo pelo pull.
                 val current = if (version < known) confirmed[field] ?: sent else sent
@@ -276,6 +282,15 @@ class SyncEngine(
         if ((if (row.entity == USER) "person_id" else "name") !in values) return
         store.save(row.copy(values = values, versions = versions, confirmed = confirmed, isNew = false))
     }
+}
+
+/** Lista vazia e campo sem valor são a mesma coisa. */
+private fun differs(
+    current: JsonElement?,
+    next: JsonElement,
+): Boolean {
+    if (current == null && next is JsonArray && next.isEmpty()) return false
+    return (current ?: JsonNull) != next
 }
 
 private fun MutableMap<String, JsonElement>.set(

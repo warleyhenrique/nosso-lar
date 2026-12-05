@@ -118,6 +118,34 @@ describe('grupos', () => {
   });
 });
 
+describe('sync de grupo e pessoa', () => {
+  it('critério 1: Ana cadastra o Tio Paulo offline e ele chega ao Bruno e à web', async () => {
+    const a = await house.phone(house.ana);
+    const b = await house.phone(house.bruno);
+    const id = a.client.create({ name: 'Tio Paulo', lives_here: false });
+    await a.client.sync();
+    await b.client.pull();
+    expect(b.client.rows.get(id)!.values).toMatchObject({ name: 'Tio Paulo', lives_here: false });
+    expect(await house.people(bruno)).toContainEqual(expect.objectContaining({ id, lives_here: false }));
+  });
+
+  it('membro apagado em outro lugar sai da lista, e o resto da mudança vale', async () => {
+    const phone = await house.phone(house.bruno);
+    const id = await createGroup('filhos', []);
+    await phone.client.pull();
+    await call('DELETE', `/people/${helena}`, ana);
+    change(phone.client, 'group', id, { name: 'crianças', member_person_ids: [helena, davi] });
+    expect((await phone.client.sync())[0]).toMatchObject({ status: 'accepted' });
+    expect(phone.client.rows.get(id)!.values).toMatchObject({ name: 'crianças', member_person_ids: [davi] });
+  });
+
+  it('um grupo não pode usar o id de uma pessoa', async () => {
+    const phone = await house.phone(house.bruno);
+    change(phone.client, 'group', davi, { name: 'x' });
+    expect((await phone.client.push())[0]).toMatchObject({ status: 'rejected', reason: 'invalid' });
+  });
+});
+
 describe('responsáveis', () => {
   it('critério 5 (dado): Ana tira Bruno e o celular dele recebe só Ana', async () => {
     await call('PATCH', `/people/${davi}`, ana, { guardian_user_ids: [house.ana, house.bruno] });

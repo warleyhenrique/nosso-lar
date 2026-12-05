@@ -11,7 +11,7 @@ import {
   updateGroup,
   updatePerson,
 } from './api';
-import type { ApiError, Group, Me, Person, PersonCreate, PersonFields, User } from './api';
+import type { ApiError, Group, GroupCreate, Me, Person, PersonCreate, PersonFields, User } from './api';
 import { LarButton, LarTextField, Notice } from './components';
 import { ageOn, yearsOn } from './dates';
 import { ConfirmDialog } from './devices';
@@ -19,7 +19,7 @@ import { errorMessage, OFFLINE } from './messages';
 
 const COLORS = ['person.1', 'person.2', 'person.3', 'person.4', 'person.5'];
 const TEXT_FIELDS = ['name', 'nickname', 'birth_date', 'kinship', 'phone', 'notes'] as const;
-const ROLES = { admin: 'Admin', member: 'Adulto', child: 'Criança' } as const;
+const ROLES = { admin: 'Admin', member: 'Membro', child: 'Criança' } as const;
 const ONLY_YOU =
   'Por enquanto só você. Cadastre quem mora com você e quem é de fora, para os aniversários e documentos.';
 
@@ -319,6 +319,7 @@ export function PeopleSection({ me, onExpired }: { me: Me; onExpired: () => void
           onSave={(fields) => {
             const target = dialog.group;
             close();
+            if (target && !Object.keys(fields).length) return;
             void run(() => (target ? updateGroup(target.id, fields) : createGroup(fields)));
           }}
           onDelete={() => {
@@ -417,7 +418,7 @@ function GroupDialog({
   people: Person[];
   color: string;
   onCancel: () => void;
-  onSave: (fields: { name: string; color: string; member_person_ids: string[] }) => void;
+  onSave: (fields: GroupCreate) => void;
   onDelete: () => void;
 }) {
   const [name, setName] = useState(group?.name ?? '');
@@ -429,7 +430,18 @@ function GroupDialog({
       action="Salvar"
       disabled={!name.trim()}
       onCancel={onCancel}
-      onConfirm={() => onSave({ name: name.trim(), color, member_person_ids: chosen })}
+      onConfirm={() => {
+        const all = { name: name.trim(), color, member_person_ids: chosen };
+        if (!group) return onSave(all);
+        // Só o que foi mexido: o resto pode ter mudado num celular (conflito por campo).
+        const changed: [string, unknown][] = [];
+        if (all.name !== group.name) changed.push(['name', all.name]);
+        if (color !== (group.color ?? suggested)) changed.push(['color', color]);
+        if (String([...chosen].sort()) !== String([...(group.member_person_ids ?? [])].sort())) {
+          changed.push(['member_person_ids', chosen]);
+        }
+        onSave(Object.fromEntries(changed) as GroupCreate);
+      }}
     >
       <LarTextField label="Nome do grupo" value={name} maxLength={60} onChange={(e) => setName(e.target.value)} />
       <ColorField value={color} onChange={setColor} />

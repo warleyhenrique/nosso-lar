@@ -165,11 +165,11 @@ export async function syncRoutes(app: FastifyInstance, { db, now, contract }: Op
         const ids = entries.filter((entry) => entry.entity === entity).map((entry) => entry.entity_id);
         if (!ids.length) continue;
         const { rows } = await db.query<SyncRow>(`${SYNC_SELECT[entity]} where id = any($1::uuid[])`, [ids]);
-        for (const row of rows) byId.set(row.id, row);
+        for (const row of rows) byId.set(`${entity}:${row.id}`, row);
       }
 
       const changes = entries.flatMap((entry): Incoming[] => {
-        const row = byId.get(entry.entity_id)!;
+        const row = byId.get(`${entry.entity}:${entry.entity_id}`)!;
         const base = { seq: Number(entry.seq), entity: entry.entity, entity_id: row.id };
         if (row.deleted_at) {
           const deletedAt = row.deleted_at.toISOString();

@@ -68,6 +68,8 @@ interface Spec {
   /** Campos que não podem ser apagados com `null`. */
   required: readonly string[];
   defaults(values: Values): void;
+  /** Tira o que deixou de existir enquanto a mudança esperava. Devolve os campos ajustados. */
+  prune(client: pg.PoolClient, values: Values): Promise<string[]>;
   /** Regras que dependem do banco. `false` recusa a mudança como `invalid`. */
   check(client: pg.PoolClient, entityId: string, values: Values): Promise<boolean>;
   canBeDeleted(client: pg.PoolClient, entityId: string): Promise<boolean>;
@@ -94,6 +96,7 @@ const SPECS: Record<EntityName, Spec> = {
     defaults: (values) => {
       values.lives_here ??= true;
     },
+    prune: async () => [],
     // Responsável é um usuário adulto ativo, e ninguém responde por si mesmo.
     check: async (client, entityId, values) => {
       const ids = values.guardian_user_ids as string[] | undefined;
@@ -136,6 +139,19 @@ const SPECS: Record<EntityName, Spec> = {
     canDelete: canWriteGroup,
     required: ['name', 'member_person_ids'],
     defaults: () => {},
+    // Uma pessoa apagada em outro lugar sai da lista, e o resto da mudança vale.
+    prune: async (client, values) => {
+      const ids = values.member_person_ids as string[] | undefined;
+      if (!ids) return [];
+      const { rows } = await client.query<{ id: string }>(
+        'select id from person where id = any($1::uuid[]) and deleted_at is not null',
+        [ids],
+      );
+      if (!rows.length) return [];
+      const gone = new Set(rows.map((row) => row.id));
+      values.member_person_ids = ids.filter((id) => !gone.has(id.toLowerCase()));
+      return ['member_person_ids'];
+    },
     check: async (client, _entityId, values) => {
       const ids = values.member_person_ids as string[] | undefined;
       if (!ids) return true;
@@ -199,6 +215,15 @@ export async function applyChange(
   );
   const row = rows[0];
   if (row?.deleted_at) return rejected('deleted');
+  // Um id é de uma coisa só: o celular guarda a fila por id.
+  if (!row) {
+    const taken = await client.query(
+      `select 1 from person where id = $1 union all select 1 from "group" where id = $1
+       union all select 1 from "user" where id = $1`,
+      [entityId],
+    );
+    if (taken.rowCount) return rejected('invalid');
+  }
 
   if (op === 'delete') {
     if (!row || !(await spec.canBeDeleted(client, entityId))) return rejected('invalid');
@@ -221,6 +246,7 @@ export async function applyChange(
 
   // O Postgres não guarda o caractere nulo: seria um erro 500 que trava a fila do celular.
   if (changed.some((field) => String(values[field]).includes('\0'))) return rejected('invalid');
+  const pruned = await spec.prune(client, values);
   if (!(await spec.check(client, entityId, values))) return rejected('invalid');
 
   const conflicts = changed.flatMap((field) => {
@@ -247,7 +273,10 @@ export async function applyChange(
     );
   }
   // Só a versão do que veio de fora: um padrão preenchido aqui ainda tem de chegar pelo pull.
-  const sent = Object.fromEntries(Object.entries(versions).filter(([field]) => field in fields));
+  // Campo ajustado fica sem versão na resposta, para o celular aceitar o valor que vier pelo pull.
+  const sent = Object.fromEntries(
+    Object.entries(versions).filter(([field]) => field in fields && !pruned.includes(field)),
+  );
   return { status: 'accepted', versions: sent, conflicts };
 }
 
