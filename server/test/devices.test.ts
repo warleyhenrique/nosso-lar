@@ -27,7 +27,7 @@ beforeAll(async () => {
 afterAll(() => database.drop());
 
 beforeEach(async () => {
-  await database.db.query('truncate person, "user", web_session, login_throttle, device, device_token cascade');
+  await database.db.query('truncate person, "user", web_session, login_throttle, device, device_token, change_log, applied_change cascade');
   clock = Date.parse('2027-06-10T09:00:00-03:00');
   log = '';
   const stream = new Writable({

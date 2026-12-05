@@ -128,7 +128,8 @@ form {
   background: var(--lar-surface-variant);
 }
 
-.lar-field__box input {
+.lar-field__box input,
+.lar-field__box textarea {
   flex: 1;
   min-width: 0;
   min-height: 36px;

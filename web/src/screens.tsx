@@ -5,6 +5,7 @@ import type { Me } from './api';
 import { LarButton, LarTextField, Notice } from './components';
 import { DevicesScreen } from './devices';
 import { errorMessage, MISMATCH, OFFLINE } from './messages';
+import { PeopleSection } from './people';
 
 /** Moldura das telas de entrada: a casa de um lado, o formulário do outro (quadro "Entrar"). */
 function Frame({ homeName, children }: { homeName: string; children: ReactNode }) {
@@ -192,7 +193,11 @@ export function HomeScreen({
       </nav>
       {error && <Notice kind="error">{error}</Notice>}
       {path === DEVICES_PATH ? (
-        <DevicesScreen me={me} onExpired={onExpired} />
+        <>
+          <h1>Família</h1>
+          <PeopleSection onExpired={onExpired} />
+          <DevicesScreen me={me} onExpired={onExpired} />
+        </>
       ) : (
         <>
           <h1>Olá, {me.name}</h1>

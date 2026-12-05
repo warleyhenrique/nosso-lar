@@ -1,6 +1,7 @@
 import { transaction } from '../db/pool.js';
 import type { Db } from '../db/pool.js';
 import { uuidv7 } from '../db/uuid.js';
+import { applyPersonChange, lockSync } from '../sync/apply.js';
 import { hashPassword } from './password.js';
 import type { HashParams } from './password.js';
 import { temporaryPassword } from './temp-password.js';
@@ -24,6 +25,8 @@ export async function createAdmin(
   const hash = await hashPassword(password, hashParams);
 
   await transaction(db, async (client) => {
+    // Antes da trava da tabela, para não travar junto com um push em andamento.
+    await lockSync(client);
     // Duas execuções ao mesmo tempo não podem criar dois primeiros admins.
     await client.query('lock table "user" in exclusive mode');
     const admins = await client.query(`select 1 from "user" where role = 'admin' and active`);
@@ -33,11 +36,14 @@ export async function createAdmin(
 
     const personId = uuidv7();
     const now = new Date();
-    await client.query(
-      `insert into person (id, name, color, lives_here, created_at, updated_at)
-       values ($1, $2, 'person.1', true, $3, $3)`,
-      [personId, name.trim(), now],
+    // Pelo mesmo caminho do sync, para a pessoa chegar aos celulares.
+    const person = await applyPersonChange(
+      client,
+      { userId: null, role: 'admin', deviceId: null },
+      { entityId: personId, op: 'upsert', fields: { name: name.trim(), color: 'person.1' } },
+      now,
     );
+    if (person.status !== 'accepted') throw new AccountError('Não deu para cadastrar a pessoa.');
     await client.query(
       `insert into "user" (id, person_id, login, password_hash, role, created_at, updated_at)
        values ($1, $2, $3, $4, 'admin', $5, $5)`,

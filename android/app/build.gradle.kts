@@ -25,7 +25,7 @@ android {
         targetSdk = 37
         // O Android só instala por cima com um número maior e a mesma assinatura (ADR 0035).
         versionCode = build
-        versionName = "0.4.0-$commit"
+        versionName = "0.5.0-$commit"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
@@ -81,6 +81,7 @@ dependencies {
     implementation("androidx.room:room-runtime:2.8.5")
     ksp("androidx.room:room-compiler:2.8.5")
     implementation("net.zetetic:sqlcipher-android:4.21.0")
+    implementation("androidx.work:work-runtime-ktx:2.12.0")
 
     testImplementation(kotlin("test-junit"))
     testImplementation("junit:junit:4.13.2")

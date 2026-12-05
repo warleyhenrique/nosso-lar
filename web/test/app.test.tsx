@@ -30,6 +30,7 @@ beforeEach(() => {
   routes = {
     'GET /api/v1/hello': json({ home_name: 'Casa Souza', users: [] }),
     'GET /api/v1/session': json({ error: 'unauthenticated' }, 401),
+    'GET /api/v1/people': json([]),
   };
   vi.stubGlobal('fetch', async (request: Request) => {
     calls.push(request.clone());

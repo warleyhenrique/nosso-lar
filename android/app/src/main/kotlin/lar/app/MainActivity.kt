@@ -27,9 +27,11 @@ class MainActivity : FragmentActivity() {
         setContent {
             val screen by model.flow.screen.collectAsStateWithLifecycle()
             val busy by model.busy.collectAsStateWithLifecycle()
+            val home by model.home.collectAsStateWithLifecycle()
+            val refreshing by model.refreshing.collectAsStateWithLifecycle()
             BackHandler(enabled = screen is Screen.Who || screen is Screen.Password) { model.flow.back() }
             LarTheme {
-                LarScreen(screen, busy, model, canUseBiometric, ::askBiometric)
+                LarScreen(screen, busy, model, canUseBiometric, ::askBiometric, home, refreshing)
             }
         }
     }

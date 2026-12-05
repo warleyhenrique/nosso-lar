@@ -7,7 +7,7 @@ import { errorMessage, OFFLINE } from './messages';
 
 const EMPTY = 'Nenhum celular conectado ainda. Instale o Nosso Lar no celular e conecte com seu login.';
 
-/** Família > Celulares (docs/modulos/familia-e-pessoas.md). Pessoas e Acesso entram na F1.1. */
+/** Família > Celulares (docs/modulos/familia-e-pessoas.md). Acesso entra na F1.1. */
 export function DevicesScreen({ me, onExpired }: { me: Me; onExpired: () => void }) {
   const [devices, setDevices] = useState<Device[] | null>(null);
   const [error, setError] = useState('');
@@ -52,7 +52,6 @@ export function DevicesScreen({ me, onExpired }: { me: Me; onExpired: () => void
 
   return (
     <>
-      <h1>Família</h1>
       <h2>{me.role === 'admin' ? 'Celulares' : 'Seus celulares'}</h2>
       {error && <Notice kind="error">{error}</Notice>}
       {error && !devices && <LarButton onClick={() => void load()}>Tentar de novo</LarButton>}

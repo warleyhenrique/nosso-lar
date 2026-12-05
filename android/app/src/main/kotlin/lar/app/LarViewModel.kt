@@ -2,37 +2,113 @@ package lar.app
 
 import android.app.Application
 import android.os.SystemClock
+import android.util.Log
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.ProcessLifecycleOwner
 import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-import lar.app.data.AndroidStore
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.JsonElement
+import lar.app.data.LarDatabase
+import lar.app.data.Local
+import lar.app.data.MetaKeys
+import lar.app.data.RoomSyncStore
+import lar.app.data.toLocal
 import lar.app.flow.AppFlow
+import lar.app.flow.Screen
 import lar.app.network.HttpHouse
 import lar.app.security.KeystorePinHasher
 import lar.app.security.LockTimer
+import lar.app.sync.LocalPerson
+import lar.app.sync.SyncEngine
+import lar.app.sync.SyncScheduler
+import lar.app.sync.Syncer
+import lar.app.sync.appVersion
+
+/** Ao abrir o app, um pull se o último foi há mais disto. */
+private const val STALE_AFTER = 30_000L
+
+data class HomeState(
+    val people: List<LocalPerson>,
+    val pending: Int,
+    val lastOk: Long?,
+    val failed: Boolean,
+    val notice: String?,
+    val firstSync: Boolean,
+)
+
+private fun watchHome(database: LarDatabase): Flow<HomeState> {
+    val dao = database.sync()
+    return combine(dao.watchPeople(), dao.watchPendingCount(), dao.watchMeta()) { people, pending, rows ->
+        val meta = rows.associate { it.key to it.value }
+        val failed = MetaKeys.FAILED in meta
+        HomeState(
+            people = people.map { it.toLocal() },
+            pending = pending,
+            lastOk = meta[MetaKeys.LAST_OK]?.toLong(),
+            failed = failed,
+            notice = meta[MetaKeys.NOTICE],
+            firstSync = MetaKeys.LAST_OK !in meta && !failed,
+        )
+    }
+}
 
 class LarViewModel(
     application: Application,
 ) : AndroidViewModel(application),
     DefaultLifecycleObserver {
-    val flow =
-        AppFlow(
-            HttpHouse("${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})"),
-            AndroidStore(application),
-            KeystorePinHasher(),
-        )
+    private val store = Local.store(application)
+    val flow = AppFlow(HttpHouse(appVersion), store, KeystorePinHasher())
     private val timer = LockTimer(SystemClock::elapsedRealtime)
     private val working = MutableStateFlow(false)
     val busy = working.asStateFlow()
+    private val pulling = MutableStateFlow(false)
+    val refreshing = pulling.asStateFlow()
+
+    private val atHome = flow.screen.map { it is Screen.Home }.distinctUntilChanged()
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val home =
+        atHome
+            .flatMapLatest { open ->
+                val database = if (open) store.current() else null
+                // O banco fecha quando o celular sai da casa.
+                database?.let { watchHome(it).catch { } } ?: flowOf(null)
+            }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    private var lastSync = 0L
 
     init {
         flow.start()
         ProcessLifecycleOwner.get().lifecycle.addObserver(this)
+        viewModelScope.launch {
+            atHome.collect { open ->
+                if (open) {
+                    SyncScheduler.periodic(getApplication())
+                    syncIfStale()
+                }
+            }
+        }
+        viewModelScope.launch { Syncer.revoked.collect { flow.start() } }
+        viewModelScope.launch {
+            flow.screen.collect { if (it is Screen.Disconnected) SyncScheduler.cancel(getApplication()) }
+        }
     }
 
     override fun onStop(owner: LifecycleOwner) = timer.onStop()
@@ -41,12 +117,62 @@ class LarViewModel(
         if (timer.onStart()) flow.lock()
         // Voltou sem travar: a casa pode ter desconectado o celular nesse meio-tempo.
         run { checkDevice() }
+        if (flow.screen.value is Screen.Home) syncIfStale()
     }
 
     override fun onCleared() = ProcessLifecycleOwner.get().lifecycle.removeObserver(this)
 
+    private fun syncIfStale() {
+        val now = SystemClock.elapsedRealtime()
+        if (lastSync != 0L && now - lastSync < STALE_AFTER) return
+        lastSync = now
+        viewModelScope.launch { Syncer.sync(getApplication()) }
+    }
+
+    /** Puxar a tela para baixo: sync completo, na hora. */
+    fun refresh() {
+        if (pulling.value) return
+        pulling.value = true
+        viewModelScope.launch {
+            try {
+                Syncer.sync(getApplication())
+            } finally {
+                pulling.value = false
+            }
+        }
+    }
+
+    /** Grava no celular e agenda o sync. Nada espera a rede. */
+    fun savePerson(
+        id: String?,
+        fields: Map<String, JsonElement>,
+    ) {
+        val database = store.current() ?: return
+        viewModelScope.launch {
+            onDatabase { SyncEngine(RoomSyncStore(database)).write(id, fields) }
+            SyncScheduler.afterWrite(getApplication())
+            // Com o app aberto, tenta já: sem rede o WorkManager nem roda, e a faixa não apareceria.
+            delay(2_000)
+            Syncer.sync(getApplication())
+        }
+    }
+
+    fun dismissNotice() {
+        val database = store.current() ?: return
+        viewModelScope.launch { onDatabase { database.sync().clear(MetaKeys.NOTICE) } }
+    }
+
+    /** O banco pode fechar no meio, se a casa desconectar o celular. */
+    private suspend fun onDatabase(work: () -> Unit) {
+        withContext(Dispatchers.IO) {
+            runCatching(work).onFailure { Log.e("NossoLar", "gravação falhou: ${it.javaClass.name}") }
+        }
+    }
+
     /** Não espera o pedido em andamento: sair nunca é ignorado. */
     fun leave() {
+        SyncScheduler.cancel(getApplication())
+        lastSync = 0
         viewModelScope.launch { flow.leave() }
     }
 

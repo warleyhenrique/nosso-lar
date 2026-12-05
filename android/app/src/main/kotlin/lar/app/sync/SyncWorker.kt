@@ -1,0 +1,66 @@
+package lar.app.sync
+
+import android.content.Context
+import androidx.work.BackoffPolicy
+import androidx.work.Constraints
+import androidx.work.CoroutineWorker
+import androidx.work.ExistingPeriodicWorkPolicy
+import androidx.work.ExistingWorkPolicy
+import androidx.work.NetworkType
+import androidx.work.OneTimeWorkRequestBuilder
+import androidx.work.PeriodicWorkRequestBuilder
+import androidx.work.WorkManager
+import androidx.work.WorkerParameters
+import java.util.concurrent.TimeUnit
+
+private const val BACKOFF_SECONDS = 30L
+
+/**
+ * A espera dobra a partir de 30 s. Na 7ª falha a próxima passaria de 1 h (docs/05-sync.md), e
+ * o WorkManager não aceita esse teto: o trabalho termina e o periódico assume.
+ */
+fun shouldRetry(attempt: Int): Boolean = BACKOFF_SECONDS shl attempt <= 3600
+
+class SyncWorker(
+    context: Context,
+    parameters: WorkerParameters,
+) : CoroutineWorker(context, parameters) {
+    override suspend fun doWork(): Result =
+        when (Syncer.sync(applicationContext)) {
+            SyncOutcome.Failed -> if (shouldRetry(runAttemptCount)) Result.retry() else Result.success()
+            else -> Result.success()
+        }
+}
+
+object SyncScheduler {
+    private const val ONCE = "sync-once"
+    private const val PERIODIC = "sync-periodic"
+    private val connected = Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()
+
+    /** Depois de uma gravação. Os 2 s juntam gravações seguidas. */
+    fun afterWrite(context: Context) {
+        val request =
+            OneTimeWorkRequestBuilder<SyncWorker>()
+                .setInitialDelay(2, TimeUnit.SECONDS)
+                .setConstraints(connected)
+                .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, BACKOFF_SECONDS, TimeUnit.SECONDS)
+                .build()
+        WorkManager.getInstance(context).enqueueUniqueWork(ONCE, ExistingWorkPolicy.REPLACE, request)
+    }
+
+    fun periodic(context: Context) {
+        val request =
+            PeriodicWorkRequestBuilder<SyncWorker>(15, TimeUnit.MINUTES)
+                .setConstraints(connected)
+                .build()
+        WorkManager
+            .getInstance(context)
+            .enqueueUniquePeriodicWork(PERIODIC, ExistingPeriodicWorkPolicy.KEEP, request)
+    }
+
+    fun cancel(context: Context) {
+        val manager = WorkManager.getInstance(context)
+        manager.cancelUniqueWork(ONCE)
+        manager.cancelUniqueWork(PERIODIC)
+    }
+}

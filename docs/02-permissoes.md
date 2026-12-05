@@ -32,7 +32,7 @@ V = vê, C = cria, E = edita, A = apaga, — = nada.
 
 | Módulo / ação | admin | member | child |
 |---|---|---|---|
-| Pessoas (todas, inclusive de fora) | V C E A | V C E | V (só nome, apelido, foto e aniversário) |
+| Pessoas (todas, inclusive de fora) | V C E A | V C E | V (só nome, apelido, foto, aniversário e cor) |
 | Grupos | V C E A | V C E A | V |
 | Usuários: criar, mudar papel, desativar | V C E A | — | — |
 | Usuários: redefinir a senha de outro | Sim | — | — |

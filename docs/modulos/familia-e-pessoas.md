@@ -6,6 +6,8 @@
 - **Permissões:** linhas "Pessoas", "Grupos", "Usuários", "Responsáveis" e "Celulares" de `../02-permissoes.md`
 - **Telas:** app [Família](https://claude.ai/artifact/6DsvoBdmTtsfsshqZNxSci#artboard-Familia), [Pessoa](https://claude.ai/artifact/6DsvoBdmTtsfsshqZNxSci#artboard-Pessoa), [Quem está usando?](https://claude.ai/artifact/6DsvoBdmTtsfsshqZNxSci#artboard-Perfis); web [Família](https://claude.ai/artifact/61jeyiYNaCoVoHBwz4XpYq#artboard-Familia)
 
+Na F0.5 entram só a lista e o cadastro e edição de pessoas, no app e na web, sem foto, grupos, acesso nem apagar pela tela (a API já aceita apagar). Até existir Ajustes, a faixa de mudanças esperando e o "Sincronizado às" ficam na tela Família do app.
+
 ## Objetivo
 
 Ter num lugar só as pessoas da família, as que moram na casa e as de fora, e dizer quem entra no sistema, com que papel e por quem cada um responde. É a base de todos os outros módulos: tudo pertence a uma pessoa.
