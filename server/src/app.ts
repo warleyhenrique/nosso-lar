@@ -11,6 +11,8 @@ import type { Db } from './db/pool.js';
 import { secure } from './http/security.js';
 import { deviceRoutes } from './modules/devices/routes.js';
 import { helloRoutes } from './modules/hello/routes.js';
+import { peopleRoutes } from './modules/people/routes.js';
+import { syncRoutes } from './sync/routes.js';
 import { serveWeb, WEB_ROOT } from './web.js';
 
 export interface AppOptions {
@@ -60,6 +62,8 @@ export async function buildApp({
   });
   await app.register(authRoutes, { prefix: '/api/v1', db, now, hashParams, contract });
   await app.register(deviceRoutes, { prefix: '/api/v1', db, now, hashParams, contract });
+  await app.register(peopleRoutes, { prefix: '/api/v1', db, now, contract });
+  await app.register(syncRoutes, { prefix: '/api/v1', db, now, contract });
   await serveWeb(app, webRoot);
 
   return app;
