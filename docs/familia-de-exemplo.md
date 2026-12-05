@@ -82,3 +82,7 @@ Números inventados.
 - **Ana**: exame "hemograma" pedido, agendado para 18/06/2027 07:00. Bruno vê só "Compromisso · Ana".
 - **Clara**: carteira de vacinas com 12 doses; próxima prevista em 21/07/2027.
 - **Ficha sem login**: ligada para Clara e Davi.
+
+## Só nos testes
+
+Alguns critérios de aceite pedem o que a família não tem: o "Tio Paulo" (de fora da casa) e um acesso para a Vó Helena. Os testes criam os dois; eles não fazem parte do cadastro.

@@ -6,7 +6,7 @@
 - **Permissões:** linhas "Pessoas", "Grupos", "Usuários", "Responsáveis" e "Celulares" de `../02-permissoes.md`
 - **Telas:** app [Família](https://claude.ai/artifact/6DsvoBdmTtsfsshqZNxSci#artboard-Familia), [Pessoa](https://claude.ai/artifact/6DsvoBdmTtsfsshqZNxSci#artboard-Pessoa), [Quem está usando?](https://claude.ai/artifact/6DsvoBdmTtsfsshqZNxSci#artboard-Perfis); web [Família](https://claude.ai/artifact/61jeyiYNaCoVoHBwz4XpYq#artboard-Familia)
 
-Na F0.5 entram só a lista e o cadastro e edição de pessoas, no app e na web, sem foto, grupos, acesso nem apagar pela tela (a API já aceita apagar). Até existir Ajustes, a faixa de mudanças esperando e o "Sincronizado às" ficam na tela Família do app.
+A F1.1 sai em três partes: F1.1a (grupos, responsáveis, apagar pessoa), F1.1b (acesso e celulares por pessoa) e F1.1c (foto). Até existir Ajustes, a faixa de mudanças esperando e o "Sincronizado às" ficam na tela Família do app. Até a F1.1b, o único usuário criado é o primeiro admin, então só ele pode ser responsável.
 
 ## Objetivo
 
@@ -45,7 +45,7 @@ Ter num lugar só as pessoas da família, as que moram na casa e as de fora, e d
 ### Responsáveis
 
 - Um responsável é um **usuário adulto** que responde por uma pessoa (`guardian`).
-- Toda pessoa menor de 18 anos deve ter pelo menos um responsável. A tela da pessoa mostra um aviso enquanto não tiver.
+- Toda pessoa menor de 18 anos deve ter pelo menos um responsável. A tela da pessoa mostra um aviso enquanto não tiver. Sem data de nascimento, não há aviso. Responsável sem acesso ativo não conta.
 - Adultos podem ter responsáveis também (avó que depende de alguém), mas não é obrigatório.
 - Na F1, responsável define os avisados padrão dos lembretes da pessoa (`../07-lembretes.md`). Na F2, define quem vê a saúde dela.
 
@@ -53,6 +53,7 @@ Ter num lugar só as pessoas da família, as que moram na casa e as de fora, e d
 
 - Nome e cor. Uma pessoa pode estar em vários grupos.
 - Grupo só filtra e atribui; não dá permissão (ADR 0013).
+- Na web, os grupos ficam como chips acima da tabela da Família; criar, editar e apagar é num diálogo. No app, chips no topo da Família.
 - Apagar um grupo não apaga eventos nem tarefas: as tarefas atribuídas ao grupo ficam sem responsável e os eventos perdem o grupo (as pessoas continuam como participantes).
 
 ### Celulares
@@ -99,6 +100,8 @@ Descrita em `../06-seguranca.md`. Mostra só pessoas com usuário ativo.
 ## Critérios de aceite
 
 Sobre a família de exemplo (`../familia-de-exemplo.md`).
+
+Os critérios 5 e 6 dependem de módulos que ainda não existem. Na F1.1 testa-se só o dado (a lista de responsáveis e os membros do grupo); o resto do 5 é testado na F1.5, o do 6 na F1.3 e o do 9 (documentos) na F1.6. As seções Documentos, Próximos eventos e Tarefas abertas da tela Pessoa aparecem com os módulos delas.
 
 1. **Dado** Ana (admin) no app offline, **quando** cadastra "Tio Paulo" como de fora da casa, **então** ele aparece na hora em "De fora da casa" e, depois do sync, aparece no celular do Bruno e na web.
 2. **Dado** Bruno (member), **quando** abre Família, **então** não vê "Acesso", "Redefinir senha" nem os celulares da Ana.
