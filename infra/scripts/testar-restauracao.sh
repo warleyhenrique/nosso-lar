@@ -21,7 +21,8 @@ trap limpar EXIT
 SECONDS=0
 no_backup rm -rf "$pasta"
 echo "Baixando a última cópia de $destino..."
-no_backup /restic.sh "$destino" restore latest --host lar --target "$pasta"
+# Com a mesma trava do backup, para um não atrapalhar o outro.
+no_backup flock -w 3600 /work/.lock /restic.sh "$destino" restore latest --host lar --target "$pasta"
 
 echo "Subindo um Postgres descartável, em memória e sem rede..."
 docker rm -f "$banco" >/dev/null 2>&1 || true
@@ -42,6 +43,13 @@ restaurado=$(docker exec "$banco" psql -U lar -d lar -At -F ' ' -c "$contar")
 agora=$(docker compose exec -T postgres psql -U lar -d lar -At -F ' ' -c "$contar")
 echo "pessoas, usuários e celulares na cópia: $restaurado"
 echo "pessoas, usuários e celulares agora:    $agora"
+# Uma cópia sem ninguém não serve: o teste não conta.
+read -r pessoas usuarios _ <<<"$restaurado"
+if [[ $pessoas -eq 0 || $usuarios -eq 0 ]]; then
+  echo "O banco restaurado está vazio. O teste NÃO foi registrado." >&2
+  exit 1
+fi
+[[ $restaurado == "$agora" ]] || echo "ATENÇÃO: os números diferem. Confira se mudaram depois da cópia."
 
 # Os arquivos restaurados têm de ser iguais aos de agora, a não ser o que mudou depois da cópia.
 diferencas=0

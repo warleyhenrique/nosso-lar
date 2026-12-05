@@ -159,6 +159,8 @@ services:
     # Nome fixo: o restic reconhece por ele uma trava deixada para trás.
     hostname: lar-backup
     mem_limit: 768m
+    # A imagem base declara um volume de banco que aqui não é usado.
+    tmpfs: [/var/lib/postgresql/data]
     environment:
       TZ: America/Sao_Paulo
       PGHOST: postgres

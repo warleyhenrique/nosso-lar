@@ -31,6 +31,7 @@ copy_to() {
   restic -r "$repository" backup --host lar --json \
     "$dump" /data/files /data/secrets /vpn /config/.env >/work/backup.json || return 1
   snapshot=$(jq -r 'select(.message_type == "summary") | .snapshot_id[0:8]' /work/backup.json) || return 1
+  echo "$1: cópia $snapshot enviada; aplicando a retenção."
   restic -r "$repository" forget --host lar --group-by host \
     --keep-daily 30 --keep-monthly 12 --prune || return 1
   size=$(restic -r "$repository" stats --mode raw-data --json | jq .total_size) || return 1
@@ -39,7 +40,7 @@ copy_to() {
 # Situação de um destino: o que veio antes, com o resultado de agora.
 destination() {
   local name=$1 reason snapshot='' size=0 old
-  old=$(jq -c --arg d "$name" '.[$d] // {} | {last_ok_at, check_ok, checked_at} | with_entries(select(.value != null))' <<<"$previous")
+  old=$(jq -c --arg d "$name" '.[$d] // {} | {size_bytes, snapshot, last_ok_at, check_ok, checked_at} | with_entries(select(.value != null))' <<<"$previous")
   reason=$(unavailable "$name")
   if [[ -z $reason ]]; then
     if [[ $dump_ok != true ]] || ! copy_to "$name" >&2; then

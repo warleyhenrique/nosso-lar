@@ -184,12 +184,12 @@ sudo install -d /srv/lar/backup-status
 sudo install -d -m 700 /srv/lar/files /srv/lar/secrets /srv/lar/backup-work
 sudo mkdir -p /var/lib/lar/hd/backup-casa
 nano .env    # RESTIC_PASSWORD, B2_KEY_ID, B2_APP_KEY, B2_BUCKET, B2_S3_ENDPOINT
+# a chave de assinatura do APK (ADR 0035), antes da primeira cópia
+sudo install -m 600 <caminho-do-arquivo>.p12 /srv/lar/secrets/
 docker compose build backup && docker compose up -d backup
 docker compose exec backup /init.sh b2
 docker compose exec backup /backup.sh
 ```
-
-Copiar o `.p12` da chave de assinatura do APK para `/srv/lar/secrets/` (ADR 0035).
 
 **HD (quando houver).** Formatar **apaga tudo** o que está nele; conferir o dispositivo com `lsblk` antes. A linha no `fstab` faz o Linux montar o HD sozinho; `nofail` deixa a máquina ligar sem ele.
 
@@ -457,7 +457,7 @@ O script grava `/srv/lar/backup-status/status.json` ao fim de cada execução:
 
 - `ok`: o dump e o B2 deram certo, e a última conferência do B2 não falhou. O HD tem a situação própria.
 - `reason`: `hd_absent`, `not_configured` (falta no `.env` ou o repositório não foi criado) ou `failed`.
-- `last_ok_at`: a última cópia que deu certo naquele destino.
+- `last_ok_at`: a última cópia que deu certo naquele destino. Numa falha, `snapshot` e `size_bytes` continuam sendo os dela.
 - `last_restore_test`: vem do `restore-test.json`, gravado pelo script de teste e copiado no backup seguinte.
 
 A partir da F1, a API só lê esse arquivo (`status/`) para mostrar ao admin, em Ajustes, o último backup, o tamanho no B2, o último teste de restauração e o uso do disco. Até lá, olhar com `cat /srv/lar/backup-status/status.json`. O app nunca faz backup.
@@ -479,8 +479,25 @@ Se passar de 100 dias sem teste, o Hoje do admin avisa (F1).
 ### Restauração de verdade (máquina nova)
 
 1. Instalar sistema, disco cifrado e Docker (passos 1 a 3 da instalação).
-2. Com a senha do papel e uma chave do B2 (criar outra no painel se preciso), restaurar o último snapshot (do HD se estiver à mão, senão do B2) para uma pasta **dentro do disco cifrado**, por exemplo `sudo restic -r s3:https://<endpoint>/<bucket>/nosso-lar restore latest --target /srv/lar/restaurado` (pacote `restic`, com `AWS_ACCESS_KEY_ID` e `AWS_SECRET_ACCESS_KEY`). Dela: `config/.env` vai para `/opt/lar/infra/.env`; `data/files` e `data/secrets` para `/srv/lar/`; `vpn/` para `LAR_VPN_DIR`, antes de subir o Compose, para a VPN usar as mesmas chaves. O dump é `work/lar.dump`.
-3. Restaurar o banco com `pg_restore` no container `postgres` antes de subir a API.
+2. Com a senha do papel e uma chave do B2 (criar outra no painel se preciso), restaurar o último snapshot (do HD se estiver à mão, senão do B2) para uma pasta **dentro do disco cifrado**. Num terminal de administrador (`sudo -i`; um `sudo` na frente de cada comando perderia as variáveis), com o pacote `restic` instalado:
+
+```
+export AWS_ACCESS_KEY_ID=<keyID> AWS_SECRET_ACCESS_KEY=<applicationKey>
+restic -r s3:https://<endpoint>/<bucket>/nosso-lar restore latest --target /srv/lar/restaurado
+cd /srv/lar/restaurado
+cp config/.env /opt/lar/infra/.env
+cp -a data/files data/secrets /srv/lar/
+cp -a vpn/. <LAR_VPN_DIR>/        # antes de subir o Compose: a VPN usa as mesmas chaves
+```
+
+3. Restaurar o banco antes de subir a API:
+
+```
+cd /opt/lar/infra && docker compose up -d --wait postgres
+docker compose exec -T postgres pg_restore -U lar -d lar --no-owner --exit-on-error < /srv/lar/restaurado/work/lar.dump
+rm -rf /srv/lar/restaurado        # tem o banco, o .env e as chaves
+```
+
 4. `docker compose up -d`.
 5. Os celulares continuam pareados (os tokens estão no banco). A VPN volta se o `wg-config` foi restaurado e o IP público não mudou.
 
