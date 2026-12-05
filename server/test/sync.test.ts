@@ -121,6 +121,7 @@ describe('matriz: pessoas', () => {
     expect((await phone.client.push())[0]).toMatchObject({ reason: 'forbidden' });
     phone.client.create({ name: 'Davi Souza' });
     expect((await phone.client.push())[0]).toMatchObject({ reason: 'forbidden' });
+    expect((await phone.client.send([remove(id)])).json().results[0]).toMatchObject({ reason: 'forbidden' });
 
     await patch(await house.web('ana'), id, { phone: '11 93333-3333' });
     const before = phone.client.cursor;
@@ -189,11 +190,14 @@ describe('protocolo', () => {
     client.create({ name: ' ' });
     client.create({ name: 'Davi Souza', created_by: house.ana });
     client.create({ nickname: 'sem nome' });
+    client.create({ name: 'Davi\u0000Souza' });
+    client.create({ name: 'Davi Souza', birth_date: '0000-01-01' });
     client.create({ name: 'Davi Souza' });
 
     const results = await client.push();
 
-    expect(results.map((r) => r.reason ?? r.status)).toEqual(['invalid', 'invalid', 'invalid', 'accepted']);
+    const outcomes = results.map((r) => r.reason ?? r.status);
+    expect(outcomes).toEqual([...Array(5).fill('invalid'), 'accepted']);
   });
 
   it('lote com mais de 200 é too_large e nada entra', async () => {

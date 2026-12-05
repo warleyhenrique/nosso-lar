@@ -36,7 +36,9 @@ export function secure(app: FastifyInstance): void {
     const status = error.statusCode ?? 500;
     // 413 é o corpo grande demais: o app divide o lote e tenta de novo.
     if (status < 500) return reply.code(status).send({ error: status === 413 ? 'too_large' : 'invalid_request' });
-    request.log.error({ err: error }, 'erro na API');
+    // Sem a mensagem: a do Postgres pode trazer o valor, que é dado da família.
+    const where = error.stack?.split('\n').filter((line) => line.startsWith('    at '));
+    request.log.error({ name: error.name, code: error.code, where }, 'erro na API');
     return reply.code(500).send({ error: 'internal' });
   });
 }

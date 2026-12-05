@@ -214,6 +214,7 @@ class AppFlow(
             when ((error as? HouseException.Refused)?.code) {
                 "device_revoked" -> {
                     forget()
+                    store.markRevoked()
                     state.value = Screen.Disconnected(DISCONNECTED)
                 }
                 // Não apaga sozinho: só quando a pessoa tocar em "Conectar de novo".

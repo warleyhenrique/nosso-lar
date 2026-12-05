@@ -23,6 +23,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -58,11 +59,19 @@ fun HomeScreen(
         if (id == null) {
             PeopleList(state, refreshing, model, { editing = it }, leaveButton)
         } else {
-            val person = state.people.find { it.id == id }
+            val current = state.people.find { it.id == id }
+            // A pessoa como estava ao abrir: um sync no meio não vira mudança de quem edita.
+            val opened = remember(id) { current }
             BackHandler { editing = null }
-            PersonEditor(person, onCancel = { editing = null }) { form ->
-                model.savePerson(person?.id, form.fields(person, state.people))
-                editing = null
+            // Sumiu enquanto era editada: volta para a lista, em vez de virar uma pessoa nova.
+            if (id.isNotEmpty() && current == null) {
+                LaunchedEffect(id) { editing = null }
+            } else {
+                PersonEditor(opened, onCancel = { editing = null }) { form ->
+                    val fields = if (opened == null) form.fields(null, state.people) else form.changes(opened)
+                    model.savePerson(opened?.id, fields)
+                    editing = null
+                }
             }
         }
     }
@@ -209,5 +218,7 @@ private fun rejectionText(reason: String) =
         else -> "A casa recusou a última mudança. Confira os dados."
     }
 
-private fun clockTime(millis: Long): String =
-    Instant.ofEpochMilli(millis).atZone(ZoneId.systemDefault()).format(DateTimeFormatter.ofPattern("HH:mm"))
+private fun clockTime(millis: Long): String {
+    val local = Instant.ofEpochMilli(millis).atZone(ZoneId.systemDefault())
+    return DateTimeFormatter.ofPattern("HH:mm").format(local)
+}

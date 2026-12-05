@@ -32,10 +32,9 @@ object Syncer {
 
     private suspend fun run(context: Context): SyncOutcome {
         val store = Local.store(context)
-        // Sem apagar nada se o cofre não abrir: quem decide isso é a tela.
-        val vault = store.peek() ?: return SyncOutcome.NotPaired
         return try {
-            val database = store.database(vault)
+            // Sem apagar nada se o cofre não abrir: quem decide isso é a tela.
+            val (vault, database) = store.openPaired() ?: return SyncOutcome.NotPaired
             val dao = database.sync()
             try {
                 val transport = HttpHouse(appVersion).transport(vault.host, vault.token)
@@ -44,7 +43,9 @@ object Syncer {
                 dao.clear(MetaKeys.FAILED)
                 SyncOutcome.Done
             } catch (error: HouseException) {
-                if ((error as? HouseException.Refused)?.code == "device_revoked") {
+                val revokedByHouse = (error as? HouseException.Refused)?.code == "device_revoked"
+                // Se já pareou de novo, a recusa é do token antigo: não apaga o novo.
+                if (revokedByHouse && store.peek()?.token == vault.token) {
                     store.wipe()
                     store.markRevoked()
                     revoked.tryEmit(Unit)

@@ -283,6 +283,19 @@ class SyncEngineTest {
         }
 
     @Test
+    fun `campo que a casa nunca teve some quando e rejeitado`() =
+        runTest {
+            val davi = a.create("Davi Souza")
+            a.engine.write(davi, text("phone" to "11 90000-0000"))
+            server.refuse = { if ("phone" in it.fields) "invalid" else null }
+
+            a.sync()
+
+            assertNull(a.field(davi, "phone"))
+            assertEquals("Davi Souza", a.field(davi, "name"))
+        }
+
+    @Test
     fun `apagada na casa some do celular, mesmo com mudanca pendente`() =
         runTest {
             val davi = a.create("Davi Souza")

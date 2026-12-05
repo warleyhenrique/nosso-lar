@@ -16,7 +16,8 @@ class PersonFormTest {
     @Test
     fun `pessoa nova manda so o preenchido, com a primeira cor livre`() {
         val ana = LocalPerson("1", mapOf("color" to JsonPrimitive("person.1")))
-        val fields = PersonForm(name = " Helena Prado ", birth = "30/01/1959", livesHere = false).fields(null, listOf(ana))
+        val form = PersonForm(name = " Helena Prado ", birth = "30/01/1959", livesHere = false)
+        val fields = form.fields(null, listOf(ana))
 
         assertEquals(JsonPrimitive("Helena Prado"), fields["name"])
         assertEquals(JsonPrimitive("1959-01-30"), fields["birth_date"])
@@ -34,10 +35,21 @@ class PersonFormTest {
     }
 
     @Test
+    fun `um sync com o editor aberto nao vira mudanca de quem edita`() {
+        val opened = LocalPerson("1", mapOf("name" to JsonPrimitive("Davi Souza")))
+
+        val changes = PersonForm.of(opened).copy(nickname = "Dadá").changes(opened)
+
+        // O parentesco que chegou nesse meio-tempo não é tocado.
+        assertEquals(mapOf("nickname" to JsonPrimitive("Dadá")), changes)
+    }
+
+    @Test
     fun `confere a data de nascimento`() {
         assertEquals("2017-07-21", isoDate("21/07/2017"))
         assertNull(isoDate("30/02/2027"))
         assertNull(isoDate("1/2/27"))
+        assertNull(isoDate("01/01/0000"))
         assertEquals("Escreva o nascimento como dia/mês/ano.", PersonForm(name = "x", birth = "ontem").problem())
     }
 

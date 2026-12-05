@@ -52,17 +52,22 @@ data class PersonForm(
         return all.filterValues { it != JsonNull } + ("color" to JsonPrimitive(freeColor(people)))
     }
 
+    /** Na edição, só o que foi mexido em relação ao que estava na tela ao abrir. */
+    fun changes(opened: LocalPerson): Map<String, JsonElement> {
+        val before = of(opened).fields(opened, emptyList())
+        return fields(opened, emptyList()).filter { (field, value) -> before[field] != value }
+    }
+
     companion object {
-        fun of(person: LocalPerson) =
-            PersonForm(
-                name = person.text("name").orEmpty(),
-                nickname = person.text("nickname").orEmpty(),
-                birth = person.text("birth_date")?.let(::brazilianDate).orEmpty(),
-                kinship = person.text("kinship").orEmpty(),
-                phone = person.text("phone").orEmpty(),
-                livesHere = livesHere(person),
-                notes = person.text("notes").orEmpty(),
-            )
+        fun of(person: LocalPerson) = PersonForm(
+            name = person.text("name").orEmpty(),
+            nickname = person.text("nickname").orEmpty(),
+            birth = person.text("birth_date")?.let(::brazilianDate).orEmpty(),
+            kinship = person.text("kinship").orEmpty(),
+            phone = person.text("phone").orEmpty(),
+            livesHere = livesHere(person),
+            notes = person.text("notes").orEmpty(),
+        )
     }
 }
 
@@ -84,7 +89,7 @@ fun shownName(person: LocalPerson): String =
 
 fun isoDate(brazilian: String): String? {
     val parts = brazilian.trim().split('/')
-    if (parts.size != 3 || parts[2].length != 4) return null
+    if (parts.size != 3 || parts[2].length != 4 || parts[2].first() !in '1'..'2') return null
     val (day, month, year) = parts.map { it.toIntOrNull() ?: return null }
     return try {
         LocalDate.of(year, month, day).toString()
@@ -107,5 +112,7 @@ fun age(
 fun details(
     person: LocalPerson,
     today: LocalDate,
-): String =
-    listOfNotNull(person.text("kinship"), person.text("birth_date")?.let { age(it, today) }).joinToString(" · ")
+): String {
+    val years = person.text("birth_date")?.let { age(it, today) }
+    return listOfNotNull(person.text("kinship"), years).joinToString(" · ")
+}

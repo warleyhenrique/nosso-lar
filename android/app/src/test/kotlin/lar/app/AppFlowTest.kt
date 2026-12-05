@@ -25,8 +25,19 @@ private val ANA = UUID.fromString("019c0000-0000-7000-8000-000000000001")
 private class FakeStore : LocalStore {
     var data: VaultData? = null
     var opened = false
+    var revoked = false
 
     override fun load() = data
+
+    override fun markRevoked() {
+        revoked = true
+    }
+
+    override fun wasRevoked() = revoked
+
+    override fun clearRevoked() {
+        revoked = false
+    }
 
     override fun save(data: VaultData) {
         this.data = data
@@ -166,6 +177,13 @@ class AppFlowTest {
             flow.checkDevice()
             assertIs<Screen.Disconnected>(flow.screen.value)
             assertNull(store.data)
+
+            // Fechar e abrir o app continua explicando o que houve.
+            flow.start()
+            assertIs<Screen.Disconnected>(flow.screen.value)
+            flow.reconnect()
+            flow.start()
+            assertIs<Screen.Connect>(flow.screen.value)
         }
 
     @Test

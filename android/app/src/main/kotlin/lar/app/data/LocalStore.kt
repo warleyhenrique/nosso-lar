@@ -67,6 +67,10 @@ class AndroidStore(
     fun database(data: VaultData): LarDatabase =
         opened ?: LarDatabase.open(context, Base64.getDecoder().decode(data.databaseKey)).also { opened = it }
 
+    /** Cofre e banco numa operação só, para um apagamento não passar no meio. */
+    @Synchronized
+    fun openPaired(): Pair<VaultData, LarDatabase>? = peek()?.let { it to database(it) }
+
     /** O banco, se já foi aberto. */
     @Synchronized
     fun current(): LarDatabase? = opened

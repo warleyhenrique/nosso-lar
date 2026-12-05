@@ -2,6 +2,7 @@ package lar.app
 
 import android.app.Application
 import android.os.SystemClock
+import android.util.Log
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
@@ -9,6 +10,7 @@ import androidx.lifecycle.ProcessLifecycleOwner
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -21,6 +23,7 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonElement
 import lar.app.data.LarDatabase
 import lar.app.data.Local
@@ -103,6 +106,9 @@ class LarViewModel(
             }
         }
         viewModelScope.launch { Syncer.revoked.collect { flow.start() } }
+        viewModelScope.launch {
+            flow.screen.collect { if (it is Screen.Disconnected) SyncScheduler.cancel(getApplication()) }
+        }
     }
 
     override fun onStop(owner: LifecycleOwner) = timer.onStop()
@@ -142,15 +148,25 @@ class LarViewModel(
         fields: Map<String, JsonElement>,
     ) {
         val database = store.current() ?: return
-        viewModelScope.launch(Dispatchers.IO) {
-            SyncEngine(RoomSyncStore(database)).write(id, fields)
+        viewModelScope.launch {
+            onDatabase { SyncEngine(RoomSyncStore(database)).write(id, fields) }
             SyncScheduler.afterWrite(getApplication())
+            // Com o app aberto, tenta já: sem rede o WorkManager nem roda, e a faixa não apareceria.
+            delay(2_000)
+            Syncer.sync(getApplication())
         }
     }
 
     fun dismissNotice() {
         val database = store.current() ?: return
-        viewModelScope.launch(Dispatchers.IO) { database.sync().clear(MetaKeys.NOTICE) }
+        viewModelScope.launch { onDatabase { database.sync().clear(MetaKeys.NOTICE) } }
+    }
+
+    /** O banco pode fechar no meio, se a casa desconectar o celular. */
+    private suspend fun onDatabase(work: () -> Unit) {
+        withContext(Dispatchers.IO) {
+            runCatching(work).onFailure { Log.e("NossoLar", "gravação falhou: ${it.javaClass.name}") }
+        }
     }
 
     /** Não espera o pedido em andamento: sair nunca é ignorado. */

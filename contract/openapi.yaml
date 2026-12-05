@@ -582,6 +582,7 @@ components:
           type: string
           nullable: true
           format: date
+          pattern: '^[12]'
         kinship:
           type: string
           nullable: true
@@ -623,6 +624,7 @@ components:
         birth_date:
           type: string
           format: date
+          pattern: '^[12]'
         kinship:
           type: string
           minLength: 1

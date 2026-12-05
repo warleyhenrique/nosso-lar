@@ -100,6 +100,9 @@ export async function applyPersonChange(
   if (!changed.length || values.name === null || values.lives_here === null) return rejected('invalid');
   if (!person && !values.name) return rejected('invalid');
 
+  // O Postgres não guarda o caractere nulo: seria um erro 500 que trava a fila do celular.
+  if (changed.some((field) => String(values[field]).includes('\0'))) return rejected('invalid');
+
   const conflicts = changed.flatMap((field) => {
     const base = Number(baseVersions[field] ?? 0);
     const current = person?.versions[field] ?? 0;

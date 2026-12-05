@@ -192,7 +192,8 @@ class SyncEngine(
             }
             else -> {
                 change.fields.keys.filter { it !in stillPending }.forEach { field ->
-                    confirmed.remove(field)?.let { values.set(field, it) }
+                    // Sem valor confirmado, a casa nunca teve esse campo.
+                    values.set(field, confirmed.remove(field) ?: JsonNull)
                 }
                 store.save(person.copy(values = values, confirmed = confirmed, rejection = outcome.reason))
             }
