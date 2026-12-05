@@ -107,9 +107,9 @@ describe('foto de perfil', () => {
     expect(methods()).toEqual(['HEAD', 'PATCH']);
   });
 
-  it('tirar a foto manda null', async () => {
+  it('remover a foto manda null', async () => {
     await edit();
-    press('Tirar foto');
+    press('Remover foto');
     await save();
     expect(await patched()).toEqual({ photo_sha256: null });
   });

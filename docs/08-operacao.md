@@ -399,7 +399,7 @@ Sem o `chown`, a API não sobe e o log diz o que rodar. A migração é só para
 | 1 | Na web, cadastrar o que faltar da família de exemplo, com foto em cada um | Foto no avatar da tabela e do detalhe, com o anel da cor |
 | 2 | Ainda com o app antigo: puxar a tela e editar o telefone do Davi | Sincroniza normal; a foto do Davi continua na web |
 | 3 | Instalar o app 0.9.0 por cima | Continua pareado, e as fotos do passo 1 aparecem |
-| 4 | Modo avião; trocar a foto da Clara pela câmera | Aparece na hora; "1 mudança esperando a VPN" |
+| 4 | Modo avião; na Clara, "Usar a câmera" | Aparece na hora; "1 mudança esperando a VPN" |
 | 5 | Voltar a rede e a VPN, puxar a tela | A faixa some; na web (recarregar), a foto nova |
 | 6 | Contar `sudo find /srv/lar/files -type f \| wc -l`, trocar a foto da Vó Helena pela galeria, contar de novo | O número não cresce |
 | 7 | Na web, escolher um `.pdf` renomeado para `.jpg` | "Só dá para usar foto JPG ou PNG." |

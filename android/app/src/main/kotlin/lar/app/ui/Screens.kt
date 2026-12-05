@@ -1,5 +1,6 @@
 package lar.app.ui
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -33,7 +34,9 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
@@ -301,6 +304,7 @@ private val personColors =
 internal fun Avatar(
     color: String?,
     letter: String,
+    photo: String? = null,
 ) {
     val (ring, container, initial) = personColors[color] ?: personColors.getValue("person.1")
     Box(
@@ -311,7 +315,13 @@ internal fun Avatar(
             .background(container, CircleShape),
         contentAlignment = Alignment.Center,
     ) {
-        Text(letter, color = initial, fontSize = 24.sp)
+        val image = photoImage(photo)
+        if (image == null) {
+            Text(letter, color = initial, fontSize = 24.sp)
+        } else {
+            val shape = Modifier.fillMaxSize().clip(CircleShape)
+            Image(image, null, shape, contentScale = ContentScale.Crop)
+        }
     }
 }
 

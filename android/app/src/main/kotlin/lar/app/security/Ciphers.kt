@@ -83,8 +83,9 @@ class KeystorePinHasher(
 
 const val VAULT_ALIAS = "lar_vault"
 const val PIN_ALIAS = "lar_pin"
+const val FILES_ALIAS = "lar_files"
 
 fun deleteKeys() {
     val store = keystore()
-    listOf(VAULT_ALIAS, PIN_ALIAS).forEach { if (store.containsAlias(it)) store.deleteEntry(it) }
+    listOf(VAULT_ALIAS, PIN_ALIAS, FILES_ALIAS).forEach { if (store.containsAlias(it)) store.deleteEntry(it) }
 }

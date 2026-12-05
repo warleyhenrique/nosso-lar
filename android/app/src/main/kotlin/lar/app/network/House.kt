@@ -26,14 +26,23 @@ import lar.api.model.SyncChangeOut
 import lar.api.model.SyncEntity
 import lar.api.model.SyncPushRequest
 import lar.api.model.UserCreate
+import lar.app.files.BlobTransport
 import lar.app.push.PushAddress
 import lar.app.push.PushTransport
+import lar.app.sync.DELETE
+import lar.app.sync.GROUP
 import lar.app.sync.Incoming
 import lar.app.sync.Outcome
+import lar.app.sync.PERSON
 import lar.app.sync.Page
 import lar.app.sync.PendingMutation
 import lar.app.sync.SyncTransport
+import lar.app.sync.UPSERT
+import lar.app.sync.USER
+import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
 import java.io.IOException
 import java.util.UUID
 import java.util.concurrent.TimeUnit
@@ -83,6 +92,9 @@ interface House {
         deviceId: String,
     )
 }
+
+private val ENTITIES = setOf(PERSON, GROUP, USER)
+private val OPS = setOf(UPSERT, DELETE, "revoke")
 
 /** "https://Casa.Exemplo/" vira "casa.exemplo". */
 fun normalizeHost(typed: String): String =
@@ -210,6 +222,42 @@ class HttpHouse(
             }
         }
 
+    /** Os arquivos, pelo OkHttp direto: o cliente gerado baixaria para um arquivo sem cifra. */
+    fun blobs(
+        host: String,
+        token: String,
+    ): BlobTransport =
+        object : BlobTransport {
+            private val http = client(token)
+
+            private fun request(sha256: String) = Request.Builder().url("${baseUrl(host)}/blobs/$sha256")
+
+            // A resposta ao HEAD não tem corpo: o motivo de uma recusa vem do envio ou do sync.
+            override suspend fun exists(sha256: String): Boolean =
+                call { http.newCall(request(sha256).head().build()).execute().use { it.isSuccessful } }
+
+            override suspend fun upload(
+                sha256: String,
+                content: ByteArray,
+            ) = call {
+                val body = content.toRequestBody("application/octet-stream".toMediaType())
+                http.newCall(request(sha256).put(body).build()).execute().use {
+                    if (!it.isSuccessful) throw refusedBody(it.body.string())
+                }
+            }
+
+            override suspend fun download(sha256: String): ByteArray? =
+                call {
+                    http.newCall(request(sha256).build()).execute().use {
+                        when {
+                            it.isSuccessful -> it.body.bytes()
+                            it.code == 404 -> null
+                            else -> throw refusedBody(it.body.string())
+                        }
+                    }
+                }
+        }
+
     /** O sync de um celular pareado. */
     fun transport(
         host: String,
@@ -230,8 +278,10 @@ class HttpHouse(
 
             override suspend fun pull(after: Long): Page {
                 val page = call { api.pullChanges(after) }
+                // Um app mais antigo que a casa pula o que não conhece, em vez de parar o sync.
+                val known = page.changes.filter { it.entity.value in ENTITIES && it.op.value in OPS }
                 val changes =
-                    page.changes.map {
+                    known.map {
                         Incoming(
                             entityId = it.entityId.toString(),
                             op = it.op.value,
@@ -260,6 +310,8 @@ class HttpHouse(
         withContext(Dispatchers.IO) {
             try {
                 block()
+            } catch (error: HouseException) {
+                throw error
             } catch (error: ClientException) {
                 throw refused(error)
             } catch (error: SSLException) {
@@ -274,11 +326,17 @@ class HttpHouse(
             }
         }
 
-    private fun refused(error: ClientException): HouseException {
-        val body = (error.response as? ClientError<*>)?.body as? String
+    private fun refused(error: ClientException): HouseException =
+        refusedBody((error.response as? ClientError<*>)?.body as? String, error)
+
+    /** Sem um erro do contrato no corpo, não foi a casa que respondeu. */
+    private fun refusedBody(
+        body: String?,
+        cause: Throwable = IOException(),
+    ): HouseException {
         val parsed =
             runCatching { Json.decodeFromString(Error.serializer(), body.orEmpty()) }.getOrNull()
-                ?: return HouseException.Offline(error)
-        return HouseException.Refused(parsed.error, parsed.retryAfterSeconds, error)
+                ?: return HouseException.Offline(cause)
+        return HouseException.Refused(parsed.error, parsed.retryAfterSeconds, cause)
     }
 }

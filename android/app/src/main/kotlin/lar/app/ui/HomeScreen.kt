@@ -32,6 +32,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import lar.app.HomeState
 import lar.app.LarViewModel
+import lar.app.files.PHOTO
 import lar.app.people.details
 import lar.app.people.idList
 import lar.app.people.inGroup
@@ -103,6 +104,7 @@ fun HomeScreen(
                                     model.delete(PERSON, person.id)
                                     home()
                                 },
+                                photo = { jpeg -> model.setPhoto(person.id, jpeg) },
                             ),
                     ) {
                         val account = state.users.find { it.text("person_id") == person.id }
@@ -239,7 +241,7 @@ private fun Section(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             val name = shownName(person)
-            Avatar(person.text("color"), name.take(1).uppercase())
+            Avatar(person.text("color"), name.take(1).uppercase(), person.text(PHOTO))
             Column {
                 Text(name, style = MaterialTheme.typography.titleMedium)
                 val about = details(person, today)

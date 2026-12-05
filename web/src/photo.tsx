@@ -102,7 +102,7 @@ export function PhotoField({
             onChange(current ? null : undefined);
           }}
         >
-          Tirar foto
+          Remover foto
         </LarButton>
       )}
       {error && <Notice kind="error">{error}</Notice>}

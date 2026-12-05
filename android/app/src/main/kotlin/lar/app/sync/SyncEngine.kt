@@ -156,17 +156,27 @@ class SyncEngine(
         }
     }
 
-    /** Push e depois pull, na mesma execução. */
-    suspend fun sync(transport: SyncTransport) {
-        push(transport)
+    /**
+     * Push e depois pull, na mesma execução. `beforeSend` roda antes de cada lote ir: se lançar,
+     * nada do lote é mandado.
+     */
+    suspend fun sync(
+        transport: SyncTransport,
+        beforeSend: suspend (List<PendingMutation>) -> Unit = {},
+    ) {
+        push(transport, beforeSend)
         pull(transport)
     }
 
-    private suspend fun push(transport: SyncTransport) {
+    private suspend fun push(
+        transport: SyncTransport,
+        beforeSend: suspend (List<PendingMutation>) -> Unit,
+    ) {
         var size = BATCH
         while (true) {
             val batch = store.pending(size)
             if (batch.isEmpty()) return
+            beforeSend(batch)
             val outcomes =
                 try {
                     transport.push(batch)

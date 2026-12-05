@@ -13,6 +13,8 @@ import androidx.room.Query
 import androidx.room.Room
 import androidx.room.RoomDatabase
 import androidx.room.Upsert
+import androidx.room.migration.AutoMigrationSpec
+import androidx.sqlite.db.SupportSQLiteDatabase
 import kotlinx.coroutines.flow.Flow
 import net.zetetic.database.sqlcipher.SupportOpenHelperFactory
 
@@ -34,6 +36,8 @@ data class PersonEntity(
     @ColumnInfo(name = "lives_here") val livesHere: Boolean,
     val color: String?,
     val notes: String?,
+    /** Hash da foto de perfil; a imagem fica cifrada numa pasta do app. */
+    @ColumnInfo(name = "photo_sha256") val photoSha256: String?,
     /** Lista de ids de usuário, em JSON. */
     @ColumnInfo(name = "guardian_user_ids", defaultValue = "[]") val guardianUserIds: String,
     /** Mapa campo → versão, em JSON. */
@@ -93,6 +97,9 @@ interface SyncDao {
 
     @Query("DELETE FROM person WHERE id = :id")
     fun deletePerson(id: String)
+
+    @Query("SELECT * FROM person")
+    fun people(): List<PersonEntity>
 
     @Query("SELECT * FROM person ORDER BY name COLLATE NOCASE, id")
     fun watchPeople(): Flow<List<PersonEntity>>
@@ -155,6 +162,24 @@ interface SyncDao {
     fun watchMeta(): Flow<List<LocalMeta>>
 }
 
+/**
+ * O app 0.8.0 recebia a foto, não a guardava, mas anotava a versão dela: sem isto, a foto posta
+ * antes de atualizar nunca apareceria. Tira a versão e pede a casa toda de novo.
+ */
+class PhotoMigration : AutoMigrationSpec {
+    override fun onPostMigrate(db: SupportSQLiteDatabase) {
+        val rows = mutableListOf<Pair<String, String>>()
+        db.query("SELECT id, versions FROM person").use {
+            while (it.moveToNext()) rows.add(it.getString(0) to it.getString(1))
+        }
+        rows.forEach { (id, versions) ->
+            val values = arrayOf<Any>(withoutPhotoVersion(versions), id)
+            db.execSQL("UPDATE person SET versions = ? WHERE id = ?", values)
+        }
+        db.execSQL("DELETE FROM local_meta WHERE `key` = ?", arrayOf<Any>(MetaKeys.CURSOR))
+    }
+}
+
 @Database(
     entities = [
         LocalMeta::class,
@@ -163,8 +188,12 @@ interface SyncDao {
         UserEntity::class,
         PendingChange::class,
     ],
-    version = 3,
-    autoMigrations = [AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3)],
+    version = 4,
+    autoMigrations = [
+        AutoMigration(from = 1, to = 2),
+        AutoMigration(from = 2, to = 3),
+        AutoMigration(from = 3, to = 4, spec = PhotoMigration::class),
+    ],
 )
 abstract class LarDatabase : RoomDatabase() {
     abstract fun sync(): SyncDao

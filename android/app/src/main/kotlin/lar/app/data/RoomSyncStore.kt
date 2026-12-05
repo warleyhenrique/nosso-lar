@@ -10,6 +10,7 @@ import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.long
+import lar.app.files.PHOTO
 import lar.app.sync.GROUP
 import lar.app.sync.LocalRow
 import lar.app.sync.PERSON
@@ -29,7 +30,11 @@ object MetaKeys {
     const val USER_ID = "me.user_id"
 }
 
-private val TEXT_FIELDS = listOf("name", "nickname", "birth_date", "kinship", "phone", "color", "notes")
+private val TEXT_FIELDS =
+    listOf("name", "nickname", "birth_date", "kinship", "phone", "color", "notes", PHOTO)
+
+/** O mapa de versões sem a da foto (migração 3 para 4). */
+fun withoutPhotoVersion(versions: String): String = JsonObject(parse(versions) - PHOTO).toString()
 
 private fun parse(json: String): JsonObject = Json.parseToJsonElement(json).jsonObject
 
@@ -62,7 +67,7 @@ private fun LocalRow.flag(
 ): Boolean = (values[field] as? JsonPrimitive)?.booleanOrNull ?: default
 
 fun PersonEntity.toLocal(): LocalRow {
-    val texts = listOf(name, nickname, birthDate, kinship, phone, color, notes)
+    val texts = listOf(name, nickname, birthDate, kinship, phone, color, notes, photoSha256)
     val values = mutableMapOf<String, JsonElement>()
     TEXT_FIELDS.zip(texts).forEach { (field, value) -> values.putText(field, value) }
     values["lives_here"] = JsonPrimitive(livesHere)
@@ -98,6 +103,7 @@ private fun LocalRow.toPerson() =
         livesHere = flag("lives_here", true),
         color = text("color"),
         notes = text("notes"),
+        photoSha256 = text(PHOTO),
         guardianUserIds = listJson("guardian_user_ids"),
         versions = versionsJson(versions),
         confirmed = JsonObject(confirmed).toString(),
