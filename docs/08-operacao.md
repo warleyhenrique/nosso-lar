@@ -408,6 +408,31 @@ Sem o `chown`, a API não sobe e o log diz o que rodar. A migração é só para
 | 10 | `docker compose exec backup /backup.sh` e `sudo bash scripts/testar-restauracao.sh b2` | "Arquivos, VPN e .env iguais" |
 | 11 | Logcat (marcas `NossoLar` e `AndroidRuntime`) | Sem erros e sem token |
 
+## Teste da F1.2a
+
+No servidor, com a branch da fatia (dentro do tmux, se estiver pela VPN):
+
+```
+cd /opt/lar && git fetch && git checkout f1-2a-listas && git pull
+cd infra && docker compose exec -T postgres pg_dump -U lar -Fc lar > ~/antes-f1-2a.dump
+docker compose build && docker compose up -d --wait
+docker compose logs api --since 5m | grep 0007_lists
+```
+
+A migração é só para frente. Depois do merge: `git checkout main && git pull` e o mesmo `build` e `up`.
+
+Instalar o APK do CI por cima do atual, nos dois celulares.
+
+| # | Fazer | Esperado |
+|---|---|---|
+| 1 | Na web, Ana monta a "Mercado" | Os itens chegam ao celular do Bruno |
+| 2 | No Bruno, modo avião: marcar, adicionar um "Leite" repetido, reordenar, "Limpar pegos" e "Desfazer", fechar e reabrir o app | Tudo funciona sem rede e continua depois de reabrir |
+| 3 | Na web, Ana desmarca um item | |
+| 4 | Bruno volta à rede | A web e os dois celulares terminam iguais |
+| 5 | Abrir o teclado numa lista | Sem espaço sobrando acima da barra de baixo |
+
+Resultados: em 05/12/2026, o Warley informou que está tudo certo.
+
 ## Atualizar
 
 ### Servidor
