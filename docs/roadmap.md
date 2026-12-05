@@ -37,7 +37,7 @@ Objetivo: a família usa agenda, listas e tarefas no lugar do que usa hoje.
 |---|---|---|---|---|
 | F1.1a | **Grupos e responsáveis.** Sync de várias entidades, grupos, responsáveis, apagar pessoa, telas Família e Pessoa | `modulos/familia-e-pessoas.md` | Grupos e responsáveis criados na web aparecem nos celulares, e apagar uma pessoa a tira deles; critérios 1, 5, 6 e 9 (a parte possível) e 8 passam | Pronta em 2026-12-05 |
 | F1.1b | **Acesso.** Usuários e papéis, desativar, redefinir senha, celulares por pessoa | `modulos/familia-e-pessoas.md` | Critérios 2, 3, 4 e 7 passam | Pronta em 2026-12-05 |
-| F1.1c | **Foto.** Envio de arquivos e foto de perfil | `modulos/familia-e-pessoas.md` | Família de exemplo cadastrada pela interface, com foto | Em andamento |
+| F1.1c | **Foto.** Envio de arquivos e foto de perfil | `modulos/familia-e-pessoas.md` | Família de exemplo cadastrada pela interface, com foto | Pronta em 2026-12-05 |
 | F1.2 | **Listas.** Listas, itens, pegos, favoritos, pedido de criança (regra), imprimir na web | `modulos/listas.md` | A família faz uma ida ao mercado só com o app, sem sinal no mercado | Pendente |
 | F1.3 | **Tarefas.** Tarefas, repetição, grupos, conclusão, agrupamentos | `modulos/tarefas.md` | As tarefas que se repetem na casa estão no app e são marcadas por uma semana | Pendente |
 | F1.4 | **Agenda.** Eventos, repetição com exceções, etiquetas, aniversários, Semana na web | `modulos/agenda.md` | A agenda da semana da família está só no app | Pendente |
