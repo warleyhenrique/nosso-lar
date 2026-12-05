@@ -10,8 +10,10 @@ import { loadContract, responseSchema } from './contract.js';
 import type { Db } from './db/pool.js';
 import { secure } from './http/security.js';
 import { deviceRoutes } from './modules/devices/routes.js';
+import { groupRoutes } from './modules/groups/routes.js';
 import { helloRoutes } from './modules/hello/routes.js';
 import { peopleRoutes } from './modules/people/routes.js';
+import { userRoutes } from './modules/users/routes.js';
 import { Notifier } from './push/notifier.js';
 import type { PushOptions } from './push/notifier.js';
 import { syncRoutes } from './sync/routes.js';
@@ -79,6 +81,8 @@ export async function buildApp({
     pushOrigin: push?.origin,
   });
   await app.register(peopleRoutes, { prefix: '/api/v1', db, now, contract });
+  await app.register(groupRoutes, { prefix: '/api/v1', db, now, contract });
+  await app.register(userRoutes, { prefix: '/api/v1', db, contract });
   await app.register(syncRoutes, { prefix: '/api/v1', db, now, contract });
   await serveWeb(app, webRoot);
 

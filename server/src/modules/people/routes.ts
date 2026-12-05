@@ -5,7 +5,7 @@ import type { Contract } from '../../contract.js';
 import { transaction } from '../../db/pool.js';
 import type { Db } from '../../db/pool.js';
 import { uuidv7 } from '../../db/uuid.js';
-import { visiblePersonFields } from '../../permissions/people.js';
+import { canDeletePerson, visiblePersonFields } from '../../permissions/people.js';
 import { applyPersonChange } from '../../sync/apply.js';
 import type { PersonChange } from '../../sync/apply.js';
 import { PERSON_COLUMNS, toPerson } from '../../sync/read.js';
@@ -102,6 +102,40 @@ export async function peopleRoutes(app: FastifyInstance, { db, now, contract }: 
         return reply.code(STATUS[result.reason]).send({ error: result.reason });
       }
       return read(id, role);
+    },
+  );
+
+  app.delete<{ Params: { person_id: string } }>(
+    '/people/:person_id',
+    {
+      schema: {
+        params: {
+          type: 'object',
+          required: ['person_id'],
+          properties: { person_id: { type: 'string', pattern: UUID } },
+        },
+      },
+      preHandler: app.requireSession(),
+      attachValidation: true,
+    },
+    async (request, reply) => {
+      if (request.validationError) return reply.code(404).send({ error: 'not_found' });
+      const { user_id: userId, role } = request.session!.me;
+      // Antes das outras respostas, para não contar a quem não pode quem tem usuário.
+      if (!canDeletePerson({ role })) return reply.code(403).send({ error: 'forbidden' });
+      const id = request.params.person_id;
+      const found = await db.query<{ active_user: boolean }>(
+        `select exists (select 1 from "user" u where u.person_id = p.id and u.active) as active_user
+         from person p where p.id = $1`,
+        [id],
+      );
+      if (!found.rowCount) return reply.code(404).send({ error: 'not_found' });
+      if (found.rows[0]!.active_user) return reply.code(409).send({ error: 'has_active_user' });
+      const result = await write(userId, role, { entityId: id, op: 'delete', fields: {} });
+      if (result.status === 'rejected') {
+        return reply.code(STATUS[result.reason]).send({ error: result.reason });
+      }
+      return reply.code(204).send();
     },
   );
 }

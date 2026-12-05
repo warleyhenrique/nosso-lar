@@ -1,7 +1,7 @@
 import { transaction } from '../db/pool.js';
 import type { Db } from '../db/pool.js';
 import { uuidv7 } from '../db/uuid.js';
-import { applyPersonChange, lockSync } from '../sync/apply.js';
+import { applyPersonChange, lockSync, recordUser } from '../sync/apply.js';
 import { hashPassword } from './password.js';
 import type { HashParams } from './password.js';
 import { temporaryPassword } from './temp-password.js';
@@ -44,11 +44,13 @@ export async function createAdmin(
       now,
     );
     if (person.status !== 'accepted') throw new AccountError('Não deu para cadastrar a pessoa.');
+    const userId = uuidv7();
     await client.query(
       `insert into "user" (id, person_id, login, password_hash, role, created_at, updated_at)
        values ($1, $2, $3, $4, 'admin', $5, $5)`,
-      [uuidv7(), personId, login, hash, now],
+      [userId, personId, login, hash, now],
     );
+    await recordUser(client, userId, now);
   });
   return password;
 }
