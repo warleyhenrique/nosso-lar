@@ -34,9 +34,38 @@ data class PersonEntity(
     @ColumnInfo(name = "lives_here") val livesHere: Boolean,
     val color: String?,
     val notes: String?,
+    /** Lista de ids de usuário, em JSON. */
+    @ColumnInfo(name = "guardian_user_ids", defaultValue = "[]") val guardianUserIds: String,
     /** Mapa campo → versão, em JSON. */
     val versions: String,
     /** Valores confirmados dos campos com mudança pendente, em JSON. */
+    val confirmed: String,
+    @ColumnInfo(name = "is_new") val isNew: Boolean,
+    val rejection: String?,
+)
+
+@Entity(tableName = "group_")
+data class GroupEntity(
+    @PrimaryKey val id: String,
+    val name: String,
+    val color: String?,
+    /** Lista de ids de pessoa, em JSON. */
+    @ColumnInfo(name = "member_person_ids") val memberPersonIds: String,
+    val versions: String,
+    val confirmed: String,
+    @ColumnInfo(name = "is_new") val isNew: Boolean,
+    val rejection: String?,
+)
+
+/** Cópia só de leitura. Login e papel só chegam ao celular do admin. */
+@Entity(tableName = "app_user")
+data class UserEntity(
+    @PrimaryKey val id: String,
+    @ColumnInfo(name = "person_id") val personId: String,
+    val login: String?,
+    val role: String?,
+    val active: Boolean,
+    val versions: String,
     val confirmed: String,
     @ColumnInfo(name = "is_new") val isNew: Boolean,
     val rejection: String?,
@@ -67,6 +96,33 @@ interface SyncDao {
 
     @Query("SELECT * FROM person ORDER BY name COLLATE NOCASE, id")
     fun watchPeople(): Flow<List<PersonEntity>>
+
+    @Query("SELECT * FROM group_ WHERE id = :id")
+    fun group(id: String): GroupEntity?
+
+    @Upsert
+    fun save(group: GroupEntity)
+
+    @Query("DELETE FROM group_ WHERE id = :id")
+    fun deleteGroup(id: String)
+
+    @Query("SELECT * FROM group_ ORDER BY name COLLATE NOCASE, id")
+    fun watchGroups(): Flow<List<GroupEntity>>
+
+    @Query("SELECT * FROM app_user WHERE id = :id")
+    fun user(id: String): UserEntity?
+
+    @Upsert
+    fun save(user: UserEntity)
+
+    @Query("DELETE FROM app_user WHERE id = :id")
+    fun deleteUser(id: String)
+
+    @Query("SELECT * FROM app_user ORDER BY id")
+    fun watchUsers(): Flow<List<UserEntity>>
+
+    @Query("SELECT entity_id FROM pending_change WHERE op = 'delete'")
+    fun watchDeleting(): Flow<List<String>>
 
     @Query("SELECT * FROM pending_change ORDER BY ordinal LIMIT :limit")
     fun pending(limit: Int): List<PendingChange>
@@ -100,9 +156,15 @@ interface SyncDao {
 }
 
 @Database(
-    entities = [LocalMeta::class, PersonEntity::class, PendingChange::class],
-    version = 2,
-    autoMigrations = [AutoMigration(from = 1, to = 2)],
+    entities = [
+        LocalMeta::class,
+        PersonEntity::class,
+        GroupEntity::class,
+        UserEntity::class,
+        PendingChange::class,
+    ],
+    version = 3,
+    autoMigrations = [AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3)],
 )
 abstract class LarDatabase : RoomDatabase() {
     abstract fun sync(): SyncDao

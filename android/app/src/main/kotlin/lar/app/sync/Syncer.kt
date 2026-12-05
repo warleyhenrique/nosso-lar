@@ -42,6 +42,11 @@ object Syncer {
                 val house = HttpHouse(appVersion)
                 SyncEngine(RoomSyncStore(database)).sync(house.transport(vault.host, vault.token))
                 try {
+                    dao.put(LocalMeta(MetaKeys.ROLE, house.role(vault.host, vault.token)))
+                } catch (error: HouseException) {
+                    Log.w("NossoLar", "papel não conferido: ${error.javaClass.simpleName}")
+                }
+                try {
                     reportPush(RoomPushMeta(database), house.push(vault.host, vault.token))
                 } catch (error: HouseException) {
                     // Os dados já foram; o endereço de push vai no próximo sync.

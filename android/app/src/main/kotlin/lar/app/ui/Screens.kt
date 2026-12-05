@@ -315,7 +315,7 @@ internal fun Avatar(
     }
 }
 
-private fun roleName(role: String) =
+internal fun roleName(role: String) =
     when (role) {
         "admin" -> "Admin"
         "member" -> "Membro"

@@ -38,7 +38,8 @@ import lar.app.push.PushSetup
 import lar.app.push.pushHint
 import lar.app.security.KeystorePinHasher
 import lar.app.security.LockTimer
-import lar.app.sync.LocalPerson
+import lar.app.sync.LocalRow
+import lar.app.sync.PERSON
 import lar.app.sync.SyncEngine
 import lar.app.sync.SyncScheduler
 import lar.app.sync.Syncer
@@ -48,7 +49,11 @@ import lar.app.sync.appVersion
 private const val STALE_AFTER = 30_000L
 
 data class HomeState(
-    val people: List<LocalPerson>,
+    val people: List<LocalRow>,
+    val groups: List<LocalRow>,
+    val users: List<LocalRow>,
+    /** Nulo até o primeiro sync depois de instalar. */
+    val role: String?,
     val pending: Int,
     val lastOk: Long?,
     val failed: Boolean,
@@ -59,11 +64,28 @@ data class HomeState(
 
 private fun watchHome(database: LarDatabase): Flow<HomeState> {
     val dao = database.sync()
-    return combine(dao.watchPeople(), dao.watchPendingCount(), dao.watchMeta()) { people, pending, rows ->
+    val family =
+        combine(
+            dao.watchPeople(),
+            dao.watchGroups(),
+            dao.watchUsers(),
+            dao.watchDeleting(),
+        ) { people, groups, users, deleting ->
+            // O que está para ser apagado já some das telas.
+            Triple(
+                people.map { it.toLocal() }.filterNot { it.id in deleting },
+                groups.map { it.toLocal() }.filterNot { it.id in deleting },
+                users.map { it.toLocal() },
+            )
+        }
+    return combine(family, dao.watchPendingCount(), dao.watchMeta()) { (people, groups, users), pending, rows ->
         val meta = rows.associate { it.key to it.value }
         val failed = MetaKeys.FAILED in meta
         HomeState(
-            people = people.map { it.toLocal() },
+            people = people,
+            groups = groups,
+            users = users,
+            role = meta[MetaKeys.ROLE],
             pending = pending,
             lastOk = meta[MetaKeys.LAST_OK]?.toLong(),
             failed = failed,
@@ -153,13 +175,21 @@ class LarViewModel(
     }
 
     /** Grava no celular e agenda o sync. Nada espera a rede. */
-    fun savePerson(
+    fun save(
         id: String?,
         fields: Map<String, JsonElement>,
-    ) {
+        entity: String = PERSON,
+    ) = change { it.write(id, fields, entity) }
+
+    fun delete(
+        entity: String,
+        id: String,
+    ) = change { it.delete(entity, id) }
+
+    private fun change(write: (SyncEngine) -> Unit) {
         val database = store.current() ?: return
         viewModelScope.launch {
-            onDatabase { SyncEngine(RoomSyncStore(database)).write(id, fields) }
+            onDatabase { write(SyncEngine(RoomSyncStore(database))) }
             SyncScheduler.afterWrite(getApplication())
             // Com o app aberto, tenta já: sem rede o WorkManager nem roda, e a faixa não apareceria.
             delay(2_000)

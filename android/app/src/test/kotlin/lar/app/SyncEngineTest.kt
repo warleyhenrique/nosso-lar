@@ -7,7 +7,7 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import lar.app.network.HouseException
 import lar.app.sync.Incoming
-import lar.app.sync.LocalPerson
+import lar.app.sync.LocalRow
 import lar.app.sync.Outcome
 import lar.app.sync.Page
 import lar.app.sync.PendingMutation
@@ -25,20 +25,26 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 private class FakeSyncStore : SyncStore {
-    val people = mutableMapOf<String, LocalPerson>()
+    val people = mutableMapOf<String, LocalRow>()
     val queue = mutableListOf<PendingMutation>()
     val notices = mutableListOf<String>()
     override var cursor = 0L
 
     override fun <T> transaction(block: () -> T): T = block()
 
-    override fun person(id: String) = people[id]
+    override fun row(
+        entity: String,
+        id: String,
+    ) = people[id]?.takeIf { it.entity == entity }
 
-    override fun save(person: LocalPerson) {
-        people[person.id] = person
+    override fun save(row: LocalRow) {
+        people[row.id] = row
     }
 
-    override fun drop(id: String) {
+    override fun drop(
+        entity: String,
+        id: String,
+    ) {
         people.remove(id)
         queue.removeAll { it.entityId == id }
     }
@@ -87,6 +93,10 @@ private class FakeServer {
         applied[change.changeId]?.let { return it }
         val reason = refuse(change) ?: if (change.entityId in deleted) "deleted" else null
         if (reason != null) return Outcome(change.changeId, accepted = false, reason = reason)
+        if (change.op == "delete") {
+            delete(change.entityId)
+            return Outcome(change.changeId, accepted = true)
+        }
         val seq = log.size + 1L
         log.add(Entry(seq, change.entityId, change.fields.keys))
         people.getOrPut(change.entityId) { mutableMapOf() }.putAll(change.fields)
@@ -334,6 +344,53 @@ class SyncEngineTest {
             assertEquals("Davizinho", a.field(davi, "nickname"))
             assertEquals("filho", a.field(davi, "kinship"))
         }
+
+    @Test
+    fun `apagar offline fica na fila e some da casa depois`() =
+        runTest {
+            val davi = a.create("Davi Souza")
+            a.sync()
+            b.sync()
+
+            a.engine.delete("person", davi)
+            a.engine.delete("person", davi)
+
+            assertEquals(1, a.store.queue.size)
+            a.sync()
+            b.sync()
+            assertFalse(davi in a.store.people)
+            assertFalse(davi in b.store.people)
+        }
+
+    @Test
+    fun `apagar recusado mantem o item e avisa`() =
+        runTest {
+            val davi = a.create("Davi Souza")
+            a.sync()
+            server.refuse = { "forbidden" }
+
+            a.engine.delete("person", davi)
+            a.sync()
+
+            assertEquals("forbidden", a.store.people[davi]?.rejection)
+            assertEquals(0, a.store.queue.size)
+        }
+
+    @Test
+    fun `grupo vai com a entidade dele`() =
+        runTest {
+            a.engine.write(null, text("name" to "filhos"), "group")
+
+            a.sync()
+
+            assertEquals("group", a.sent.single().single().entity)
+        }
+
+    @Test
+    fun `usuario nao se grava pelo celular`() {
+        assertFails { a.engine.write(null, text("login" to "bruno"), "user") }
+        assertEquals(0, a.store.queue.size)
+    }
 
     @Test
     fun `lote grande demais e dividido`() =

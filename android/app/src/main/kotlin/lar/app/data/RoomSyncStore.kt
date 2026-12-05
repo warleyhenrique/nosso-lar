@@ -1,16 +1,21 @@
 package lar.app.data
 
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
+import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.long
-import lar.app.sync.LocalPerson
+import lar.app.sync.GROUP
+import lar.app.sync.LocalRow
+import lar.app.sync.PERSON
 import lar.app.sync.PendingMutation
 import lar.app.sync.SyncStore
+import lar.app.sync.USER
 import java.util.concurrent.Callable
 
 object MetaKeys {
@@ -18,6 +23,9 @@ object MetaKeys {
     const val LAST_OK = "sync.last_ok_at"
     const val FAILED = "sync.last_failed"
     const val NOTICE = "sync.notice"
+
+    /** O papel de quem usa este celular, perguntado à casa a cada sync. */
+    const val ROLE = "me.role"
 }
 
 private val TEXT_FIELDS = listOf("name", "nickname", "birth_date", "kinship", "phone", "color", "notes")
@@ -29,15 +37,56 @@ private fun versionsOf(json: String) = parse(json).mapValues { it.value.jsonPrim
 private fun versionsJson(versions: Map<String, Long>) =
     JsonObject(versions.mapValues { JsonPrimitive(it.value) }).toString()
 
-fun PersonEntity.toLocal(): LocalPerson {
-    val texts = listOf(name, nickname, birthDate, kinship, phone, color, notes)
-    val values = mutableMapOf<String, JsonElement>()
-    TEXT_FIELDS.zip(texts).forEach { (field, value) -> if (value != null) values[field] = JsonPrimitive(value) }
-    values["lives_here"] = JsonPrimitive(livesHere)
-    return LocalPerson(id, values, versionsOf(versions), parse(confirmed), isNew, rejection)
+private fun MutableMap<String, JsonElement>.putText(
+    field: String,
+    value: String?,
+) {
+    if (value != null) put(field, JsonPrimitive(value))
 }
 
-private fun LocalPerson.toEntity() =
+/** Lista vazia é o mesmo que sem valor. */
+private fun MutableMap<String, JsonElement>.putList(
+    field: String,
+    json: String,
+) {
+    val list = Json.parseToJsonElement(json).jsonArray
+    if (list.isNotEmpty()) put(field, list)
+}
+
+private fun LocalRow.listJson(field: String): String = (values[field] ?: JsonArray(emptyList())).toString()
+
+private fun LocalRow.flag(
+    field: String,
+    default: Boolean,
+): Boolean = (values[field] as? JsonPrimitive)?.booleanOrNull ?: default
+
+fun PersonEntity.toLocal(): LocalRow {
+    val texts = listOf(name, nickname, birthDate, kinship, phone, color, notes)
+    val values = mutableMapOf<String, JsonElement>()
+    TEXT_FIELDS.zip(texts).forEach { (field, value) -> values.putText(field, value) }
+    values["lives_here"] = JsonPrimitive(livesHere)
+    values.putList("guardian_user_ids", guardianUserIds)
+    return LocalRow(id, values, versionsOf(versions), parse(confirmed), isNew, rejection, PERSON)
+}
+
+fun GroupEntity.toLocal(): LocalRow {
+    val values = mutableMapOf<String, JsonElement>()
+    values.putText("name", name)
+    values.putText("color", color)
+    values.putList("member_person_ids", memberPersonIds)
+    return LocalRow(id, values, versionsOf(versions), parse(confirmed), isNew, rejection, GROUP)
+}
+
+fun UserEntity.toLocal(): LocalRow {
+    val values = mutableMapOf<String, JsonElement>()
+    values.putText("person_id", personId)
+    values.putText("login", login)
+    values.putText("role", role)
+    values["active"] = JsonPrimitive(active)
+    return LocalRow(id, values, versionsOf(versions), parse(confirmed), isNew, rejection, USER)
+}
+
+private fun LocalRow.toPerson() =
     PersonEntity(
         id = id,
         name = text("name").orEmpty(),
@@ -45,9 +94,35 @@ private fun LocalPerson.toEntity() =
         birthDate = text("birth_date"),
         kinship = text("kinship"),
         phone = text("phone"),
-        livesHere = (values["lives_here"] as? JsonPrimitive)?.booleanOrNull ?: true,
+        livesHere = flag("lives_here", true),
         color = text("color"),
         notes = text("notes"),
+        guardianUserIds = listJson("guardian_user_ids"),
+        versions = versionsJson(versions),
+        confirmed = JsonObject(confirmed).toString(),
+        isNew = isNew,
+        rejection = rejection,
+    )
+
+private fun LocalRow.toGroup() =
+    GroupEntity(
+        id = id,
+        name = text("name").orEmpty(),
+        color = text("color"),
+        memberPersonIds = listJson("member_person_ids"),
+        versions = versionsJson(versions),
+        confirmed = JsonObject(confirmed).toString(),
+        isNew = isNew,
+        rejection = rejection,
+    )
+
+private fun LocalRow.toUser() =
+    UserEntity(
+        id = id,
+        personId = text("person_id").orEmpty(),
+        login = text("login"),
+        role = text("role"),
+        active = flag("active", false),
         versions = versionsJson(versions),
         confirmed = JsonObject(confirmed).toString(),
         isNew = isNew,
@@ -56,7 +131,7 @@ private fun LocalPerson.toEntity() =
 
 private fun PendingChange.toMutation(): PendingMutation {
     val base = versionsOf(baseVersions)
-    return PendingMutation(changeId, entityId, op, parse(fields), base)
+    return PendingMutation(changeId, entityId, op, parse(fields), base, entity)
 }
 
 class RoomSyncStore(
@@ -66,15 +141,34 @@ class RoomSyncStore(
 
     override fun <T> transaction(block: () -> T): T = database.runInTransaction(Callable { block() })
 
-    override fun person(id: String): LocalPerson? = dao.person(id)?.toLocal()
+    override fun row(
+        entity: String,
+        id: String,
+    ): LocalRow? =
+        when (entity) {
+            PERSON -> dao.person(id)?.toLocal()
+            GROUP -> dao.group(id)?.toLocal()
+            else -> dao.user(id)?.toLocal()
+        }
 
-    override fun save(person: LocalPerson) = dao.save(person.toEntity())
+    override fun save(row: LocalRow) =
+        when (row.entity) {
+            PERSON -> dao.save(row.toPerson())
+            GROUP -> dao.save(row.toGroup())
+            else -> dao.save(row.toUser())
+        }
 
-    override fun drop(id: String) {
+    override fun drop(
+        entity: String,
+        id: String,
+    ) {
         dao.removeFor(id)
-        dao.deletePerson(id)
+        when (entity) {
+            PERSON -> dao.deletePerson(id)
+            GROUP -> dao.deleteGroup(id)
+            else -> dao.deleteUser(id)
+        }
     }
-
     override fun pending(limit: Int): List<PendingMutation> = dao.pending(limit).map { it.toMutation() }
 
     override fun pendingFor(entityId: String): List<PendingMutation> = dao.pendingFor(entityId).map { it.toMutation() }
@@ -83,7 +177,7 @@ class RoomSyncStore(
         dao.add(
             PendingChange(
                 changeId = change.changeId,
-                entity = "person",
+                entity = change.entity,
                 entityId = change.entityId,
                 op = change.op,
                 fields = change.fields.toString(),
