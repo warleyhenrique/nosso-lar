@@ -214,6 +214,8 @@ O APK sai no artefato `nosso-lar-apk` da execução mais recente do CI (ADR 0035
 | 7 | Parear de novo e instalar um APK mais novo por cima | Continua pareado |
 | 8 | Ler o logcat no celular (marcas `NossoLar` e `AndroidRuntime`) | Sem erros, sem token nem senha |
 
+Resultados: em 04/12/2026, o Warley informou que os passos 1 a 8 funcionaram no celular dele, com o Beelink na branch da fatia.
+
 ## Atualizar
 
 ### Servidor
