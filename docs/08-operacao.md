@@ -16,7 +16,7 @@ Conferir e anotar aqui o resultado de cada item.
 | NAT loopback | Ver `04-arquitetura.md`, teste 3 | Funciona: com a VPN ligada no Wi-Fi de casa, o Home Assistant abre (04/12/2026) |
 | Proteção contra DNS rebinding | Ver `04-arquitetura.md`, teste 2 | Não bloqueia: o roteador resolve `lar.quintaldigital.app.br` para o IP interno (04/12/2026) |
 | Domínio e provedor de DNS com API | Provedor compatível com o Traefik (Cloudflare, por exemplo) | `quintaldigital.app.br`, registrado, com DNS na Cloudflare. O Nosso Lar fica em `lar.quintaldigital.app.br` |
-| Conta no Backblaze B2 | Criar bucket privado e chave só para ele | a preencher |
+| Conta no Backblaze B2 | Criar bucket privado e chave só para ele | Feito em 05/12/2026: bucket `nosso-lar-backup`, privado, "Keep only the last version", Object Lock desligado, endpoint `s3.us-east-005.backblazeb2.com` |
 | HD externo para o segundo backup | Formatado em ext4, com rótulo `backup-casa` | a preencher |
 | Nobreak | Recomendado (`06-seguranca.md`) | a preencher |
 
@@ -375,7 +375,9 @@ Depois, os comandos da seção 8. Depois do merge: `git checkout main && git pul
 
 Daqui em diante, o dump de antes de atualizar é o backup à mão, e não mais um `pg_dump` na pasta do usuário.
 
-Resultados: a preencher (incluindo o tempo da restauração).
+Resultados em 05/12/2026, no servidor, com a saída mostrada pelo Warley: repositório criado no B2; primeira cópia (`ea92c219`) com `ok: true` e `hd_absent`; a senha digitada listou a cópia (passo 5); a restauração trouxe 5 pessoas, 1 usuário e 3 celulares, os mesmos números do banco da casa, com arquivos, VPN e `.env` iguais, em **9 segundos** (banco ainda pequeno, sem documentos). Falta conferir: a execução sozinha às 03:00 (7), o HD (8) e apagar os dumps antigos (9).
+
+Na primeira tentativa o `.env` tinha o nome errado do bucket e o `init.sh` falhou com `client.MakeBucket: not entitled`. Depois de mudar o `.env`, é preciso recriar o contêiner (`docker compose up -d backup`). A linha "repository does not exist" antes de criar o repositório é normal.
 
 ## Atualizar
 
@@ -501,7 +503,7 @@ rm -rf /srv/lar/restaurado        # tem o banco, o .env e as chaves
 4. `docker compose up -d`.
 5. Os celulares continuam pareados (os tokens estão no banco). A VPN volta se o `wg-config` foi restaurado e o IP público não mudou.
 
-Tempo alvo: uma tarde. Anotar aqui o tempo real do primeiro teste.
+Tempo alvo: uma tarde. O primeiro teste de restauração (05/12/2026, só o banco e a configuração, pelo script) levou 9 segundos; uma máquina nova inteira ainda não foi restaurada.
 
 ## Acompanhar
 
