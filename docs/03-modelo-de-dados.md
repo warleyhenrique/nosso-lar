@@ -69,7 +69,7 @@ tag  (usado por event.tag_ids e task.tag_ids)
 | `color` | texto | não | Nome do token da cor da pessoa (`person.1` a `person.5`, `design/tokens.md`) |
 | `notes` | texto | não | |
 
-Limites de tela: nome 120 caracteres, apelido e parentesco 60, telefone 40, notas 4000.
+Limites de tela: nome 120 caracteres, apelido e parentesco 60, telefone 40, notas 4000. A API recusa como `invalid` texto com o caractere nulo e nascimento com ano que não comece em 1 ou 2.
 
 ### `group` e `group_member`
 
@@ -252,7 +252,7 @@ Lembretes `expiry` são criados e atualizados pela API quando muda uma validade.
 
 | Tabela | Para quê |
 |---|---|
-| `person` | Cópia local, com `versions`, `confirmed` (valores confirmados dos campos pendentes) e `rejection` |
+| `person` | Cópia local, com `versions`, `confirmed` (valores confirmados dos campos pendentes), `is_new` (criada aqui e ainda não aceita) e `rejection` |
 | `pending_change` | Fila do push: `ordinal` (a ordem de envio), `change_id`, `entity`, `entity_id`, `op`, `fields`, `base_versions` |
 | `local_meta` | Chave e valor: cursor e situação do último sync |
 

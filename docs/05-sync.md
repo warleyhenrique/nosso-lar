@@ -15,7 +15,7 @@ Decisões por trás: ADR 0006, 0012, 0018, 0027. Termos no `01-glossario.md`.
 
 | Gatilho | O que acontece |
 |---|---|
-| Gravação local | WorkManager agenda um sync único, com atraso de 2 s (junta gravações seguidas) |
+| Gravação local | WorkManager agenda um sync único, com atraso de 2 s (junta gravações seguidas). Com o app aberto, o próprio app também tenta depois de 2 s, porque sem rede o WorkManager nem roda |
 | Push do ntfy | O app acorda e faz um pull. O push não traz dado nenhum (ADR 0026) |
 | App aberto ou volta para a frente | Pull, se o último foi há mais de 30 s |
 | Periódico | WorkManager a cada 15 min (o mínimo do Android), com rede |
@@ -112,7 +112,9 @@ Casos especiais:
 | `invalid` | Não bate com o contrato ou com regra do módulo | Desfaz a mudança local e mostra aviso no item |
 | `forbidden` | Sem permissão | Desfaz e mostra aviso; não tenta de novo |
 | `deleted` | Item já apagado no servidor | Apaga a linha local |
-| `too_large` | Lote acima do limite (resposta `413`) | Divide o lote e tenta de novo |
+| `too_large` | Lote ou corpo acima do limite (resposta `413`) | Divide o lote e tenta de novo |
+
+Se a rejeitada era a criação do item, ele some do celular, e o aviso aparece no topo da tela, porque não sobra item onde mostrar.
 
 Desfazer uma mudança local quer dizer voltar o campo para o último valor confirmado pelo servidor. Por isso o app guarda, para cada linha pendente, os valores confirmados.
 
@@ -173,7 +175,7 @@ Depois do pareamento (`06-seguranca.md`), o celular está com cursor 0. O primei
 | Situação | Na tela |
 |---|---|
 | Tudo em dia | Nada. Em Ajustes: "Sincronizado às 08:40" |
-| Mudanças esperando | Faixa neutra no topo: "Sem conexão com a casa. 2 mudanças esperando a VPN." |
+| Mudanças esperando e o último sync falhou | Faixa neutra no topo: "Sem conexão com a casa. 2 mudanças esperando a VPN." |
 | Rejeição | Aviso no próprio item, com o motivo em uma frase |
 | Celular revogado | Tela "Este celular foi desconectado da casa", com o botão para conectar de novo. Os dados locais são apagados |
 | App desatualizado | Cartão no Hoje: "Tem uma versão nova do app", com botão para baixar (ADR 0029) |

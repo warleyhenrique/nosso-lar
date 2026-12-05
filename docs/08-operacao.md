@@ -235,8 +235,8 @@ Instalar o APK do CI por cima do da F0.4.
 |---|---|---|
 | 1 | Abrir o app depois de instalar | Continua pareado, pede o PIN |
 | 2 | Com a VPN ligada, olhar a tela Família | Ana e as pessoas que já existiam; "Sincronizado às …" |
-| 3 | Desligar a VPN (ou modo avião) e cadastrar "Vó Helena", sem marcar "Mora na casa" | Aparece na hora em "De fora da casa"; em instantes, "1 mudança esperando a VPN" |
-| 4 | Ligar a VPN e puxar a tela para baixo | A faixa some |
+| 3 | Ligar o modo avião (em casa, só desligar a VPN pode não cortar o acesso) e cadastrar "Vó Helena", sem marcar "Mora na casa" | Aparece na hora em "De fora da casa"; em instantes, "1 mudança esperando a VPN" |
+| 4 | Desligar o modo avião, ligar a VPN e puxar a tela para baixo | A faixa some |
 | 5 | Na web, Família > Pessoas | Vó Helena aparece |
 | 6 | Na web, cadastrar "Davi"; puxar a tela no app | Davi chega ao celular |
 | 7 | No app, mudar o telefone de uma pessoa e esperar sem puxar | Em poucos segundos, o telefone aparece na web (depois de recarregar) |
