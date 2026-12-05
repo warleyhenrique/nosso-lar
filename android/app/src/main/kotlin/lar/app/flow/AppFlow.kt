@@ -61,6 +61,8 @@ sealed interface Screen {
     ) : Screen
 }
 
+private const val DISCONNECTED = "Este celular foi desconectado da casa."
+
 /** Conectar, parear, travar e destravar. Sem nada de Android, para testar na JVM. */
 class AppFlow(
     private val house: House,
@@ -78,6 +80,7 @@ class AppFlow(
         data = saved
         state.value =
             when {
+                saved == null && store.wasRevoked() -> Screen.Disconnected(DISCONNECTED)
                 saved == null -> Screen.Connect()
                 saved.pinHash == null -> Screen.CreatePin()
                 else -> locked(saved)
@@ -211,7 +214,7 @@ class AppFlow(
             when ((error as? HouseException.Refused)?.code) {
                 "device_revoked" -> {
                     forget()
-                    state.value = Screen.Disconnected("Este celular foi desconectado da casa.")
+                    state.value = Screen.Disconnected(DISCONNECTED)
                 }
                 // Não apaga sozinho: só quando a pessoa tocar em "Conectar de novo".
                 "unauthenticated" -> state.value = Screen.Disconnected("A casa não reconhece mais este celular.")
@@ -222,6 +225,7 @@ class AppFlow(
 
     fun reconnect() {
         forget()
+        store.clearRevoked()
         state.value = Screen.Connect()
     }
 

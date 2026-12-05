@@ -40,6 +40,7 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import lar.api.model.HelloUser
+import lar.app.HomeState
 import lar.app.LarViewModel
 import lar.app.flow.Screen
 import lar.app.security.PinPolicy
@@ -51,7 +52,14 @@ fun LarScreen(
     model: LarViewModel,
     canUseBiometric: Boolean,
     askBiometric: () -> Unit,
+    home: HomeState?,
+    refreshing: Boolean,
 ) {
+    // A Família tem a própria rolagem, para dar para puxar e atualizar.
+    if (screen is Screen.Home) {
+        if (home != null) HomeScreen(home, refreshing, model) { LeaveButton(model) }
+        return
+    }
     Surface(Modifier.fillMaxSize()) {
         Column(
             Modifier
@@ -69,7 +77,7 @@ fun LarScreen(
                 is Screen.CreatePin -> CreatePin(screen, model)
                 Screen.OfferBiometric -> OfferBiometric(model, canUseBiometric)
                 is Screen.Locked -> Locked(screen, model, canUseBiometric, askBiometric)
-                is Screen.Home -> Home(screen, model)
+                is Screen.Home -> Unit
                 is Screen.Disconnected -> {
                     Title(screen.message)
                     Primary("Conectar de novo") { model.flow.reconnect() }
@@ -110,7 +118,7 @@ private fun Who(
             horizontalArrangement = Arrangement.spacedBy(16.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Avatar(user)
+            Avatar(user.color, user.initial)
             Column {
                 Text(user.name, style = MaterialTheme.typography.titleMedium)
                 Text(roleName(user.role.value))
@@ -202,20 +210,8 @@ private fun Locked(
 }
 
 @Composable
-private fun Home(
-    screen: Screen.Home,
-    model: LarViewModel,
-) {
+private fun LeaveButton(model: LarViewModel) {
     var leaving by remember { mutableStateOf(false) }
-    Title("Olá, ${screen.userName}")
-    Text("Este celular está conectado a ${screen.homeName}.")
-    Text(
-        when (screen.online) {
-            true -> "Conectado à casa."
-            false -> "Sem conexão com a casa."
-            null -> "Falando com a casa…"
-        },
-    )
     TextButton(onClick = { leaving = true }) { Text("Sair deste celular") }
     if (leaving) LeaveDialog(model) { leaving = false }
 }
@@ -303,8 +299,11 @@ private val personColors =
     )
 
 @Composable
-private fun Avatar(user: HelloUser) {
-    val (ring, container, initial) = personColors[user.color] ?: personColors.getValue("person.1")
+internal fun Avatar(
+    color: String?,
+    letter: String,
+) {
+    val (ring, container, initial) = personColors[color] ?: personColors.getValue("person.1")
     Box(
         Modifier
             .size(64.dp)
@@ -313,7 +312,7 @@ private fun Avatar(user: HelloUser) {
             .background(container, CircleShape),
         contentAlignment = Alignment.Center,
     ) {
-        Text(user.initial, color = initial, fontSize = 24.sp)
+        Text(letter, color = initial, fontSize = 24.sp)
     }
 }
 

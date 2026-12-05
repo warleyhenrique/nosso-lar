@@ -1,5 +1,6 @@
 package lar.app.data
 
+import android.annotation.SuppressLint
 import android.content.Context
 import android.util.Log
 import lar.app.security.KeystoreCipher
@@ -8,6 +9,8 @@ import lar.app.security.VaultData
 import lar.app.security.deleteKeys
 import java.io.File
 import java.util.Base64
+
+private const val REVOKED_MARK = "lar.revoked"
 
 interface LocalStore {
     fun load(): VaultData?
@@ -18,39 +21,78 @@ interface LocalStore {
 
     /** Apaga o banco, os arquivos e as chaves (ADR 0028). */
     fun wipe()
+
+    /** Marca que a casa desconectou o celular, para a tela explicar quando for aberta. */
+    fun markRevoked() = Unit
+
+    fun wasRevoked(): Boolean = false
+
+    fun clearRevoked() = Unit
+}
+
+/** Um cofre e um banco só por processo, divididos entre a tela e o sync em segundo plano. */
+object Local {
+    @SuppressLint("StaticFieldLeak") // Só guarda o contexto da aplicação.
+    private var instance: AndroidStore? = null
+
+    @Synchronized
+    fun store(context: Context): AndroidStore =
+        instance ?: AndroidStore(context.applicationContext).also { instance = it }
 }
 
 class AndroidStore(
     private val context: Context,
 ) : LocalStore {
     private val vault = Vault(File(context.noBackupFilesDir, "lar.vault"), KeystoreCipher())
-    private var database: LarDatabase? = null
+    private val revokedMark = File(context.noBackupFilesDir, REVOKED_MARK)
+    private var opened: LarDatabase? = null
 
     /** Cofre ausente ou que não abre: apaga o que sobrou, para nada ficar pela metade. */
-    override fun load(): VaultData? =
+    override fun load(): VaultData? = peek().also { if (it == null) wipe() }
+
+    /** Lê o cofre sem apagar nada. */
+    fun peek(): VaultData? =
         runCatching { vault.read() }
             // Só o tipo do erro: a mensagem pode trazer um trecho do cofre, com o token.
             .onFailure { Log.e("NossoLar", "cofre ilegível: ${it.javaClass.name}") }
             .getOrNull()
-            .also { if (it == null) wipe() }
 
     override fun save(data: VaultData) = vault.write(data)
 
-    @Synchronized
     override fun openDatabase(data: VaultData) {
-        if (database == null) {
-            database = LarDatabase.open(context, Base64.getDecoder().decode(data.databaseKey))
-        }
+        database(data)
     }
 
     @Synchronized
+    fun database(data: VaultData): LarDatabase =
+        opened ?: LarDatabase.open(context, Base64.getDecoder().decode(data.databaseKey)).also { opened = it }
+
+    /** O banco, se já foi aberto. */
+    @Synchronized
+    fun current(): LarDatabase? = opened
+
+    @Synchronized
     override fun wipe() {
-        database?.close()
-        database = null
+        opened?.close()
+        opened = null
         context.deleteDatabase(LarDatabase.NAME)
         listOf(context.filesDir, context.noBackupFilesDir, context.cacheDir).forEach { directory ->
-            directory.listFiles()?.forEach { it.deleteRecursively() }
+            directory
+                .listFiles()
+                // O banco do WorkManager mora aqui e não guarda dado da família.
+                ?.filterNot { it.name.startsWith("androidx.work") || it.name == REVOKED_MARK }
+                ?.forEach { it.deleteRecursively() }
         }
         deleteKeys()
+    }
+
+    override fun markRevoked() {
+        revokedMark.createNewFile()
+    }
+
+    override fun wasRevoked(): Boolean = revokedMark.exists()
+
+    override fun clearRevoked() {
+        revokedMark.delete()
     }
 }

@@ -3,8 +3,13 @@ package lar.app.network
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.long
 import lar.api.client.DevicesApi
 import lar.api.client.HelloApi
+import lar.api.client.SyncApi
 import lar.api.infrastructure.ClientError
 import lar.api.infrastructure.ClientException
 import lar.api.infrastructure.ServerException
@@ -12,6 +17,14 @@ import lar.api.model.Error
 import lar.api.model.Hello
 import lar.api.model.PairRequest
 import lar.api.model.PairResponse
+import lar.api.model.SyncChangeOut
+import lar.api.model.SyncEntity
+import lar.api.model.SyncPushRequest
+import lar.app.sync.Incoming
+import lar.app.sync.Outcome
+import lar.app.sync.Page
+import lar.app.sync.PendingMutation
+import lar.app.sync.SyncTransport
 import okhttp3.OkHttpClient
 import java.io.IOException
 import java.util.UUID
@@ -126,6 +139,46 @@ class HttpHouse(
     ) {
         call { DevicesApi(baseUrl(host), client(token)).revokeDevice(UUID.fromString(deviceId)) }
     }
+
+    /** O sync de um celular pareado. */
+    fun transport(
+        host: String,
+        token: String,
+    ): SyncTransport =
+        object : SyncTransport {
+            private val api = SyncApi(baseUrl(host), client(token))
+
+            override suspend fun push(changes: List<PendingMutation>): List<Outcome> =
+                call { api.pushChanges(SyncPushRequest(changes.map(::outgoing))) }.results.map { result ->
+                    Outcome(
+                        changeId = result.changeId.toString(),
+                        accepted = result.status.value == "accepted",
+                        versions = result.versions?.toVersions().orEmpty(),
+                        reason = result.reason?.value,
+                    )
+                }
+
+            override suspend fun pull(after: Long): Page {
+                val page = call { api.pullChanges(after) }
+                val changes =
+                    page.changes.map {
+                        Incoming(it.entityId.toString(), it.op.value, it.fields, it.versions.toVersions())
+                    }
+                return Page(changes, page.nextCursor, page.hasMore)
+            }
+        }
+
+    private fun outgoing(change: PendingMutation) =
+        SyncChangeOut(
+            changeId = UUID.fromString(change.changeId),
+            entity = SyncEntity.person,
+            entityId = UUID.fromString(change.entityId),
+            op = SyncChangeOut.Op.entries.first { it.value == change.op },
+            fields = change.fields,
+            baseVersions = JsonObject(change.baseVersions.mapValues { JsonPrimitive(it.value) }),
+        )
+
+    private fun JsonObject.toVersions(): Map<String, Long> = mapValues { it.value.jsonPrimitive.long }
 
     private suspend fun <T> call(block: () -> T): T =
         withContext(Dispatchers.IO) {

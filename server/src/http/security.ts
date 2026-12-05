@@ -34,7 +34,8 @@ export function secure(app: FastifyInstance): void {
 
   app.setErrorHandler((error: FastifyError, request, reply) => {
     const status = error.statusCode ?? 500;
-    if (status < 500) return reply.code(status).send({ error: 'invalid_request' });
+    // 413 é o corpo grande demais: o app divide o lote e tenta de novo.
+    if (status < 500) return reply.code(status).send({ error: status === 413 ? 'too_large' : 'invalid_request' });
     request.log.error({ err: error }, 'erro na API');
     return reply.code(500).send({ error: 'internal' });
   });
