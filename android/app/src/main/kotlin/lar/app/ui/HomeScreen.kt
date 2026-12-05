@@ -219,6 +219,7 @@ private fun rejectionText(reason: String) =
     }
 
 private fun clockTime(millis: Long): String {
-    val local = Instant.ofEpochMilli(millis).atZone(ZoneId.systemDefault())
+    val instant = Instant.ofEpochMilli(millis)
+    val local = instant.atZone(ZoneId.systemDefault())
     return DateTimeFormatter.ofPattern("HH:mm").format(local)
 }

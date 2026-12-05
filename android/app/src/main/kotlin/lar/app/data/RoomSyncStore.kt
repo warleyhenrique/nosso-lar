@@ -77,8 +77,7 @@ class RoomSyncStore(
 
     override fun pending(limit: Int): List<PendingMutation> = dao.pending(limit).map { it.toMutation() }
 
-    override fun pendingFor(entityId: String): List<PendingMutation> =
-        dao.pendingFor(entityId).map { it.toMutation() }
+    override fun pendingFor(entityId: String): List<PendingMutation> = dao.pendingFor(entityId).map { it.toMutation() }
 
     override fun add(change: PendingMutation) =
         dao.add(

@@ -59,20 +59,20 @@ data class PersonForm(
     }
 
     companion object {
-        fun of(person: LocalPerson) = PersonForm(
-            name = person.text("name").orEmpty(),
-            nickname = person.text("nickname").orEmpty(),
-            birth = person.text("birth_date")?.let(::brazilianDate).orEmpty(),
-            kinship = person.text("kinship").orEmpty(),
-            phone = person.text("phone").orEmpty(),
-            livesHere = livesHere(person),
-            notes = person.text("notes").orEmpty(),
-        )
+        fun of(person: LocalPerson) =
+            PersonForm(
+                name = person.text("name").orEmpty(),
+                nickname = person.text("nickname").orEmpty(),
+                birth = person.text("birth_date")?.let(::brazilianDate).orEmpty(),
+                kinship = person.text("kinship").orEmpty(),
+                phone = person.text("phone").orEmpty(),
+                livesHere = livesHere(person),
+                notes = person.text("notes").orEmpty(),
+            )
     }
 }
 
-fun livesHere(person: LocalPerson): Boolean =
-    (person.values["lives_here"] as? JsonPrimitive)?.booleanOrNull ?: true
+fun livesHere(person: LocalPerson): Boolean = (person.values["lives_here"] as? JsonPrimitive)?.booleanOrNull ?: true
 
 /** A primeira cor que ninguém usa ainda (docs/modulos/familia-e-pessoas.md). */
 fun freeColor(people: List<LocalPerson>): String =
