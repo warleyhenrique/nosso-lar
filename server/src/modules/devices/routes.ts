@@ -39,7 +39,7 @@ interface DeviceRow {
 const SELECT_DEVICES = `select d.id, d.user_id, d.name as device_name, d.paired_at, d.last_seen_at,
   d.app_version, p.name, p.nickname, p.color
   from device d join "user" u on u.id = d.user_id join person p on p.id = u.person_id
-  where d.revoked_at is null`;
+  where d.revoked_at is null and u.active and p.deleted_at is null`;
 
 function toDevice(row: DeviceRow, current: string | null): Device {
   const person = shownName(row);

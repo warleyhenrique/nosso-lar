@@ -39,9 +39,16 @@ class LarViewModel(
 
     override fun onStart(owner: LifecycleOwner) {
         if (timer.onStart()) flow.lock()
+        // Voltou sem travar: a casa pode ter desconectado o celular nesse meio-tempo.
+        run { checkDevice() }
     }
 
     override fun onCleared() = ProcessLifecycleOwner.get().lifecycle.removeObserver(this)
+
+    /** Não espera o pedido em andamento: sair nunca é ignorado. */
+    fun leave() {
+        viewModelScope.launch { flow.leave() }
+    }
 
     /** Um pedido à casa por vez: dois toques não pareiam dois celulares. */
     fun run(action: suspend AppFlow.() -> Unit) {

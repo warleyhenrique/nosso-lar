@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { listDevices, revokeDevice } from './api';
-import type { Device, Me } from './api';
+import type { ApiError, Device, Me } from './api';
 import { LarButton, Notice } from './components';
 import { formatSeen } from './dates';
-import { OFFLINE } from './messages';
+import { errorMessage, OFFLINE } from './messages';
 
 const EMPTY = 'Nenhum celular conectado ainda. Instale o Nosso Lar no celular e conecte com seu login.';
 
@@ -13,17 +13,26 @@ export function DevicesScreen({ me, onExpired }: { me: Me; onExpired: () => void
   const [error, setError] = useState('');
   const [asking, setAsking] = useState<Device | null>(null);
 
+  // Só a sessão encerrada volta para Entrar; o resto aparece na tela.
+  const fail = useCallback(
+    (problem: ApiError) => {
+      if (problem.error === 'unauthenticated' || problem.error === 'session_expired') onExpired();
+      else setError(errorMessage(problem));
+    },
+    [onExpired],
+  );
+
   const load = useCallback(async () => {
     try {
       const result = await listDevices();
       if (result.data) {
         setDevices(result.data);
         setError('');
-      } else onExpired();
+      } else fail(result.error);
     } catch {
       setError(OFFLINE);
     }
-  }, [onExpired]);
+  }, [fail]);
 
   useEffect(() => {
     void load();
@@ -34,7 +43,7 @@ export function DevicesScreen({ me, onExpired }: { me: Me; onExpired: () => void
     try {
       const problem = await revokeDevice(device.id);
       // not_found: alguém já tirou da lista; recarregar mostra o que vale.
-      if (problem && problem.error !== 'not_found') return onExpired();
+      if (problem && problem.error !== 'not_found') return fail(problem);
       await load();
     } catch {
       setError(OFFLINE);

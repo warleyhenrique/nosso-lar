@@ -83,7 +83,6 @@ A F4 pode vir antes da F3 se a filha precisar antes. Detalhes em `roadmap.md`.
 
 | Assunto | Quando decidir |
 |---|---|
-| Identificador do pacote Android (o nome é Nosso Lar, ADR 0032) | Na F0.4, com o domínio escolhido |
 | IP público ou CGNAT na internet de casa | Ao montar o servidor, na F0 |
 | Licença de uso da TBCA | Antes da F3 |
 

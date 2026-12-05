@@ -9,7 +9,6 @@ plugins {
 
 val build = System.getenv("GITHUB_RUN_NUMBER")?.toInt() ?: 1
 val commit = System.getenv("LAR_COMMIT")?.take(7) ?: "local"
-val keystore: String? = System.getenv("LAR_KEYSTORE_FILE")
 
 android {
     namespace = "lar.app"
@@ -30,22 +29,11 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
-    signingConfigs {
-        if (keystore != null) {
-            create("lar") {
-                storeFile = file(keystore)
-                storePassword = System.getenv("LAR_KEYSTORE_PASSWORD")
-                keyAlias = "nossolar"
-                keyPassword = System.getenv("LAR_KEYSTORE_PASSWORD")
-            }
-        }
-    }
-
     buildTypes {
         release {
             // Sem R8 por enquanto: as pilhas de erro ficam legíveis no logcat.
+            // A assinatura é feita no CI, fora do Gradle (ADR 0035).
             isMinifyEnabled = false
-            signingConfig = signingConfigs.findByName("lar")
         }
     }
 
@@ -94,7 +82,7 @@ dependencies {
     ksp("androidx.room:room-compiler:2.8.5")
     implementation("net.zetetic:sqlcipher-android:4.21.0")
 
-    testImplementation(kotlin("test"))
+    testImplementation(kotlin("test-junit"))
     testImplementation("junit:junit:4.13.2")
     testImplementation("com.squareup.okhttp3:mockwebserver:5.5.1")
     testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.11.0")

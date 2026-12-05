@@ -46,7 +46,11 @@ assert.equal(pair.status, 201);
 const { device_id: deviceId, token } = await pair.json();
 const auth = { authorization: `Bearer ${token}` };
 assert.equal((await fetch(`${base}/api/v1/devices/current`, { headers: auth })).status, 200);
-const revoke = await fetch(`${base}/api/v1/devices/${deviceId}`, { method: 'DELETE', headers: { ...headers, cookie } });
+const revoke = await fetch(`${base}/api/v1/devices/${deviceId}`, {
+  method: 'DELETE',
+  // Sem content-type: não há corpo.
+  headers: { 'x-requested-with': 'lar', cookie },
+});
 assert.equal(revoke.status, 204);
 const after = await fetch(`${base}/api/v1/devices/current`, { headers: auth });
 assert.equal(after.status, 401);

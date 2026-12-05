@@ -29,7 +29,8 @@ class AndroidStore(
     /** Cofre ausente ou que não abre: apaga o que sobrou, para nada ficar pela metade. */
     override fun load(): VaultData? =
         runCatching { vault.read() }
-            .onFailure { Log.e("NossoLar", "cofre ilegível", it) }
+            // Só o tipo do erro: a mensagem pode trazer um trecho do cofre, com o token.
+            .onFailure { Log.e("NossoLar", "cofre ilegível: ${it.javaClass.name}") }
             .getOrNull()
             .also { if (it == null) wipe() }
 

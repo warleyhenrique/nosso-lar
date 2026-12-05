@@ -224,6 +224,7 @@ describe('token do celular', () => {
     const phone = await pair(bruno);
     await database.db.query('update "user" set active = false where id = $1', [bruno]);
     expect((await current(phone.auth)).json()).toEqual({ error: 'device_revoked' });
+    expect(await names(await webLogin('ana'))).toEqual([]);
     await database.db.query('update "user" set active = true where id = $1', [bruno]);
     await database.db.query('update person set deleted_at = now()');
     expect((await current(phone.auth)).json()).toEqual({ error: 'device_revoked' });

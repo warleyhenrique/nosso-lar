@@ -232,7 +232,7 @@ private fun LeaveDialog(
         confirmButton = {
             TextButton(onClick = {
                 onDismiss()
-                model.run { leave() }
+                model.leave()
             }) { Text("Sair deste celular", color = MaterialTheme.colorScheme.error) }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancelar") } },

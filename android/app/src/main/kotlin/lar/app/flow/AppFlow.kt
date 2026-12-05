@@ -37,6 +37,8 @@ sealed interface Screen {
 
     data class CreatePin(
         val error: String = "",
+        /** Muda a cada recusa, para a tela limpar os campos. */
+        val attempt: Int = 0,
     ) : Screen
 
     data object OfferBiometric : Screen
@@ -147,7 +149,8 @@ class AppFlow(
     ) {
         val saved = data ?: return
         if (!PinPolicy.isValid(pin) || pin != repeated) {
-            state.value = Screen.CreatePin("Os dois PINs precisam ser iguais, com 6 números.")
+            val attempt = ((state.value as? Screen.CreatePin)?.attempt ?: 0) + 1
+            state.value = Screen.CreatePin("Os dois PINs precisam ser iguais, com 6 números.", attempt)
             return
         }
         val salt = random(16)
@@ -203,6 +206,8 @@ class AppFlow(
             house.checkDevice(saved.host, saved.token)
             updateHome(true)
         } catch (error: HouseException) {
+            // A pessoa saiu enquanto a casa respondia.
+            if (data?.token != saved.token) return
             when ((error as? HouseException.Refused)?.code) {
                 "device_revoked" -> {
                     forget()
@@ -223,12 +228,13 @@ class AppFlow(
     /** "Sair deste celular". Sem conexão, apaga do mesmo jeito. */
     suspend fun leave() {
         val saved = data ?: return
+        // Apaga na hora; avisar a casa vem depois.
+        reconnect()
         try {
             house.revoke(saved.host, saved.token, saved.deviceId)
         } catch (_: HouseException) {
             // O admin desconecta pela web.
         }
-        reconnect()
     }
 
     private fun enter() {

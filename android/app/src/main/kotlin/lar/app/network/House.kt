@@ -8,6 +8,7 @@ import lar.api.client.HelloApi
 import lar.api.infrastructure.ClientError
 import lar.api.infrastructure.ClientException
 import lar.api.infrastructure.ServerException
+import lar.api.model.Error
 import lar.api.model.Hello
 import lar.api.model.PairRequest
 import lar.api.model.PairResponse
@@ -79,6 +80,9 @@ class HttpHouse(
             .Builder()
             .connectTimeout(10, TimeUnit.SECONDS)
             .readTimeout(20, TimeUnit.SECONDS)
+            // Um redirecionamento não pode levar a senha para outro lugar.
+            .followRedirects(false)
+            .followSslRedirects(false)
             .build()
 
     private fun client(token: String?): OkHttpClient =
@@ -144,7 +148,7 @@ class HttpHouse(
     private fun refused(error: ClientException): HouseException {
         val body = (error.response as? ClientError<*>)?.body as? String
         val parsed =
-            runCatching { Json.decodeFromString(lar.api.model.Error.serializer(), body.orEmpty()) }.getOrNull()
+            runCatching { Json.decodeFromString(Error.serializer(), body.orEmpty()) }.getOrNull()
                 ?: return HouseException.Offline(error)
         return HouseException.Refused(parsed.error, parsed.retryAfterSeconds, error)
     }
