@@ -18,6 +18,13 @@ openApiGenerate {
     apiPackage.set("lar.api.client")
     modelPackage.set("lar.api.model")
     cleanupOutput.set(true)
+    // Mapas de campos do sync: `null` (apagar o valor) e ausente (não mudou) têm de chegar diferentes.
+    schemaMappings.set(
+        mapOf(
+            "FieldMap" to "kotlinx.serialization.json.JsonObject",
+            "VersionMap" to "kotlinx.serialization.json.JsonObject",
+        ),
+    )
     configOptions.set(
         mapOf(
             "serializationLibrary" to "kotlinx_serialization",

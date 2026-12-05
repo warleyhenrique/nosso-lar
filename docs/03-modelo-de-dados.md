@@ -15,6 +15,7 @@ Entidades, campos e relações. Nomes de tabela e coluna em inglês, como no glo
 | `created_by` | id de usuário | Quem criou. Nulo só na pessoa do primeiro admin, criada antes de existir usuário |
 | `updated_at` | instante UTC | Última alteração aceita pelo servidor. Só informativo |
 | `deleted_at` | instante UTC, nulo | Exclusão lógica. Ao apagar, o servidor limpa os outros campos e apaga os arquivos (ADR 0028) |
+| `deleted_by` | id de usuário, nulo | Quem apagou (`06-seguranca.md`) |
 | `versions` | mapa campo → número | Só no servidor e no banco local: o número do registro de mudanças que gravou cada campo por último (ADR 0012) |
 
 ### Tipos
@@ -62,11 +63,13 @@ tag  (usado por event.tag_ids e task.tag_ids)
 | `nickname` | texto | não | Como a família chama. Usado nas telas quando existe |
 | `birth_date` | data | não | Gera o aniversário |
 | `kinship` | texto | não | Livre: "mãe", "avó materna", "padrinho" |
-| `photo_blob_id` | id | não | Foto de perfil, reduzida a 512 px |
+| `photo_blob_id` | id | não | Foto de perfil, reduzida a 512 px. Entra na F1.1, com os arquivos |
 | `phone` | texto | não | Telefone (ADR 0014) |
 | `lives_here` | booleano | sim | Mora na casa. Padrão: sim |
 | `color` | texto | não | Nome do token da cor da pessoa (`person.1` a `person.5`, `design/tokens.md`) |
 | `notes` | texto | não | |
+
+Limites de tela: nome 120 caracteres, apelido e parentesco 60, telefone 40, notas 4000.
 
 ### `group` e `group_member`
 
@@ -237,12 +240,21 @@ Lembretes `expiry` são criados e atualizados pela API quando muda uma validade.
 
 | Tabela | Para quê |
 |---|---|
-| `change_log` | `seq` (bigint, sequência), `entity`, `entity_id`, `fields` (os campos mudados), `user_id`, `device_id`, `at`. Base do sync (`05-sync.md`) |
+| `change_log` | `seq` (bigint, sequência), `entity`, `entity_id`, `op`, `fields` (só os nomes dos campos mudados), `user_id` (nulo no CLI), `device_id` (nulo na web e no CLI), `at`. Base do sync (`05-sync.md`) |
+| `applied_change` | `change_id`, `user_id`, `device_id`, `result`, `at`. Por 30 dias |
 | `web_session` | Sessões da web: `token_hash` (SHA-256 do id do cookie), `user_id`, `created_at`, `last_seen_at`, `remember`; `health_unlocked_at` entra na F2 |
 | `login_throttle` | `login_hash` (SHA-256 do login digitado, exista ou não), `failures`, `locked_until`, `updated_at` |
 | `schema_migration` | Quais migrações já rodaram |
 | `device_token` | Hash do token de cada celular |
 | `app_release` | APK publicado: `version_code`, `version_name`, `sha256`, `published_at` (ADR 0029) |
+
+## Só no celular
+
+| Tabela | Para quê |
+|---|---|
+| `person` | Cópia local, com `versions`, `confirmed` (valores confirmados dos campos pendentes) e `rejection` |
+| `pending_change` | Fila do push: `ordinal` (a ordem de envio), `change_id`, `entity`, `entity_id`, `op`, `fields`, `base_versions` |
+| `local_meta` | Chave e valor: cursor e situação do último sync |
 
 ## Fase 2: saúde (resumo, revisar antes da fase)
 

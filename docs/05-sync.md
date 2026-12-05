@@ -21,7 +21,7 @@ Decisões por trás: ADR 0006, 0012, 0018, 0027. Termos no `01-glossario.md`.
 | Periódico | WorkManager a cada 15 min (o mínimo do Android), com rede |
 | Puxar a tela para baixo | Sync completo, na hora |
 
-Restrições do WorkManager: só com rede. Sem exigir Wi-Fi nem carregando. Retentativa com espera exponencial a partir de 30 s, até 1 h.
+Restrições do WorkManager: só com rede. Sem exigir Wi-Fi nem carregando. Retentativa com espera exponencial a partir de 30 s, até 1 h. O WorkManager não aceita um teto próprio (o dele é de 5 h), então, quando a próxima espera passaria de 1 h, o trabalho termina e o periódico assume.
 
 ## O ciclo de um sync
 
@@ -33,7 +33,9 @@ Um sync é sempre **push e depois pull**, na mesma execução:
 4. A resposta diz, para cada mudança: `accepted` com as versões novas, ou `rejected` com o motivo.
 5. **Pull.** O app pede `GET /api/v1/sync/changes?after=<cursor>&limit=500` até a resposta vir com `has_more: false`.
 6. O app aplica cada mudança numa transação do Room e avança o cursor no fim de cada página.
-7. Na resposta do pull vêm também: a versão atual do app no servidor (ADR 0029) e o `server_time`.
+7. Na resposta do pull vêm também o `next_cursor` e o `server_time`. A versão atual do app no servidor (ADR 0029) e o `426` entram na F1.8.
+
+O app avança o cursor pelo `next_cursor`, e não pelo último `seq` recebido: uma página pode não ter nada que o usuário possa ver.
 
 O push vem antes para que o pull já traga o resultado do que o próprio celular mandou, junto com o resto.
 
@@ -50,7 +52,7 @@ O push vem antes para que o pull já traga o resultado do que o próprio celular
 }
 ```
 
-- `change_id` é um UUIDv7 do celular. Mandar a mesma mudança duas vezes não duplica nada: a API guarda os `change_id` aceitos por 30 dias e responde igual.
+- `change_id` é um UUIDv7 do celular. Mandar a mesma mudança duas vezes não duplica nada: a API guarda os `change_id` aceitos por 30 dias e responde igual. A memória é por usuário: o mesmo `change_id` mandado por outro usuário é `invalid`.
 - `op`: `upsert` (criar ou mudar campos) ou `delete`.
 - `fields` leva só os campos que mudaram.
 - `base_versions` diz qual versão de cada campo o celular tinha quando mudou. Serve para registrar conflito (ver abaixo), não para recusar.
@@ -64,12 +66,21 @@ O push vem antes para que o pull já traga o resultado do que o próprio celular
   "entity_id": "0193f69c-...",
   "op": "upsert",
   "fields": { "title": "Reunião de pais" },
-  "versions": { "title": 13 },
+  "versions": { "title": 48213 },
   "deleted_at": null
 }
 ```
 
-Quando o usuário perde o direito de ver um item (ver "Sync seletivo"), chega `op: "revoke"` sem campos: o app apaga a linha local e os arquivos dela.
+- A versão de um campo é o `seq` da mudança que o gravou por último.
+- `fields` traz os valores atuais dos campos daquela entrada; `null` quer dizer sem valor. O app só aplica um campo se a versão recebida for maior que a local.
+- Item apagado chega com `op: "delete"` e `deleted_at`, sem campos.
+- Quando o usuário perde o direito de ver um item (ver "Sync seletivo"), chega `op: "revoke"` sem campos: o app apaga a linha local e os arquivos dela.
+
+### O registro de mudanças
+
+- Toda gravação passa por ele, venha do push, de uma rota da web ou do CLI.
+- Guarda só os nomes dos campos mudados, nunca os valores (ADR 0028).
+- As gravações são feitas uma de cada vez, para a ordem do `seq` ser a ordem em que ficam visíveis. Sem isso, um pull poderia pular uma mudança.
 
 ## Conflitos (ADR 0012)
 
@@ -101,7 +112,7 @@ Casos especiais:
 | `invalid` | Não bate com o contrato ou com regra do módulo | Desfaz a mudança local e mostra aviso no item |
 | `forbidden` | Sem permissão | Desfaz e mostra aviso; não tenta de novo |
 | `deleted` | Item já apagado no servidor | Apaga a linha local |
-| `too_large` | Lote ou campo acima do limite | Divide o lote e tenta de novo |
+| `too_large` | Lote acima do limite (resposta `413`) | Divide o lote e tenta de novo |
 
 Desfazer uma mudança local quer dizer voltar o campo para o último valor confirmado pelo servidor. Por isso o app guarda, para cada linha pendente, os valores confirmados.
 
@@ -173,7 +184,7 @@ O contrato da API pode recusar um app velho demais (`426 Upgrade Required`). O a
 
 Cada um vira um teste automatizado (dois clientes simulados contra a API) e um roteiro manual na F1.
 
-1. **Offline e volta.** Celular A sem rede cria 3 eventos e marca 2 itens. Volta a rede. Tudo chega ao servidor e ao celular B.
+1. **Offline e volta.** Celular A sem rede cria 3 eventos e marca 2 itens. Volta a rede. Tudo chega ao servidor e ao celular B. Na F0.5, que só tem pessoas: cria 3 pessoas e muda 2 campos; refeito com eventos e itens na F1.2 e na F1.4.
 2. **Campos diferentes.** A muda o título de uma tarefa, B marca como feita, os dois offline. Ao voltar, a tarefa tem o título novo e está feita.
 3. **Mesmo campo.** A e B mudam o título offline. Fica o de quem sincronizou por último. Os dois celulares terminam iguais.
 4. **Apagar contra editar.** A apaga um item, B edita offline. B recebe `deleted` e o item some dos dois.

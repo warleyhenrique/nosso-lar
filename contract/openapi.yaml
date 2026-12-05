@@ -6,7 +6,7 @@ info:
     Toda chamada que muda dados leva o cabeçalho `X-Requested-With: lar`; sem ele a resposta é
     403 `csrf`. Com a senha temporária ainda não trocada, as rotas que não são de sessão nem de
     troca de senha respondem 403 `password_change_required`.
-  version: 0.3.0
+  version: 0.4.0
 servers:
   - url: /api/v1
 tags:
@@ -18,6 +18,10 @@ tags:
     description: O próprio usuário.
   - name: devices
     description: Celulares pareados.
+  - name: people
+    description: Pessoas da família.
+  - name: sync
+    description: Troca de mudanças entre o celular e o servidor (docs/05-sync.md).
 paths:
   /hello:
     get:
@@ -196,6 +200,153 @@ paths:
           $ref: '#/components/responses/Error'
         '404':
           $ref: '#/components/responses/Error'
+  /people:
+    get:
+      tags: [people]
+      operationId: listPeople
+      summary: Pessoas, com os campos que o papel pode ver
+      security:
+        - webSession: []
+        - deviceToken: []
+      responses:
+        '200':
+          description: As pessoas não apagadas.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Person'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+    post:
+      tags: [people]
+      operationId: createPerson
+      summary: Cadastrar uma pessoa pela web
+      security:
+        - webSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PersonCreate'
+      responses:
+        '201':
+          description: Cadastrada.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Person'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+  /people/{person_id}:
+    patch:
+      tags: [people]
+      operationId: updatePerson
+      summary: Editar uma pessoa pela web
+      security:
+        - webSession: []
+      parameters:
+        - name: person_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PersonFields'
+      responses:
+        '200':
+          description: Gravada. Só os campos enviados mudam; `null` apaga o valor.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Person'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+  /sync/push:
+    post:
+      tags: [sync]
+      operationId: pushChanges
+      summary: Mandar as mudanças pendentes do celular
+      description: >-
+        Até 200 mudanças por lote; com mais, 413 `too_large`. Cada mudança é aceita ou rejeitada
+        sozinha, e as respostas vêm na ordem do envio.
+      security:
+        - deviceToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SyncPushRequest'
+      responses:
+        '200':
+          description: Uma resposta para cada mudança.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SyncPushResponse'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '413':
+          $ref: '#/components/responses/Error'
+  /sync/changes:
+    get:
+      tags: [sync]
+      operationId: pullChanges
+      summary: Mudanças depois do cursor
+      security:
+        - deviceToken: []
+      parameters:
+        - name: after
+          in: query
+          required: true
+          schema:
+            type: integer
+            format: int64
+            minimum: 0
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 500
+      responses:
+        '200':
+          description: Uma página, já filtrada pelo que o usuário pode ver.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SyncPage'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
 components:
   securitySchemes:
     deviceToken:
@@ -223,7 +374,8 @@ components:
           description: >-
             invalid_request, invalid_credentials, unauthenticated, session_expired, csrf,
             web_not_allowed, too_many_attempts, password_change_required, too_short, too_long,
-            too_common, same_as_current, device_revoked, not_found ou internal.
+            too_common, same_as_current, device_revoked, not_found, forbidden, deleted, too_large ou
+            internal.
         retry_after_seconds:
           type: integer
           description: Só em too_many_attempts.
@@ -383,6 +535,221 @@ components:
           $ref: '#/components/schemas/Device'
         me:
           $ref: '#/components/schemas/Me'
+    Person:
+      type: object
+      additionalProperties: false
+      required: [id, name]
+      description: Campo sem valor, ou que o papel não pode ver, não vem.
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        nickname:
+          type: string
+        birth_date:
+          type: string
+          format: date
+        kinship:
+          type: string
+        phone:
+          type: string
+        lives_here:
+          type: boolean
+        color:
+          type: string
+        notes:
+          type: string
+    PersonFields:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      description: Campos que se podem gravar. Ausente não muda; `null` apaga o valor.
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 120
+          pattern: '^\S(.*\S)?$'
+        nickname:
+          type: string
+          nullable: true
+          minLength: 1
+          maxLength: 60
+          pattern: '^\S(.*\S)?$'
+        birth_date:
+          type: string
+          nullable: true
+          format: date
+        kinship:
+          type: string
+          nullable: true
+          minLength: 1
+          maxLength: 60
+          pattern: '^\S(.*\S)?$'
+        phone:
+          type: string
+          nullable: true
+          minLength: 1
+          maxLength: 40
+          pattern: '^\S(.*\S)?$'
+        lives_here:
+          type: boolean
+        color:
+          type: string
+          nullable: true
+          pattern: '^person\.[1-5]$'
+        notes:
+          type: string
+          nullable: true
+          minLength: 1
+          maxLength: 4000
+    PersonCreate:
+      type: object
+      additionalProperties: false
+      required: [name]
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 120
+          pattern: '^\S(.*\S)?$'
+        nickname:
+          type: string
+          minLength: 1
+          maxLength: 60
+          pattern: '^\S(.*\S)?$'
+        birth_date:
+          type: string
+          format: date
+        kinship:
+          type: string
+          minLength: 1
+          maxLength: 60
+          pattern: '^\S(.*\S)?$'
+        phone:
+          type: string
+          minLength: 1
+          maxLength: 40
+          pattern: '^\S(.*\S)?$'
+        lives_here:
+          type: boolean
+        color:
+          type: string
+          pattern: '^person\.[1-5]$'
+        notes:
+          type: string
+          minLength: 1
+          maxLength: 4000
+    FieldMap:
+      type: object
+      additionalProperties: true
+      description: Só os campos que mudaram. `null` quer dizer que o valor foi apagado.
+    VersionMap:
+      type: object
+      additionalProperties:
+        type: integer
+        format: int64
+      description: Para cada campo, o número do registro de mudanças que o gravou por último.
+    SyncEntity:
+      type: string
+      enum: [person]
+    SyncPushRequest:
+      type: object
+      additionalProperties: false
+      required: [changes]
+      properties:
+        changes:
+          type: array
+          items:
+            $ref: '#/components/schemas/SyncChangeOut'
+    SyncChangeOut:
+      type: object
+      additionalProperties: false
+      required: [change_id, entity, entity_id, op, fields, base_versions]
+      properties:
+        change_id:
+          type: string
+          format: uuid
+        entity:
+          $ref: '#/components/schemas/SyncEntity'
+        entity_id:
+          type: string
+          format: uuid
+        op:
+          type: string
+          enum: [upsert, delete]
+        fields:
+          $ref: '#/components/schemas/FieldMap'
+        base_versions:
+          $ref: '#/components/schemas/VersionMap'
+    SyncPushResponse:
+      type: object
+      additionalProperties: false
+      required: [results]
+      properties:
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/SyncResult'
+    SyncResult:
+      type: object
+      additionalProperties: false
+      required: [change_id, status]
+      properties:
+        change_id:
+          type: string
+          format: uuid
+        status:
+          type: string
+          enum: [accepted, rejected]
+        versions:
+          $ref: '#/components/schemas/VersionMap'
+        reason:
+          type: string
+          enum: [invalid, forbidden, deleted, too_large]
+    SyncPage:
+      type: object
+      additionalProperties: false
+      required: [changes, next_cursor, has_more, server_time]
+      properties:
+        changes:
+          type: array
+          items:
+            $ref: '#/components/schemas/SyncChangeIn'
+        next_cursor:
+          type: integer
+          format: int64
+          description: O cursor a guardar, mesmo que nada desta página seja visível.
+        has_more:
+          type: boolean
+        server_time:
+          type: string
+          format: date-time
+    SyncChangeIn:
+      type: object
+      additionalProperties: false
+      required: [seq, entity, entity_id, op, fields, versions]
+      properties:
+        seq:
+          type: integer
+          format: int64
+        entity:
+          $ref: '#/components/schemas/SyncEntity'
+        entity_id:
+          type: string
+          format: uuid
+        op:
+          type: string
+          enum: [upsert, delete, revoke]
+        fields:
+          $ref: '#/components/schemas/FieldMap'
+        versions:
+          $ref: '#/components/schemas/VersionMap'
+        deleted_at:
+          type: string
+          format: date-time
     Role:
       type: string
       enum: [admin, member, child]

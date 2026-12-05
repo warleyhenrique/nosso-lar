@@ -99,6 +99,12 @@ Um termo, um significado. Se um termo mudar aqui, muda no código, nos testes, n
 |---|---|---|
 | **Sincronização** | `sync` | Troca de mudanças entre o banco local do celular e o servidor. A web não sincroniza: lê e grava direto na API. |
 | **Registro de mudanças** | `change_log` | Tabela do servidor onde cada mudança aceita ganha um número sequencial. |
+| **Mudança** | `change` | Uma criação, edição ou exclusão de um item, com só os campos mudados. |
+| **Mudança pendente** | `pending_change` | Mudança gravada no celular que o servidor ainda não aceitou nem rejeitou. |
+| **Valor confirmado** | `confirmed` | O último valor de um campo aceito pelo servidor. O app volta para ele se a mudança for rejeitada. |
+| **Lote** | `batch` | As mudanças mandadas num mesmo push. |
+| **Mudança aplicada** | `applied_change` | Memória do servidor das mudanças já aceitas, para responder igual quando chegam de novo. |
+| **Rejeição** | `rejection` | Resposta do servidor que recusa uma mudança, com o motivo. |
 | **Cursor** | `cursor` | O último número do registro de mudanças que um celular já recebeu. |
 | **Versão** | `version` | Número do registro de mudanças que gravou um campo pela última vez. Decide conflitos (ADR 0012). |
 | **Exclusão lógica** | `deleted_at` | Marca de que um registro foi apagado, para a exclusão chegar aos outros celulares. O conteúdo é apagado de verdade; fica só a marca (ADR 0028). |
