@@ -105,7 +105,7 @@ Mostra uma senha temporária uma vez. No primeiro login, a pessoa troca. O coman
 
 Depois, abrir `https://<LAR_DOMAIN>/` e entrar.
 
-A `POSTGRES_PASSWORD` vai dentro do endereço do banco: usar só letras e números (o `openssl rand -hex 32` do `.env.example` já serve).
+A `POSTGRES_PASSWORD` vai dentro do endereço do banco: usar só letras e números (o `openssl rand -hex 32` do `.env.example` já serve). Num servidor que já tem banco, mudar o `.env` não muda a senha do Postgres: se a atual tiver outros caracteres, trocar primeiro no banco (`ALTER USER lar PASSWORD ...`) e depois no `.env`.
 
 ### 6. VPN de cada celular
 
