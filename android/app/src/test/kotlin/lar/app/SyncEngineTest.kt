@@ -384,7 +384,8 @@ class SyncEngineTest {
 
             a.sync()
 
-            assertEquals("group", a.sent.single().single().entity)
+            val batch = a.sent.single()
+            assertEquals("group", batch.single().entity)
         }
 
     @Test

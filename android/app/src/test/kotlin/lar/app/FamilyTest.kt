@@ -28,12 +28,10 @@ private fun user(
     id: String,
     personId: String,
     active: Boolean = true,
-) =
-    LocalRow(
-        id,
-        mapOf("person_id" to JsonPrimitive(personId), "active" to JsonPrimitive(active)),
-        entity = "user",
-    )
+): LocalRow {
+    val values = mapOf("person_id" to JsonPrimitive(personId), "active" to JsonPrimitive(active))
+    return LocalRow(id, values, entity = "user")
+}
 
 class FamilyTest {
     private val ana = person("ana", "Ana Souza")
