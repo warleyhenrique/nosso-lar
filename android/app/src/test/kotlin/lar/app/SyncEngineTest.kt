@@ -250,7 +250,8 @@ class SyncEngineTest {
             a.sync()
             b.sync()
 
-            assertEquals(JsonNull, a.sent.last().single().fields["phone"])
+            val sent = a.sent.last().single()
+            assertEquals(JsonNull, sent.fields["phone"])
             assertNull(b.field(davi, "phone"))
         }
 
