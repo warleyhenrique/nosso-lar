@@ -216,6 +216,34 @@ O APK sai no artefato `nosso-lar-apk` da execução mais recente do CI (ADR 0035
 
 Resultados: em 04/12/2026, o Warley informou que os passos 1 a 8 funcionaram no celular dele, com o Beelink na branch da fatia.
 
+## Teste da F0.5
+
+No servidor, com a branch da fatia (dentro do tmux, se estiver pela VPN):
+
+```
+cd /opt/lar && git fetch && git checkout f0-5-sync-de-pessoa && git pull
+cd infra && docker compose exec -T postgres pg_dump -U lar -Fc lar > ~/antes-f0-5.dump
+docker compose build api && docker compose up -d --wait api
+docker compose logs api --since 5m | grep 0003_sync
+```
+
+A migração é só para frente: para voltar atrás, é preciso restaurar o `antes-f0-5.dump`. Depois do merge: `git checkout main && git pull` e o mesmo `build` e `up`.
+
+Instalar o APK do CI por cima do da F0.4.
+
+| # | Fazer | Esperado |
+|---|---|---|
+| 1 | Abrir o app depois de instalar | Continua pareado, pede o PIN |
+| 2 | Com a VPN ligada, olhar a tela Família | Ana e as pessoas que já existiam; "Sincronizado às …" |
+| 3 | Desligar a VPN (ou modo avião) e cadastrar "Vó Helena", sem marcar "Mora na casa" | Aparece na hora em "De fora da casa"; em instantes, "1 mudança esperando a VPN" |
+| 4 | Ligar a VPN e puxar a tela para baixo | A faixa some |
+| 5 | Na web, Família > Pessoas | Vó Helena aparece |
+| 6 | Na web, cadastrar "Davi"; puxar a tela no app | Davi chega ao celular |
+| 7 | No app, mudar o telefone de uma pessoa e esperar sem puxar | Em poucos segundos, o telefone aparece na web (depois de recarregar) |
+| 8 | Ler o logcat (marcas `NossoLar` e `AndroidRuntime`) | Sem erros, sem token e sem dados de pessoas |
+
+Se a faixa aparecer com a VPN desligada mas o Wi-Fi ligado, o app tenta de novo sozinho em 30 s a alguns minutos depois de a VPN voltar.
+
 ## Atualizar
 
 ### Servidor
