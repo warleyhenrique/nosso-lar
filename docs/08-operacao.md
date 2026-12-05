@@ -186,7 +186,7 @@ No servidor, com a branch da fatia:
 docker compose exec api node -e "import('./dist/auth/password.js').then(async (p)=>{const t=Date.now();for(let i=0;i<5;i++)await p.hashPassword('medida-de-tempo');console.log((Date.now()-t)/5,'ms')})"
 ```
 
-Resultados: Argon2 com 64 MB e 3 passadas levou 450 ms por cálculo no Beelink; baixou para 2 passadas e a nova medida foi 326,8 ms, aceita. Os demais passos: a preencher.
+Resultados: Argon2 com 64 MB e 3 passadas levou 450 ms por cálculo no Beelink; baixou para 2 passadas e a nova medida foi 326,8 ms, aceita. Em 04/12/2026, informado pelo Warley: entrar, trocar a senha temporária, sair e entrar com a nova (passos 3, 4 e 6), a sessão parada fechar (7) e a espera depois de 5 erros (8) funcionaram. As recusas de senha curta ou comum (5) e o `reset-password` (9) não foram informados no servidor; estão cobertos pelos testes automatizados.
 
 ## Atualizar
 
