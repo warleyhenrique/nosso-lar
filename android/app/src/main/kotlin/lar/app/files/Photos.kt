@@ -11,6 +11,8 @@ import lar.app.security.FILES_ALIAS
 import lar.app.security.KeystoreCipher
 import java.io.File
 
+private const val STALE_AFTER = 60 * 60_000L
+
 /** As fotos deste celular, e as já abertas na memória. */
 object Photos {
     /** Sobe quando chega ou muda um arquivo, para a tela tentar de novo. */
@@ -20,6 +22,15 @@ object Photos {
     fun store(context: Context): BlobStore {
         val directory = File(context.filesDir, "blobs")
         return EncryptedBlobStore(directory, KeystoreCipher(FILES_ALIAS))
+    }
+
+    /** Onde a câmera grava o original, que tem a localização. */
+    fun cameraFile(context: Context) = File(File(context.cacheDir, "camera"), "foto.jpg")
+
+    /** Se o app foi fechado no meio, o original não fica para trás. */
+    fun dropStaleCapture(context: Context) {
+        val file = cameraFile(context)
+        if (System.currentTimeMillis() - file.lastModified() >= STALE_AFTER) file.delete()
     }
 
     fun changed() = changes.update { it + 1 }

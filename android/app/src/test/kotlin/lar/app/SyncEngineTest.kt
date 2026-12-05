@@ -175,6 +175,31 @@ class SyncEngineTest {
     private val b = FakePhone(server)
 
     @Test
+    fun `se a foto nao subiu, a mudanca nao vai`() =
+        runTest {
+            a.create("Bruno Souza")
+
+            assertFails { a.engine.sync(a) { throw HouseException.Offline(IOException()) } }
+
+            assertTrue(a.sent.isEmpty())
+            assertEquals(1, a.store.queue.size)
+        }
+
+    @Test
+    fun `foto recusada volta a anterior e avisa`() =
+        runTest {
+            val bruno = a.create("Bruno Souza")
+            a.sync()
+            server.refuse = { "invalid" }
+
+            a.engine.write(bruno, text("photo_sha256" to "abc"))
+            a.sync()
+
+            assertNull(a.field(bruno, "photo_sha256"))
+            assertEquals("photo", a.store.people[bruno]?.rejection)
+        }
+
+    @Test
     fun `cenario 1, offline e volta`() =
         runTest {
             val bruno = a.create("Bruno Souza")

@@ -48,6 +48,7 @@ import lar.app.people.needsGuardian
 import lar.app.people.shownName
 import lar.app.people.userOf
 import lar.app.sync.LocalRow
+import lar.app.sync.PHOTO_REFUSED
 import java.time.LocalDate
 
 /** O que a tela de uma pessoa pode pedir. */
@@ -348,5 +349,6 @@ private fun Input(
 fun rejectionText(reason: String) =
     when (reason) {
         "forbidden" -> "Você não tem permissão para essa mudança."
+        PHOTO_REFUSED -> "Essa foto não ficou boa para o perfil. Escolha outra."
         else -> "A casa recusou a última mudança. Confira os dados."
     }

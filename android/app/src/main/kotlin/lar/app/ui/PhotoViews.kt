@@ -1,6 +1,5 @@
 package lar.app.ui
 
-import android.content.Context
 import android.graphics.Bitmap
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -41,7 +40,6 @@ import lar.app.files.Photos
 import lar.app.files.decodePhoto
 import lar.app.files.jpegBytes
 import lar.app.files.squareBitmap
-import java.io.File
 
 /** A foto, se já está no celular. Tenta de novo quando um arquivo chega. */
 @Composable
@@ -53,8 +51,6 @@ internal fun photoImage(sha256: String?): ImageBitmap? {
     }
     return image
 }
-
-private fun cameraFile(context: Context) = File(File(context.cacheDir, "camera"), "foto.jpg")
 
 /** Câmera ou galeria, recorte e "Remover foto". */
 @Composable
@@ -87,7 +83,7 @@ internal fun PhotoButtons(
         }
     val camera =
         rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { taken ->
-            val file = cameraFile(context)
+            val file = Photos.cameraFile(context)
             // A foto original, com a localização, não fica no celular.
             if (taken) open(Uri.fromFile(file)) { file.delete() } else file.delete()
         }
@@ -95,7 +91,7 @@ internal fun PhotoButtons(
     Column {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             TextButton(onClick = {
-                val file = cameraFile(context)
+                val file = Photos.cameraFile(context)
                 file.parentFile?.mkdirs()
                 val opened =
                     runCatching {

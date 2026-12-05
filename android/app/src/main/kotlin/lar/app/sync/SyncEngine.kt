@@ -6,6 +6,7 @@ import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
+import lar.app.files.PHOTO
 import lar.app.network.HouseException
 import java.security.SecureRandom
 import java.util.UUID
@@ -15,6 +16,9 @@ const val DELETE = "delete"
 const val PERSON = "person"
 const val GROUP = "group"
 const val USER = "user"
+
+/** Motivo guardado quando a casa recusa a foto, para a tela dizer o que fazer. */
+const val PHOTO_REFUSED = "photo"
 private const val BATCH = 200
 
 /** Uma pessoa, um grupo ou um usuário no banco do celular. Em `values` só os campos que têm valor. */
@@ -255,7 +259,9 @@ class SyncEngine(
                     // Sem valor confirmado, a casa nunca teve esse campo.
                     values.set(field, confirmed.remove(field) ?: JsonNull)
                 }
-                store.save(row.copy(values = values, confirmed = confirmed, rejection = outcome.reason))
+                val photo = outcome.reason == "invalid" && PHOTO in change.fields
+                val reason = if (photo) PHOTO_REFUSED else outcome.reason
+                store.save(row.copy(values = values, confirmed = confirmed, rejection = reason))
             }
         }
     }

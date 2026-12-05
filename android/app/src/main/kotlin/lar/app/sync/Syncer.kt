@@ -54,6 +54,7 @@ object Syncer {
                 photos.download(wanted)
                 photos.clean(wanted)
                 Photos.changed()
+                Photos.dropStaleCapture(context)
                 try {
                     val me = house.me(vault.host, vault.token)
                     dao.put(LocalMeta(MetaKeys.ROLE, me.role.value))
