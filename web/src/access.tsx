@@ -17,7 +17,7 @@ interface Callbacks {
   onExpired: () => void;
 }
 
-type Dialog = 'give' | 'deactivate' | 'reset';
+type Dialog = 'give' | 'deactivate' | 'reset' | 'demote';
 
 /** O acesso de uma pessoa (só o admin vê): dar, mudar o papel, desativar e redefinir a senha. */
 export function AccessActions({
@@ -103,7 +103,15 @@ export function AccessActions({
       )}
       {user?.active && (
         <>
-          <LarButton variant="ghost" disabled={busy} onClick={() => void change({ role: user.role === 'admin' ? 'member' : 'admin' })}>
+          <LarButton
+            variant="ghost"
+            disabled={busy}
+            onClick={() => {
+              // Quem tira o próprio papel não consegue desfazer sozinho.
+              if (self && user.role === 'admin') setDialog('demote');
+              else void change({ role: user.role === 'admin' ? 'member' : 'admin' });
+            }}
+          >
             {user.role === 'admin' ? 'Tornar membro' : 'Tornar admin'}
           </LarButton>
           {!self && (
@@ -164,6 +172,18 @@ export function AccessActions({
           onConfirm={() => void change({ active: false })}
         >
           <p>Não entra mais, e os celulares dessa pessoa são desconectados. O cadastro continua.</p>
+          {error && <Notice kind="error">{error}</Notice>}
+        </ConfirmDialog>
+      )}
+      {dialog === 'demote' && (
+        <ConfirmDialog
+          title="Deixar de ser admin?"
+          action="Confirmar"
+          disabled={busy}
+          onCancel={close}
+          onConfirm={() => void change({ role: 'member' })}
+        >
+          <p>Você não consegue desfazer sozinho: outro admin precisa devolver o papel.</p>
           {error && <Notice kind="error">{error}</Notice>}
         </ConfirmDialog>
       )}

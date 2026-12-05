@@ -53,7 +53,7 @@ interface AccessApi {
     suspend fun disconnect(device: Device)
 }
 
-private enum class Ask { Give, Deactivate, Reset }
+private enum class Ask { Give, Deactivate, Reset, Demote }
 
 /** O acesso de uma pessoa (só o admin vê): dar, mudar o papel, desativar e redefinir a senha. */
 @Composable
@@ -108,10 +108,16 @@ fun AccessSection(
         Text(about.joinToString(" · "))
         if (active) {
             TextButton(enabled = !busy, onClick = {
-                run { api.update(account.id, role = if (role == "admin") "member" else "admin") }
+                // Quem tira o próprio papel não consegue desfazer sozinho.
+                if (role == "admin" && account.id == selfId) {
+                    asking = Ask.Demote
+                } else {
+                    run { api.update(account.id, role = if (role == "admin") "member" else "admin") }
+                }
             }) { Text(if (role == "admin") "Tornar membro" else "Tornar admin") }
             // A própria senha e o próprio acesso não se mexem por aqui.
-            if (account.id != selfId) {
+            // Sem saber quem é este usuário (antes do primeiro sync), não oferece.
+            if (selfId != null && account.id != selfId) {
                 TextButton(onClick = { asking = Ask.Reset }) { Text("Redefinir senha") }
                 TextButton(onClick = { asking = Ask.Deactivate }) { Text("Desativar acesso") }
             }
@@ -184,6 +190,19 @@ fun AccessSection(
             }
         }
 
+        Ask.Demote -> {
+            Question(
+                title = "Deixar de ser admin?",
+                action = "Tornar membro",
+                enabled = !busy,
+                error = error,
+                onCancel = close,
+                onConfirm = { account?.let { run { api.update(it.id, role = "member") } } },
+            ) {
+                Text("Você não consegue desfazer sozinho: outro admin precisa devolver o papel.")
+            }
+        }
+
         null -> {
             Unit
         }
@@ -242,9 +261,15 @@ fun DevicesSection(
     asking?.let { device ->
         AlertDialog(
             onDismissRequest = { asking = null },
-            title = { Text("Desconectar o ${device.name}?") },
+            title = { Text(if (device.current) "Sair deste celular?" else "Desconectar o ${device.name}?") },
             text = {
-                Text("Na próxima conexão, o app apaga os dados da casa desse celular. Para voltar, só com a senha.")
+                Text(
+                    if (device.current) {
+                        "Os dados da casa são apagados deste celular agora, inclusive o que ainda não foi enviado."
+                    } else {
+                        "Na próxima conexão, o app apaga os dados da casa desse celular. Para voltar, só com a senha."
+                    },
+                )
             },
             confirmButton = {
                 TextButton(onClick = {

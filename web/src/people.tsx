@@ -292,7 +292,8 @@ export function PeopleSection({
                       />
                     </>
                   )}
-                  {account?.active && (admin || account.id === me.user_id) && (
+                  {/* O membro já vê os próprios em "Seus celulares". */}
+                  {admin && account?.active && (
                     <DevicesScreen key={account.id} me={me} userId={account.id} onExpired={onExpired} />
                   )}
                   <LarButton onClick={() => setEditing(selected)}>Editar</LarButton>

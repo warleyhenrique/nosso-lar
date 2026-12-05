@@ -31,7 +31,7 @@ paths:
     get:
       tags: [hello]
       operationId: getHello
-      summary: Nome da casa e quem tem usuário
+      summary: Nome da casa e quem mora nela e tem usuário
       security: []
       responses:
         '200':
@@ -742,7 +742,7 @@ components:
           description: Nome da casa.
         users:
           type: array
-          description: Pessoas que têm usuário.
+          description: Pessoas que moram na casa e têm usuário.
           items:
             $ref: '#/components/schemas/HelloUser'
     HelloUser:

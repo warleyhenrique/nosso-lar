@@ -162,7 +162,13 @@ class LarViewModel(
         val vault =
             withContext(Dispatchers.IO) { store.peek() }
                 ?: throw HouseException.Offline(IllegalStateException())
-        return action(vault.host, vault.token)
+        return try {
+            action(vault.host, vault.token)
+        } catch (error: HouseException.Refused) {
+            // Quem apaga o celular desconectado é o sync.
+            if (error.code == "device_revoked") viewModelScope.launch { Syncer.sync(getApplication()) }
+            throw error
+        }
     }
 
     /** Depois de mudar algo na casa, traz a mudança sem fazer a tela esperar. */
