@@ -1,0 +1,5 @@
+# Só para o CI: o repositório do "B2" é uma pasta, sem conta nem rede.
+services:
+  backup:
+    environment:
+      RESTIC_REPOSITORY_B2: ${RESTIC_REPOSITORY_B2:?}

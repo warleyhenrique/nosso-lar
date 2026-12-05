@@ -115,3 +115,5 @@ Um termo, um significado. Se um termo mudar aqui, muda no código, nos testes, n
 | **Distribuidor** | `distributor` | O app que mantém a conexão com o ntfy e entrega o push ao Nosso Lar: o app ntfy, instalado em cada celular. |
 | **Endereço de push** | `push_endpoint` | Endereço que o distribuidor dá a um celular pareado, no ntfy da casa, para o servidor avisá-lo. |
 | **Arquivo de situação** | `status_file` | Arquivo que o script de backup grava e a API só lê, para mostrar o último backup e o disco ao admin. |
+| **Cópia de backup** | `snapshot` | O que um backup guardou num destino (B2 ou HD), como estava naquela hora. |
+| **Teste de restauração** | `restore_test` | Restaurar a última cópia num banco descartável para conferir que ela serve. |

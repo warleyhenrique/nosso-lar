@@ -126,9 +126,16 @@ jobs:
       DNS_API_TOKEN: ci-sem-valor
       ACME_EMAIL: ci@example.test
       POSTGRES_PASSWORD: ci-sem-valor
+      BACKUP_HD_DIR: /tmp/lar-hd
+      RESTIC_PASSWORD: ci-senha-do-restic
+      # No CI, uma pasta do contêiner faz o papel do B2.
+      RESTIC_REPOSITORY_B2: /work/repo-b2
+      B2_APP_KEY: ci-chave-do-b2
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - run: shellcheck infra/scripts/*.sh
+      - run: shellcheck -x infra/scripts/*.sh infra/backup/*.sh
+        env:
+          SHELLCHECK_OPTS: --source-path=infra/backup
       - run: docker compose config --quiet
         working-directory: infra
       - name: Com o disco travado, o banco não sobe
@@ -180,6 +187,84 @@ jobs:
           if (!(await poll.text()).includes('AP+AAQ')) process.exit(1);
           JS
         working-directory: infra
+      - name: Backup com o disco travado não sobe
+        run: |
+          mkdir -p "$LAR_VPN_DIR" "$BACKUP_HD_DIR/backup-casa"
+          touch .env
+          docker compose -f compose.yaml -f ../.github/backup-ci.compose.yaml build --quiet backup
+          if saida=$(docker compose -f compose.yaml -f ../.github/backup-ci.compose.yaml up -d backup 2>&1); then
+            echo "O backup subiu sem as pastas de dados." >&2
+            exit 1
+          fi
+          echo "$saida"
+          grep -q "bind source path does not exist" <<<"$saida"
+        working-directory: infra
+      - name: Backup sem o HD, com o B2 de mentira
+        run: |
+          mkdir -p "$LAR_DATA_DIR/backup-status" "$LAR_DATA_DIR/backup-work" "$LAR_DATA_DIR/files" "$LAR_DATA_DIR/secrets"
+          echo documento-ci > "$LAR_DATA_DIR/files/um-documento"
+          echo chave-ci > "$LAR_DATA_DIR/secrets/lar.p12"
+          echo vpn-ci | sudo tee "$LAR_VPN_DIR/wg-ci" >/dev/null
+          docker compose up -d backup
+          docker compose exec -T backup /init.sh b2
+          if docker compose exec -T backup /init.sh b2; then exit 1; fi
+          if docker compose exec -T backup /init.sh hd; then exit 1; fi
+          docker compose exec -T backup /backup.sh
+          cat "$LAR_DATA_DIR/backup-status/status.json"
+          jq -e '.ok and .dump.ok and .b2.ok and .hd.reason == "hd_absent"
+            and (.b2.snapshot | length == 8) and .b2.size_bytes > 0
+            and (.finished_at | endswith("-03:00")) and (.disk.data_used_pct | type == "number")' \
+            "$LAR_DATA_DIR/backup-status/status.json"
+        working-directory: infra
+        env:
+          COMPOSE_FILE: compose.yaml:../.github/backup-ci.compose.yaml
+      - name: HD ligado depois do contêiner, e conferência
+        run: |
+          sudo mount -t tmpfs -o size=100m tmpfs "$BACKUP_HD_DIR/backup-casa"
+          docker compose exec -T backup /init.sh hd
+          docker compose exec -T backup /backup.sh
+          docker compose exec -T backup /check.sh
+          cat "$LAR_DATA_DIR/backup-status/status.json"
+          jq -e '.ok and .hd.ok and .b2.check_ok and .hd.check_ok' "$LAR_DATA_DIR/backup-status/status.json"
+          sudo test -f "$BACKUP_HD_DIR/backup-casa/nosso-lar/config"
+        working-directory: infra
+        env:
+          COMPOSE_FILE: compose.yaml:../.github/backup-ci.compose.yaml
+      - name: Restaurar num Postgres descartável
+        run: |
+          for destino in b2 hd; do
+            saida=$(bash scripts/testar-restauracao.sh "$destino")
+            echo "$saida"
+            na_copia=$(sed -n 's/.*na cópia: *//p' <<<"$saida")
+            agora=$(sed -n 's/.*celulares agora: *//p' <<<"$saida")
+            test "$na_copia" = "$agora"
+            test "${na_copia%% *}" -ge 1
+            grep -q "Arquivos, VPN e .env iguais" <<<"$saida"
+          done
+          jq -e '.destination == "hd"' "$LAR_DATA_DIR/backup-status/restore-test.json"
+          docker compose exec -T backup /backup.sh
+          jq -e '.last_restore_test | test("^[0-9]{4}-")' "$LAR_DATA_DIR/backup-status/status.json"
+          sudo test ! -e "$LAR_DATA_DIR/backup-work/teste-restauracao"
+          sudo test ! -e "$LAR_DATA_DIR/backup-work/lar.dump"
+        working-directory: infra
+        env:
+          COMPOSE_FILE: compose.yaml:../.github/backup-ci.compose.yaml
+      - name: Sem banco não há cópia nova, e nenhum segredo no log
+        run: |
+          antes=$(docker compose exec -T backup /restic.sh b2 snapshots --json | jq length)
+          # Um endereço onde não há banco faz o dump falhar.
+          if saida=$(docker compose exec -T -e PGHOST=127.0.0.1 backup /backup.sh 2>&1); then exit 1; fi
+          echo "$saida"
+          jq -e '.ok == false and .dump.ok == false and .b2.reason == "failed" and (.b2.last_ok_at != null)' \
+            "$LAR_DATA_DIR/backup-status/status.json"
+          test "$(docker compose exec -T backup /restic.sh b2 snapshots --json | jq length)" = "$antes"
+          tudo="$saida$(docker compose logs backup)$(cat "$LAR_DATA_DIR/backup-status/status.json")"
+          for segredo in "$RESTIC_PASSWORD" "$B2_APP_KEY"; do
+            if grep -qF "$segredo" <<<"$tudo"; then echo "Um segredo apareceu no log." >&2; exit 1; fi
+          done
+        working-directory: infra
+        env:
+          COMPOSE_FILE: compose.yaml:../.github/backup-ci.compose.yaml
       - if: failure()
         run: docker compose logs
         working-directory: infra
