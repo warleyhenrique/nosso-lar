@@ -33,6 +33,9 @@ it('quem já tinha usuário antes da F1.1 chega aos celulares já pareados', asy
   );
 
   await db.query(await sql('0005_family.sql'));
+  // A 0006 (foto) roda sobre um banco com gente, e ninguém ganha foto.
+  await db.query(await sql('0006_blob.sql'));
+  expect((await db.query('select photo_sha256 from person')).rows).toEqual([{ photo_sha256: null }]);
 
   const log = await db.query("select seq::int as seq, fields from change_log where entity = 'user'");
   expect(log.rows).toHaveLength(1);

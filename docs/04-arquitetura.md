@@ -97,7 +97,7 @@ server/src/
   auth/                   login, pareamento, sessão web, PIN não (é local)
   permissions/            podeVer*, podeEditar*, podeVerSaude (uma função por regra)
   sync/                   envio, pull, change_log, sync seletivo
-  files/                  upload, download, miniatura, limpeza de blobs órfãos
+  files/                  upload, download e limpeza de blobs órfãos (miniatura na F1.6); lê a pasta de LAR_FILES_DIR
   modules/<modulo>/       rotas e regras de cada módulo
   status/                 lê o arquivo de situação do backup e o disco
   db/migrations/          migrações SQL versionadas, rodam ao subir

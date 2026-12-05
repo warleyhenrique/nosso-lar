@@ -63,7 +63,7 @@ tag  (usado por event.tag_ids e task.tag_ids)
 | `nickname` | texto | não | Como a família chama. Usado nas telas quando existe |
 | `birth_date` | data | não | Gera o aniversário |
 | `kinship` | texto | não | Livre: "mãe", "avó materna", "padrinho" |
-| `photo_blob_id` | id | não | Foto de perfil, reduzida a 512 px. Entra na F1.1, com os arquivos |
+| `photo_sha256` | texto | não | Foto de perfil (ADR 0037): o hash do blob. Quadrada, até 512 px, sem metadados |
 | `phone` | texto | não | Telefone (ADR 0014) |
 | `lives_here` | booleano | sim | Mora na casa. Padrão: sim |
 | `color` | texto | não | Nome do token da cor da pessoa (`person.1` a `person.5`, `design/tokens.md`) |
@@ -114,7 +114,9 @@ O celular recebe uma cópia só de leitura. O do admin recebe `id`, `person_id`,
 
 ### `blob` (só servidor)
 
-O arquivo em si. `sha256` (nome no disco), `mime`, `size`, `width`, `height`, `thumb_sha256`. Imutável. Aceita PDF, JPG e PNG até 20 MB (ADR 0018). Um blob sem nenhum `attachment` vivo é apagado do disco pelo servidor.
+O arquivo em si. `sha256` (chave e nome no disco), `mime`, `size`, `width`, `height`, `has_metadata`, `thumb_sha256` (só de anexo, F1.6), `created_at`, `created_by`. Imutável. Aceita PDF, JPG e PNG até 20 MB (ADR 0018); o PDF entra na F1.6, com os documentos.
+
+Blob sem referência viva (a foto de uma pessoa; a partir da F1.6, um `attachment`) sai do disco: na hora em que deixa de ser referenciado, ou depois de 24 h se nunca foi.
 
 ### `attachment`
 
@@ -249,7 +251,7 @@ Lembretes `expiry` são criados e atualizados pela API quando muda uma validade.
 
 | Tabela | Para quê |
 |---|---|
-| `person` | Cópia local, com `versions`, `confirmed` (valores confirmados dos campos pendentes), `is_new` (criada aqui e ainda não aceita) e `rejection` |
+| `person` | Cópia local (com `photo_sha256`; a imagem fica cifrada numa pasta do app), com `versions`, `confirmed` (valores confirmados dos campos pendentes), `is_new` (criada aqui e ainda não aceita) e `rejection` |
 | `pending_change` | Fila do envio: `ordinal` (a ordem de envio), `change_id`, `entity`, `entity_id`, `op`, `fields`, `base_versions` |
 | `local_meta` | Chave e valor: cursor e situação do último sync |
 

@@ -122,7 +122,7 @@ Regras do token:
 | O quê | Como |
 |---|---|
 | Banco local | Room sobre **SQLCipher**. Chave aleatória de 32 bytes, cifrada por uma chave AES do Keystore |
-| Arquivos baixados | Pasta interna do app, cada arquivo cifrado com AES-GCM (Jetpack Security ou equivalente), chave no Keystore |
+| Arquivos baixados e fotos de perfil | Pasta interna do app, cada arquivo cifrado com AES-GCM, chave própria no Keystore |
 | Token do celular | Cifrado com chave do Keystore |
 | Backup do Android | Desligado (`allowBackup=false` e `dataExtractionRules` excluindo nuvem e cópia entre aparelhos); nada vai para o Google |
 | Capturas de tela | Bloqueadas (`FLAG_SECURE`) nas telas de saúde e documento |
@@ -156,7 +156,8 @@ restic cifra tudo antes de sair (AES-256). A senha do repositório fica no servi
 ## Apagar de verdade (ADR 0028)
 
 - Apagar um item marca `deleted_at` e limpa no servidor os campos de conteúdo (título, notas, números, valores). Sobram só o id, as datas e quem apagou.
-- O arquivo sai do disco quando nenhum anexo vivo aponta para ele.
+- O arquivo sai do disco quando nada vivo aponta para ele: nenhum anexo e nenhuma foto de perfil.
+- A foto de perfil com metadados (onde e quando foi tirada) é recusada pelo servidor (ADR 0037).
 - Os celulares recebem a exclusão e apagam a linha e os arquivos locais.
 - O backup ainda guarda o item até a retenção vencer (12 meses no pior caso). A tela de apagar não promete o contrário: "Some do servidor e dos celulares. Não dá para desfazer."
 - Apagar uma pessoa: só o admin, com confirmação digitando o nome. Apaga tudo dela, saúde incluída.

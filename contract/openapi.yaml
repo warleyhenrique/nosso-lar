@@ -6,7 +6,7 @@ info:
     Toda chamada que muda dados leva o cabeçalho `X-Requested-With: lar`; sem ele a resposta é
     403 `csrf`. Com a senha temporária ainda não trocada, as rotas que não são de sessão nem de
     troca de senha respondem 403 `password_change_required`.
-  version: 0.7.0
+  version: 0.8.0
 servers:
   - url: /api/v1
 tags:
@@ -24,6 +24,8 @@ tags:
     description: Grupos de pessoas.
   - name: users
     description: Quem entra no sistema.
+  - name: blobs
+    description: Arquivos pelo hash. Na F1.1c, só a foto de perfil (ADR 0037).
   - name: sync
     description: Troca de mudanças entre o celular e o servidor (docs/05-sync.md).
 paths:
@@ -583,6 +585,100 @@ paths:
           $ref: '#/components/responses/Error'
         '404':
           $ref: '#/components/responses/Error'
+  /blobs/{sha256}:
+    head:
+      tags: [blobs]
+      operationId: blobExists
+      summary: A casa já tem este arquivo?
+      security:
+        - deviceToken: []
+        - webSession: []
+      parameters:
+        - name: sha256
+          in: path
+          required: true
+          schema:
+            type: string
+            pattern: '^[0-9a-f]{64}$'
+      responses:
+        '200':
+          description: Já tem; não precisa enviar.
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+    put:
+      tags: [blobs]
+      operationId: uploadBlob
+      summary: Enviar um arquivo (admin e membro)
+      description: >-
+        Os bytes vão crus. A casa confere o hash (400 `hash_mismatch`), o tipo pelo conteúdo, hoje
+        só JPG e PNG (400 `unsupported_type`), e o tamanho, até 20 MB (413 `too_large`).
+      security:
+        - deviceToken: []
+        - webSession: []
+      parameters:
+        - name: sha256
+          in: path
+          required: true
+          schema:
+            type: string
+            pattern: '^[0-9a-f]{64}$'
+      requestBody:
+        required: true
+        content:
+          application/octet-stream:
+            schema:
+              type: string
+              format: binary
+      responses:
+        '200':
+          description: A casa já tinha.
+        '201':
+          description: Guardado.
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '413':
+          $ref: '#/components/responses/Error'
+    get:
+      tags: [blobs]
+      operationId: getBlob
+      summary: Baixar um arquivo
+      description: Só o que está em uso e quem pede pode ver; o resto é 404.
+      security:
+        - deviceToken: []
+        - webSession: []
+      parameters:
+        - name: sha256
+          in: path
+          required: true
+          schema:
+            type: string
+            pattern: '^[0-9a-f]{64}$'
+      responses:
+        '200':
+          description: O arquivo.
+          content:
+            image/jpeg:
+              schema:
+                type: string
+                format: binary
+            image/png:
+              schema:
+                type: string
+                format: binary
+        '401':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
   /sync/push:
     post:
       tags: [sync]
@@ -676,7 +772,7 @@ components:
             web_not_allowed, too_many_attempts, password_change_required, too_short, too_long,
             too_common, same_as_current, device_revoked, not_found, forbidden, deleted, too_large,
             push_endpoint_not_allowed, has_active_user, login_taken,
-            already_has_access, last_admin ou internal.
+            already_has_access, last_admin, hash_mismatch, unsupported_type ou internal.
         retry_after_seconds:
           type: integer
           description: Só em too_many_attempts.
@@ -889,6 +985,9 @@ components:
             type: string
             format: uuid
           description: Usuários adultos responsáveis pela pessoa.
+        photo_sha256:
+          type: string
+          description: Foto de perfil, em /blobs/{sha256} (ADR 0037).
     PersonFields:
       type: object
       additionalProperties: false
@@ -942,6 +1041,11 @@ components:
             type: string
             format: uuid
           description: Só o admin grava.
+        photo_sha256:
+          type: string
+          nullable: true
+          pattern: '^[0-9a-f]{64}$'
+          description: Foto já enviada, quadrada, até 512 px e sem metadados. `null` tira a foto.
     PersonCreate:
       type: object
       additionalProperties: false
@@ -987,6 +1091,9 @@ components:
           items:
             type: string
             format: uuid
+        photo_sha256:
+          type: string
+          pattern: '^[0-9a-f]{64}$'
     Group:
       type: object
       additionalProperties: false

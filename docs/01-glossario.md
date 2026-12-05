@@ -20,6 +20,7 @@ Um termo, um significado. Se um termo mudar aqui, muda no código, nos testes, n
 | **Dono do perfil** | `owner` | O próprio adulto, no caso do perfil de saúde dele. Criança não é dona do próprio perfil. |
 | **Grupo** | `group` | Rótulo com nome para juntar pessoas ("filhos", "avós"). Filtra e atribui; não dá nem tira permissão (ADR 0013). |
 | **Parentesco** | `kinship` | Texto livre que diz o que a pessoa é na família ("avó materna"). |
+| **Foto de perfil** | `photo_sha256` | Imagem quadrada de até 512 px de uma pessoa. Guardada no mesmo depósito dos arquivos, mas não é um Arquivo: não tem miniatura nem histórico de acesso (ADR 0037). |
 | **Login** | `login` | Nome de usuário com que se entra: minúsculas, números e ponto. |
 | **Senha temporária** | `temporary_password` | Senha gerada pelo servidor, mostrada uma vez, que a pessoa troca no primeiro acesso. |
 | **Sessão web** | `web_session` | Uma entrada aberta no site, num navegador. Fecha por tempo ou ao sair. |
@@ -36,7 +37,7 @@ Um termo, um significado. Se um termo mudar aqui, muda no código, nos testes, n
 |---|---|---|
 | **Documento** | `document` | Registro de um documento de uma pessoa: tipo, número, validade e, opcionalmente, arquivos. |
 | **Tipo de documento** | `document_type` | Categoria editável (RG, CPF, CNH, passaporte, certidão, carteirinha do plano). Define a antecedência padrão do aviso de validade. |
-| **Arquivo** | `file` | Conteúdo binário (PDF, JPG, PNG) anexado a um documento, consulta, exame, vacina ou receita. Guardado em disco no servidor, identificado pelo hash. |
+| **Arquivo** | `blob` | Conteúdo binário (PDF, JPG, PNG) anexado a um documento, consulta, exame, vacina ou receita. Guardado em disco no servidor (na pasta `files`), identificado pelo hash. |
 | **Manter offline** | `keep_offline` | Marca, por arquivo e por celular, que o arquivo fica baixado mesmo sem ser aberto. |
 | **Validade** | `expires_on` | Data em que um documento, receita ou vacina vence. |
 | **Aviso de validade** | `expiry_notice` | Lembrete criado sozinho N dias antes da validade (ADR 0010). |

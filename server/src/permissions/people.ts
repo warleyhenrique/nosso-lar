@@ -11,11 +11,11 @@ export const PERSON_FIELDS = [
   'color',
   'notes',
   'guardian_user_ids',
+  'photo_sha256',
 ] as const;
 export type PersonField = (typeof PERSON_FIELDS)[number];
 
-/** A foto entra aqui na F1.1c. */
-const CHILD_FIELDS: readonly PersonField[] = ['name', 'nickname', 'birth_date', 'color'];
+const CHILD_FIELDS: readonly PersonField[] = ['name', 'nickname', 'birth_date', 'color', 'photo_sha256'];
 
 type Actor = Pick<Me, 'role'>;
 
