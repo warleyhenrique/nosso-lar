@@ -1,3 +1,4 @@
+/* global fetch, process, console */
 // Roda dentro do contêiner da API, no CI: prova que a imagem tem o CLI, as migrações,
 // a lista de senhas e o site.
 import assert from 'node:assert/strict';

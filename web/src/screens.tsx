@@ -88,12 +88,14 @@ export function LoginScreen({
 export function ChangePasswordScreen({
   homeName,
   me,
+  leaveError,
   onDone,
   onLogout,
   onExpired,
 }: {
   homeName: string;
   me: Me;
+  leaveError: string;
   onDone: () => void;
   onLogout: () => void;
   onExpired: () => void;
@@ -132,7 +134,7 @@ export function ChangePasswordScreen({
         <input type="text" name="username" autoComplete="username" value={me.login} readOnly hidden />
         <LarTextField label="Nova senha" name="password" type="password" autoComplete="new-password" required />
         <LarTextField label="Repetir a nova senha" name="repeat" type="password" autoComplete="new-password" required />
-        {error && <Notice kind="error">{error}</Notice>}
+        {(error || leaveError) && <Notice kind="error">{error || leaveError}</Notice>}
         <LarButton type="submit" disabled={busy}>
           Salvar senha
         </LarButton>

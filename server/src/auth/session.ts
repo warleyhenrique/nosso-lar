@@ -58,7 +58,7 @@ export function toMe(row: UserRow): Me {
 }
 
 export async function openSession(
-  db: Db,
+  db: Pick<Db, 'query'>,
   reply: FastifyReply,
   userId: string,
   remember: boolean,

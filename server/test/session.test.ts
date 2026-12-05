@@ -145,6 +145,12 @@ describe('espera por tentativas', () => {
     expect(responses.filter((response) => response.statusCode === 429)).toHaveLength(7);
   });
 
+  it('não guarda o texto digitado no campo login', async () => {
+    await login('senha-no-campo-errado', 'errada-errada');
+    const { rows } = await database.db.query('select login_hash from login_throttle');
+    expect(rows[0].login_hash).toMatch(/^[0-9a-f]{64}$/);
+  });
+
   it('um acerto zera a contagem', async () => {
     await addUser(database.db, 'ana');
     for (let i = 0; i < 4; i++) await login('ana', 'errada-errada');

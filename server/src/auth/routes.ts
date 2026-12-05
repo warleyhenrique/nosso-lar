@@ -2,6 +2,7 @@ import type { components } from '@lar/contract/types';
 import type { FastifyInstance, FastifyReply } from 'fastify';
 import { requestSchema, responseSchema } from '../contract.js';
 import type { Contract } from '../contract.js';
+import { transaction } from '../db/pool.js';
 import type { Db } from '../db/pool.js';
 import { normalizeLogin } from './accounts.js';
 import { checkPolicy, hashPassword, needsRehash, verifyPassword } from './password.js';
@@ -56,15 +57,24 @@ export async function authRoutes(app: FastifyInstance, { db, now, hashParams, co
       await clearAttempts(db, login);
       if (user.role === 'child') return reply.code(403).send({ error: 'web_not_allowed' });
 
-      if (needsRehash(user.password_hash, hashParams)) {
-        await db.query('update "user" set password_hash = $3 where id = $1 and password_hash = $2', [
-          user.user_id,
-          user.password_hash,
-          await hashPassword(password, hashParams),
-        ]);
-      }
+      const rehashed = needsRehash(user.password_hash, hashParams)
+        ? await hashPassword(password, hashParams)
+        : null;
       await closeSession(db, request);
-      await openSession(db, reply, user.user_id, remember, now());
+      // Trava o usuário: um reset-password no meio do caminho não pode deixar sessão aberta.
+      const opened = await transaction(db, async (client) => {
+        const current = await client.query(
+          'select 1 from "user" where id = $1 and password_hash = $2 and active for update',
+          [user.user_id, user.password_hash],
+        );
+        if (!current.rowCount) return false;
+        if (rehashed) {
+          await client.query('update "user" set password_hash = $2 where id = $1', [user.user_id, rehashed]);
+        }
+        await openSession(client, reply, user.user_id, remember, now());
+        return true;
+      });
+      if (!opened) return reply.code(401).send({ error: 'invalid_credentials' });
       return toMe(user);
     },
   );
@@ -100,9 +110,10 @@ export async function authRoutes(app: FastifyInstance, { db, now, hashParams, co
       const stored = rows[0]!.password_hash;
 
       if (!me.must_change_password) {
+        if (!current) return reply.code(401).send({ error: 'invalid_credentials' });
         const wait = await takeAttempt(db, me.login, now());
         if (wait !== null) return tooMany(reply, wait);
-        if (!current || !(await verifyPassword(current, stored))) {
+        if (!(await verifyPassword(current, stored))) {
           return reply.code(401).send({ error: 'invalid_credentials' });
         }
         await clearAttempts(db, me.login);

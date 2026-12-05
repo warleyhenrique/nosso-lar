@@ -33,6 +33,7 @@ Fora de alcance, e dito com honestidade (ADR 0019): quem administra o servidor t
 - 5 erros seguidos no mesmo usuário: espera de 1 min. Cada novo bloco de 5 dobra a espera, até 1 h.
 - Bloqueio por usuário, não por IP (dentro da VPN os IPs são poucos e conhecidos).
 - A mensagem é a mesma para usuário que não existe, desativado e senha errada, e o bloqueio também vale para login que não existe.
+- Errar a senha atual na troca de senha conta no mesmo contador do login.
 - Durante a espera a API responde `429` sem conferir a senha, e essa tentativa não conta. Um acerto ou `reset-password` zera o contador.
 
 ### Senha esquecida (ADR 0031)

@@ -34,8 +34,9 @@ create table web_session (
   remember boolean not null
 );
 
+-- Guarda o SHA-256 do login: quem digitar a senha no campo errado não a deixa no banco.
 create table login_throttle (
-  login text primary key,
+  login_hash text primary key,
   failures integer not null,
   locked_until timestamptz,
   updated_at timestamptz not null

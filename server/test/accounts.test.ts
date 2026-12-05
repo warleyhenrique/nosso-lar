@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { checkPolicy, DEFAULT_HASH_PARAMS, hashPassword, needsRehash, verifyPassword } from '../src/auth/password.js';
 import { temporaryPassword } from '../src/auth/temp-password.js';
+import { takeAttempt } from '../src/auth/throttle.js';
 import { runCli } from '../src/cli.js';
 import { migrate } from '../src/db/migrate.js';
 import { uuidv7 } from '../src/db/uuid.js';
@@ -88,7 +89,7 @@ describe('migrações e CLI', () => {
        values ($1, '\\x00', $2, now(), now(), true)`,
       [uuidv7(), before.id],
     );
-    await database.db.query(`insert into login_throttle values ('ana', 5, now() + interval '1 hour', now())`);
+    for (let i = 0; i < 5; i++) await takeAttempt(database.db, 'ana', new Date());
 
     await cli('reset-password', '--user', 'ANA');
 

@@ -7,10 +7,20 @@ export type Me = components['schemas']['Me'];
 export type ApiError = components['schemas']['Error'];
 
 export const IDLE_MS = 15 * 60_000;
-const ACTIVITY_KEY = 'lar.lastCall';
+export const ACTIVITY_KEY = 'lar.lastCall';
 
 /** Quando este navegador falou com a casa pela última vez, em qualquer aba. */
 export const lastCall = (): number => Number(localStorage.getItem(ACTIVITY_KEY) ?? 0);
+
+// Só resposta autenticada que deu certo renova a sessão no servidor. Quando a sessão acaba, a marca
+// some, e as outras abas ficam sabendo pelo evento `storage`.
+function track(request: Request, response: Response): void {
+  const path = new URL(request.url).pathname;
+  if (path.endsWith('/hello')) return;
+  const ended = response.ok ? request.method === 'DELETE' : response.status === 401 && request.method !== 'POST';
+  if (ended) localStorage.removeItem(ACTIVITY_KEY);
+  else if (response.ok) localStorage.setItem(ACTIVITY_KEY, String(Date.now()));
+}
 
 function client(options: ClientOptions = {}) {
   return createClient<paths>({
@@ -18,8 +28,9 @@ function client(options: ClientOptions = {}) {
     credentials: 'same-origin',
     headers: { 'X-Requested-With': 'lar' },
     fetch: async (request) => {
-      localStorage.setItem(ACTIVITY_KEY, String(Date.now()));
-      return globalThis.fetch(request);
+      const response = await globalThis.fetch(request);
+      track(request, response);
+      return response;
     },
     ...options,
   });
@@ -35,7 +46,10 @@ type Result<T> = { data: T; error?: undefined } | { data?: undefined; error: Api
 
 // Sem corpo de erro reconhecível (proxy fora do ar, por exemplo), é falha de conexão.
 function failure(error: unknown): { error: ApiError } {
-  if (error && typeof error === 'object' && 'error' in error) return { error: error as ApiError };
+  // Um erro interno também é "a casa não respondeu", e não sessão encerrada.
+  if (error && typeof error === 'object' && 'error' in error && error.error !== 'internal') {
+    return { error: error as ApiError };
+  }
   throw new Error('A casa não respondeu.');
 }
 

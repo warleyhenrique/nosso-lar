@@ -4,6 +4,7 @@ import { uuidv7 } from '../db/uuid.js';
 import { hashPassword } from './password.js';
 import type { HashParams } from './password.js';
 import { temporaryPassword } from './temp-password.js';
+import { clearAttempts } from './throttle.js';
 
 /** Erro que o CLI mostra como está, sem pilha. */
 export class AccountError extends Error {}
@@ -59,7 +60,7 @@ export async function resetPassword(db: Db, login: string, hashParams?: HashPara
     const user = updated.rows[0];
     if (!user) throw new AccountError('Não existe usuário com esse login.');
     await client.query('delete from web_session where user_id = $1', [user.id]);
-    await client.query('delete from login_throttle where login = $1', [login]);
+    await clearAttempts(client, login);
   });
   return password;
 }

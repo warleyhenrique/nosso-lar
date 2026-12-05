@@ -149,6 +149,24 @@ describe('sessão parada', () => {
     expect(sessionCalls()).toBe(1);
   });
 
+  it('sai quando outra aba vê a sessão fechar', async () => {
+    render(<App />);
+    await screen.findByText('Olá, Ana');
+    routes['GET /api/v1/session'] = json({ error: 'unauthenticated' }, 401);
+    await act(async () => {
+      window.dispatchEvent(new StorageEvent('storage', { key: 'lar.lastCall', newValue: null }));
+      await vi.advanceTimersByTimeAsync(0);
+    });
+    expect(await screen.findByText('Quem está entrando?')).toBeTruthy();
+  });
+
+  it('só resposta autenticada conta como uso', async () => {
+    routes['GET /api/v1/session'] = json({ error: 'unauthenticated' }, 401);
+    render(<App />);
+    await screen.findByText('Quem está entrando?');
+    expect(localStorage.getItem('lar.lastCall')).toBeNull();
+  });
+
   it('sessão lembrada continua aberta', async () => {
     render(<App />);
     await screen.findByText('Olá, Ana');

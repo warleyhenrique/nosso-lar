@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { getHello, getSession, IDLE_MS, lastCall, logout } from './api';
+import { ACTIVITY_KEY, getHello, getSession, IDLE_MS, lastCall, logout } from './api';
 import type { Me } from './api';
 import { LarButton, Notice } from './components';
 import { EXPIRED, OFFLINE } from './messages';
@@ -62,8 +62,21 @@ export function App() {
         if (!stopped) schedule(IDLE_MS + MARGIN_MS);
       }
     }
+    // Outra aba saiu, ou viu a sessão fechar.
+    async function onStorage(event: StorageEvent) {
+      if (event.key !== ACTIVITY_KEY || event.newValue !== null) return;
+      try {
+        const result = await getSession();
+        if (stopped || result.data) return;
+        setState({ screen: 'login', notice: result.error.error === 'session_expired' ? EXPIRED : '' });
+      } catch {
+        // Sem conexão: o temporizador tenta de novo.
+      }
+    }
+    window.addEventListener('storage', onStorage);
     schedule(IDLE_MS + MARGIN_MS);
     return () => {
+      window.removeEventListener('storage', onStorage);
       stopped = true;
       clearTimeout(timer);
     };
@@ -99,6 +112,7 @@ export function App() {
         <ChangePasswordScreen
           homeName={homeName}
           me={state.me}
+          leaveError={error}
           onDone={() => void load()}
           onLogout={() => void leave()}
           onExpired={expired}

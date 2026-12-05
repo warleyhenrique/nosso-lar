@@ -131,7 +131,7 @@ components:
           description: >-
             invalid_request, invalid_credentials, unauthenticated, session_expired, csrf,
             web_not_allowed, too_many_attempts, password_change_required, too_short, too_long,
-            too_common ou same_as_current.
+            too_common, same_as_current, not_found ou internal.
         retry_after_seconds:
           type: integer
           description: Só em too_many_attempts.

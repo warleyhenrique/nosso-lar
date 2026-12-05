@@ -31,7 +31,7 @@ describe('GET /api/v1/hello', () => {
   it('lista os usuários ativos, como o contrato diz', async () => {
     await addUser(database.db, 'ana');
     await addUser(database.db, 'bruno', { role: 'member' });
-    await addUser(database.db, 'inativo', { role: 'member', active: false });
+    await addUser(database.db, 'clara', { role: 'child', active: false });
     const body = (await hello()).json();
 
     expect(body.users).toEqual([

@@ -81,7 +81,7 @@ tag  (usado por event.tag_ids e task.tag_ids)
 | `password_hash` | texto | Argon2id. Nunca sai do servidor |
 | `role` | `admin` \| `member` \| `child` | |
 | `active` | booleano | Desativado não entra e perde os celulares |
-| `must_change_password` | booleano | Depois de redefinição pelo admin |
+| `must_change_password` | booleano | Com senha temporária: no primeiro admin e depois de uma redefinição |
 
 O celular recebe de cada usuário só `id`, `person_id`, `login`, `role`, `active`.
 
@@ -239,7 +239,7 @@ Lembretes `expiry` são criados e atualizados pela API quando muda uma validade.
 |---|---|
 | `change_log` | `seq` (bigint, sequência), `entity`, `entity_id`, `fields` (os campos mudados), `user_id`, `device_id`, `at`. Base do sync (`05-sync.md`) |
 | `web_session` | Sessões da web: `token_hash` (SHA-256 do id do cookie), `user_id`, `created_at`, `last_seen_at`, `remember`; `health_unlocked_at` entra na F2 |
-| `login_throttle` | `login` (o texto digitado, exista ou não), `failures`, `locked_until`, `updated_at` |
+| `login_throttle` | `login_hash` (SHA-256 do login digitado, exista ou não), `failures`, `locked_until`, `updated_at` |
 | `schema_migration` | Quais migrações já rodaram |
 | `device_token` | Hash do token de cada celular |
 | `app_release` | APK publicado: `version_code`, `version_name`, `sha256`, `published_at` (ADR 0029) |
