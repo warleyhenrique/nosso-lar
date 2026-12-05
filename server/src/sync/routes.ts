@@ -102,9 +102,13 @@ export async function syncRoutes(app: FastifyInstance, { db, now, contract }: Op
         });
 
       const results: Result[] = [];
-      for (const change of changes) results.push(await apply(change));
-      // Depois dos commits, para o pull de quem acordar já enxergar tudo. Reenvio não avisa de novo.
-      if (wrote) app.notifier?.changed(deviceId);
+      try {
+        for (const change of changes) results.push(await apply(change));
+      } finally {
+        // Depois dos commits, para o pull de quem acordar já enxergar tudo, mesmo que o lote falhe
+        // no meio. Reenvio não avisa de novo.
+        if (wrote) app.notifier?.changed(deviceId);
+      }
       await db.query('delete from applied_change where at < $1', [new Date(now().getTime() - MEMORY)]);
       return { results };
     },

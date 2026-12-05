@@ -33,6 +33,7 @@ object PushSetup {
     /** Registra no ntfy. Pode ser chamado a cada abertura do app. */
     fun ensure(context: Context) =
         onPaired(context) { meta ->
+            val context = context.applicationContext
             val saved = UnifiedPush.getSavedDistributor(context)
             val chosen = chooseDistributor(saved, UnifiedPush.getDistributors(context))
             if (chosen == null) {
@@ -40,6 +41,12 @@ object PushSetup {
                 return@onPaired
             }
             if (meta.read(PushKeys.PROBLEM) == PushProblem.NO_DISTRIBUTOR) meta.write(PushKeys.PROBLEM, null)
+            if (meta.read(PushKeys.PROBLEM) == PushProblem.NOT_HOME) {
+                // O endereço antigo é de outro servidor: só um registro novo traz o da casa.
+                UnifiedPush.unregister(context)
+                meta.write(PushKeys.ADDRESS, null)
+                meta.write(PushKeys.SENT, null)
+            }
             UnifiedPush.saveDistributor(context, chosen)
             UnifiedPush.register(context, messageForDistributor = "Nosso Lar")
         }

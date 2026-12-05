@@ -15,6 +15,7 @@ import androidx.work.WorkerParameters
 import java.util.concurrent.TimeUnit
 
 private const val BACKOFF_SECONDS = 30L
+private const val PUSH_TAG = "push"
 
 /**
  * A espera dobra a partir de 30 s. Na 7ª falha a próxima passaria de 1 h (docs/05-sync.md), e
@@ -28,9 +29,14 @@ class SyncWorker(
 ) : CoroutineWorker(context, parameters) {
     override suspend fun doWork(): Result =
         when (Syncer.sync(applicationContext)) {
-            SyncOutcome.Failed -> if (shouldRetry(runAttemptCount)) Result.retry() else Result.success()
-            else -> Result.success()
+            // O sync de um push não espera para tentar de novo: seguraria os push seguintes.
+            SyncOutcome.Failed -> if (PUSH_TAG !in tags && shouldRetry(runAttemptCount)) retry() else done()
+            else -> done()
         }
+
+    private fun retry() = Result.retry()
+
+    private fun done() = Result.success()
 }
 
 object SyncScheduler {
@@ -59,7 +65,7 @@ object SyncScheduler {
             OneTimeWorkRequestBuilder<SyncWorker>()
                 .setExpedited(OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST)
                 .setConstraints(connected)
-                .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, BACKOFF_SECONDS, TimeUnit.SECONDS)
+                .addTag(PUSH_TAG)
                 .build()
         WorkManager.getInstance(context).enqueueUniqueWork(PUSH, ExistingWorkPolicy.APPEND_OR_REPLACE, request)
     }

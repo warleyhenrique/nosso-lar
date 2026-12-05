@@ -14,11 +14,16 @@ class LarPushService : PushService() {
         instance: String,
     ) {
         val keys = endpoint.pubKeySet ?: return
-        val address = PushAddress(endpoint.url, keys.pubKey, keys.auth)
+        val address = PushAddress(endpoint.url, base64Url(keys.pubKey), base64Url(keys.auth))
         val context = applicationContext
         PushSetup.onPaired(context) { meta ->
-            meta.write(PushKeys.ADDRESS, address.encode())
-            SyncScheduler.now(context)
+            // O ntfy aceitou o registro: o pedido para entrar nele já foi atendido.
+            if (meta.read(PushKeys.PROBLEM) == PushProblem.ACTION_REQUIRED) meta.write(PushKeys.PROBLEM, null)
+            // Cada abertura registra de novo e costuma receber o mesmo endereço.
+            if (meta.read(PushKeys.ADDRESS) != address.encode()) {
+                meta.write(PushKeys.ADDRESS, address.encode())
+                SyncScheduler.now(context)
+            }
         }
     }
 

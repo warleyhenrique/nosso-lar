@@ -72,7 +72,7 @@ describe('endereço de push (SSRF)', () => {
     `${ORIGIN}/upabc?up=2`,
     `${ORIGIN}/v1/health`,
     `${ORIGIN}/up`,
-    `${ORIGIN}/up${'a'.repeat(65)}`,
+    `${ORIGIN}/up${'a'.repeat(63)}`,
     `${ORIGIN}/upa%2Fb`,
     `${ORIGIN}/v1/../upabc`,
     `${ORIGIN}/upabc `,
@@ -172,6 +172,30 @@ describe('registro do endereço', () => {
   it('não vale com a sessão web', async () => {
     const response = await register(await house.web('ana'), subscriber('upana').registration);
     expect(response.statusCode).toBe(401);
+  });
+
+  it('celular de usuário desativado não registra nem apaga', async () => {
+    const ana = await house.phone(house.ana);
+    await database.db.query('update "user" set active = false where id = $1', [house.ana]);
+
+    const put = await register(ana.auth, subscriber('upana').registration);
+    const gone = await house.app.inject({
+      method: 'DELETE',
+      url: '/api/v1/devices/current/push',
+      headers: { ...csrf, ...ana.auth },
+    });
+
+    expect([put.statusCode, gone.statusCode]).toEqual([401, 401]);
+  });
+
+  it('casa sem push configurado recusa o endereço', async () => {
+    await house.app.close();
+    house = await openHouse(database.db);
+    const ana = await house.phone(house.ana);
+
+    const response = await register(ana.auth, subscriber('upana').registration);
+
+    expect(response.json()).toEqual({ error: 'push_endpoint_not_allowed' });
   });
 
   it('desconectar o celular apaga o endereço', async () => {

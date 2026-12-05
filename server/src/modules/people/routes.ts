@@ -24,7 +24,7 @@ interface Options {
 const UUID = '^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$';
 const STATUS = { invalid: 400, forbidden: 403, deleted: 409 } as const;
 
-/** Rotas da web. Gravam pela mesma função do push, para a mudança chegar aos celulares. */
+/** Rotas da web. Gravam pela mesma função do envio, para a mudança chegar aos celulares. */
 export async function peopleRoutes(app: FastifyInstance, { db, now, contract }: Options) {
   const write = async (userId: string, role: Role, change: PersonChange) => {
     const result = await transaction(db, (client) =>

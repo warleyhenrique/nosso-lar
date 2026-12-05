@@ -163,16 +163,21 @@ jobs:
           docker compose exec -T ntfy ntfy access lar-api 'up*' write-only
           token=$(docker compose exec -T ntfy ntfy token add lar-api 2>&1 | grep -o 'tk_[A-Za-z0-9]*')
           test -n "$token"
+          docker compose exec -T -e NTFY_PASSWORD=ci-sem-valor ntfy ntfy user add celular-ci
+          docker compose exec -T ntfy ntfy access celular-ci 'up*' read-only
           docker compose exec -T -e "TOKEN=$token" api node --input-type=module <<'JS'
-          const post = (headers) =>
-            fetch('http://ntfy:80/upci?up=1', { method: 'POST', headers, body: '1' });
-          const got = [
-            (await post({})).status,
-            (await post({ authorization: `Bearer ${process.env.TOKEN}` })).status,
-            (await fetch('http://ntfy:80/upci/json?poll=1')).status,
-          ];
-          console.log(got.join(' '));
-          if (got.join(' ') !== '403 200 403') process.exit(1);
+          const { ntfySender } = await import('./dist/push/ntfy.js');
+          const phone = { authorization: `Basic ${btoa('celular-ci:ci-sem-valor')}` };
+          const post = async (headers) =>
+            (await fetch('http://ntfy:80/upci?up=1', { method: 'POST', headers, body: '1' })).status;
+          const read = (headers) => fetch('http://ntfy:80/upci/json?poll=1', { headers });
+          // O mesmo envio da API, com um corpo binário como o cifrado.
+          const sent = await ntfySender('http://ntfy:80', process.env.TOKEN)('upci', Buffer.from([0, 255, 128, 1]));
+          const poll = await read(phone);
+          const got = [await post({}), await post(phone), sent, (await read({})).status, poll.status].join(' ');
+          console.log(got);
+          if (got !== '403 403 200 403 200') process.exit(1);
+          if (!(await poll.text()).includes('AP+AAQ')) process.exit(1);
           JS
         working-directory: infra
       - if: failure()

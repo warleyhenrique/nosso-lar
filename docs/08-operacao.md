@@ -142,7 +142,7 @@ A partir da F0.6.
 
 1. Na Cloudflare, criar o registro A `push.<LAR_DOMAIN>` apontando para `LAR_LAN_IP`, em "DNS only". Conferir que o nome resolve no Wi-Fi de casa (DNS rebinding).
 2. Em disco criado antes da F0.6: `sudo mkdir /srv/lar/ntfy-cache`.
-3. `docker compose up -d --wait ntfy traefik`.
+3. `docker compose up -d --wait ntfy && docker compose up -d --force-recreate traefik`. O Traefik precisa ser recriado para ler o `dynamic.yml` novo.
 4. Criar o usuário da API e o token. O primeiro comando pede uma senha que ninguém vai usar: pôr uma longa e aleatória.
 
 ```
@@ -284,10 +284,11 @@ No servidor, com a branch da fatia (dentro do tmux, se estiver pela VPN), depois
 cd /opt/lar && git fetch && git checkout f0-6-push && git pull
 cd infra && docker compose exec -T postgres pg_dump -U lar -Fc lar > ~/antes-f0-6.dump
 sudo mkdir -p /srv/lar/ntfy-cache
-docker compose build api && docker compose up -d --wait postgres api traefik ntfy
+docker compose build api && docker compose up -d --wait postgres api ntfy
+docker compose up -d --force-recreate traefik
 ```
 
-Depois, os passos 4 a 6 da seção 7. A migração é só para frente. Depois do merge: `git checkout main && git pull` e o mesmo `build` e `up`.
+Depois, os passos 4 a 6 da seção 7. A migração é só para frente. Depois do merge: `git checkout main && git pull` e os mesmos `build` e `up`.
 
 | # | Fazer | Esperado |
 |---|---|---|
@@ -311,6 +312,8 @@ Depois, os passos 4 a 6 da seção 7. A migração é só para frente. Depois do
 # se estiver conectado pela VPN, rodar dentro do tmux
 cd /opt/lar && git pull
 cd infra && docker compose build && docker compose up -d
+# se infra/traefik/dynamic.yml mudou:
+docker compose up -d --force-recreate traefik
 ```
 
 - As migrações rodam ao subir a API. Toda migração é só para frente e testada com uma cópia do banco de exemplo.

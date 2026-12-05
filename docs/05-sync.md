@@ -78,7 +78,7 @@ O envio vem antes para que o pull já traga o resultado do que o próprio celula
 
 ### O registro de mudanças
 
-- Toda gravação passa por ele, venha do push, de uma rota da web ou do CLI.
+- Toda gravação passa por ele, venha do envio, de uma rota da web ou do CLI.
 - Guarda só os nomes dos campos mudados, nunca os valores (ADR 0028).
 - As gravações são feitas uma de cada vez, para a ordem do `seq` ser a ordem em que ficam visíveis. Sem isso, um pull poderia pular uma mudança.
 

@@ -36,6 +36,9 @@ data class PushAddress(
     }
 }
 
+/** As chaves no formato que o contrato pede: base64url, sem "=". */
+fun base64Url(text: String): String = text.trimEnd('=').replace('+', '-').replace('/', '_')
+
 /** O que o app pede à casa sobre o push. Lança `HouseException`. */
 interface PushTransport {
     suspend fun register(address: PushAddress)
@@ -84,7 +87,7 @@ fun chooseDistributor(
 fun pushHint(problem: String?): String? =
     when (problem) {
         PushProblem.NO_DISTRIBUTOR -> "Instale o app ntfy para as mudanças chegarem na hora."
-        PushProblem.NOT_HOME -> "O ntfy deste celular não aponta para a casa."
+        PushProblem.NOT_HOME -> "A casa não aceitou o endereço do ntfy. Confira o servidor no app ntfy."
         PushProblem.ACTION_REQUIRED -> "Abra o ntfy e entre com o usuário deste celular."
         else -> null
     }

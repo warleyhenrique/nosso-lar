@@ -1,4 +1,4 @@
-const TOPIC = /^\/up[A-Za-z0-9_-]{1,64}$/;
+const TOPIC = /^\/up[A-Za-z0-9_-]{1,62}$/;
 
 /**
  * Confere o endereço de push que o celular mandou (docs/06-seguranca.md).

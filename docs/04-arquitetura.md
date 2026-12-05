@@ -96,7 +96,7 @@ server/src/
   http/                   cabeçalhos de segurança e CSRF
   auth/                   login, pareamento, sessão web, PIN não (é local)
   permissions/            podeVer*, podeEditar*, podeVerSaude (uma função por regra)
-  sync/                   push, pull, change_log, sync seletivo
+  sync/                   envio, pull, change_log, sync seletivo
   files/                  upload, download, miniatura, limpeza de blobs órfãos
   modules/<modulo>/       rotas e regras de cada módulo
   status/                 lê o arquivo de situação do backup e o disco
