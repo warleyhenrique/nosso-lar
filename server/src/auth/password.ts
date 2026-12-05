@@ -8,7 +8,7 @@ export interface HashParams {
   parallelism: number;
 }
 
-export const DEFAULT_HASH_PARAMS: HashParams = { memory: 65_536, passes: 3, parallelism: 1 };
+export const DEFAULT_HASH_PARAMS: HashParams = { memory: 65_536, passes: 2, parallelism: 1 };
 
 export const MIN_LENGTH = 10;
 export const MAX_LENGTH = 256;
@@ -64,7 +64,7 @@ const encode = (buffer: Buffer): string => buffer.toString('base64').replace(/=+
 const header = ({ memory, passes, parallelism }: HashParams): string =>
   `$argon2id$v=19$m=${memory},t=${passes},p=${parallelism}$`;
 
-/** Hash no formato PHC: $argon2id$v=19$m=65536,t=3,p=1$sal$hash */
+/** Hash no formato PHC: $argon2id$v=19$m=65536,t=2,p=1$sal$hash */
 export async function hashPassword(password: string, params: HashParams = DEFAULT_HASH_PARAMS): Promise<string> {
   const salt = randomBytes(16);
   const key = await derive(password, salt, params, 32);

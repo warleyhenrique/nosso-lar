@@ -186,7 +186,7 @@ No servidor, com a branch da fatia:
 docker compose exec api node -e "import('./dist/auth/password.js').then(async (p)=>{const t=Date.now();for(let i=0;i<5;i++)await p.hashPassword('medida-de-tempo');console.log((Date.now()-t)/5,'ms')})"
 ```
 
-Resultados: a preencher.
+Resultados: Argon2 com 64 MB e 3 passadas levou 450 ms por cálculo no Beelink; baixou para 2 passadas (estimativa de 300 ms, a medir de novo). Os demais passos: a preencher.
 
 ## Atualizar
 

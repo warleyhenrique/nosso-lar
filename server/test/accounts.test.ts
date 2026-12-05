@@ -8,9 +8,9 @@ import { uuidv7 } from '../src/db/uuid.js';
 import { createTestDb, FAST_HASH } from './helpers/db.js';
 
 describe('senhas', () => {
-  it('guarda Argon2id no formato PHC com 64 MB, 3 passadas e paralelismo 1', async () => {
+  it('guarda Argon2id no formato PHC com 64 MB, 2 passadas e paralelismo 1', async () => {
     const hash = await hashPassword('janela-verde-42', DEFAULT_HASH_PARAMS);
-    expect(hash).toMatch(/^\$argon2id\$v=19\$m=65536,t=3,p=1\$[A-Za-z0-9+/]{22}\$[A-Za-z0-9+/]{43}$/);
+    expect(hash).toMatch(/^\$argon2id\$v=19\$m=65536,t=2,p=1\$[A-Za-z0-9+/]{22}\$[A-Za-z0-9+/]{43}$/);
     expect(await verifyPassword('janela-verde-42', hash)).toBe(true);
     expect(await verifyPassword('janela-verde-43', hash)).toBe(false);
     expect(needsRehash(hash)).toBe(false);

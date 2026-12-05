@@ -24,7 +24,7 @@ Fora de alcance, e dito com honestidade (ADR 0019): quem administra o servidor t
 - Só o admin cria usuários, em Família. Não existe cadastro aberto.
 - O login tem de 3 a 64 letras minúsculas, números ou ponto.
 - A senha tem no mínimo 10 caracteres. Sem regra de maiúscula ou símbolo. No máximo 256. A API recusa as 10.000 senhas mais comuns (lista embutida no servidor, `server/src/auth/NOTICE.md`), uma lista curta de senhas óbvias em português e qualquer senha que contenha o login. A comparação ignora maiúsculas. A senha é normalizada (Unicode NFC) antes de contar e de guardar.
-- Guardada com **Argon2id** (`password_hash`), parâmetros iniciais: 64 MB de memória, 3 passadas, paralelismo 1. Usa o `crypto.argon2` do Node (24.7 ou mais novo) e guarda no formato PHC; quando os parâmetros mudam, o hash é refeito no login seguinte. No máximo 2 cálculos ao mesmo tempo, por causa da memória. Medir no Beelink na F0 e ajustar para cerca de 250 ms por login.
+- Guardada com **Argon2id** (`password_hash`), parâmetros: 64 MB de memória, 2 passadas, paralelismo 1 (começou em 3 passadas; no Beelink deu 450 ms). Usa o `crypto.argon2` do Node (24.7 ou mais novo) e guarda no formato PHC; quando os parâmetros mudam, o hash é refeito no login seguinte. No máximo 2 cálculos ao mesmo tempo, por causa da memória. Medir no Beelink na F0 e ajustar para cerca de 250 ms por login.
 - O hash nunca sai do servidor, nem vai no sync.
 - Na fase 4, a criança tem senha curta definida pelo admin (mínimo 6). Ela só entra pelo app, já pareado.
 
