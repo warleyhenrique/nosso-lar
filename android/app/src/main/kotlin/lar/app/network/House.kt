@@ -1,0 +1,151 @@
+package lar.app.network
+
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.Json
+import lar.api.client.DevicesApi
+import lar.api.client.HelloApi
+import lar.api.infrastructure.ClientError
+import lar.api.infrastructure.ClientException
+import lar.api.infrastructure.ServerException
+import lar.api.model.Hello
+import lar.api.model.PairRequest
+import lar.api.model.PairResponse
+import okhttp3.OkHttpClient
+import java.io.IOException
+import java.util.UUID
+import java.util.concurrent.TimeUnit
+import javax.net.ssl.SSLException
+
+sealed class HouseException(
+    cause: Throwable,
+) : Exception(cause) {
+    /** Não deu para falar com a casa. */
+    class Offline(
+        cause: Throwable,
+    ) : HouseException(cause)
+
+    /** O certificado não é o do endereço digitado. */
+    class WrongAddress(
+        cause: Throwable,
+    ) : HouseException(cause)
+
+    /** A casa respondeu com um erro do contrato. */
+    class Refused(
+        val code: String,
+        val retryAfterSeconds: Int?,
+        cause: Throwable,
+    ) : HouseException(cause)
+}
+
+/** O que o app pede à casa. */
+interface House {
+    suspend fun hello(host: String): Hello
+
+    suspend fun pair(
+        host: String,
+        userId: UUID,
+        password: String,
+        deviceName: String,
+    ): PairResponse
+
+    suspend fun checkDevice(
+        host: String,
+        token: String,
+    )
+
+    suspend fun revoke(
+        host: String,
+        token: String,
+        deviceId: String,
+    )
+}
+
+/** "https://Casa.Exemplo/" vira "casa.exemplo". */
+fun normalizeHost(typed: String): String =
+    typed
+        .trim()
+        .lowercase()
+        .substringAfter("://")
+        .substringBefore('/')
+
+class HttpHouse(
+    private val appVersion: String,
+    private val baseUrl: (String) -> String = { "https://$it/api/v1" },
+) : House {
+    // Sem log do OkHttp: nada de token ou senha no logcat.
+    private val plain =
+        OkHttpClient
+            .Builder()
+            .connectTimeout(10, TimeUnit.SECONDS)
+            .readTimeout(20, TimeUnit.SECONDS)
+            .build()
+
+    private fun client(token: String?): OkHttpClient =
+        plain
+            .newBuilder()
+            .addInterceptor { chain ->
+                val request =
+                    chain
+                        .request()
+                        .newBuilder()
+                        .header("X-Requested-With", "lar")
+                        .header("X-Lar-App-Version", appVersion)
+                if (token != null) request.header("Authorization", "Bearer $token")
+                chain.proceed(request.build())
+            }.build()
+
+    override suspend fun hello(host: String): Hello = call { HelloApi(baseUrl(host), client(null)).getHello() }
+
+    override suspend fun pair(
+        host: String,
+        userId: UUID,
+        password: String,
+        deviceName: String,
+    ): PairResponse =
+        call {
+            DevicesApi(baseUrl(host), client(null))
+                .pairDevice(PairRequest(userId, password, deviceName, appVersion))
+        }
+
+    override suspend fun checkDevice(
+        host: String,
+        token: String,
+    ) {
+        call { DevicesApi(baseUrl(host), client(token)).getCurrentDevice() }
+    }
+
+    override suspend fun revoke(
+        host: String,
+        token: String,
+        deviceId: String,
+    ) {
+        call { DevicesApi(baseUrl(host), client(token)).revokeDevice(UUID.fromString(deviceId)) }
+    }
+
+    private suspend fun <T> call(block: () -> T): T =
+        withContext(Dispatchers.IO) {
+            try {
+                block()
+            } catch (error: ClientException) {
+                throw refused(error)
+            } catch (error: SSLException) {
+                throw HouseException.WrongAddress(error)
+            } catch (error: IOException) {
+                throw HouseException.Offline(error)
+            } catch (error: ServerException) {
+                throw HouseException.Offline(error)
+            } catch (error: RuntimeException) {
+                // Endereço que não forma uma URL, ou resposta que não é da casa.
+                throw HouseException.Offline(error)
+            }
+        }
+
+    private fun refused(error: ClientException): HouseException {
+        val body = (error.response as? ClientError<*>)?.body as? String
+        val parsed =
+            runCatching { Json.decodeFromString(lar.api.model.Error.serializer(), body.orEmpty()) }.getOrNull()
+                ?: return HouseException.Offline(error)
+        return HouseException.Refused(parsed.error, parsed.retryAfterSeconds, error)
+    }
+}
