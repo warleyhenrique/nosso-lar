@@ -259,6 +259,29 @@ describe('quem é avisado', () => {
     expect(sent).toEqual([]);
   });
 
+  it('mudança em lista que não é de compras não acorda celular de criança', async () => {
+    await phone(house.ana, 'upana');
+    await phone(house.bruno, 'upbruno');
+    // A criança não entra na web: é um celular pareado antes de o papel virar criança.
+    await database.db.query(`update "user" set role = 'child' where id = $1`, [house.bruno]);
+    const headers = await house.web('ana');
+    const create = async (url: string, payload: object) => {
+      const response = await house.app.inject({ method: 'POST', url: `/api/v1${url}`, headers, payload });
+      expect(response.statusCode).toBe(201);
+      await settle();
+      return (response.json() as { id: string }).id;
+    };
+
+    const gifts = await create('/lists', { name: 'Presentes', kind: 'other' });
+    await create(`/lists/${gifts}/items`, { text: 'Presente da Vó Helena' });
+    await new Promise((resolve) => setTimeout(resolve, WINDOW * 2));
+    expect(topics()).not.toContain('upbruno');
+    expect(topics()).toContain('upana');
+
+    await create('/lists', { name: 'Farmácia', kind: 'shopping' });
+    await vi.waitFor(() => expect(topics()).toContain('upbruno'), { timeout: WINDOW * 4 });
+  });
+
   it('não avisa usuário desativado', async () => {
     await phone(house.ana, 'upana');
     await phone(house.bruno, 'upbruno');

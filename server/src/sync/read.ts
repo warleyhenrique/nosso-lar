@@ -1,5 +1,6 @@
 import type { components } from '@lar/contract/types';
 import type { GroupField } from '../permissions/groups.js';
+import type { FAVORITE_FIELDS, ITEM_FIELDS, LIST_FIELDS } from '../permissions/lists.js';
 import type { PersonField } from '../permissions/people.js';
 import type { UserField } from '../permissions/users.js';
 
@@ -42,7 +43,19 @@ export const GROUP_COLUMNS = 'id, name, color, member_person_ids, versions, dele
 /** Usuário não é apagado: é desativado. Nunca selecione a senha aqui. */
 export const USER_COPY_COLUMNS = 'id, person_id, login, role, active, versions, null::timestamptz as deleted_at';
 
+export const LIST_COLUMNS = 'id, name, kind, icon, position, archived, versions, deleted_at';
+/** O tipo da lista, só para decidir quem vê. Nunca sai na resposta. */
+const listKind = (table: string) => `(select kind from list where list.id = ${table}.list_id) as list_kind`;
+export const ITEM_COLUMNS = `id, list_id, text, quantity, checked, checked_by,
+  to_char(checked_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') as checked_at,
+  requested_by_person_id, position, versions, deleted_at, ${listKind('list_item')}`;
+export const FAVORITE_COLUMNS = `id, list_id, text, quantity, use_count, versions, deleted_at,
+  ${listKind('list_favorite')}`;
+
 export const SYNC_SELECT = {
+  list: `select ${LIST_COLUMNS} from list`,
+  list_item: `select ${ITEM_COLUMNS} from list_item`,
+  list_favorite: `select ${FAVORITE_COLUMNS} from list_favorite`,
   person: `select ${PERSON_COLUMNS} from person`,
   group: `select ${GROUP_COLUMNS} from "group"`,
   user: `select ${USER_COPY_COLUMNS} from "user"`,
@@ -61,6 +74,15 @@ export const toPerson = (row: PersonRow, visible: readonly PersonField[]) =>
 
 export const toGroup = (row: GroupRow, visible: readonly GroupField[]) =>
   pick<components['schemas']['Group']>(row, visible);
+
+export const toList = (row: SyncRow, visible: readonly (typeof LIST_FIELDS)[number][]) =>
+  pick<components['schemas']['List']>(row, visible);
+
+export const toItem = (row: SyncRow, visible: readonly (typeof ITEM_FIELDS)[number][]) =>
+  pick<components['schemas']['ListItem']>(row, visible);
+
+export const toFavorite = (row: SyncRow, visible: readonly (typeof FAVORITE_FIELDS)[number][]) =>
+  pick<components['schemas']['ListFavorite']>(row, visible);
 
 export const toUser = (row: UserCopyRow, visible: readonly UserField[]) =>
   pick<components['schemas']['User']>(row, visible);

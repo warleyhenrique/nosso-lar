@@ -29,20 +29,32 @@ export class SyncClient {
     return { authorization: `Bearer ${this.token}`, 'x-requested-with': 'lar' };
   }
 
-  create(fields: Fields): string {
+  create(fields: Fields, entity: Change['entity'] = 'person'): string {
     const id = uuidv7(this.clock());
-    this.change(id, fields);
+    this.change(id, fields, entity);
     return id;
   }
 
-  change(id: string, fields: Fields): void {
+  remove(id: string, entity: Change['entity']): void {
+    this.rows.delete(id);
+    this.pending.push({
+      change_id: uuidv7(this.clock()),
+      entity,
+      entity_id: id,
+      op: 'delete',
+      fields: {},
+      base_versions: {},
+    });
+  }
+
+  change(id: string, fields: Fields, entity: Change['entity'] = 'person'): void {
     const row = this.rows.get(id) ?? { values: {}, versions: {} };
     this.rows.set(id, row);
     const base = Object.fromEntries(Object.keys(fields).map((field) => [field, row.versions[field] ?? 0]));
     Object.assign(row.values, fields);
     this.pending.push({
       change_id: uuidv7(this.clock()),
-      entity: 'person',
+      entity,
       entity_id: id,
       op: 'upsert',
       fields: fields as Change['fields'],

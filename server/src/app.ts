@@ -17,6 +17,7 @@ import { secure } from './http/security.js';
 import { deviceRoutes } from './modules/devices/routes.js';
 import { groupRoutes } from './modules/groups/routes.js';
 import { helloRoutes } from './modules/hello/routes.js';
+import { listRoutes } from './modules/lists/routes.js';
 import { peopleRoutes } from './modules/people/routes.js';
 import { userRoutes } from './modules/users/routes.js';
 import { Notifier } from './push/notifier.js';
@@ -96,6 +97,7 @@ export async function buildApp({
   });
   await app.register(peopleRoutes, { prefix: '/api/v1', db, now, contract });
   await app.register(groupRoutes, { prefix: '/api/v1', db, now, contract });
+  await app.register(listRoutes, { prefix: '/api/v1', db, now, contract });
   await app.register(userRoutes, { prefix: '/api/v1', db, now, hashParams, contract });
   await app.register(syncRoutes, { prefix: '/api/v1', db, now, contract });
   await app.register(fileRoutes, { prefix: '/api/v1', db, now });

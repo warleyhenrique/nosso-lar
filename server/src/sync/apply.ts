@@ -1,6 +1,9 @@
 import type pg from 'pg';
 import type { Me } from '../auth/session.js';
+import { textKey } from '../modules/lists/text.js';
 import { canWriteGroup, GROUP_FIELDS } from '../permissions/groups.js';
+import { canWriteList, FAVORITE_FIELDS, ITEM_FIELDS, LIST_FIELDS } from '../permissions/lists.js';
+import type { ListKind } from '../permissions/lists.js';
 import { canCreateOrEditPerson, canDeletePerson, canEditGuardians, PERSON_FIELDS } from '../permissions/people.js';
 import type { PersonField } from '../permissions/people.js';
 import { USER_FIELDS } from '../permissions/users.js';
@@ -24,17 +27,20 @@ export interface Writer {
   deviceId: string | null;
 }
 
-type Value = string | boolean | string[] | null;
+type Value = string | number | boolean | string[] | null;
 type Values = Record<string, Value | undefined>;
 
 /** O que se grava por sync ou pela web. Usuário não está aqui: só muda por rota própria. */
-export type EntityName = 'person' | 'group';
+export type EntityName = 'person' | 'group' | 'list' | 'list_item' | 'list_favorite';
+
+/** Quem pode ver o que mudou, para o push. */
+export type Audience = 'all' | 'adults';
 
 export interface EntityChange {
   entity: EntityName;
   entityId: string;
   op: 'upsert' | 'delete';
-  /** Já conferido contra o esquema `PersonFields` ou `GroupFields` do contrato. */
+  /** Já conferido contra o esquema `...Fields` da entidade no contrato. */
   fields: Values;
   baseVersions?: Record<string, unknown>;
 }
@@ -56,6 +62,7 @@ export type ApplyResult =
       conflicts: { field: string; base: number; current: number }[];
       /** Blobs que ficaram sem uso: apagar do disco depois do commit (`discardFiles`). */
       removedBlobs: string[];
+      audience: Audience;
     }
   | { status: 'rejected'; reason: Rejection };
 
@@ -69,11 +76,18 @@ interface Spec {
   canDelete(writer: Writer): boolean;
   /** Campos que não podem ser apagados com `null`. */
   required: readonly string[];
-  defaults(values: Values): void;
-  /** Tira o que deixou de existir enquanto a mudança esperava. Devolve os campos ajustados. */
-  prune(client: pg.PoolClient, values: Values): Promise<string[]>;
-  /** Regras que dependem do banco. `false` recusa a mudança como `invalid`. */
-  check(client: pg.PoolClient, entityId: string, values: Values): Promise<boolean>;
+  /** Campos sem os quais não se cria. */
+  creation: readonly string[];
+  defaults(client: pg.PoolClient, values: Values): Promise<void>;
+  /**
+   * Tira o que deixou de existir enquanto a mudança esperava, ou troca o que só a casa grava.
+   * Devolve os campos ajustados.
+   */
+  prune(client: pg.PoolClient, values: Values, writer: Writer, now: Date): Promise<string[]>;
+  /** Regras que dependem do banco. `false` recusa como `invalid`; `deleted`, como apagado. */
+  check(client: pg.PoolClient, entityId: string, values: Values): Promise<boolean | 'deleted'>;
+  /** Colunas calculadas, que não sincronizam. */
+  derived?(values: Values): Record<string, string>;
   canBeDeleted(client: pg.PoolClient, entityId: string): Promise<boolean>;
   /** O `set` que apaga o conteúdo de verdade e deixa só a marca (ADR 0028). */
   blank: string;
@@ -95,7 +109,8 @@ const SPECS: Record<EntityName, Spec> = {
       canCreateOrEditPerson(writer) && (values.guardian_user_ids === undefined || canEditGuardians(writer)),
     canDelete: canDeletePerson,
     required: ['name', 'lives_here', 'guardian_user_ids'],
-    defaults: (values) => {
+    creation: ['name'],
+    defaults: async (_client, values) => {
       values.lives_here ??= true;
     },
     prune: async () => [],
@@ -155,7 +170,8 @@ const SPECS: Record<EntityName, Spec> = {
     canWrite: canWriteGroup,
     canDelete: canWriteGroup,
     required: ['name', 'member_person_ids'],
-    defaults: () => {},
+    creation: ['name'],
+    defaults: async () => {},
     // Uma pessoa apagada em outro lugar sai da lista, e o resto da mudança vale.
     prune: async (client, values) => {
       const ids = values.member_person_ids as string[] | undefined;
@@ -178,7 +194,151 @@ const SPECS: Record<EntityName, Spec> = {
     blank: `name = '', color = null, member_person_ids = '{}'`,
     afterDelete: async () => {},
   },
+  list: {
+    table: 'list',
+    fields: LIST_FIELDS,
+    canWrite: canWriteList,
+    canDelete: canWriteList,
+    required: LIST_FIELDS,
+    creation: ['name', 'kind'],
+    // O padrão do banco não entraria no registro de mudanças, e não chegaria aos celulares.
+    defaults: async (client, values) => {
+      values.icon ??= 'list';
+      values.archived ??= false;
+      if (values.position === undefined) {
+        const { rows } = await client.query<{ next: number }>(
+          'select coalesce(max(position) + 1, 0)::float8 as next from list where deleted_at is null',
+        );
+        values.position = rows[0]!.next;
+      }
+    },
+    prune: async () => [],
+    // O tipo decide quem vê a lista: não muda.
+    check: async (client, entityId, values) => {
+      if (values.kind === undefined) return true;
+      const { rows } = await client.query<{ kind: ListKind }>('select kind from list where id = $1', [entityId]);
+      return !rows[0] || rows[0].kind === values.kind;
+    },
+    canBeDeleted: async () => true,
+    // O tipo fica, para o pull saber a quem mandar a marca de exclusão.
+    blank: `name = '', icon = 'list', position = 0, archived = false`,
+    // Os itens e favoritos vão junto, cada um com a própria entrada.
+    afterDelete: async (client, writer, entityId, now) => {
+      for (const entity of ['list_item', 'list_favorite'] as const) {
+        const { rows } = await client.query<{ id: string }>(
+          `select id from ${entity} where list_id = $1 and deleted_at is null order by id`,
+          [entityId],
+        );
+        for (const { id } of rows) await erase(client, writer, entity, id, now);
+      }
+    },
+  },
+  list_item: {
+    table: 'list_item',
+    fields: ITEM_FIELDS,
+    canWrite: canWriteList,
+    canDelete: canWriteList,
+    required: ['list_id', 'text', 'checked', 'position'],
+    creation: ['list_id', 'text'],
+    // Item novo entra no fim.
+    defaults: async (client, values) => {
+      values.checked ??= false;
+      if (values.position === undefined) {
+        const { rows } = await client.query<{ next: number }>(
+          `select coalesce(max(position) + 1, 0)::float8 as next from list_item
+           where list_id = $1 and deleted_at is null`,
+          [values.list_id],
+        );
+        values.position = rows[0]!.next;
+      }
+    },
+    // Quem marcou e quando é a casa que diz, a partir de `checked`.
+    prune: async (_client, values, writer, now) => {
+      if (values.checked === undefined) return [];
+      values.checked_by = values.checked ? writer.userId : null;
+      values.checked_at = values.checked ? now.toISOString() : null;
+      return ['checked_by', 'checked_at'];
+    },
+    check: (client, entityId, values) => checkInList(client, 'list_item', entityId, values),
+    derived: (values): Record<string, string> =>
+      typeof values.text === 'string' ? { text_key: textKey(values.text) } : {},
+    canBeDeleted: async () => true,
+    blank: `text = '', text_key = '', quantity = null, checked = false, checked_by = null, checked_at = null,
+      requested_by_person_id = null, position = 0`,
+    afterDelete: async () => {},
+  },
+  list_favorite: {
+    table: 'list_favorite',
+    fields: FAVORITE_FIELDS,
+    canWrite: canWriteList,
+    canDelete: canWriteList,
+    required: ['list_id', 'text'],
+    creation: ['list_id', 'text'],
+    defaults: async (_client, values) => {
+      values.use_count ??= 0;
+    },
+    prune: async () => [],
+    // Só em lista de compras, e um por texto: dois celulares podem dar a estrela sem rede.
+    check: async (client, entityId, values) => {
+      const found = await checkInList(client, 'list_favorite', entityId, values);
+      if (found !== true) return found;
+      const { rows } = await client.query<{ list_id: string; text_key: string }>(
+        'select list_id, text_key from list_favorite where id = $1',
+        [entityId],
+      );
+      const listId = rows[0]?.list_id ?? values.list_id;
+      const key = typeof values.text === 'string' ? textKey(values.text) : rows[0]!.text_key;
+      const clash = await client.query(
+        `select 1 from list where id = $1 and kind <> 'shopping'
+         union all select 1 from list_favorite
+           where list_id = $1 and text_key = $2 and id <> $3 and deleted_at is null`,
+        [listId, key, entityId],
+      );
+      return !clash.rowCount;
+    },
+    derived: (values): Record<string, string> =>
+      typeof values.text === 'string' ? { text_key: textKey(values.text) } : {},
+    canBeDeleted: async () => true,
+    blank: `text = '', text_key = '', quantity = null, use_count = 0`,
+    afterDelete: async () => {},
+  },
 };
+
+/** O item e o favorito não mudam de lista, e não entram numa lista apagada. */
+async function checkInList(
+  client: pg.PoolClient,
+  table: 'list_item' | 'list_favorite',
+  entityId: string,
+  values: Values,
+): Promise<boolean | 'deleted'> {
+  const { rows } = await client.query<{ list_id: string }>(`select list_id from ${table} where id = $1`, [entityId]);
+  const current = rows[0]?.list_id;
+  const sent = values.list_id as string | undefined;
+  if (current) return sent === undefined || sent.toLowerCase() === current;
+  const list = await client.query<{ deleted_at: Date | null }>('select deleted_at from list where id = $1', [sent]);
+  if (!list.rows[0]) return false;
+  return list.rows[0].deleted_at ? 'deleted' : true;
+}
+
+/** Grava a marca de exclusão e limpa o conteúdo (ADR 0028). */
+async function erase(client: pg.PoolClient, writer: Writer, entity: EntityName, entityId: string, now: Date) {
+  const spec = SPECS[entity];
+  await record(client, writer, entity, entityId, 'delete', [], now);
+  await client.query(
+    `update ${spec.table} set ${spec.blank}, versions = '{}', deleted_at = $2, deleted_by = $3,
+       updated_at = $2 where id = $1`,
+    [entityId, now, writer.userId],
+  );
+  await spec.afterDelete(client, writer, entityId, now);
+}
+
+/** Lista que não é de compras não chega a criança. */
+async function audienceOf(client: pg.PoolClient, entity: EntityName, entityId: string): Promise<Audience> {
+  if (entity === 'person' || entity === 'group') return 'all';
+  const list = entity === 'list' ? '$1' : `(select list_id from ${entity} where id = $1)`;
+  const { rows } = await client.query<{ kind: ListKind }>(`select kind from list where id = ${list}`, [entityId]);
+  return rows[0]?.kind === 'other' ? 'adults' : 'all';
+}
 
 /** Tira o registro do blob que ninguém mais usa. Chamar com `lockSync`. */
 async function release(client: pg.PoolClient, sha256: string | null | undefined): Promise<string[]> {
@@ -224,7 +384,7 @@ export async function recordUser(
   ]);
 }
 
-/** O único caminho de gravação de pessoa e de grupo. Chamar dentro de uma transação. */
+/** O único caminho de gravação do que sincroniza. Chamar dentro de uma transação. */
 export async function applyChange(
   client: pg.PoolClient,
   writer: Writer,
@@ -252,7 +412,8 @@ export async function applyChange(
   if (!row) {
     const taken = await client.query(
       `select 1 from person where id = $1 union all select 1 from "group" where id = $1
-       union all select 1 from "user" where id = $1`,
+       union all select 1 from "user" where id = $1 union all select 1 from list where id = $1
+       union all select 1 from list_item where id = $1 union all select 1 from list_favorite where id = $1`,
       [entityId],
     );
     if (taken.rowCount) return rejected('invalid');
@@ -260,27 +421,29 @@ export async function applyChange(
 
   if (op === 'delete') {
     if (!row || !(await spec.canBeDeleted(client, entityId))) return rejected('invalid');
-    await record(client, writer, entity, entityId, 'delete', [], now);
-    await client.query(
-      `update ${spec.table} set ${spec.blank}, versions = '{}', deleted_at = $2, deleted_by = $3,
-         updated_at = $2 where id = $1`,
-      [entityId, now, writer.userId],
-    );
-    await spec.afterDelete(client, writer, entityId, now);
-    return { status: 'accepted', versions: {}, conflicts: [], removedBlobs: await release(client, photo) };
+    const audience = await audienceOf(client, entity, entityId);
+    await erase(client, writer, entity, entityId, now);
+    return { status: 'accepted', versions: {}, conflicts: [], removedBlobs: await release(client, photo), audience };
   }
 
   const values: Values = { ...fields };
-  if (!row) spec.defaults(values);
+  if (!Object.values(values).some((value) => value !== undefined)) return rejected('invalid');
+  if (spec.required.some((field) => values[field] === null)) return rejected('invalid');
+  if (!row && spec.creation.some((field) => !values[field])) return rejected('invalid');
+  // Quem marcou só vale junto de `checked`.
+  if (values.checked === undefined && (values.checked_by !== undefined || values.checked_at !== undefined)) {
+    return rejected('invalid');
+  }
+  // O Postgres não guarda o caractere nulo: seria um erro 500 que trava a fila do celular.
+  if (Object.values(values).some((value) => String(value).includes('\0'))) return rejected('invalid');
+  const adjusted = await spec.prune(client, values, writer, now);
+  const checked = await spec.check(client, entityId, values);
+  if (checked === 'deleted') return rejected('deleted');
+  if (!checked) return rejected('invalid');
+  // Depois do `check`: o padrão da ordem olha a lista.
+  if (!row) await spec.defaults(client, values);
   // Os nomes das colunas vêm sempre desta lista, nunca do que o cliente mandou.
   const changed = spec.fields.filter((field) => values[field] !== undefined);
-  if (!changed.length || spec.required.some((field) => values[field] === null)) return rejected('invalid');
-  if (!row && !values.name) return rejected('invalid');
-
-  // O Postgres não guarda o caractere nulo: seria um erro 500 que trava a fila do celular.
-  if (changed.some((field) => String(values[field]).includes('\0'))) return rejected('invalid');
-  const pruned = await spec.prune(client, values);
-  if (!(await spec.check(client, entityId, values))) return rejected('invalid');
 
   const conflicts = changed.flatMap((field) => {
     const base = Number(baseVersions[field] ?? 0);
@@ -291,27 +454,31 @@ export async function applyChange(
   const seq = await record(client, writer, entity, entityId, 'upsert', changed, now);
   const versions = Object.fromEntries(changed.map((field) => [field, seq]));
 
+  const derived = spec.derived?.(values) ?? {};
+  const columns = [...changed, ...Object.keys(derived)];
+  const params = [...changed.map((field) => values[field]), ...Object.values(derived)];
   if (row) {
-    const sets = changed.map((field, i) => `${field} = $${i + 4}`).join(', ');
+    const sets = columns.map((column, i) => `${column} = $${i + 4}`).join(', ');
     await client.query(
       `update ${spec.table} set ${sets}, versions = versions || $2::jsonb, updated_at = $3 where id = $1`,
-      [entityId, JSON.stringify(versions), now, ...changed.map((field) => values[field])],
+      [entityId, JSON.stringify(versions), now, ...params],
     );
   } else {
-    const holes = changed.map((_, i) => `$${i + 5}`).join(', ');
+    const holes = columns.map((_, i) => `$${i + 5}`).join(', ');
     await client.query(
-      `insert into ${spec.table} (id, versions, created_at, updated_at, created_by, ${changed.join(', ')})
+      `insert into ${spec.table} (id, versions, created_at, updated_at, created_by, ${columns.join(', ')})
        values ($1, $2::jsonb, $3, $3, $4, ${holes})`,
-      [entityId, JSON.stringify(versions), now, writer.userId, ...changed.map((field) => values[field])],
+      [entityId, JSON.stringify(versions), now, writer.userId, ...params],
     );
   }
   // Só a versão do que veio de fora: um padrão preenchido aqui ainda tem de chegar pelo pull.
   // Campo ajustado fica sem versão na resposta, para o celular aceitar o valor que vier pelo pull.
   const sent = Object.fromEntries(
-    Object.entries(versions).filter(([field]) => field in fields && !pruned.includes(field)),
+    Object.entries(versions).filter(([field]) => field in fields && !adjusted.includes(field)),
   );
   const removedBlobs = values.photo_sha256 === undefined ? [] : await release(client, photo);
-  return { status: 'accepted', versions: sent, conflicts, removedBlobs };
+  const audience = await audienceOf(client, entity, entityId);
+  return { status: 'accepted', versions: sent, conflicts, removedBlobs, audience };
 }
 
 export const applyPersonChange = (client: pg.PoolClient, writer: Writer, change: PersonChange, now: Date) =>

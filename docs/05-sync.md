@@ -82,11 +82,13 @@ O envio vem antes para que o pull já traga o resultado do que o próprio celula
 - Guarda só os nomes dos campos mudados, nunca os valores (ADR 0028).
 - As gravações são feitas uma de cada vez, para a ordem do `seq` ser a ordem em que ficam visíveis. Sem isso, um pull poderia pular uma mudança.
 
-Num grupo, um membro que foi apagado enquanto a mudança esperava sai da lista e o resto é aceito; a resposta não traz a versão desse campo, para o valor da casa chegar pelo pull.
+Num grupo, um membro que foi apagado enquanto a mudança esperava sai da lista e o resto é aceito; a resposta não traz a versão desse campo, para o valor da casa chegar pelo pull. O mesmo vale para `checked_by` e `checked_at`, que a casa preenche a partir de `checked`.
+
+O pull filtra também linha a linha: entrada de um item que o usuário não pode ver não vai, e o cursor avança assim mesmo. Apagar uma lista apaga os itens e favoritos dela, cada um com a própria entrada.
 
 ## Push: quem é avisado
 
-- Depois de gravar (nunca antes do commit), a API avisa os celulares que têm endereço de push, que não foram desconectados e cujo usuário está ativo, **menos o celular que fez a mudança**. Gravação pela web avisa todos. Na F0.6 só existe pessoa, que todo papel vê; com os próximos módulos, só é avisado quem pode ver o item.
+- Depois de gravar (nunca antes do commit), a API avisa os celulares que têm endereço de push, que não foram desconectados e cujo usuário está ativo, **menos o celular que fez a mudança**. Gravação pela web avisa todos. Só é avisado quem pode ver o item: mudança numa lista que não é de compras não acorda celular de criança.
 - Um envio avisa uma vez, se aceitou alguma mudança nova. Reenvio de mudança já aplicada e lote todo rejeitado não avisam.
 - Rajadas viram no máximo um push a cada 2 s por celular, e sempre sai um depois da última gravação.
 - O corpo é uma constante, cifrada como o UnifiedPush exige (RFC 8291). Nunca leva id, nome nem entidade.

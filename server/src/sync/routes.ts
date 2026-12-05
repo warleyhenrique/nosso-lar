@@ -6,6 +6,8 @@ import { transaction } from '../db/pool.js';
 import { discardFiles } from '../files/cleanup.js';
 import type { Db } from '../db/pool.js';
 import { GROUP_FIELDS } from '../permissions/groups.js';
+import { canSeeList, FAVORITE_FIELDS, ITEM_FIELDS, LIST_FIELDS } from '../permissions/lists.js';
+import type { ListKind } from '../permissions/lists.js';
 import { visiblePersonFields } from '../permissions/people.js';
 import { visibleUserFields } from '../permissions/users.js';
 import { applyChange, lockSync } from './apply.js';
@@ -52,9 +54,18 @@ export async function syncRoutes(app: FastifyInstance, { db, now, contract }: Op
       const validFields = {
         person: request.compileValidationSchema(requestSchema(contract, '/people/{person_id}', 'patch')),
         group: request.compileValidationSchema(requestSchema(contract, '/groups/{group_id}', 'patch')),
+        list: request.compileValidationSchema(requestSchema(contract, '/lists/{list_id}', 'patch')),
+        list_item: request.compileValidationSchema(
+          requestSchema(contract, '/lists/{list_id}/items/{item_id}', 'patch'),
+        ),
+        list_favorite: request.compileValidationSchema(
+          requestSchema(contract, '/lists/{list_id}/favorites/{favorite_id}', 'patch'),
+        ),
       };
 
       let wrote = false;
+      // Basta uma mudança que todos veem para acordar todos.
+      let forAll = false;
       const removed: string[] = [];
       const apply = (change: Change) =>
         transaction(db, async (client): Promise<Result> => {
@@ -109,6 +120,7 @@ export async function syncRoutes(app: FastifyInstance, { db, now, contract }: Op
             [id, me.user_id, deviceId, JSON.stringify(result), time],
           );
           wrote = true;
+          forAll ||= outcome.audience === 'all';
           removed.push(...outcome.removedBlobs);
           return result;
         });
@@ -119,7 +131,7 @@ export async function syncRoutes(app: FastifyInstance, { db, now, contract }: Op
       } finally {
         // Depois dos commits, para o pull de quem acordar já enxergar tudo, mesmo que o lote falhe
         // no meio. Reenvio não avisa de novo.
-        if (wrote) app.notifier?.changed(deviceId);
+        if (wrote) app.notifier?.changed(deviceId, forAll ? 'all' : 'adults');
         // Também depois dos commits. O que sobrar, a limpeza de hora em hora tira.
         await discardFiles(db, app.files, removed, request.log);
       }
@@ -152,6 +164,9 @@ export async function syncRoutes(app: FastifyInstance, { db, now, contract }: Op
         person: visiblePersonFields(me) as readonly string[],
         group: GROUP_FIELDS as readonly string[],
         user: visibleUserFields(me) as readonly string[],
+        list: LIST_FIELDS as readonly string[],
+        list_item: ITEM_FIELDS as readonly string[],
+        list_favorite: FAVORITE_FIELDS as readonly string[],
       };
 
       // Um a mais só para saber se há outra página.
@@ -176,6 +191,10 @@ export async function syncRoutes(app: FastifyInstance, { db, now, contract }: Op
       const changes = entries.flatMap((entry): Incoming[] => {
         const row = byId.get(`${entry.entity}:${entry.entity_id}`)!;
         const base = { seq: Number(entry.seq), entity: entry.entity, entity_id: row.id };
+        // Nem a marca de exclusão do que não se pode ver. O cursor avança assim mesmo.
+        const { kind, list_kind: listKind } = row as SyncRow & { kind?: ListKind; list_kind?: ListKind };
+        const ofList = entry.entity === 'list' ? kind : listKind;
+        if (ofList && !canSeeList(me, ofList)) return [];
         if (row.deleted_at) {
           const deletedAt = row.deleted_at.toISOString();
           return [{ ...base, op: 'delete', fields: {}, versions: {}, deleted_at: deletedAt }];
