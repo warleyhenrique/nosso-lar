@@ -165,7 +165,7 @@ Item: cantos 12, padding 0 × 12, ativo em `primaryContainer`.
 
 ### Cabeçalho da página — `PageHeader`
 
-Sobretítulo em `support` ("Compras e listas" em Listas, "Casa" em Família), título em `titlePage` e, à direita, as ações da página.
+Sobretítulo em `support` ("Compras e listas" em Listas, "Pessoas, papéis e responsáveis" em Família), título em `titlePage` e, à direita, as ações da página.
 
 ### Diálogo — `ConfirmDialog`
 

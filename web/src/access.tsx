@@ -1,5 +1,12 @@
 import { useCallback, useEffect, useState } from 'react';
-import { createUser, listPeople, listUsers, resetUserPassword, updateUser } from './api';
+import {
+  createUser,
+  listPeople,
+  listUsers,
+  resetUserPassword,
+  updateUser,
+  photoUrl,
+} from './api';
 import type { ApiError, Me, Person, User } from './api';
 import { ConfirmDialog, LarButton, LarChip, LarTextField, Notice, PersonAvatar } from './components';
 import { errorMessage, NEEDS_HOME, OFFLINE } from './messages';
@@ -241,7 +248,8 @@ export function AccessScreen({ me, onSelfChanged, onExpired }: { me: Me } & Omit
   }, [load]);
 
   return (
-    <section>
+    <section className="access">
+      <h2 className="lar-visually-hidden">Acesso</h2>
       {error && <Notice kind="error">{error}</Notice>}
       {error && !data && <LarButton onClick={() => void load()}>Tentar de novo</LarButton>}
       {data && (
@@ -264,7 +272,13 @@ export function AccessScreen({ me, onSelfChanged, onExpired }: { me: Me } & Omit
                   person && (
                     <tr key={user.id}>
                       <td>
-                        <PersonAvatar name={shown(person)} color={person.color} size={32} decorative />
+                        <PersonAvatar
+                          name={shown(person)}
+                          color={person.color}
+                          photo={person.photo_sha256 ? photoUrl(person.photo_sha256) : undefined}
+                          size={32}
+                          decorative
+                        />
                         {shown(person)}
                       </td>
                       <td>{user.login}</td>

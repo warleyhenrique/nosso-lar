@@ -182,7 +182,7 @@ export function PeopleSection({
   return (
     <section className="people">
       {/* O admin já vê o nome da parte no seletor do alto. */}
-      {!admin && <h2>Pessoas</h2>}
+      <h2 className={admin ? 'lar-visually-hidden' : undefined}>Pessoas</h2>
       {error && <Notice kind="error">{error}</Notice>}
       {error && !data && <LarButton onClick={() => void load()}>Tentar de novo</LarButton>}
       {data && (
@@ -218,7 +218,8 @@ export function PeopleSection({
                       <th>Nome</th>
                       <th>Parentesco</th>
                       <th>Idade</th>
-                      <th>Papel</th>
+                      {/* O papel de cada um só chega ao admin. */}
+                      <th>{admin ? 'Papel' : 'Acesso'}</th>
                       <th>Responsáveis</th>
                     </tr>
                   </thead>

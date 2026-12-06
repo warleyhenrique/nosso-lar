@@ -53,7 +53,13 @@ export function DevicesScreen({ me, userId, onExpired }: { me: Me; userId?: stri
   return (
     <>
       {/* O admin já vê o nome da parte no seletor do alto. */}
-      {userId ? <h3>Celulares</h3> : me.role !== 'admin' && <h2>Seus celulares</h2>}
+      {userId ? (
+        <h3>Celulares</h3>
+      ) : (
+        <h2 className={me.role === 'admin' ? 'lar-visually-hidden' : undefined}>
+          {me.role === 'admin' ? 'Celulares' : 'Seus celulares'}
+        </h2>
+      )}
       {error && <Notice kind="error">{error}</Notice>}
       {error && !devices && <LarButton onClick={() => void load()}>Tentar de novo</LarButton>}
       {devices?.length === 0 && <p>{userId ? 'Nenhum celular conectado.' : EMPTY}</p>}
