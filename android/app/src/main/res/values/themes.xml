@@ -1,5 +1,5 @@
 <resources>
-    <!-- A janela já nasce na cor da página: sem lampejo branco antes do Compose desenhar. -->
+    <!-- A janela jÃ¡ nasce na cor da pÃ¡gina: sem lampejo branco antes do Compose desenhar. -->
     <style name="Theme.Lar" parent="@android:style/Theme.Material.Light.NoActionBar">
         <item name="android:windowBackground">@color/lar_background</item>
     </style>
