@@ -1,41 +1,17 @@
 package lar.app.ui
 
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawingPadding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.PasswordVisualTransformation
-import androidx.compose.ui.text.input.VisualTransformation
-import androidx.compose.ui.unit.dp
 import lar.app.HomeState
 import lar.app.LarViewModel
 import lar.app.R
 import lar.app.flow.Screen
-import lar.app.security.PinPolicy
 import lar.app.ui.kit.ConfirmDialog
 import lar.app.ui.kit.LarButton
 import lar.app.ui.kit.LarButtonVariant
@@ -65,128 +41,29 @@ fun LarScreen(
             leave = { model.leave() },
             reconnect = { model.flow.reconnect() },
         )
-    if (screen is Screen.Locked) {
-        LockedContent(screen, canUseBiometric, entry)
-        return
+    val pairing =
+        PairingActions(
+            connect = { address -> model.run { connect(address) } },
+            choose = { who, user -> model.flow.choose(who, user) },
+            back = { model.flow.back() },
+            pair = { password, name -> model.run { pair(password, name) } },
+            createPin = { pin, repeated -> model.flow.createPin(pin, repeated) },
+            chooseBiometric = { use ->
+                model.flow.chooseBiometric(use)
+                model.run { checkDevice() }
+            },
+        )
+    when (screen) {
+        Screen.Loading -> Surface(Modifier.fillMaxSize()) {}
+        is Screen.Connect -> ConnectContent(screen, busy, pairing)
+        is Screen.Who -> WhoContent(screen, pairing)
+        is Screen.Password -> PasswordContent(screen, busy, pairing)
+        is Screen.CreatePin -> CreatePinContent(screen, pairing)
+        Screen.OfferBiometric -> OfferBiometricContent(canUseBiometric, pairing)
+        is Screen.Locked -> LockedContent(screen, canUseBiometric, entry)
+        is Screen.Disconnected -> DisconnectedContent(screen, entry)
+        is Screen.Home -> Unit
     }
-    if (screen is Screen.Disconnected) {
-        DisconnectedContent(screen, entry)
-        return
-    }
-    Surface(Modifier.fillMaxSize()) {
-        Column(
-            Modifier
-                .safeDrawingPadding()
-                .imePadding()
-                .verticalScroll(rememberScrollState())
-                .padding(20.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
-        ) {
-            when (screen) {
-                Screen.Loading -> Unit
-                is Screen.Connect -> Connect(screen, busy, model)
-                is Screen.Who -> Who(screen, model)
-                is Screen.Password -> Password(screen, busy, model)
-                is Screen.CreatePin -> CreatePin(screen, model)
-                Screen.OfferBiometric -> OfferBiometric(model, canUseBiometric)
-                is Screen.Locked, is Screen.Home, is Screen.Disconnected -> Unit
-            }
-        }
-    }
-}
-
-@Composable
-private fun Connect(
-    screen: Screen.Connect,
-    busy: Boolean,
-    model: LarViewModel,
-) {
-    var address by rememberSaveable { mutableStateOf("") }
-    Title("Conectar à casa")
-    Text("Ligue a VPN e digite o endereço da casa.")
-    Field("Endereço da casa", address, { address = it }, KeyboardType.Uri)
-    ErrorText(screen.error)
-    Primary("Conectar", !busy) { model.run { connect(address) } }
-}
-
-@Composable
-private fun Who(
-    screen: Screen.Who,
-    model: LarViewModel,
-) {
-    Title("Quem está usando este celular?")
-    Text(screen.homeName)
-    if (screen.users.isEmpty()) Text("Ninguém tem acesso ainda. Peça ao admin para criar seu usuário.")
-    screen.users.forEach { user ->
-        Row(
-            Modifier
-                .fillMaxWidth()
-                .clickable { model.flow.choose(screen, user) }
-                .padding(vertical = 8.dp),
-            horizontalArrangement = Arrangement.spacedBy(16.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Avatar(user.color, user.initial)
-            Column {
-                Text(user.name, style = MaterialTheme.typography.titleMedium)
-                Text(roleName(user.role.value))
-            }
-        }
-    }
-    TextButton(onClick = { model.flow.back() }) { Text("Voltar") }
-}
-
-@Composable
-private fun Password(
-    screen: Screen.Password,
-    busy: Boolean,
-    model: LarViewModel,
-) {
-    // A senha não vai para o estado salvo do Android.
-    var password by remember { mutableStateOf("") }
-    var name by rememberSaveable { mutableStateOf("Celular de ${screen.user.name}") }
-    Title("Senha de ${screen.user.name}")
-    Field("Senha", password, { password = it }, KeyboardType.Password, secret = true)
-    Field("Nome deste celular", name, { name = it.take(60) })
-    ErrorText(screen.error)
-    Primary("Conectar", !busy) { model.run { pair(password, name) } }
-    TextButton(onClick = { model.flow.back() }) { Text("Voltar") }
-}
-
-@Composable
-private fun CreatePin(
-    screen: Screen.CreatePin,
-    model: LarViewModel,
-) {
-    var pin by remember(screen) { mutableStateOf("") }
-    var repeated by remember(screen) { mutableStateOf("") }
-    Title("Crie um PIN")
-    Text("São 6 números, só deste celular, para abrir o app.")
-    PinField("PIN", pin) { pin = it }
-    PinField("Repetir o PIN", repeated) { repeated = it }
-    ErrorText(screen.error)
-    Primary("Salvar PIN", pin.length == PinPolicy.LENGTH && repeated.length == PinPolicy.LENGTH) {
-        model.flow.createPin(pin, repeated)
-    }
-}
-
-@Composable
-private fun OfferBiometric(
-    model: LarViewModel,
-    canUseBiometric: Boolean,
-) {
-    fun choose(use: Boolean) {
-        model.flow.chooseBiometric(use)
-        model.run { checkDevice() }
-    }
-    if (!canUseBiometric) {
-        LaunchedEffect(Unit) { choose(false) }
-        return
-    }
-    Title("Usar a digital para abrir?")
-    Text("O PIN continua valendo.")
-    Primary("Usar a digital") { choose(true) }
-    TextButton(onClick = { choose(false) }) { Text("Só o PIN") }
 }
 
 @Composable
@@ -215,59 +92,6 @@ internal fun LeaveDialog(
             leave()
         },
         onDismiss = onDismiss,
-    )
-}
-
-@Composable
-private fun Title(text: String) {
-    Text(text, style = MaterialTheme.typography.headlineSmall)
-}
-
-@Composable
-private fun ErrorText(text: String) {
-    if (text.isNotEmpty()) Text(text, color = MaterialTheme.colorScheme.error)
-}
-
-@Composable
-private fun Primary(
-    text: String,
-    enabled: Boolean = true,
-    onClick: () -> Unit,
-) {
-    Button(onClick = onClick, enabled = enabled) { Text(text) }
-}
-
-@Composable
-private fun Field(
-    label: String,
-    value: String,
-    onChange: (String) -> Unit,
-    keyboard: KeyboardType = KeyboardType.Text,
-    secret: Boolean = false,
-) {
-    OutlinedTextField(
-        value = value,
-        onValueChange = onChange,
-        label = { Text(label) },
-        singleLine = true,
-        keyboardOptions = KeyboardOptions(keyboardType = keyboard, autoCorrectEnabled = false),
-        visualTransformation = if (secret) PasswordVisualTransformation() else VisualTransformation.None,
-        modifier = Modifier.fillMaxWidth(),
-    )
-}
-
-@Composable
-private fun PinField(
-    label: String,
-    value: String,
-    onChange: (String) -> Unit,
-) {
-    Field(
-        label,
-        value,
-        { typed -> onChange(typed.filter { it in '0'..'9' }.take(PinPolicy.LENGTH)) },
-        KeyboardType.NumberPassword,
-        secret = true,
     )
 }
 

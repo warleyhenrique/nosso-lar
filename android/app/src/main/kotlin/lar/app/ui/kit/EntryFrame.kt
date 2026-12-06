@@ -18,12 +18,19 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import lar.app.ui.theme.LarTheme
 
-/** A moldura das telas de entrada: a marca e o conteúdo num cartão, no meio da tela. */
+/**
+ * A moldura das telas de entrada: a marca e o conteúdo num cartão, no meio da tela.
+ * `homeName` entra embaixo da marca quando a casa já respondeu.
+ */
 @Composable
-fun EntryFrame(content: @Composable ColumnScope.() -> Unit) {
+fun EntryFrame(
+    homeName: String = "",
+    content: @Composable ColumnScope.() -> Unit,
+) {
     val scheme = MaterialTheme.colorScheme
     val type = MaterialTheme.typography
     Surface(Modifier.fillMaxSize(), color = scheme.background) {
@@ -49,7 +56,13 @@ fun EntryFrame(content: @Composable ColumnScope.() -> Unit) {
                         BrandMark()
                         Column {
                             Text("Nosso Lar", style = type.titleMedium)
-                            Text("Servidor da casa", style = type.bodySmall, color = scheme.onSurfaceVariant)
+                            Text(
+                                homeName.ifEmpty { "Servidor da casa" },
+                                style = type.bodySmall,
+                                color = scheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
                         }
                     }
                     content()

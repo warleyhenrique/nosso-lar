@@ -105,7 +105,7 @@ Círculo de 32, 40 ou 56 px (e 96 no perfil), fundo pastel da pessoa, inicial es
 
 ## No app (Compose)
 
-Cada peça é um arquivo em `android/app/src/main/kotlin/lar/app/ui/kit/`, com o nome da tabela: `LarButton`, `LarIconButton` (o `IconButton`), `ListTab` (a escolha da lista, em pílula), `ChipButton`, `LarCard`, `ListRow`, `LarCheckbox`, `Notice`, `LarSnackbar`, `EmptyState`, `LarDialog` e `ConfirmDialog`, `LarTextField`, `BottomBar`, `PersonAvatar`, `ColorPicker`, `LarFilterChip` (filtro e escolha de papel), `Badge`, `DescriptionItem`, `BrandMark` e `EntryFrame` (a moldura das telas de entrada: marca e cartão no meio). O `LarTextField` tem ícone à esquerda, campo secreto e erro. As telas só passam disposição. O que apaga é `Danger`.
+Cada peça é um arquivo em `android/app/src/main/kotlin/lar/app/ui/kit/`, com o nome da tabela: `LarButton`, `LarIconButton` (o `IconButton`), `ListTab` (a escolha da lista, em pílula), `ChipButton`, `LarCard`, `ListRow`, `LarCheckbox`, `Notice`, `LarSnackbar`, `EmptyState`, `LarDialog` e `ConfirmDialog`, `LarTextField`, `BottomBar`, `PersonAvatar`, `ColorPicker`, `LarFilterChip` (filtro e escolha de papel), `Badge`, `DescriptionItem`, `BrandMark` e `EntryFrame` (a moldura das telas de entrada: marca e cartão no meio). A `EntryFrame` mostra o nome da casa embaixo da marca quando a casa já respondeu; antes disso, "Servidor da casa". O `LarTextField` tem ícone à esquerda, campo secreto e erro; no campo secreto, "Mostrar" / "Esconder" é opcional (a senha tem, o PIN não). As telas só passam disposição. O que apaga é `Danger`.
 
 ## Só da web (fases futuras)
 
