@@ -52,7 +52,7 @@ const press = (name: string) => fireEvent.click(screen.getByRole('button', { nam
 const edit = async () => {
   render(<PeopleSection me={me} onExpired={() => {}} />);
   press((await screen.findByRole('button', { name: 'Davi' })).textContent!);
-  press('Editar');
+  press('Editar pessoa');
 };
 const choose = async (type = 'image/jpeg') => {
   const input = document.querySelector<HTMLInputElement>('input[type="file"]')!;

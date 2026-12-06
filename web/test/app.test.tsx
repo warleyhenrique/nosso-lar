@@ -202,10 +202,11 @@ describe('Família > Celulares', () => {
   const open = async (me: Me, devices: object[]) => {
     routes['GET /api/v1/session'] = json(me);
     routes['GET /api/v1/devices'] = json(devices);
+    routes['GET /api/v1/people'] = json([{ id: me.person_id, name: me.name }]);
+    routes['GET /api/v1/users'] = json([{ id: me.user_id, person_id: me.person_id, active: true }]);
     render(<App />);
     await screen.findByText('Conectado à casa');
     fireEvent.click(screen.getByRole('link', { name: 'Família' }));
-    if (me.role === 'admin') press('Celulares');
   };
 
   it.each([
@@ -227,10 +228,10 @@ describe('Família > Celulares', () => {
     expect(calls.find((c) => c.method === 'DELETE')!.headers.get('x-requested-with')).toBe('lar');
   });
 
-  it('membro vê "Seus celulares"; sem nenhum, a tela explica o que fazer', async () => {
+  it('membro sem celular nenhum: a tela explica o que fazer', async () => {
     await open({ ...ana, role: 'member', name: 'Bruno' }, []);
     expect(await screen.findByText(/Nenhum celular conectado ainda/)).toBeTruthy();
-    expect(screen.getByText('Seus celulares')).toBeTruthy();
+    expect(screen.getByText('Celulares')).toBeTruthy();
   });
 });
 

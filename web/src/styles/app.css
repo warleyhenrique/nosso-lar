@@ -124,13 +124,24 @@ form {
   gap: var(--lar-space-2);
   min-height: 50px;
   padding: 0 14px;
-  border: 1.5px solid var(--lar-outline);
+  border: 1.5px solid var(--lar-outline-strong);
   border-radius: var(--lar-radius-md);
   background: var(--lar-surface);
 }
 
-.lar-field__box:focus-within {
+.lar-field__box:focus-within,
+.lists__add input:focus-visible,
+.lists__edit input:focus-visible,
+.lar-select:focus-visible {
   border-color: var(--lar-primary);
+  box-shadow: 0 0 0 1px var(--lar-primary);
+  /* Transparente: o alto contraste do Windows a pinta, e a borda e a sombra ele ignora. */
+  outline: 2px solid transparent;
+}
+
+.lar-field__box input:focus-visible,
+.lar-field__box textarea:focus-visible {
+  outline: 2px solid transparent;
 }
 
 .lar-field__box input,
@@ -183,6 +194,7 @@ form {
 }
 
 .lar-button--ghost {
+  padding: 0 var(--lar-space-3);
   background: transparent;
   color: var(--lar-primary);
 }
@@ -352,29 +364,6 @@ h2 {
   margin: var(--lar-space-3) 0 var(--lar-space-6);
 }
 
-.family {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-start;
-  gap: var(--lar-space-6);
-}
-
-.family__list {
-  flex: 3 1 480px;
-  min-width: 0;
-}
-
-.family__detail {
-  flex: 2 1 280px;
-}
-
-.family__list,
-.family__detail {
-  display: flex;
-  flex-direction: column;
-  gap: var(--lar-space-4);
-}
-
 .family__chips {
   display: flex;
   flex-wrap: wrap;
@@ -383,6 +372,9 @@ h2 {
 }
 
 .family__chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--lar-space-1);
   min-height: 36px;
   padding: 0 var(--lar-space-4);
   border: 1px solid var(--lar-outline);
@@ -425,7 +417,16 @@ h2 {
   gap: var(--lar-space-3);
 }
 
+.lists__menu ul {
+  display: flex;
+  flex-direction: column;
+  gap: var(--lar-space-1);
+}
+
 .lists__menu li button {
+  display: flex;
+  align-items: center;
+  gap: var(--lar-space-2);
   width: 100%;
   min-height: 44px;
   padding: 0 var(--lar-space-3);
@@ -640,6 +641,12 @@ h2 {
   text-transform: uppercase;
 }
 
+.lists__done {
+  display: flex;
+  flex-direction: column;
+  gap: var(--lar-space-3);
+}
+
 .lists__muted {
   color: var(--lar-on-background-muted);
   font-size: 13px;
@@ -749,8 +756,8 @@ h2 {
   flex: none;
   align-items: center;
   justify-content: center;
-  width: 40px;
-  height: 40px;
+  width: 44px;
+  height: 44px;
   padding: 0;
   border: 0;
   border-radius: var(--lar-radius-pill);
@@ -759,7 +766,8 @@ h2 {
   cursor: pointer;
 }
 
-.lar-icon-button:hover:enabled {
+.lar-icon-button:hover:enabled,
+a.lar-icon-button:hover {
   background: var(--lar-surface-variant);
 }
 
@@ -1256,12 +1264,17 @@ textarea {
   color: var(--lar-on-background);
 }
 
-select {
-  min-height: 40px;
+.lar-select {
+  min-height: 44px;
   padding: 0 var(--lar-space-3);
-  border: 1.5px solid var(--lar-outline);
-  border-radius: var(--lar-radius-sm);
+  border: 1.5px solid var(--lar-outline-strong);
+  border-radius: var(--lar-radius-md);
   background: var(--lar-surface);
+}
+
+.lar-select {
+  width: 100%;
+  max-width: 280px;
 }
 
 input[type='checkbox'],
@@ -1269,15 +1282,9 @@ input[type='range'] {
   accent-color: var(--lar-primary);
 }
 
-.access,
-.people,
-.people .family {
+.people {
   display: flex;
   align-self: stretch;
-}
-
-.access,
-.people {
   flex-direction: column;
   gap: var(--lar-space-4);
 }
@@ -1295,23 +1302,56 @@ input[type='range'] {
   background: var(--lar-primary-container);
 }
 
-.lar-table small {
-  margin-left: var(--lar-space-2);
+.people .lar-table tbody tr {
+  cursor: pointer;
+}
+
+/* O selo de "Admin" tem a cor da linha selecionada. */
+.lar-table tr[aria-selected='true'] .lar-chip--action {
+  background: var(--lar-surface);
+}
+
+.people__who,
+.people__head {
+  display: flex;
+  align-items: center;
+  gap: var(--lar-space-3);
+}
+
+.people__who div,
+.people__head div,
+.people__phones div {
+  display: flex;
+  flex-direction: column;
+}
+
+.people__who button {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--lar-on-background);
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+
+.people__who small,
+.people__head small,
+.people__phones small {
   color: var(--lar-on-background-muted);
 }
 
+/* Largura de leitura: o quadro põe outro cartão ao lado. */
 .people__detail {
   display: flex;
   flex-direction: column;
-  align-items: flex-start;
-  gap: var(--lar-space-2);
+  align-self: stretch;
+  gap: var(--lar-space-3);
+  max-width: 600px;
 }
 
 .people__detail h2 {
-  display: flex;
-  align-items: center;
-  gap: var(--lar-space-2);
-  padding: var(--lar-space-1);
+  margin: 0;
 }
 
 .people__detail h3 {
@@ -1321,21 +1361,62 @@ input[type='range'] {
   text-transform: uppercase;
 }
 
+.people__rows {
+  margin: 0;
+}
+
+.people__rows > div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--lar-space-3);
+  min-height: 40px;
+  border-bottom: 1px solid var(--lar-outline);
+}
+
+.people__rows dt {
+  color: var(--lar-on-background-muted);
+}
+
+.people__rows dd {
+  display: flex;
+  align-items: center;
+  gap: var(--lar-space-2);
+  margin: 0;
+  font-weight: 600;
+}
+
+.people__dot {
+  width: 12px;
+  height: 12px;
+  border-radius: 12px;
+}
+
+.people__dot--person-1 { background: var(--lar-person-1); }
+.people__dot--person-2 { background: var(--lar-person-2); }
+.people__dot--person-3 { background: var(--lar-person-3); }
+.people__dot--person-4 { background: var(--lar-person-4); }
+.people__dot--person-5 { background: var(--lar-person-5); }
+
+.people__phones {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.people__phones li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--lar-space-3);
+}
+
 .people__actions {
   display: flex;
   flex-wrap: wrap;
   gap: var(--lar-space-2);
-  margin-top: var(--lar-space-4);
-}
-
-/* Sem pessoa escolhida, a tabela usa a largura toda. */
-.family__detail:empty {
-  display: none;
-}
-
-.people .lar-table td .lar-button {
-  min-height: 36px;
-  padding: 0 var(--lar-space-2);
+  margin-top: var(--lar-space-3);
 }
 
 .lar-visually-hidden {
@@ -1345,4 +1426,22 @@ input[type='range'] {
   overflow: hidden;
   clip-path: inset(50%);
   white-space: nowrap;
+}
+
+/* Ações de texto dentro de linhas: mesma altura da linha e alinhadas à borda do cartão. */
+.people__rows .lar-button--ghost,
+.people__phones .lar-button--ghost {
+  min-height: 36px;
+}
+
+.people__rows dd .lar-button--ghost,
+.people__phones .lar-button--ghost {
+  margin-right: calc(-1 * var(--lar-space-3));
+}
+
+/* Estado de toque: todo botão responde ao clique (Apple HIG, Buttons). */
+.lar-button:active:enabled,
+.lar-icon-button:active:enabled,
+a.lar-icon-button:active {
+  filter: brightness(0.92);
 }

@@ -197,6 +197,32 @@ describe('Listas', () => {
     expect(calls.filter((call) => call.method !== 'GET')).toHaveLength(0);
   });
 
+  it('apagar um item espera os 4 s, e "Desfazer" o traz de volta', async () => {
+    await open();
+    fireEvent.click(await screen.findByRole('button', { name: 'Apagar leite' }));
+    expect(screen.getByText('Item apagado.')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Apagar leite' })).toBeNull();
+    press('Desfazer');
+    await vi.advanceTimersByTimeAsync(UNDO_MS * 2);
+    expect(sent('DELETE')).toHaveLength(0);
+    expect(screen.getByRole('button', { name: 'Apagar leite' })).toBeTruthy();
+
+    press('Apagar leite');
+    await vi.advanceTimersByTimeAsync(UNDO_MS);
+    await vi.waitFor(() => expect(sent('DELETE')).toHaveLength(1));
+  });
+
+  it('"Limpar pegos" junto com um "×" avisa "Itens apagados."', async () => {
+    items = [item(1, 'leite'), item(2, 'café', { checked: true })];
+    await open();
+    fireEvent.click(await screen.findByRole('button', { name: 'Apagar leite' }));
+    press('Limpar pegos');
+    expect(screen.getByText('Itens apagados.')).toBeTruthy();
+    press('Desfazer');
+    await vi.advanceTimersByTimeAsync(UNDO_MS * 2);
+    expect(sent('DELETE')).toHaveLength(0);
+  });
+
   it('com tudo na lista, "Sempre compramos" diz isso', async () => {
     favorites = [favorite(1, 'leite')];
     await open();

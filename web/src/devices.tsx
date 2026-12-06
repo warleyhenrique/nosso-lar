@@ -1,14 +1,23 @@
 import { useCallback, useEffect, useState } from 'react';
 import { listDevices, revokeDevice } from './api';
-import type { ApiError, Device, Me } from './api';
-import { ConfirmDialog, LarButton, Notice, PersonAvatar } from './components';
+import type { ApiError, Device } from './api';
+import { ConfirmDialog, LarButton, Notice } from './components';
 import { formatSeen } from './dates';
 import { errorMessage, OFFLINE } from './messages';
 
 const EMPTY = 'Nenhum celular conectado ainda. Instale o Nosso Lar no celular e conecte com seu login.';
 
-/** Família > Celulares (docs/modulos/familia-e-pessoas.md). Com `userId`, só os dessa pessoa. */
-export function DevicesScreen({ me, userId, onExpired }: { me: Me; userId?: string; onExpired: () => void }) {
+/** Família > pessoa > Celulares (docs/modulos/familia-e-pessoas.md). */
+export function DevicesScreen({
+  userId,
+  self,
+  onExpired,
+}: {
+  userId: string;
+  /** Os celulares são de quem está usando. */
+  self: boolean;
+  onExpired: () => void;
+}) {
   const [devices, setDevices] = useState<Device[] | null>(null);
   const [error, setError] = useState('');
   const [asking, setAsking] = useState<Device | null>(null);
@@ -26,7 +35,7 @@ export function DevicesScreen({ me, userId, onExpired }: { me: Me; userId?: stri
     try {
       const result = await listDevices();
       if (result.data) {
-        setDevices(userId ? result.data.filter((device) => device.user_id === userId) : result.data);
+        setDevices(result.data.filter((device) => device.user_id === userId));
         setError('');
       } else fail(result.error);
     } catch {
@@ -52,53 +61,33 @@ export function DevicesScreen({ me, userId, onExpired }: { me: Me; userId?: stri
 
   return (
     <>
-      {/* O admin já vê o nome da parte no seletor do alto. */}
-      {userId ? (
-        <h3>Celulares</h3>
-      ) : (
-        <h2 className={me.role === 'admin' ? 'lar-visually-hidden' : undefined}>
-          {me.role === 'admin' ? 'Celulares' : 'Seus celulares'}
-        </h2>
-      )}
+      <h3>Celulares</h3>
       {error && <Notice kind="error">{error}</Notice>}
       {error && !devices && <LarButton onClick={() => void load()}>Tentar de novo</LarButton>}
-      {devices?.length === 0 && <p>{userId ? 'Nenhum celular conectado.' : EMPTY}</p>}
+      {devices?.length === 0 && <p>{self ? EMPTY : 'Nenhum celular conectado.'}</p>}
       {devices && devices.length > 0 && (
         <>
-          <div className="lar-table">
-            <table>
-              <thead>
-                <tr>
-                  <th>Pessoa</th>
-                  <th>Celular</th>
-                  <th>Último acesso</th>
-                  <th>Versão</th>
-                  <th>Avisos na hora</th>
-                  <th aria-label="Ações" />
-                </tr>
-              </thead>
-              <tbody>
-                {devices.map((device) => (
-                  <tr key={device.id}>
-                    <td>
-                      {/* Só a inicial vem do servidor aqui. */}
-                      <PersonAvatar name={device.initial} color={device.color} size={32} decorative />
-                      {device.person_name}
-                    </td>
-                    <td>{device.name}</td>
-                    <td>{formatSeen(new Date(device.last_seen_at), new Date())}</td>
-                    <td>{device.app_version ?? '—'}</td>
-                    <td>{device.push ? 'Sim' : 'Não'}</td>
-                    <td>
-                      <LarButton variant="ghost" onClick={() => setAsking(device)}>
-                        Desconectar
-                      </LarButton>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+          <ul className="people__phones">
+            {devices.map((device) => (
+              <li key={device.id}>
+                <div>
+                  <strong>{device.name}</strong>
+                  <small>
+                    {[
+                      `último acesso: ${formatSeen(new Date(device.last_seen_at), new Date())}`,
+                      device.app_version && `versão ${device.app_version}`,
+                      `avisos na hora: ${device.push ? 'sim' : 'não'}`,
+                    ]
+                      .filter(Boolean)
+                      .join(' · ')}
+                  </small>
+                </div>
+                <LarButton variant="ghost" onClick={() => setAsking(device)}>
+                  Desconectar
+                </LarButton>
+              </li>
+            ))}
+          </ul>
           <p className="entry__support">O último acesso é atualizado no máximo a cada hora.</p>
         </>
       )}
