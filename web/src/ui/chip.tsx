@@ -42,7 +42,7 @@ const BADGE_TONES = {
 /** Contador ou papel ("6", "Admin", "em breve"). */
 export function Badge({ tone = 'neutral', children }: { tone?: keyof typeof BADGE_TONES; children: ReactNode }) {
   return (
-    <span className={cx('inline-flex items-center rounded-full px-2 py-0.5 text-label-sm', BADGE_TONES[tone])}>
+    <span className={cx('inline-flex shrink-0 items-center whitespace-nowrap rounded-full px-2 py-0.5 text-label-sm', BADGE_TONES[tone])}>
       {children}
     </span>
   );
