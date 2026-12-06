@@ -105,7 +105,7 @@ Círculo de 32, 40 ou 56 px (e 96 no perfil), fundo pastel da pessoa, inicial es
 
 ## No app (Compose)
 
-Cada peça é um arquivo em `android/app/src/main/kotlin/lar/app/ui/kit/`, com o nome da tabela: `LarButton`, `LarIconButton` (o `IconButton`), `ListTab` (a escolha da lista, em pílula), `ChipButton`, `LarCard`, `ListRow`, `LarCheckbox`, `Notice`, `LarSnackbar`, `EmptyState`, `LarDialog` e `ConfirmDialog`, `LarTextField` e `BottomBar`. As telas só passam disposição. O que apaga é `Danger`.
+Cada peça é um arquivo em `android/app/src/main/kotlin/lar/app/ui/kit/`, com o nome da tabela: `LarButton`, `LarIconButton` (o `IconButton`), `ListTab` (a escolha da lista, em pílula), `ChipButton`, `LarCard`, `ListRow`, `LarCheckbox`, `Notice`, `LarSnackbar`, `EmptyState`, `LarDialog` e `ConfirmDialog`, `LarTextField`, `BottomBar`, `PersonAvatar`, `ColorPicker`, `LarFilterChip` (filtro e escolha de papel), `Badge` e `DescriptionItem`. As telas só passam disposição. O que apaga é `Danger`.
 
 ## Só da web (fases futuras)
 

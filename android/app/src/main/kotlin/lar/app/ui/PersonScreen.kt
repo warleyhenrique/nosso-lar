@@ -3,7 +3,9 @@ package lar.app.ui
 import android.content.Intent
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
@@ -11,15 +13,10 @@ import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.Checkbox
-import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -33,6 +30,7 @@ import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonPrimitive
+import lar.app.R
 import lar.app.files.PHOTO
 import lar.app.people.COLORS
 import lar.app.people.PersonForm
@@ -49,6 +47,19 @@ import lar.app.people.shownName
 import lar.app.people.userOf
 import lar.app.sync.LocalRow
 import lar.app.sync.PHOTO_REFUSED
+import lar.app.ui.kit.ColorPicker
+import lar.app.ui.kit.DescriptionItem
+import lar.app.ui.kit.LarButton
+import lar.app.ui.kit.LarButtonSize
+import lar.app.ui.kit.LarButtonVariant
+import lar.app.ui.kit.LarCard
+import lar.app.ui.kit.LarCheckbox
+import lar.app.ui.kit.LarDialog
+import lar.app.ui.kit.LarIconButton
+import lar.app.ui.kit.LarTextField
+import lar.app.ui.kit.Notice
+import lar.app.ui.kit.NoticeTone
+import lar.app.ui.theme.LarTheme
 import java.time.LocalDate
 
 /** O que a tela de uma pessoa pode pedir. */
@@ -69,59 +80,98 @@ fun PersonScreen(
     users: List<LocalRow>,
     admin: Boolean,
     actions: PersonActions,
+    today: LocalDate = LocalDate.now(),
     access: @Composable () -> Unit = {},
 ) {
     var choosing by remember { mutableStateOf(false) }
     var deleting by remember { mutableStateOf(false) }
     val context = LocalContext.current
-    val today = LocalDate.now()
     val guardians = guardiansOf(person, people, users)
     val missing = needsGuardian(person, people, users, today)
     ScreenColumn {
-        TextButton(onClick = actions.back) { Text("Voltar") }
+        LarIconButton(R.drawable.ms_arrow_back, "Voltar", actions.back)
         Row(
-            horizontalArrangement = Arrangement.spacedBy(16.dp),
+            horizontalArrangement = Arrangement.spacedBy(LarTheme.spacing.md),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             val name = shownName(person)
-            Avatar(person.text("color"), name.take(1).uppercase(), person.text(PHOTO))
+            Avatar(person.text("color"), name.take(1).uppercase(), person.text(PHOTO), 96.dp)
             Column {
-                Text(person.text("name").orEmpty(), style = MaterialTheme.typography.headlineSmall)
+                Text(person.text("name").orEmpty(), style = MaterialTheme.typography.headlineMedium)
                 val about = details(person, today)
-                if (about.isNotEmpty()) Text(about)
+                if (about.isNotEmpty()) {
+                    Text(
+                        about,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
             }
         }
         PhotoButtons(person.text(PHOTO) != null, actions.photo)
-        person.rejection?.let { Text(rejectionText(it), color = MaterialTheme.colorScheme.error) }
+        person.rejection?.let { Notice(rejectionText(it), tone = NoticeTone.Error) }
         if (missing) {
-            Text(
+            Notice(
                 "${shownName(person)} ainda não tem responsável. Os avisos dela não chegam a ninguém.",
-                color = MaterialTheme.colorScheme.error,
+                tone = NoticeTone.Attention,
             )
         }
         Title("Dados")
-        person.text("birth_date")?.let { Text("Nascimento: ${it.split('-').reversed().joinToString("/")}") }
-        person.text("phone")?.let { phone ->
-            Text("Telefone: $phone")
-            TextButton(onClick = {
-                // Só abre o discador: não precisa de permissão.
-                context.startActivity(Intent(Intent.ACTION_DIAL, "tel:$phone".toUri()))
-            }) { Text("Ligar") }
-        }
-        person.text("notes")?.let { Text(it) }
-        Title("Responsáveis")
-        Text(guardians.joinToString(", ") { shownName(it) }.ifEmpty { "Ninguém" })
-        if (admin) {
-            TextButton(onClick = { choosing = true }) {
-                Text(if (missing) "Escolher" else "Mudar responsáveis")
+        val birth =
+            person
+                .text("birth_date")
+                ?.split('-')
+                ?.reversed()
+                ?.joinToString("/")
+        val phone = person.text("phone")
+        val notes = person.text("notes")
+        if (birth != null || phone != null || notes != null) {
+            LarCard {
+                if (birth != null) DescriptionItem("Nascimento", birth)
+                if (phone != null) {
+                    if (birth != null) Divider()
+                    DescriptionItem("Telefone", phone) {
+                        LarButton(
+                            "Ligar",
+                            {
+                                // Só abre o discador: não precisa de permissão.
+                                context.startActivity(Intent(Intent.ACTION_DIAL, "tel:$phone".toUri()))
+                            },
+                            variant = LarButtonVariant.Ghost,
+                            size = LarButtonSize.Sm,
+                        )
+                    }
+                }
+                if (notes != null) {
+                    if (birth != null || phone != null) Divider()
+                    DescriptionItem("Notas", notes)
+                }
             }
         }
-        Title("Grupos")
-        val of = groups.filter { person.id in it.ids("member_person_ids") }
-        Text(of.joinToString(", ") { it.text("name").orEmpty() }.ifEmpty { "Nenhum" })
+        Section("Responsáveis") {
+            DescriptionItem("Quem responde", guardians.joinToString(", ") { shownName(it) }.ifEmpty { "Ninguém" }) {
+                if (admin) {
+                    LarButton(
+                        if (missing) "Escolher" else "Mudar responsáveis",
+                        { choosing = true },
+                        variant = LarButtonVariant.Ghost,
+                        size = LarButtonSize.Sm,
+                    )
+                }
+            }
+        }
+        Section("Grupos") {
+            val of = groups.filter { person.id in it.ids("member_person_ids") }
+            DescriptionItem("Faz parte de", of.joinToString(", ") { it.text("name").orEmpty() }.ifEmpty { "Nenhum" })
+        }
         access()
-        Button(onClick = actions.edit) { Text("Editar") }
-        if (admin) TextButton(onClick = { deleting = true }) { Text("Apagar") }
+        LarButton(
+            "Editar pessoa",
+            actions.edit,
+            variant = LarButtonVariant.Secondary,
+            icon = R.drawable.ms_edit,
+        )
+        if (admin) LarButton("Apagar", { deleting = true }, variant = LarButtonVariant.Danger)
     }
     if (choosing) {
         val choices = guardianChoices(person, people, users)
@@ -138,11 +188,11 @@ fun PersonScreen(
     }
     if (deleting) {
         if (userOf(person, users) != null) {
-            AlertDialog(
-                onDismissRequest = { deleting = false },
-                text = { Text("Desative o acesso de ${shownName(person)} antes de apagar.") },
-                confirmButton = { TextButton(onClick = { deleting = false }) { Text("Entendi") } },
-            )
+            LarDialog(
+                title = "Apagar ${shownName(person)}",
+                onDismiss = { deleting = false },
+                confirm = { LarButton("Entendi", { deleting = false }) },
+            ) { Text("Desative o acesso de ${shownName(person)} antes de apagar.") }
         } else {
             DeleteDialog(person, onCancel = { deleting = false }, onConfirm = actions.delete)
         }
@@ -157,20 +207,19 @@ private fun DeleteDialog(
 ) {
     var typed by remember { mutableStateOf("") }
     val name = person.text("name").orEmpty()
-    AlertDialog(
-        onDismissRequest = onCancel,
-        title = { Text("Apagar $name?") },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text("Some do servidor e dos celulares. Não dá para desfazer.")
-                Input("Digite $name para confirmar", typed, 120) { typed = it }
-            }
+    LarDialog(
+        title = "Apagar $name?",
+        onDismiss = onCancel,
+        confirm = {
+            LarButton("Apagar", onConfirm, variant = LarButtonVariant.Danger, enabled = nameMatches(typed, person))
         },
-        confirmButton = {
-            TextButton(enabled = nameMatches(typed, person), onClick = onConfirm) { Text("Apagar") }
-        },
-        dismissButton = { TextButton(onClick = onCancel) { Text("Cancelar") } },
-    )
+        dismiss = { LarButton("Cancelar", onCancel, variant = LarButtonVariant.Ghost) },
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(LarTheme.spacing.sm)) {
+            Text("Some do servidor e dos celulares. Não dá para desfazer.")
+            Input("Digite $name para confirmar", typed, 120) { typed = it }
+        }
+    }
 }
 
 /** Marcar itens de uma lista. Só quem está na lista de escolhas volta marcado. */
@@ -184,20 +233,19 @@ private fun ChooseDialog(
     onSave: (List<String>) -> Unit,
 ) {
     var chosen by remember { mutableStateOf(initial.filter { id -> choices.any { it.first == id } }) }
-    AlertDialog(
-        onDismissRequest = onCancel,
-        title = { Text(title) },
-        text = {
-            Column(Modifier.verticalScroll(rememberScrollState())) {
-                if (choices.isEmpty()) Text(empty)
-                choices.forEach { (id, label) ->
-                    Check(label, id in chosen) { chosen = if (it) chosen + id else chosen - id }
-                }
+    LarDialog(
+        title = title,
+        onDismiss = onCancel,
+        confirm = { LarButton("Salvar", { onSave(chosen) }) },
+        dismiss = { LarButton("Cancelar", onCancel, variant = LarButtonVariant.Ghost) },
+    ) {
+        Column(Modifier.verticalScroll(rememberScrollState())) {
+            if (choices.isEmpty()) Text(empty)
+            choices.forEach { (id, label) ->
+                Check(label, id in chosen) { chosen = if (it) chosen + id else chosen - id }
             }
-        },
-        confirmButton = { TextButton(onClick = { onSave(chosen) }) { Text("Salvar") } },
-        dismissButton = { TextButton(onClick = onCancel) { Text("Cancelar") } },
-    )
+        }
+    }
 }
 
 @Composable
@@ -218,17 +266,22 @@ fun GroupEditor(
     val openedColor = remember { color }
     var error by remember { mutableStateOf("") }
     ScreenColumn {
-        Text(if (group == null) "Novo grupo" else "Editar grupo", style = MaterialTheme.typography.headlineSmall)
-        group?.rejection?.let { Text(rejectionText(it), color = MaterialTheme.colorScheme.error) }
+        Text(
+            if (group == null) "Novo grupo" else "Editar grupo",
+            style = MaterialTheme.typography.headlineMedium,
+        )
+        group?.rejection?.let { Notice(rejectionText(it), tone = NoticeTone.Error) }
         Input("Nome do grupo", name, 60) { name = it }
-        ColorChips(color) { color = it }
-        people.forEach { person ->
-            Check(shownName(person), person.id in members) {
-                members = if (it) members + person.id else members - person.id
+        ColorField(color) { color = it }
+        LarCard {
+            people.forEach { person ->
+                Check(shownName(person), person.id in members) {
+                    members = if (it) members + person.id else members - person.id
+                }
             }
         }
-        if (error.isNotEmpty()) Text(error, color = MaterialTheme.colorScheme.error)
-        Button(onClick = {
+        if (error.isNotEmpty()) Notice(error, tone = NoticeTone.Error)
+        Buttons(onCancel) {
             if (name.isBlank()) {
                 error = "Digite o nome."
             } else {
@@ -241,11 +294,10 @@ fun GroupEditor(
                 }
                 onSave(fields)
             }
-        }) { Text("Salvar") }
-        TextButton(onClick = onCancel) { Text("Cancelar") }
+        }
         if (group != null) {
             Text("Apagar o grupo não apaga ninguém.", style = MaterialTheme.typography.bodySmall)
-            TextButton(onClick = onDelete) { Text("Apagar grupo") }
+            LarButton("Apagar grupo", onDelete, variant = LarButtonVariant.Danger)
         }
     }
 }
@@ -260,37 +312,64 @@ fun PersonEditor(
     var form by remember(person?.id) { mutableStateOf(person?.let(PersonForm::of) ?: PersonForm()) }
     var error by remember { mutableStateOf("") }
     ScreenColumn {
-        Text(if (person == null) "Nova pessoa" else "Editar pessoa", style = MaterialTheme.typography.headlineSmall)
+        Text(
+            if (person == null) "Nova pessoa" else "Editar pessoa",
+            style = MaterialTheme.typography.headlineMedium,
+        )
         Input("Nome", form.name, 120) { form = form.copy(name = it) }
         Input("Apelido", form.nickname, 60) { form = form.copy(nickname = it) }
         Input("Nascimento (dia/mês/ano)", form.birth, 10, KeyboardType.Text) { form = form.copy(birth = it) }
         Input("Parentesco", form.kinship, 60) { form = form.copy(kinship = it) }
         Input("Telefone", form.phone, 40, KeyboardType.Phone) { form = form.copy(phone = it) }
-        ColorChips(form.color) { form = form.copy(color = it) }
+        ColorField(form.color) { form = form.copy(color = it) }
         Check("Mora na casa", form.livesHere) { form = form.copy(livesHere = it) }
         Input("Notas", form.notes, 4000, singleLine = false) { form = form.copy(notes = it) }
-        if (error.isNotEmpty()) Text(error, color = MaterialTheme.colorScheme.error)
-        Button(onClick = {
+        if (error.isNotEmpty()) Notice(error, tone = NoticeTone.Error)
+        Buttons(onCancel) {
             val problem = form.problem()
             if (problem == null) onSave(form) else error = problem
-        }) { Text("Salvar") }
-        TextButton(onClick = onCancel) { Text("Cancelar") }
+        }
     }
 }
 
 @Composable
-private fun ScreenColumn(content: @Composable () -> Unit) {
-    Surface {
+private fun Buttons(
+    onCancel: () -> Unit,
+    onSave: () -> Unit,
+) {
+    Row(
+        Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(LarTheme.spacing.sm, Alignment.End),
+    ) {
+        LarButton("Cancelar", onCancel, variant = LarButtonVariant.Ghost)
+        LarButton("Salvar", onSave)
+    }
+}
+
+@Composable
+private fun ScreenColumn(content: @Composable ColumnScope.() -> Unit) {
+    Surface(Modifier.fillMaxSize()) {
         Column(
             Modifier
                 .fillMaxWidth()
                 .safeDrawingPadding()
                 .imePadding()
                 .verticalScroll(rememberScrollState())
-                .padding(20.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) { content() }
+                .padding(LarTheme.spacing.md),
+            verticalArrangement = Arrangement.spacedBy(LarTheme.spacing.md),
+            content = content,
+        )
     }
+}
+
+/** Título da seção e o cartão com o que ela tem. */
+@Composable
+private fun Section(
+    title: String,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    Title(title)
+    LarCard(content = content)
 }
 
 @Composable
@@ -299,20 +378,17 @@ private fun Title(text: String) {
 }
 
 @Composable
-private fun ColorChips(
+private fun Divider() {
+    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
+}
+
+@Composable
+private fun ColorField(
     chosen: String,
     onChoose: (String) -> Unit,
 ) {
-    Text("Cor")
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        COLORS.forEachIndexed { index, color ->
-            FilterChip(
-                selected = color == chosen,
-                onClick = { onChoose(color) },
-                label = { Text("${index + 1}") },
-            )
-        }
-    }
+    Text("Cor", style = MaterialTheme.typography.labelLarge)
+    ColorPicker(COLORS, chosen, ::colorName, onChoose)
 }
 
 @Composable
@@ -322,8 +398,8 @@ private fun Check(
     onChange: (Boolean) -> Unit,
 ) {
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Checkbox(checked, onChange)
-        Text(label)
+        LarCheckbox(checked, onChange)
+        Text(label, style = MaterialTheme.typography.bodyLarge)
     }
 }
 
@@ -336,13 +412,14 @@ private fun Input(
     singleLine: Boolean = true,
     onChange: (String) -> Unit,
 ) {
-    OutlinedTextField(
+    LarTextField(
         value = value,
         onValueChange = { onChange(it.take(max)) },
-        label = { Text(label) },
-        singleLine = singleLine,
-        keyboardOptions = KeyboardOptions(keyboardType = keyboard),
+        label = label,
         modifier = Modifier.fillMaxWidth(),
+        keyboardOptions = KeyboardOptions(keyboardType = keyboard),
+        singleLine = singleLine,
+        minLines = if (singleLine) 1 else 3,
     )
 }
 

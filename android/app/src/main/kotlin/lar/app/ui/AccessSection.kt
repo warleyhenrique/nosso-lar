@@ -2,15 +2,13 @@ package lar.app.ui
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.FilterChip
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -20,15 +18,27 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 import lar.api.model.Device
+import lar.app.R
 import lar.app.network.HouseException
 import lar.app.people.accessMessage
 import lar.app.people.shownName
 import lar.app.sync.LocalRow
-import java.time.ZoneId
-import java.time.format.DateTimeFormatter
+import lar.app.ui.kit.ConfirmDialog
+import lar.app.ui.kit.DescriptionItem
+import lar.app.ui.kit.LarButton
+import lar.app.ui.kit.LarButtonSize
+import lar.app.ui.kit.LarButtonVariant
+import lar.app.ui.kit.LarCard
+import lar.app.ui.kit.LarDialog
+import lar.app.ui.kit.LarFilterChip
+import lar.app.ui.kit.LarTextField
+import lar.app.ui.kit.ListRow
+import lar.app.ui.kit.Notice
+import lar.app.ui.kit.NoticeTone
+import lar.app.ui.theme.LarIcon
+import lar.app.ui.theme.LarTheme
 
 /** O que só funciona falando com a casa na hora. Tudo lança `HouseException`. */
 interface AccessApi {
@@ -56,6 +66,7 @@ interface AccessApi {
 private enum class Ask { Give, Deactivate, Reset, Demote }
 
 /** O acesso de uma pessoa (só o admin vê): dar, mudar o papel, desativar e redefinir a senha. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun AccessSection(
     person: LocalRow,
@@ -95,39 +106,44 @@ fun AccessSection(
     }
 
     Text("Acesso", style = MaterialTheme.typography.titleMedium)
-    if (account == null) {
-        Text("Sem acesso")
-        Button(onClick = {
-            login = ""
-            newRole = "member"
-            asking = Ask.Give
-        }) { Text("Dar acesso") }
-    } else {
-        val role = account.text("role")
-        val about = listOfNotNull(account.text("login"), role?.let(::roleName), "Desativado".takeUnless { active })
-        Text(about.joinToString(" · "))
-        if (active) {
-            TextButton(enabled = !busy, onClick = {
-                // Quem tira o próprio papel não consegue desfazer sozinho.
-                if (role == "admin" && account.id == selfId) {
-                    asking = Ask.Demote
-                } else {
-                    run { api.update(account.id, role = if (role == "admin") "member" else "admin") }
-                }
-            }) { Text(if (role == "admin") "Tornar membro" else "Tornar admin") }
-            // A própria senha e o próprio acesso não se mexem por aqui.
-            // Sem saber quem é este usuário (antes do primeiro sync), não oferece.
-            if (selfId != null && account.id != selfId) {
-                TextButton(onClick = { asking = Ask.Reset }) { Text("Redefinir senha") }
-                TextButton(onClick = { asking = Ask.Deactivate }) { Text("Desativar acesso") }
-            }
+    LarCard {
+        if (account == null) {
+            DescriptionItem("Situação", "Sem acesso")
         } else {
-            TextButton(enabled = !busy, onClick = { run { api.update(account.id, active = true) } }) {
-                Text("Reativar acesso")
+            DescriptionItem("Login", accessAbout(account.text("login"), account.text("role"), active))
+        }
+        FlowRow(
+            Modifier.padding(horizontal = LarTheme.spacing.md, vertical = LarTheme.spacing.sm),
+            horizontalArrangement = Arrangement.spacedBy(LarTheme.spacing.sm),
+        ) {
+            if (account == null) {
+                Small("Dar acesso") {
+                    login = ""
+                    newRole = "member"
+                    asking = Ask.Give
+                }
+            } else if (active) {
+                val role = account.text("role")
+                Small(if (role == "admin") "Tornar membro" else "Tornar admin", enabled = !busy) {
+                    // Quem tira o próprio papel não consegue desfazer sozinho.
+                    if (role == "admin" && account.id == selfId) {
+                        asking = Ask.Demote
+                    } else {
+                        run { api.update(account.id, role = if (role == "admin") "member" else "admin") }
+                    }
+                }
+                // A própria senha e o próprio acesso não se mexem por aqui.
+                // Sem saber quem é este usuário (antes do primeiro sync), não oferece.
+                if (selfId != null && account.id != selfId) {
+                    Small("Redefinir senha") { asking = Ask.Reset }
+                    Small("Desativar acesso", variant = LarButtonVariant.Danger) { asking = Ask.Deactivate }
+                }
+            } else {
+                Small("Reativar acesso", enabled = !busy) { run { api.update(account.id, active = true) } }
             }
         }
     }
-    if (asking == null && error.isNotEmpty()) Text(error, color = MaterialTheme.colorScheme.error)
+    if (asking == null && error.isNotEmpty()) Notice(error, tone = NoticeTone.Error)
 
     when (asking) {
         Ask.Give -> {
@@ -139,20 +155,15 @@ fun AccessSection(
                 onCancel = close,
                 onConfirm = { run { password = api.create(person.id, login.trim(), newRole) } },
             ) {
-                OutlinedTextField(
+                LarTextField(
                     value = login,
                     onValueChange = { login = it.take(64) },
-                    label = { Text("Login") },
-                    singleLine = true,
+                    label = "Login",
                     modifier = Modifier.fillMaxWidth(),
                 )
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(LarTheme.spacing.sm)) {
                     listOf("member", "admin").forEach { option ->
-                        FilterChip(
-                            selected = option == newRole,
-                            onClick = { newRole = option },
-                            label = { Text(roleName(option)) },
-                        )
+                        LarFilterChip(roleName(option), option == newRole, { newRole = option })
                     }
                 }
                 if (person.values["lives_here"]?.toString() == "false") {
@@ -208,13 +219,17 @@ fun AccessSection(
         }
     }
     if (password.isNotEmpty()) {
-        AlertDialog(
+        LarDialog(
+            title = "Senha temporária de $name",
             // Só fecha no botão: a senha não aparece de novo.
-            onDismissRequest = {},
-            title = { Text("Senha temporária de $name") },
-            text = { Text("$password\n\nAnote agora: ela não aparece de novo.") },
-            confirmButton = { TextButton(onClick = { password = "" }) { Text("Já anotei") } },
-        )
+            onDismiss = {},
+            confirm = { LarButton("Já anotei", { password = "" }) },
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(LarTheme.spacing.sm)) {
+                Text(password, style = LarTheme.mono)
+                Text("Anote agora: ela não aparece de novo.")
+            }
+        }
     }
 }
 
@@ -240,53 +255,57 @@ fun DevicesSection(
 
     Text("Celulares", style = MaterialTheme.typography.titleMedium)
     if (error.isNotEmpty()) {
-        Text(error, color = MaterialTheme.colorScheme.error)
-        TextButton(onClick = { round++ }) { Text("Tentar de novo") }
+        Notice(error, tone = NoticeTone.Error) { Small("Tentar de novo", variant = LarButtonVariant.Ghost) { round++ } }
     }
     if (devices?.isEmpty() == true) Text("Nenhum celular conectado.")
-    devices?.forEach { device ->
-        Column {
-            Text(if (device.current) "${device.name} (este)" else device.name)
-            val seen = device.lastSeenAt.atZoneSameInstant(ZoneId.systemDefault())
-            val about =
-                listOfNotNull(
-                    "Último acesso: ${DateTimeFormatter.ofPattern("dd/MM HH:mm").format(seen)}",
-                    device.appVersion?.let { "versão $it" },
-                    "Avisos na hora".takeIf { device.push },
+    val connected = devices.orEmpty()
+    if (connected.isNotEmpty()) {
+        LarCard {
+            connected.forEach { device ->
+                ListRow(
+                    title = if (device.current) "${device.name} (este)" else device.name,
+                    modifier = Modifier.padding(start = LarTheme.spacing.sm),
+                    support = deviceAbout(device.lastSeenAt, device.appVersion, device.push),
+                    leading = { LarIcon(R.drawable.ms_smartphone, null) },
+                    trailing = { Small("Desconectar", variant = LarButtonVariant.Ghost) { asking = device } },
                 )
-            Text(about.joinToString(" · "), style = MaterialTheme.typography.bodySmall)
-            TextButton(onClick = { asking = device }) { Text("Desconectar") }
+            }
         }
     }
     asking?.let { device ->
-        AlertDialog(
-            onDismissRequest = { asking = null },
-            title = { Text(if (device.current) "Sair deste celular?" else "Desconectar o ${device.name}?") },
-            text = {
-                Text(
-                    if (device.current) {
-                        "Os dados da casa são apagados deste celular agora, inclusive o que ainda não foi enviado."
-                    } else {
-                        "Na próxima conexão, o app apaga os dados da casa desse celular. Para voltar, só com a senha."
-                    },
-                )
-            },
-            confirmButton = {
-                TextButton(onClick = {
-                    asking = null
-                    scope.launch {
-                        try {
-                            api.disconnect(device)
-                            round++
-                        } catch (problem: HouseException) {
-                            error = accessMessage(problem)
-                        }
+        ConfirmDialog(
+            title = if (device.current) "Sair deste celular?" else "Desconectar o ${device.name}?",
+            text =
+                if (device.current) {
+                    "Os dados da casa são apagados deste celular agora, inclusive o que ainda não foi enviado."
+                } else {
+                    "Na próxima conexão, o app apaga os dados da casa desse celular. Para voltar, só com a senha."
+                },
+            action = "Desconectar",
+            onConfirm = {
+                asking = null
+                scope.launch {
+                    try {
+                        api.disconnect(device)
+                        round++
+                    } catch (problem: HouseException) {
+                        error = accessMessage(problem)
                     }
-                }) { Text("Desconectar") }
+                }
             },
-            dismissButton = { TextButton(onClick = { asking = null }) { Text("Cancelar") } },
+            onDismiss = { asking = null },
         )
     }
+}
+
+@Composable
+private fun Small(
+    text: String,
+    variant: LarButtonVariant = LarButtonVariant.Secondary,
+    enabled: Boolean = true,
+    onClick: () -> Unit,
+) {
+    LarButton(text, onClick, variant = variant, size = LarButtonSize.Sm, enabled = enabled)
 }
 
 @Composable
@@ -299,16 +318,17 @@ private fun Question(
     onConfirm: () -> Unit,
     content: @Composable () -> Unit,
 ) {
-    AlertDialog(
-        onDismissRequest = onCancel,
-        title = { Text(title) },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                content()
-                if (error.isNotEmpty()) Text(error, color = MaterialTheme.colorScheme.error)
-            }
-        },
-        confirmButton = { TextButton(enabled = enabled, onClick = onConfirm) { Text(action) } },
-        dismissButton = { TextButton(onClick = onCancel) { Text("Cancelar") } },
-    )
+    // Tirar o acesso é vermelho; dar acesso e redefinir não apagam nada.
+    val variant = if (action == "Desativar") LarButtonVariant.Danger else LarButtonVariant.Primary
+    LarDialog(
+        title = title,
+        onDismiss = onCancel,
+        confirm = { LarButton(action, onConfirm, variant = variant, enabled = enabled) },
+        dismiss = { LarButton("Cancelar", onCancel, variant = LarButtonVariant.Ghost) },
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(LarTheme.spacing.sm)) {
+            content()
+            if (error.isNotEmpty()) Text(error, color = MaterialTheme.colorScheme.error)
+        }
+    }
 }

@@ -39,7 +39,10 @@ O app usa **os mesmos tokens e componentes** (`tokens.md`, `componentes.md`) em 
 
 | Tela | Arquivo | Fatia | No app hoje |
 |---|---|---|---|
-| Listas | `stitch/listas_app.html` | A2 | Em andamento |
+| Listas | `stitch/listas_app.html` | A2 | Pronta |
+| Família, Pessoa, Nova pessoa | derivadas da web (`stitch/fam_lia.html`, `nova_pessoa.html`) | A3 | Pronta |
+
+Na Família do app não entram: a tabela da web e as colunas "Como entra" e "Situação"; o cartão "Quem vê o quê"; "Papel na casa" no formulário (o papel é dado em "Dar acesso"); parentesco como lista (é texto livre); "Aparelhos" (o termo é **Celulares**); as seções de módulos futuros da Pessoa.
 
 Na tela de Listas do app, estas escolhas do HTML **não** passam:
 

@@ -38,7 +38,7 @@ fun MainScreen(
                     if (tab == "lists") {
                         ListsScreen(state, refreshing, model)
                     } else {
-                        HomeScreen(state, refreshing, model, leaveButton)
+                        FamilyScreen(state, refreshing, model, leaveButton)
                     }
                 }
             }
