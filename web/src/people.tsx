@@ -1,4 +1,4 @@
-import type { FormEvent, ReactNode } from 'react';
+import type { FormEvent } from 'react';
 import { useCallback, useEffect, useState } from 'react';
 import {
   createGroup,
@@ -15,18 +15,37 @@ import {
 } from './api';
 import { AccessActions, ROLES } from './access';
 import type { ApiError, Group, GroupCreate, Me, Person, PersonCreate, PersonFields, User } from './api';
-import { ConfirmDialog, LarButton, LarCard, LarChip, LarSelect, LarTextField, Notice, PersonAvatar } from './components';
-import { PageHeader } from './shell';
+import {
+  Badge,
+  ChipButton,
+  ColorPicker,
+  ConfirmDialog,
+  DescriptionList,
+  FilterChips,
+  LarButton,
+  LarCard,
+  LarCheckbox,
+  LarSelect,
+  LarTextArea,
+  LarTextField,
+  Notice,
+  PageHeader,
+  PersonAvatar,
+  StatusBadge,
+  Table,
+  TableRow,
+  Td,
+  Th,
+} from './components';
 import { ageOn, yearsOn } from './dates';
 import { DevicesScreen } from './devices';
-import { Icon } from './icons';
 import { errorMessage, OFFLINE } from './messages';
 import { PhotoField } from './photo';
 import type { PhotoChoice } from './photo';
+import { PERSON_COLORS, personColor } from './ui/person';
 
-const COLORS = ['person.1', 'person.2', 'person.3', 'person.4', 'person.5'];
-const COLOR_NAMES = ['Âmbar', 'Azul', 'Verde', 'Rosa', 'Cinza'];
-const colorName = (color: string) => COLOR_NAMES[COLORS.indexOf(color)] ?? color;
+const COLORS = Object.keys(PERSON_COLORS);
+const colorName = (color: string) => PERSON_COLORS[color as keyof typeof PERSON_COLORS]?.name ?? color;
 const TEXT_FIELDS = ['name', 'nickname', 'birth_date', 'kinship', 'phone', 'notes'] as const;
 const ONLY_YOU =
   'Por enquanto só você. Cadastre quem mora com você e quem é de fora, para os aniversários e documentos.';
@@ -195,9 +214,9 @@ export function PeopleSection({
   const close = () => setDialog(null);
 
   return (
-    <section className="people">
+    <section className="flex flex-col gap-6">
       <PageHeader
-        overline="Pessoas, papéis e responsáveis"
+        description="Pessoas, papéis e responsáveis."
         title="Família"
         actions={
           data && (
@@ -211,104 +230,101 @@ export function PeopleSection({
       {error && !data && <LarButton onClick={() => void load()}>Tentar de novo</LarButton>}
       {data && (
         <>
-          <div className="family__chips" role="group" aria-label="Grupos">
-            {data.groups.map((item) => (
-              <button
-                key={item.id}
-                type="button"
-                className="family__chip"
-                aria-pressed={item.id === groupId}
-                onClick={() => setGroupId(item.id === groupId ? '' : item.id)}
-              >
-                {item.name}
-              </button>
-            ))}
-            {group && (
-              <LarButton variant="ghost" onClick={() => setDialog({ kind: 'group', group })}>
-                Editar grupo
-              </LarButton>
-            )}
-            <button type="button" className="family__chip" onClick={() => setDialog({ kind: 'group', group: null })}>
-              <Icon name="add" size={16} />
-              Novo grupo
-            </button>
-          </div>
-          {people.length <= 1 && <p>{ONLY_YOU}</p>}
+          <FilterChips
+            label="Grupos"
+            options={[{ value: '', label: 'Todos' }, ...data.groups.map((item) => ({ value: item.id, label: item.name }))]}
+            value={groupId}
+            onChange={(value) => setGroupId(value === groupId ? '' : value)}
+            trailing={
+              <>
+                {group && (
+                  <LarButton variant="ghost" onClick={() => setDialog({ kind: 'group', group })}>
+                    Editar grupo
+                  </LarButton>
+                )}
+                <ChipButton icon="add" onClick={() => setDialog({ kind: 'group', group: null })}>
+                  Novo grupo
+                </ChipButton>
+              </>
+            }
+          />
+          {people.length <= 1 && <p className="m-0 text-body-md text-on-surface-variant">{ONLY_YOU}</p>}
           {shown.length > 0 && (
-            <div className="lar-table">
-              <table>
-                <caption className="lar-visually-hidden">Pessoas da família</caption>
-                <thead>
-                  <tr>
-                    <th>Pessoa</th>
-                    <th>Parentesco</th>
+            <LarCard padding="none" className="overflow-hidden">
+              <Table
+                label="Pessoas da família"
+                head={
+                  <>
+                    <Th>Pessoa</Th>
+                    <Th>Parentesco</Th>
                     {/* O papel de cada um só chega ao admin. */}
-                    <th>{admin ? 'Papel' : 'Acesso'}</th>
-                    <th>Responsável por</th>
-                    <th>Entra pelo</th>
-                    <th>Situação</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {shown.map((person) => {
-                    const user = userOf(person);
-                    const any = data.users.find((item) => item.person_id === person.id);
-                    const about = [
-                      person.id === me.person_id && 'você',
-                      ageOf(person),
-                      person.lives_here === false && 'de fora da casa',
-                    ].filter(Boolean);
-                    return (
-                      <tr
-                        key={person.id}
-                        aria-selected={person.id === selected?.id}
-                        onClick={() => {
-                          setSelectedId(person.id);
-                          setEditing(null);
-                          setRefusal('');
-                        }}
-                      >
-                        <td>
-                          <div className="people__who">
-                            <Avatar person={person} size={32} />
-                            <div>
-                              {/* O clique sobe para a linha; o botão é para o teclado. */}
-                              <button type="button">{shownName(person)}</button>
-                              {about.length > 0 && <small>{about.join(' · ')}</small>}
-                            </div>
+                    <Th>{admin ? 'Papel' : 'Acesso'}</Th>
+                    <Th>Responsável por</Th>
+                    <Th>Entra pelo</Th>
+                    <Th>Situação</Th>
+                  </>
+                }
+              >
+                {shown.map((person) => {
+                  const user = userOf(person);
+                  const any = data.users.find((item) => item.person_id === person.id);
+                  const about = [
+                    person.id === me.person_id && 'você',
+                    ageOf(person),
+                    person.lives_here === false && 'de fora da casa',
+                  ].filter(Boolean);
+                  return (
+                    <TableRow
+                      key={person.id}
+                      selected={person.id === selected?.id}
+                      onSelect={() => {
+                        setSelectedId(person.id);
+                        setEditing(null);
+                        setRefusal('');
+                      }}
+                    >
+                      <Td>
+                        <div className="flex items-center gap-3">
+                          <Avatar person={person} size={32} />
+                          <div className="flex flex-col">
+                            <span className="text-label-lg text-on-surface">{shownName(person)}</span>
+                            {about.length > 0 && (
+                              <span className="text-body-sm text-on-surface-variant">{about.join(' · ')}</span>
+                            )}
                           </div>
-                        </td>
-                        <td>{person.kinship ?? '—'}</td>
-                        <td>
-                          {/* Desativado continua com login e papel; quem diz isso é a Situação. */}
-                          {any ? (
-                            <LarChip tone={any.role === 'admin' ? 'action' : 'info'}>
-                              {any.role ? ROLES[any.role] : 'Com login'}
-                            </LarChip>
-                          ) : (
-                            <LarChip>Sem login</LarChip>
-                          )}
-                        </td>
-                        <td>{names(wardsOf(person)) || '—'}</td>
-                        {/* De fora não aparece em "Quem está usando?": entra só pelo site. */}
-                        <td>{!user ? '—' : person.lives_here === false ? 'web' : 'celular e web'}</td>
-                        <td>
-                          <LarChip tone={user ? 'success' : 'info'}>
-                            {user ? 'ativo' : any ? 'desativado' : 'só cadastro'}
-                          </LarChip>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
+                        </div>
+                      </Td>
+                      <Td>{person.kinship ?? '—'}</Td>
+                      <Td>
+                        {/* Desativado continua com login e papel; quem diz isso é a Situação. */}
+                        {any ? (
+                          <Badge tone={any.role === 'admin' ? 'role' : 'neutral'}>
+                            {any.role ? ROLES[any.role] : 'Com login'}
+                          </Badge>
+                        ) : (
+                          <Badge>Sem login</Badge>
+                        )}
+                      </Td>
+                      <Td>{names(wardsOf(person)) || '—'}</Td>
+                      {/* De fora não aparece em "Quem está usando?": entra só pelo site. */}
+                      <Td>{!user ? '—' : person.lives_here === false ? 'web' : 'celular e web'}</Td>
+                      <Td>
+                        <StatusBadge tone={user ? 'success' : any ? 'warning' : 'neutral'}>
+                          {user ? 'ativo' : any ? 'desativado' : 'só cadastro'}
+                        </StatusBadge>
+                      </Td>
+                    </TableRow>
+                  );
+                })}
+              </Table>
+            </LarCard>
           )}
           {editing ? (
-            <LarCard className="people__detail">
+            <LarCard>
               <PersonForm
                 key={editing === 'new' ? 'new' : editing.id}
                 person={editing === 'new' ? null : editing}
+                suggested={freeColor(people.map((person) => person.color))}
                 onSave={save}
                 onCancel={() => {
                   setEditing(null);
@@ -318,12 +334,12 @@ export function PeopleSection({
             </LarCard>
           ) : (
             selected && (
-              <LarCard className="people__detail" aria-label={`Pessoa: ${shownName(selected)}`}>
-                <div className="people__head">
+              <LarCard padding="lg" className="flex flex-col gap-5" aria-label={`Pessoa: ${shownName(selected)}`}>
+                <div className="flex items-center gap-4">
                   <Avatar person={selected} size={64} />
-                  <div>
-                    <h2>{selected.name}</h2>
-                    <small>
+                  <div className="flex min-w-0 flex-col">
+                    <h2 className="m-0 font-display text-headline-md text-on-surface">{selected.name}</h2>
+                    <span className="text-body-sm text-on-surface-variant">
                       {[
                         account?.role && ROLES[account.role],
                         selected.birth_date && `nascimento ${selected.birth_date.split('-').reverse().join('/')}`,
@@ -331,7 +347,7 @@ export function PeopleSection({
                       ]
                         .filter(Boolean)
                         .join(' · ')}
-                    </small>
+                    </span>
                   </div>
                 </div>
                 {needsGuardian(selected) && (
@@ -339,34 +355,57 @@ export function PeopleSection({
                     {shownName(selected)} ainda não tem responsável. Os avisos dela não chegam a ninguém.
                   </Notice>
                 )}
-                <dl className="people__rows">
-                  <Row label="Cor">
-                    <span className={`people__dot people__dot--${(selected.color ?? 'person.5').replace('.', '-')}`} />
-                    {selected.color ? colorName(selected.color) : '—'}
-                  </Row>
-                  <Row label="Telefone">{selected.phone ?? '—'}</Row>
-                  <Row label="Responsável por">{names(wardsOf(selected)) || '—'}</Row>
-                  <Row label="Responsáveis">
-                    {names(guardiansOf(selected)) || 'Ninguém'}
-                    {admin && (
-                      <LarButton variant="ghost" onClick={() => setDialog({ kind: 'guardians', person: selected })}>
-                        {needsGuardian(selected) ? 'Escolher' : 'Mudar'}
-                      </LarButton>
-                    )}
-                  </Row>
-                  <Row label="Grupos">
-                    {data.groups
-                      .filter((item) => item.member_person_ids?.includes(selected.id))
-                      .map((item) => item.name)
-                      .join(', ') || 'Nenhum'}
-                  </Row>
-                  {admin && (
-                    <Row label="Login">
-                      {account ? `${account.login}${account.active ? '' : ' · desativado'}` : 'Sem acesso'}
-                    </Row>
-                  )}
-                  {selected.notes && <Row label="Notas">{selected.notes}</Row>}
-                </dl>
+                <DescriptionList
+                  items={[
+                    {
+                      term: 'Cor',
+                      detail: (
+                        <span className="inline-flex items-center gap-2">
+                          {selected.color && (
+                            <span className={`size-3 rounded-full ${personColor(selected.color).dot}`} aria-hidden="true" />
+                          )}
+                          {selected.color ? colorName(selected.color) : '—'}
+                        </span>
+                      ),
+                    },
+                    { term: 'Telefone', detail: selected.phone ?? '—' },
+                    { term: 'Responsável por', detail: names(wardsOf(selected)) || '—' },
+                    {
+                      term: 'Responsáveis',
+                      detail: (
+                        <span className="inline-flex items-center gap-2">
+                          {names(guardiansOf(selected)) || 'Ninguém'}
+                          {admin && (
+                            <LarButton
+                              variant="ghost"
+                              size="sm"
+                              onClick={() => setDialog({ kind: 'guardians', person: selected })}
+                            >
+                              {needsGuardian(selected) ? 'Escolher' : 'Mudar'}
+                            </LarButton>
+                          )}
+                        </span>
+                      ),
+                    },
+                    {
+                      term: 'Grupos',
+                      detail:
+                        data.groups
+                          .filter((item) => item.member_person_ids?.includes(selected.id))
+                          .map((item) => item.name)
+                          .join(', ') || 'Nenhum',
+                    },
+                    ...(admin
+                      ? [
+                          {
+                            term: 'Login',
+                            detail: account ? `${account.login}${account.active ? '' : ' · desativado'}` : 'Sem acesso',
+                          },
+                        ]
+                      : []),
+                    ...(selected.notes ? [{ term: 'Notas', detail: selected.notes }] : []),
+                  ]}
+                />
                 {/* O admin vê os de todos; os outros, só os próprios. */}
                 {account?.active && (admin || account.id === me.user_id) && (
                   <DevicesScreen
@@ -377,7 +416,7 @@ export function PeopleSection({
                   />
                 )}
                 {refusal && <Notice kind="error">{refusal}</Notice>}
-                <div className="people__actions">
+                <div className="flex flex-wrap items-center gap-2 border-t border-outline-variant/60 pt-5">
                   <LarButton variant="secondary" icon="edit" onClick={() => setEditing(selected)}>
                     Editar pessoa
                   </LarButton>
@@ -465,15 +504,6 @@ export function PeopleSection({
   );
 }
 
-function Row({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <div>
-      <dt>{label}</dt>
-      <dd>{children}</dd>
-    </div>
-  );
-}
-
 function DeleteDialog({
   person,
   onCancel,
@@ -493,7 +523,7 @@ function DeleteDialog({
       onCancel={onCancel}
       onConfirm={onConfirm}
     >
-      <p>Some do servidor e dos celulares. Não dá para desfazer.</p>
+      <p className="m-0">Some do servidor e dos celulares. Não dá para desfazer.</p>
       <LarTextField
         label={`Digite ${person.name} para confirmar`}
         value={typed}
@@ -507,14 +537,12 @@ function DeleteDialog({
 function useChosen(initial: string[]) {
   const [chosen, setChosen] = useState(initial);
   const box = (id: string, name: string) => (
-    <label key={id} className="entry__remember">
-      <input
-        type="checkbox"
-        checked={chosen.includes(id)}
-        onChange={() => setChosen(chosen.includes(id) ? chosen.filter((item) => item !== id) : [...chosen, id])}
-      />
-      {name}
-    </label>
+    <LarCheckbox
+      key={id}
+      label={name}
+      checked={chosen.includes(id)}
+      onChange={() => setChosen(chosen.includes(id) ? chosen.filter((item) => item !== id) : [...chosen, id])}
+    />
   );
   return { chosen, box };
 }
@@ -589,7 +617,7 @@ function GroupDialog({
       {people.map((person) => box(person.id, shownName(person)))}
       {group && (
         <>
-          <p className="entry__support">Apagar o grupo não apaga ninguém.</p>
+          <p className="m-0 text-body-sm text-on-surface-variant">Apagar o grupo não apaga ninguém.</p>
           <LarButton variant="ghost" onClick={onDelete}>
             Apagar grupo
           </LarButton>
@@ -599,16 +627,14 @@ function GroupDialog({
   );
 }
 
-function ColorField(props: { value?: string; defaultValue?: string; onChange?: (value: string) => void }) {
+function ColorField(props: { value: string; onChange: (value: string) => void }) {
   return (
     <LarSelect
       label="Cor"
       name="color"
       value={props.value}
-      defaultValue={props.defaultValue}
-      onChange={(event) => props.onChange?.(event.target.value)}
+      onChange={(event) => props.onChange(event.target.value)}
     >
-      {props.defaultValue === '' && <option value="">Automática</option>}
       {COLORS.map((color) => (
         <option key={color} value={color}>
           {colorName(color)}
@@ -620,15 +646,21 @@ function ColorField(props: { value?: string; defaultValue?: string; onChange?: (
 
 function PersonForm({
   person,
+  suggested,
   onSave,
   onCancel,
 }: {
   person: Person | null;
+  /** A primeira cor que ninguém usa, para quem está sendo cadastrado. */
+  suggested: string;
   onSave: (form: FormData, photo: PhotoChoice) => Promise<void>;
   onCancel: () => void;
 }) {
   const [busy, setBusy] = useState(false);
   const [photo, setPhoto] = useState<PhotoChoice>();
+  // Pessoa sem cor guardada fica sem nenhuma marcada: só vai cor nova se a pessoa escolher uma.
+  const [color, setColor] = useState(person ? (person.color ?? '') : suggested);
+  const title = person ? 'Editar pessoa' : 'Nova pessoa';
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -639,30 +671,27 @@ function PersonForm({
   }
 
   return (
-    <form onSubmit={submit} aria-label={person ? 'Editar pessoa' : 'Nova pessoa'}>
-      <LarTextField label="Nome" name="name" defaultValue={person?.name} maxLength={120} required autoFocus />
-      <LarTextField label="Apelido" name="nickname" defaultValue={person?.nickname} maxLength={60} />
-      <LarTextField label="Nascimento" name="birth_date" type="date" defaultValue={person?.birth_date} />
-      <LarTextField label="Parentesco" name="kinship" defaultValue={person?.kinship} maxLength={60} />
-      <LarTextField label="Telefone" name="phone" type="tel" defaultValue={person?.phone} maxLength={40} />
-      <PhotoField current={person?.photo_sha256} value={photo} onChange={setPhoto} />
-      <ColorField defaultValue={person?.color ?? ''} />
-      <label className="entry__remember">
-        <input type="checkbox" name="lives_here" defaultChecked={person?.lives_here ?? true} />
-        Mora na casa
-      </label>
-      <div className="lar-field">
-        <label htmlFor="person-notes">Notas</label>
-        <div className="lar-field__box">
-          <textarea id="person-notes" name="notes" defaultValue={person?.notes} maxLength={4000} rows={3} />
-        </div>
+    <form onSubmit={submit} aria-label={title} className="flex flex-col gap-6">
+      <h2 className="m-0 font-display text-headline-sm text-on-surface">{title}</h2>
+      <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
+        <LarTextField label="Nome" name="name" defaultValue={person?.name} maxLength={120} required autoFocus />
+        <LarTextField label="Apelido" name="nickname" defaultValue={person?.nickname} maxLength={60} />
+        <LarTextField label="Nascimento" name="birth_date" type="date" defaultValue={person?.birth_date} />
+        <LarTextField label="Parentesco" name="kinship" defaultValue={person?.kinship} maxLength={60} />
+        <LarTextField label="Telefone" name="phone" type="tel" defaultValue={person?.phone} maxLength={40} />
       </div>
-      <LarButton type="submit" disabled={busy}>
-        Salvar
-      </LarButton>
-      <LarButton variant="ghost" onClick={onCancel}>
-        Cancelar
-      </LarButton>
+      <PhotoField current={person?.photo_sha256} value={photo} onChange={setPhoto} />
+      <ColorPicker label="Cor da pessoa" value={color} onChange={setColor} />
+      <LarCheckbox name="lives_here" label="Mora na casa" defaultChecked={person?.lives_here ?? true} />
+      <LarTextArea label="Notas" name="notes" defaultValue={person?.notes} maxLength={4000} rows={3} />
+      <div className="flex items-center justify-end gap-3 border-t border-outline-variant/60 pt-4">
+        <LarButton variant="ghost" onClick={onCancel}>
+          Cancelar
+        </LarButton>
+        <LarButton type="submit" disabled={busy}>
+          Salvar
+        </LarButton>
+      </div>
     </form>
   );
 }

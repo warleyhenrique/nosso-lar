@@ -76,7 +76,8 @@ const open = async (role: Me['role'] = 'admin') => {
   await screen.findByText('filha');
 };
 const sent = (method: string) => calls.find((call) => call.method === method)!;
-const detail = () => press('Clara');
+const pick = (name: string) => fireEvent.click(screen.getByRole('row', { name: new RegExp(name) }));
+const detail = () => pick('Clara');
 const row = (name: RegExp) => screen.getByRole('row', { name }).textContent;
 
 describe('Família > Pessoas', () => {
@@ -160,7 +161,7 @@ describe('Família > Pessoas', () => {
 
   it('com usuário ativo, explica em vez de pedir o nome', async () => {
     await open();
-    press('Ana');
+    pick('Ana');
     press('Apagar');
     expect(screen.getByRole('alert').textContent).toContain('Desative o acesso de Ana antes de apagar.');
   });
@@ -250,7 +251,7 @@ describe('Família > Acesso', () => {
   it('critério 4: explica por que o último admin não pode virar membro', async () => {
     home(() => Response.json({ error: 'last_admin' }, { status: 409 }));
     await open();
-    press('Ana');
+    pick('Ana');
     press('Tornar membro');
     press('Confirmar');
     expect(await screen.findByText(/A casa precisa de pelo menos um admin/)).toBeTruthy();
@@ -273,7 +274,7 @@ describe('Família > Acesso', () => {
       />,
     );
     await screen.findByText('filha');
-    press('Ana');
+    pick('Ana');
     expect(row(/Ana/)).toContain('Com login');
     expect(screen.getByRole('columnheader', { name: 'Acesso' })).toBeTruthy();
     expect(screen.queryByText('Admin')).toBeNull();
@@ -306,7 +307,7 @@ describe('Família > Acesso', () => {
   it('o admin vê o login, o acesso e os celulares do outro', async () => {
     home(() => Response.json({}));
     await open();
-    press('Bruno');
+    pick('Bruno');
     expect(screen.getByText('Login', { selector: 'dt' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Redefinir senha' })).toBeTruthy();
     expect(screen.getByText('Celulares')).toBeTruthy();

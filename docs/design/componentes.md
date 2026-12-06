@@ -14,6 +14,8 @@ Do Human Interface Guidelines (Buttons, Toolbars, Text fields, Lists and tables)
 - Campos: rótulo sempre visível, mesma largura e espaço entre campos empilhados.
 - Linhas de lista: texto curto, grupos separados por cabeçalho e espaço, e a linha escolhida marcada de forma fixa.
 
+Para conferir as peças juntas contra o Stitch, rode `pnpm --filter @lar/web dev` e abra `/__catalogo` (existe só no modo de desenvolvimento; `web/src/ui/catalog.tsx`).
+
 ## Escolhas únicas
 
 | Elemento | Valor único |

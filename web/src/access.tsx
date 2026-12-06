@@ -158,7 +158,7 @@ export function AccessActions({
             <option value="admin">Admin</option>
           </LarSelect>
           {person.lives_here === false && (
-            <p className="entry__support">
+            <p className="m-0 text-body-sm text-on-surface-variant">
               Como não mora na casa, {name} não aparece em "Quem está usando?" no celular. O acesso é só pelo site.
             </p>
           )}
