@@ -35,8 +35,8 @@ fun PersonAvatar(
     Box(
         modifier
             .size(size)
-            .border(2.dp, person.ring, CircleShape)
-            .padding(4.dp)
+            .border(size / 32, person.ring, CircleShape)
+            .padding(size / 16)
             .background(person.background, CircleShape),
         contentAlignment = Alignment.Center,
     ) {
@@ -47,6 +47,7 @@ fun PersonAvatar(
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.ExtraBold,
                 fontSize = (size.value * 3 / 8).sp,
+                lineHeight = (size.value / 2).sp,
             )
         } else {
             Image(photo, null, Modifier.fillMaxSize().clip(CircleShape), contentScale = ContentScale.Crop)

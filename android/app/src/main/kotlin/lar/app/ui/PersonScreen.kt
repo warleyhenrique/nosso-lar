@@ -116,31 +116,36 @@ fun PersonScreen(
                 tone = NoticeTone.Attention,
             )
         }
-        Section("Dados") {
-            val birth =
-                person
-                    .text("birth_date")
-                    ?.split('-')
-                    ?.reversed()
-                    ?.joinToString("/")
-            DescriptionItem("Nascimento", birth ?: "Não informado")
-            person.text("phone")?.let { phone ->
-                Divider()
-                DescriptionItem("Telefone", phone) {
-                    LarButton(
-                        "Ligar",
-                        {
-                            // Só abre o discador: não precisa de permissão.
-                            context.startActivity(Intent(Intent.ACTION_DIAL, "tel:$phone".toUri()))
-                        },
-                        variant = LarButtonVariant.Ghost,
-                        size = LarButtonSize.Sm,
-                    )
+        Title("Dados")
+        val birth =
+            person
+                .text("birth_date")
+                ?.split('-')
+                ?.reversed()
+                ?.joinToString("/")
+        val phone = person.text("phone")
+        val notes = person.text("notes")
+        if (birth != null || phone != null || notes != null) {
+            LarCard {
+                if (birth != null) DescriptionItem("Nascimento", birth)
+                if (phone != null) {
+                    if (birth != null) Divider()
+                    DescriptionItem("Telefone", phone) {
+                        LarButton(
+                            "Ligar",
+                            {
+                                // Só abre o discador: não precisa de permissão.
+                                context.startActivity(Intent(Intent.ACTION_DIAL, "tel:$phone".toUri()))
+                            },
+                            variant = LarButtonVariant.Ghost,
+                            size = LarButtonSize.Sm,
+                        )
+                    }
                 }
-            }
-            person.text("notes")?.let {
-                Divider()
-                DescriptionItem("Notas", it)
+                if (notes != null) {
+                    if (birth != null || phone != null) Divider()
+                    DescriptionItem("Notas", notes)
+                }
             }
         }
         Section("Responsáveis") {
@@ -363,8 +368,13 @@ private fun Section(
     title: String,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    Text(title, style = MaterialTheme.typography.titleMedium)
+    Title(title)
     LarCard(content = content)
+}
+
+@Composable
+private fun Title(text: String) {
+    Text(text, style = MaterialTheme.typography.titleMedium)
 }
 
 @Composable

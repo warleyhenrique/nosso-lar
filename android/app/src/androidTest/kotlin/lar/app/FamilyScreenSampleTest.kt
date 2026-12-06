@@ -231,6 +231,7 @@ class FamilyScreenSampleTest {
             )
         show(family.copy(role = "member", userId = "u-bruno", users = users))
         compose.onNodeWithText("mãe · 38 anos").performClick()
+        compose.onNodeWithText("Editar pessoa").assertExists()
         compose.onNodeWithText("Acesso").assertDoesNotExist()
         compose.onNodeWithText("Celulares").assertDoesNotExist()
         compose.onNodeWithText("Apagar").assertDoesNotExist()

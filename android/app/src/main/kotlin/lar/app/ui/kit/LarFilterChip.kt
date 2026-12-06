@@ -30,7 +30,7 @@ fun LarFilterChip(
             Modifier
                 .minimumInteractiveComponentSize()
                 .clip(CircleShape)
-                .selectable(selected = selected, role = Role.Checkbox, onClick = onClick),
+                .selectable(selected = selected, role = Role.RadioButton, onClick = onClick),
         shape = CircleShape,
         color = if (selected) scheme.primary else scheme.surfaceContainer,
         contentColor = if (selected) scheme.onPrimary else scheme.onSurface,
