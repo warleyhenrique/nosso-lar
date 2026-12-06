@@ -4,7 +4,7 @@
 - **Decisões:** ADR 0007, 0011, 0038
 - **Modelo:** `list`, `list_item`, `list_favorite` (`../03-modelo-de-dados.md`)
 - **Permissões:** linhas "Listas de compras", "Outras listas" e "Favoritos" de `../02-permissoes.md`
-- **Telas:** app [Lista de compras](https://claude.ai/artifact/6DsvoBdmTtsfsshqZNxSci#artboard-Compras); web [Listas](https://claude.ai/artifact/61jeyiYNaCoVoHBwz4XpYq#artboard-Listas)
+- **Telas:** web [Listas](../design/stitch/listas.html); o app segue os mesmos tokens (A1 a A5)
 
 ## Objetivo
 

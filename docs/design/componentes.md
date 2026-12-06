@@ -1,193 +1,106 @@
 # Componentes
 
-As peças que se repetem nas telas. No app, viram componentes do Compose com estes nomes; na web, componentes React com os mesmos nomes. Valores de cor, espaço e canto vêm de `tokens.md`.
+As peças que se repetem nas telas, no app (Compose) e na web (React). Tokens em `tokens.md`; referência de disposição em `stitch/` (ADR 0039).
 
-Fonte: quadros "Guia · componentes" (app) e "Guia web: componentes" (links em `telas.md`).
+**Regra:** na web, cada peça é um componente em `web/src/ui/`, reexportado por `web/src/components.tsx`. As telas só passam classes de **disposição** (grade, margem, colspan). Cor, canto, altura e letra vêm das variantes. Se uma tela precisa de um jeito novo, ele vira variante do componente, nunca uma classe solta. O Stitch às vezes mostra a mesma peça de jeitos diferentes; a tabela abaixo diz qual vale.
 
-## Do app e da web
+## Orientações da Apple que ainda valem
 
-### Botões — `LarButton`
+Do Human Interface Guidelines (Buttons, Toolbars, Text fields, Lists and tables):
+
+- Um botão destacado por tela (no máximo dois). Para destacar a escolha, muda o estilo, nunca o tamanho.
+- Ações no alto de um cartão são símbolos simples com dica; o que sobra vai em "Mais opções".
+- Todo botão tem estado de pressionado. O que apaga é vermelho, e nunca o principal.
+- Campos: rótulo sempre visível, mesma largura e espaço entre campos empilhados.
+- Linhas de lista: texto curto, grupos separados por cabeçalho e espaço, e a linha escolhida marcada de forma fixa.
+
+## Escolhas únicas
+
+| Elemento | Valor único |
+|---|---|
+| Altura do botão | 44 px (app: 48). 36 px só dentro de linha de lista ou tabela |
+| Letra do botão | `label-lg` |
+| Foco | `ring-2 ring-primary ring-offset-2` |
+| Botão de ícone | 36 px à vista e área de toque de 44 px; sem borda. O "Mais opções" do cabeçalho do cartão tem borda |
+| Borda do campo | `outline`, 1,5 px; foco `primary` |
+| Padding do cartão | `p-5` (compacto) ou `p-6` |
+| Placa de ícone | 40 px com canto `lg`, ou 48 px com canto `xl` |
+| Texto de botão | Verbo que diz o resultado: "Entrar", "Salvar pessoa", "Limpar pegos". Nunca "OK" ou "Confirmar" sozinhos |
+
+## Componentes
+
+### Botão — `LarButton`
 
 | Variante | Fundo | Texto | Uso |
 |---|---|---|---|
-| `primary` | `primary` | `surface` | A ação principal. **Um por tela** ("Conectar", "Salvar") |
-| `secondary` | `primaryContainer` | `primary` | Ação ao lado ("Adicionar à lista", "Copiar de ontem") |
-| `ghost` | transparente | `primary` | Ação leve ("Ver tudo") |
-| `neutral` | `surfaceVariant` | `onBackground` | Ação neutra |
-| `danger` | `surface`, borda de 1,5 px `state.error` | `state.error` | Apagar ("Apagar documento"). Nunca âmbar |
-| `taken` | `accent` | `onBackground` | Só o "Tomei" e o que "acende o dia" |
+| `primary` | `primary` (mouse: `primary-container`) | `on-primary` | A ação principal. **Um por tela** |
+| `secondary` | `secondary-container` | `on-secondary-container` | Ações ordinárias ("Imprimir", "Editar pessoa") |
+| `ghost` | transparente | `primary` | Ação de texto ("Cancelar", "Mudar") |
+| `danger` | `error-container` | `on-error-container` | O que apaga ou tira acesso |
 
-- Forma de pílula, altura de **48 px** no app (36 a 44 na web), padding lateral 22 px (16 no "Tomei"), texto Figtree 700 de 15, ícone opcional a 8 px do texto.
-- Texto com verbo: "Tomei", "Conectar", "Adicionar à lista". Nunca "OK" ou "Confirmar" sozinhos.
-- Estados na web: normal, mouse por cima (`primaryPressed`), foco do teclado (anel de 2 px afastado 2 px), desligado (50% de opacidade, sem mouse).
+- Pílula. `size`: `md` (44 px) ou `sm` (36 px, só dentro de linha). Ícone opcional à esquerda, 8 px do texto, ao tamanho de 20.
+- Estados: normal, mouse, pressionado (escurece), foco, desligado (50%, sem mouse), carregando (texto "Salvando…").
+- Compose: `Button`, `FilledTonalButton`, `TextButton` com as cores acima.
 
-### Botão flutuante — `AddButton`
+### Botão de ícone — `IconButton`
 
-O (+) no canto do Hoje e das listas. Abre a folha "Adicionar" (abaixo). Único botão com sombra (`elevation.fab`).
+Props: `icon`, `label` (vira `aria-label` e dica), `filled`, `pressed`, `tone` (`default`, `accent` para a estrela, `danger`). A dica aparece com mouse e com foco do teclado. No app, `IconButton` com `contentDescription`.
 
-### Campos — `LarTextField`
+### Chip de ação e filtro — `ChipButton`, `FilterChips`
 
-- Fundo `surface`, borda de 1,5 px `outline` (`primary` com o foco), cantos `radius.md` (14), altura mínima 50 px, padding 0 × 14.
-- Rótulo sempre visível acima do campo (não só como dica dentro).
-- Ícone à esquerda quando ajuda ("Buscar alimento", "Endereço do servidor").
-- Erro: borda `state.error` e uma frase embaixo, com ícone, dizendo o que fazer.
-- Exemplos no quadro: "Endereço do servidor", "Título", "Buscar alimento", "Número do documento".
+Chip de ação (os favoritos "Sempre compramos"): pílula `pastel-butter`, ícone `add` e texto. `FilterChips`: grupo de chips com `aria-pressed` (Todos, Casa, Avós, Novo grupo; depois o filtro de pessoas). Escolhido: `primary` com `on-primary`; não escolhido: `surface-container` com `on-surface`.
 
-### Etiquetas e chips — `LarChip`
+### Campos — `LarTextField`, `LarSelect`, `LarCheckbox`, `ColorPicker`
 
-| Tipo | Aparência | Exemplos |
-|---|---|---|
-| Etiqueta de módulo | Tom claro do módulo, ícone e texto na cor do módulo | Escola, Saúde, Casa |
-| Informação | `surfaceVariant`, texto `onBackgroundMuted` | PDF, Repete toda semana |
-| Estado | Tom claro do estado, ícone e texto na cor do estado | Vence em 20 dias, Offline |
-| Ação | `primaryContainer`, ícone e texto `primary` | Manter offline |
-| Pessoa | Avatar de 24 px e nome | Ana, Bruno |
+- Rótulo em cima (`label-lg`), campo de 44 px, canto `lg`, fundo `surface-bright`, borda `outline` de 1,5 px. Foco: borda e anel `primary`, uma só borda (nunca duas).
+- Dica abaixo em `body-sm`; erro abaixo em `error` com ícone e texto, ligado ao campo por `aria-describedby`.
+- Ícone à esquerda opcional (`person`, `lock`). Senha: botão "Mostrar" / "Esconder" dentro do campo.
+- `LarSelect`: mesmo corpo, com seta. `LarCheckbox`: caixa de 20 px com `outline`, marcada `primary`. `ColorPicker`: cinco círculos de pessoa, escolha única (`radiogroup`), com o nome da cor em `aria-label`.
+- Compose: `OutlinedTextField` com as mesmas cores.
 
-Pílula, padding 3 × 9 px, texto `label` sem caixa alta.
+### Cartão — `LarCard`
 
-### Seleção — `Segmented`
+Props: `as` (`section` ou `article`), `padding` (`md` ou `lg`), `aria-label`. Fundo `surface-bright`, canto `xl`, borda `outline-variant` a 60%, sombra `shadow-sm`. Cartão clicável (`interactive`) sobe a borda para `outline` no mouse.
 
-Seletor tipo "Dia · Semana · Mês": trilho `surfaceVariant` em pílula, opção ativa em `surface` com texto `primary`.
+### Etiquetas — `Badge`, `StatusBadge`, `LarChip`
 
-### Interruptor — `LarSwitch`
+- `Badge`: contador ou papel (`count`, `role`: "Admin", "Membro", "em breve"), pílula pequena `label-sm`.
+- `StatusBadge`: ponto de cor mais o texto ("Ativo" com `success`). Nunca só a cor.
+- `LarChip`: etiqueta de informação com par pastel (módulo, escola, saúde).
 
-28 px de altura, trilho `primary` ligado e `#CFC5B6` desligado.
+### Avatar — `PersonAvatar`
 
-### Avatares — `PersonAvatar`
+Círculo de 32, 40 ou 56 px (e 96 no perfil), fundo pastel da pessoa, inicial escura em Nunito 800, anel de 2 px na cor `member-*`. Com foto: a foto recortada e o mesmo anel. Props: `name`, `color`, `photo`, `size`, `decorative` (esconde do leitor de tela quando o nome já está ao lado).
 
-- Tamanhos: 24, 28, 32, 40, 56, 64 e 76 px.
-- Inicial em Nunito 800, na cor de inicial da pessoa, sobre o tom claro dela, com anel na cor cheia (`tokens.md`, Pessoas e Sombras e bordas). Tamanhos maiores no seletor de perfil (76 px).
-- Com foto: a foto entra no lugar da inicial e o anel fica.
-- Lido pelo leitor de tela com o nome da pessoa.
+### Item de lista — `ListRow`, `ListPickerItem`
 
-### Itens de lista — `ListRow`
+- `ListRow` (item da lista de compras): 56 px, caixa de marcar, texto (riscado e apagado quando pego), quantidade e "pedido por" em `body-sm`, estrela e botões de editar e apagar à direita (aparecem no mouse e no foco).
+- `ListPickerItem` (a escolha da lista): placa de ícone, nome, "6 faltando" e, escolhido, fundo `primary-container` suave e barra de 3 px `primary`.
 
-Linha de 12 px entre itens, conteúdo em até três partes:
+### Tabela — `Table`, `TableRow`, `DescriptionList`
 
-| Parte | Exemplo |
-|---|---|
-| Começo | Caixa de marcar (lista de compras), placa de ícone do módulo (40 px) ou avatar |
-| Meio | Título em `listItem`; linha de apoio em `support` ("2 caixas · pedido por Clara", "09:30 · Escola · Clara") |
-| Fim | Ação ("Tomei"), avatar de quem pediu, ou seta |
+- `Table`: cabeçalho `label-md` em `on-surface-variant`, linhas de 56 px, separadas por `outline-variant`. `TableRow` com `selected` e `onSelect`: linha inteira clicável e acessível pelo teclado (`role="row"` com o nome da pessoa).
+- `DescriptionList`: pares termo e detalhe (Parentesco, Cor, Como entra), 14/20.
 
-- Item marcado na lista de compras: texto riscado em `onBackgroundMuted`, desce para "Pegos".
-- Toque longo (app) ou mouse por cima (web) mostra as ações secundárias.
+### Avisos — `Notice`, `Snackbar`, `EmptyState`, `ConfirmDialog`
 
-### Cartões — `LarCard`
+- `Notice`: faixa com ícone, texto e ação opcional; tons `info`, `warning`, `error`, `success`. Erro de campo e de tela têm `role="alert"`.
+- `Snackbar`: `inverse-surface`, 4 s, com "Desfazer". Apagar item, "Limpar pegos" e desfazer seguem a spec de Listas.
+- `EmptyState`: ícone de 48 px em `on-surface-variant`, frase que diz o que falta e o próximo passo.
+- `ConfirmDialog`: sobre `scrim`, cartão `xl`, ícone opcional, título, texto, "Cancelar" (ghost) e a ação. Foco preso e `Esc` fecha. Só para o que não tem "Desfazer" (apagar pessoa).
 
-`surface`, borda de 1 px `outline`, cantos `radius.lg` (18), padding 16. O Hoje é feito de cartões (ADR 0030): cada cartão tem título de seção, até 3 linhas e "Ver tudo".
+### Navegação — `Shell`, `NavItem`, `PageHeader`
 
-### Avisos — `Notice`
+- `Shell` (web): barra lateral de 256 px, marca no alto, itens, e no pé o avatar com nome, papel e "Sair", mais o estado da conexão ("Conectado à casa", `role="status"`). Conteúdo ao lado, 1180 px no máximo.
+- `NavItem`: ícone e rótulo, 44 px, canto `md`. Atual: `primary` com `on-primary`. `soon`: texto apagado e `Badge` "em breve", `aria-disabled`, sem link e sem foco.
+- Itens da barra, em ordem: Hoje, Agenda, Listas, Tarefas, Família, Documentos, Saúde, Mais. Só Listas e Família têm tela por enquanto.
+- `PageHeader`: título `headline-lg`, uma frase de apoio, "Voltar para ..." quando for subpágina, e ações à direita.
+- App: `BottomBar` com os mesmos itens principais e `AddSheet` (folha que sobe) para adicionar.
 
-Faixa com ícone, uma frase e, quando há, a ação. Cantos 14, padding 12 × 16.
+### Marca — `BrandMark`, `IconTile`
 
-| Tipo | Aparência | Exemplo |
-|---|---|---|
-| Offline | `surfaceVariant`, ícone offline | "Sem conexão com a casa. 2 mudanças esperando a VPN." |
-| Atenção | `accentContainer`, texto `onAccentContainer` | "O RG de Clara vence em 20 dias." + "Ver" |
-| Erro | Tom claro de erro | "Davi não tomou o remédio das 14:00." |
-| Confirmação passageira (snackbar) | `onBackground` com texto `surface` | "Item marcado como pego." + "Desfazer" |
+`BrandMark`: a placa da casa (`tokens.md`, Marca). `IconTile`: placa de 40 ou 48 px com o ícone, `tone` `primary` (fundo `primary` a 10%) ou `neutral`.
 
-O snackbar some em 4 s. Desfazer é a regra para ações rápidas (marcar, concluir); diálogo de confirmação só para o que não dá para desfazer.
+## Só da web (fases futuras)
 
-### Estado vazio — `EmptyState`
-
-Ícone grande do módulo, título curto, uma frase gentil e no máximo um botão. Respiro de 32 px.
-
-> **Nada para hoje**
-> Aproveite a tarde. O que entrar na agenda aparece aqui.
-> [Novo evento]
-
-### Navegação — `BottomBar` (app)
-
-| Papel | Abas |
-|---|---|
-| Adulto | Hoje, Agenda, Listas, Saúde, Mais |
-| Criança (F4) | Hoje, Agenda, Tarefas, Compras |
-
-- "Mais" leva a Documentos, Família, Lembretes e Ajustes.
-- Item ativo: pílula `primaryContainer` atrás do ícone (30 px de altura, cantos 15), ícone com traço 2,2 px em `primary`, texto em `primary`.
-- Na F1 a aba Saúde aparece só a partir da F2. Até lá, quatro abas: Hoje, Agenda, Listas, Mais.
-
-### Folha que sobe — `AddSheet` (app)
-
-Aberta pelo (+). Cantos de 28 no topo, sombra `elevation.sheet`. Opções com placa de ícone do módulo:
-
-| Opção | Linha de apoio | Fase |
-|---|---|---|
-| Evento | na agenda da família | F1 |
-| Item ou tarefa | numa das listas | F1 |
-| Registro de saúde | consulta, exame, vacina, remédio | F2 |
-| Documento | foto ou arquivo | F1 |
-
-## Só da web
-
-### Busca em tudo — `CommandPalette`
-
-- Abre com **Ctrl K** de qualquer tela. Fecha com Esc.
-- Um campo e resultados agrupados: pessoas, documentos, exames (só os que o usuário pode ver), ações ("Enviar resultado de exame", "Novo evento na agenda").
-- Cada resultado com placa de ícone e uma linha de apoio ("vence em 20 dias"). Enter abre.
-- Na F1 busca pessoas, documentos, eventos, listas e tarefas, e as ações da F1. A busca é feita na API, com a mesma regra de permissão.
-
-### Tabela — `DataTable`
-
-- Cabeçalho em `tableHeader`, clicável para ordenar (seta no ativo).
-- Linha de 52 px, inteira clicável. Mouse por cima: `surfaceVariant`. Selecionada: `primaryContainer`.
-- Larga demais: rola de lado dentro da moldura (cartão com cantos 16).
-- Exemplo do quadro: Documentos com as colunas Documento, De quem, Validade, Situação.
-
-### Área de envio — `DropZone`
-
-| Estado | O que mostra |
-|---|---|
-| Parada | "Arraste PDFs e fotos" + "ou escolha no computador" + botão "Escolher arquivos" |
-| Arquivo por cima | Fundo `primaryContainer`: "Solte para enviar 3 arquivos" |
-| Enviando | Uma linha por arquivo: tipo, nome, barra de progresso em `accent`, porcentagem |
-
-Depois de soltar, a pessoa diz de quem é cada arquivo e de que tipo.
-
-### Visualizador de PDF — `PdfViewer`
-
-Fundo cinza quente, páginas brancas, barra com nome do arquivo, "página 1 de 2", ampliar, baixar e imprimir. Abrir registra no histórico de acesso quando é exame ou documento (`../06-seguranca.md`).
-
-### Barra lateral — `Sidebar`
-
-232 px, `surface`. Só aparecem os itens que já existem; sem tela própria, o início abre Listas até o Hoje existir. Até 899 px a barra vira um menu no topo. De cima para baixo:
-
-1. Assinatura (símbolo e "Nosso Lar").
-2. "Buscar em tudo" com o atalho Ctrl K.
-3. Hoje, Semana, Agenda, Listas, Tarefas, Lembretes.
-4. Grupo **CASA**: Documentos, Família.
-5. Grupo **SAÚDE** (F2): Visão geral, Exames, Vacinas, Remédios, Alimentação, Corpo e atividade.
-6. Embaixo: Ajustes, quem está usando (avatar e nome) e o estado da conexão ("Conectado à casa", ponto `state.success`).
-
-Item: cantos 12, padding 0 × 12, ativo em `primaryContainer`.
-
-### Cabeçalho da página — `PageHeader`
-
-Sobretítulo em `support` ("Compras e listas" em Listas, "Casa" em Família), título em `titlePage` e, à direita, as ações da página.
-
-### Diálogo — `ConfirmDialog`
-
-Só para confirmar o que não dá para desfazer ou para tarefas curtas (enviar exames). Título com a pergunta ("Apagar o RG de Clara?"), uma frase com a consequência ("O arquivo some do servidor e dos celulares. Não dá para desfazer."), botões "Cancelar" e a ação com verbo em `danger`.
-
-### Dica no mouse — `Tooltip`
-
-Fundo `onBackground`, texto `surface`, cantos 8. Todo botão só com ícone tem uma ("Manter offline no celular de Ana").
-
-### Filtro de pessoas — `PersonFilter`
-
-Fileira de chips: "Todos" e um chip com avatar por pessoa. Pode marcar vários. Usado na Semana, Agenda, Tarefas e Documentos.
-
-### Atalhos
-
-| Atalho | Ação |
-|---|---|
-| Ctrl K | Buscar em tudo |
-| N | Novo, na tela em que está |
-| G depois H | Ir para Hoje |
-| G depois S | Ir para a Semana |
-| / | Filtrar a tabela |
-| Esc | Fechar painel ou diálogo |
-
-Atalhos de uma letra não funcionam com o foco num campo de texto.
+Busca em tudo (`CommandPalette`, F1.8), área de envio (`DropZone`), visualizador de PDF (`PdfViewer`, F1.6), atalhos de teclado e o filtro de pessoas (`PersonFilter`, F1.7). Nascem quando a fatia do módulo chegar, feitos com as mesmas peças acima.

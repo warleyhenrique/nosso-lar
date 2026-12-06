@@ -1,0 +1,684 @@
+<!DOCTYPE html><html lang="pt-BR"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Listas — Nosso Lar</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'accent': '#E9A23B',
+        'success': '#2E6F4E',
+        'on-success': '#FFFDF9',
+        'success-container': '#E2EDD6',
+        'on-success-container': '#22381C',
+        'warning': '#8A5410',
+        'on-warning': '#FFFDF9',
+        'warning-container': '#FBEBCB',
+        'on-warning-container': '#5E3706',
+        'member-pine': '#6B4226',
+        'member-apricot': '#D98A4E',
+        'member-sage': '#4B6D43',
+        'member-plum': '#9B5B72',
+        'member-ochre': '#B38036',
+        'member-river': '#4E7491',
+        'pastel-sage': '#E2EDD6',
+        'on-pastel-sage': '#22381C',
+        'pastel-peach': '#F6DFD6',
+        'on-pastel-peach': '#5C2212',
+        'pastel-sky': '#DCE8F2',
+        'on-pastel-sky': '#183B56',
+        'pastel-lavender': '#F6DDE6',
+        'on-pastel-lavender': '#5A2036',
+        'pastel-butter': '#FBEBCB',
+        'on-pastel-butter': '#5E3706',
+        'light-primary': '#6B4226',
+        'light-on-primary': '#FFFDF9',
+        'light-primary-container': '#845433',
+        'light-on-primary-container': '#FFFDF9',
+        'light-secondary': '#8A5410',
+        'light-on-secondary': '#FFFDF9',
+        'light-secondary-container': '#FBEBCB',
+        'light-on-secondary-container': '#5E3706',
+        'light-tertiary': '#4E6A45',
+        'light-on-tertiary': '#FFFDF9',
+        'light-tertiary-container': '#E2EDD6',
+        'light-on-tertiary-container': '#22381C',
+        'light-error': '#B42318',
+        'light-on-error': '#FFFDF9',
+        'light-error-container': '#FDE8E6',
+        'light-on-error-container': '#7A160E',
+        'light-background': '#FBF8F3',
+        'light-on-background': '#2A241D',
+        'light-surface': '#FBF8F3',
+        'light-surface-dim': '#EDE5D8',
+        'light-surface-bright': '#FFFDF9',
+        'light-surface-container-lowest': '#FFFDF9',
+        'light-surface-container-low': '#F5F0E6',
+        'light-surface-container': '#EFE8DC',
+        'light-surface-container-high': '#E8DFD1',
+        'light-surface-container-highest': '#E2D8C8',
+        'light-on-surface': '#2A241D',
+        'light-surface-variant': '#EFE8DC',
+        'light-on-surface-variant': '#6A5F52',
+        'light-outline': '#8C7F70',
+        'light-outline-variant': '#E2D8C8',
+        'light-inverse-surface': '#2A241D',
+        'light-inverse-on-surface': '#FBF8F3',
+        'light-inverse-primary': '#E6B89C',
+        'light-shadow': '#2A241D',
+        'light-scrim': '#000000',
+        'dark-primary': '#E6B89C',
+        'dark-on-primary': '#3D210E',
+        'dark-primary-container': '#54331C',
+        'dark-on-primary-container': '#FBE8DA',
+        'dark-secondary': '#F2C57C',
+        'dark-on-secondary': '#422700',
+        'dark-secondary-container': '#5E3905',
+        'dark-on-secondary-container': '#FBEBCB',
+        'dark-tertiary': '#B4CFA9',
+        'dark-on-tertiary': '#1E3317',
+        'dark-tertiary-container': '#324B29',
+        'dark-on-tertiary-container': '#E2EDD6',
+        'dark-error': '#FFB4AB',
+        'dark-on-error': '#690005',
+        'dark-error-container': '#93000A',
+        'dark-on-error-container': '#FFDAD6',
+        'dark-background': '#181411',
+        'dark-on-background': '#EFE8DC',
+        'dark-surface': '#181411',
+        'dark-surface-dim': '#14100E',
+        'dark-surface-bright': '#38302A',
+        'dark-surface-container-lowest': '#120F0C',
+        'dark-surface-container-low': '#1F1A16',
+        'dark-surface-container': '#26201B',
+        'dark-surface-container-high': '#302923',
+        'dark-surface-container-highest': '#3B332C',
+        'dark-on-surface': '#EFE8DC',
+        'dark-surface-variant': '#473D35',
+        'dark-on-surface-variant': '#C9BEB0',
+        'dark-outline': '#968A7C',
+        'dark-outline-variant': '#473D35',
+        'dark-inverse-surface': '#EFE8DC',
+        'dark-inverse-on-surface': '#2A241D',
+        'dark-inverse-primary': '#6B4226',
+        'dark-shadow': '#000000',
+        'dark-scrim': '#000000',
+      },
+      borderRadius: {
+        'sm': '8px',
+        'DEFAULT': '12px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '20px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '40px',
+        'page-margin': '32px',
+      },
+      fontFamily: {
+        'display': ['"Nunito"', 'sans-serif'],
+        'headline': ['"Nunito"', 'sans-serif'],
+        'title': ['"Nunito"', 'sans-serif'],
+        'body': ['"Figtree"', 'sans-serif'],
+        'label': ['"Figtree"', 'sans-serif'],
+        'mono': ['"Source Code Pro"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['40px', { lineHeight: '48px', letterSpacing: '-0.5px', fontWeight: '800' }],
+        'display-lg-mobile': ['32px', { lineHeight: '38px', letterSpacing: '-0.25px', fontWeight: '800' }],
+        'headline-lg': ['30px', { lineHeight: '36px', letterSpacing: '-0.25px', fontWeight: '800' }],
+        'headline-lg-mobile': ['26px', { lineHeight: '32px', letterSpacing: '0px', fontWeight: '800' }],
+        'headline-md': ['22px', { lineHeight: '28px', letterSpacing: '-0.2px', fontWeight: '800' }],
+        'headline-sm': ['18px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '800' }],
+        'title-md': ['16px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '700' }],
+        'body-lg': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '600' }],
+        'label-sm': ['11px', { lineHeight: '14px', letterSpacing: '0.3px', fontWeight: '600' }],
+        'mono-sm': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '400' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '220ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&amp;family=Nunito:wght@600;700;800&amp;family=Source+Code+Pro:wght@400;500&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>.material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }</style>
+</head>
+<body class="bg-light-surface text-light-on-surface font-body antialiased">
+  <div class="min-h-[1024px] flex bg-light-surface" data-stitch-vh="min-h-[1024px]===min-h-screen">
+    <!-- Persistent Left App Shell -->
+    <aside class="w-64 min-h-[1024px] shrink-0 bg-light-surface-container-low border-r border-light-outline-variant/60 p-6 flex flex-col justify-between gap-8" data-stitch-vh="min-h-[1024px]===min-h-screen">
+      <div class="flex flex-col gap-8">
+        <div class="flex items-center gap-3 px-2">
+          <div class="w-10 h-10 rounded-lg bg-light-primary-container text-light-on-primary flex items-center justify-center shrink-0">
+            <span class="material-symbols-outlined text-[22px]" aria-hidden="true">cottage</span>
+          </div>
+          <div class="flex flex-col">
+            <span data-design-text-token="title-md" class="font-title text-title-md text-light-on-surface">Nosso Lar</span>
+            <span data-design-text-token="label-md" class="font-label text-label-md text-light-on-surface-variant">Casa da família</span>
+          </div>
+        </div>
+
+        <nav aria-label="Navegação principal" class="flex flex-col gap-1.5">
+          <a href="../hoje/Hoje.html" class="flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-lg text-light-on-surface-variant transition-colors duration-state-change ease-state-change hover:bg-light-surface-container hover:text-light-on-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary">
+            <span class="flex items-center gap-3">
+              <span class="material-symbols-outlined text-[20px]" aria-hidden="true">wb_sunny</span>
+              <span data-design-text-token="label-lg" class="font-label text-label-lg">Hoje</span>
+            </span>
+          </a>
+
+          <a href="../agenda/Agenda.html" class="flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-lg text-light-on-surface-variant transition-colors duration-state-change ease-state-change hover:bg-light-surface-container hover:text-light-on-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary">
+            <span class="flex items-center gap-3">
+              <span class="material-symbols-outlined text-[20px]" aria-hidden="true">calendar_month</span>
+              <span data-design-text-token="label-lg" class="font-label text-label-lg">Agenda</span>
+            </span>
+          </a>
+
+          <a href="../listas/Listas.html" aria-current="page" class="flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-lg bg-light-primary text-light-on-primary transition-colors duration-state-change ease-state-change focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary focus-visible:ring-offset-2">
+            <span class="flex items-center gap-3">
+              <span class="material-symbols-outlined text-[20px]" aria-hidden="true">checklist</span>
+              <span data-design-text-token="label-lg" class="font-label text-label-lg">Listas</span>
+            </span>
+          </a>
+
+          <a href="../tarefas/Tarefas.html" class="flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-lg text-light-on-surface-variant transition-colors duration-state-change ease-state-change hover:bg-light-surface-container hover:text-light-on-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary">
+            <span class="flex items-center gap-3">
+              <span class="material-symbols-outlined text-[20px]" aria-hidden="true">task_alt</span>
+              <span data-design-text-token="label-lg" class="font-label text-label-lg">Tarefas</span>
+            </span>
+          </a>
+
+          <a href="../familia/Familia.html" class="flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-lg text-light-on-surface-variant transition-colors duration-state-change ease-state-change hover:bg-light-surface-container hover:text-light-on-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary">
+            <span class="flex items-center gap-3">
+              <span class="material-symbols-outlined text-[20px]" aria-hidden="true">group</span>
+              <span data-design-text-token="label-lg" class="font-label text-label-lg">Família</span>
+            </span>
+          </a>
+
+          <a href="#documentos" aria-disabled="true" class="flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-lg text-light-on-surface-variant cursor-not-allowed">
+            <span class="flex items-center gap-3">
+              <span class="material-symbols-outlined text-[20px]" aria-hidden="true">folder_shared</span>
+              <span data-design-text-token="label-lg" class="font-label text-label-lg">Documentos</span>
+            </span>
+            <span data-component-id="badge-status" data-component-type="badge" data-component-variant="status" class="inline-flex items-center shrink-0 rounded-full bg-light-surface-container-high text-light-on-surface-variant px-2 py-0.5">
+              <span data-design-text-token="label-sm" class="font-label text-label-sm whitespace-nowrap">em breve</span>
+            </span>
+          </a>
+
+          <a href="#saude" aria-disabled="true" class="flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-lg text-light-on-surface-variant cursor-not-allowed">
+            <span class="flex items-center gap-3">
+              <span class="material-symbols-outlined text-[20px]" aria-hidden="true">favorite</span>
+              <span data-design-text-token="label-lg" class="font-label text-label-lg">Saúde</span>
+            </span>
+            <span data-component-id="badge-status" data-component-type="badge" data-component-variant="status" class="inline-flex items-center shrink-0 rounded-full bg-light-surface-container-high text-light-on-surface-variant px-2 py-0.5">
+              <span data-design-text-token="label-sm" class="font-label text-label-sm whitespace-nowrap">em breve</span>
+            </span>
+          </a>
+
+          <a href="../ajustes/Ajustes.html" class="flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-lg text-light-on-surface-variant transition-colors duration-state-change ease-state-change hover:bg-light-surface-container hover:text-light-on-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary">
+            <span class="flex items-center gap-3">
+              <span class="material-symbols-outlined text-[20px]" aria-hidden="true">tune</span>
+              <span data-design-text-token="label-lg" class="font-label text-label-lg">Mais</span>
+            </span>
+          </a>
+        </nav>
+      </div>
+
+      <div class="pt-4 border-t border-light-outline-variant/60 flex items-center justify-between gap-3">
+        <div class="flex items-center gap-3 min-w-0">
+          <div class="w-9 h-9 rounded-full bg-member-pine text-light-on-primary flex items-center justify-center shrink-0">
+            <span data-design-text-token="label-lg" class="font-label text-label-lg">A</span>
+          </div>
+          <div class="flex flex-col min-w-0">
+            <span data-design-text-token="label-lg" class="font-label text-label-lg text-light-on-surface">Ana</span>
+            <span data-design-text-token="label-md" class="font-label text-label-md text-light-on-surface-variant">Admin</span>
+          </div>
+        </div>
+        <a href="../entrar/Entrar.html" class="inline-flex items-center gap-1 rounded-full px-3 py-1.5 text-light-on-surface-variant transition-colors duration-state-change ease-state-change hover:bg-light-surface-container hover:text-light-on-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary">
+          <span class="material-symbols-outlined text-[18px]" aria-hidden="true">logout</span>
+          <span data-design-text-token="label-md" class="font-label text-label-md">Sair</span>
+        </a>
+      </div>
+    </aside>
+
+    <!-- Main Workspace -->
+    <main class="flex-1 min-w-0 p-8 pb-24">
+      <div class="max-w-6xl mx-auto grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+        <!-- Lists Sidebar Column -->
+        <section aria-label="Listas da casa" class="lg:col-span-4 flex flex-col gap-4">
+          <div class="flex items-center justify-between gap-3">
+            <h1 data-design-text-token="headline-lg" class="font-display text-headline-lg text-light-on-surface">Listas</h1>
+            <button data-component-id="button-with-icon" data-component-type="button" data-component-variant="with-icon" type="button" class="inline-flex items-center justify-center gap-1.5 rounded-full bg-light-primary text-light-on-primary px-4 py-2 min-h-10 transition-colors duration-state-change ease-state-change hover:bg-light-primary-container focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary focus-visible:ring-offset-2">
+              <span class="material-symbols-outlined text-[18px]" aria-hidden="true">add</span>
+              <span data-design-text-token="label-md" class="font-label text-label-md">Nova lista</span>
+            </button>
+          </div>
+
+          <div class="flex flex-col gap-2" role="listbox" aria-label="Escolher lista">
+            <button type="button" data-list-id="mercado" aria-selected="true" class="list-nav-btn w-full rounded-xl bg-light-surface-container-lowest border border-light-primary p-4 shadow-sm flex items-center justify-between gap-3 text-left transition-colors duration-state-change ease-state-change focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary">
+              <span class="flex items-center gap-3">
+                <span class="w-10 h-10 rounded-lg bg-light-primary/10 text-light-primary flex items-center justify-center shrink-0">
+                  <span class="material-symbols-outlined text-[20px]" aria-hidden="true">shopping_cart</span>
+                </span>
+                <span class="flex flex-col">
+                  <span data-design-text-token="title-md" class="font-title text-title-md text-light-on-surface">Mercado</span>
+                  <span data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant">6 faltando</span>
+                </span>
+              </span>
+              <span data-component-id="badge-numeric" data-component-type="badge" data-component-variant="numeric" class="inline-flex items-center justify-center rounded-full bg-light-surface-container-high text-light-on-surface-variant px-2.5 py-0.5 tabular-nums">
+                <span data-design-text-token="label-sm" class="font-label text-label-sm">6</span>
+              </span>
+            </button>
+
+            <button type="button" data-list-id="farmacia" aria-selected="false" class="list-nav-btn w-full rounded-xl bg-light-surface-container-lowest border border-light-outline-variant/60 p-4 flex items-center justify-between gap-3 text-left transition-colors duration-state-change ease-state-change hover:bg-light-surface-container-low focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary">
+              <span class="flex items-center gap-3">
+                <span class="w-10 h-10 rounded-lg bg-light-surface-container text-light-on-surface-variant flex items-center justify-center shrink-0">
+                  <span class="material-symbols-outlined text-[20px]" aria-hidden="true">medication</span>
+                </span>
+                <span class="flex flex-col">
+                  <span data-design-text-token="title-md" class="font-title text-title-md text-light-on-surface">Farmácia</span>
+                  <span data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant">3 faltando</span>
+                </span>
+              </span>
+              <span data-component-id="badge-numeric" data-component-type="badge" data-component-variant="numeric" class="inline-flex items-center justify-center rounded-full bg-light-surface-container-high text-light-on-surface-variant px-2.5 py-0.5 tabular-nums">
+                <span data-design-text-token="label-sm" class="font-label text-label-sm">3</span>
+              </span>
+            </button>
+
+            <button type="button" data-list-id="presentes" aria-selected="false" class="list-nav-btn w-full rounded-xl bg-light-surface-container-lowest border border-light-outline-variant/60 p-4 flex items-center justify-between gap-3 text-left transition-colors duration-state-change ease-state-change hover:bg-light-surface-container-low focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary">
+              <span class="flex items-center gap-3">
+                <span class="w-10 h-10 rounded-lg bg-light-surface-container text-light-on-surface-variant flex items-center justify-center shrink-0">
+                  <span class="material-symbols-outlined text-[20px]" aria-hidden="true">redeem</span>
+                </span>
+                <span class="flex flex-col">
+                  <span data-design-text-token="title-md" class="font-title text-title-md text-light-on-surface">Presentes</span>
+                  <span data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant">2 faltando</span>
+                </span>
+              </span>
+              <span data-component-id="badge-numeric" data-component-type="badge" data-component-variant="numeric" class="inline-flex items-center justify-center rounded-full bg-light-surface-container-high text-light-on-surface-variant px-2.5 py-0.5 tabular-nums">
+                <span data-design-text-token="label-sm" class="font-label text-label-sm">2</span>
+              </span>
+            </button>
+
+            <button type="button" data-list-id="viagem" aria-selected="false" class="list-nav-btn w-full rounded-xl bg-light-surface-container-lowest border border-light-outline-variant/60 p-4 flex items-center justify-between gap-3 text-left transition-colors duration-state-change ease-state-change hover:bg-light-surface-container-low focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary">
+              <span class="flex items-center gap-3">
+                <span class="w-10 h-10 rounded-lg bg-light-surface-container text-light-on-surface-variant flex items-center justify-center shrink-0">
+                  <span class="material-symbols-outlined text-[20px]" aria-hidden="true">luggage</span>
+                </span>
+                <span class="flex flex-col">
+                  <span data-design-text-token="title-md" class="font-title text-title-md text-light-on-surface">Viagem</span>
+                  <span data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant">5 faltando</span>
+                </span>
+              </span>
+              <span data-component-id="badge-numeric" data-component-type="badge" data-component-variant="numeric" class="inline-flex items-center justify-center rounded-full bg-light-surface-container-high text-light-on-surface-variant px-2.5 py-0.5 tabular-nums">
+                <span data-design-text-token="label-sm" class="font-label text-label-sm">5</span>
+              </span>
+            </button>
+          </div>
+
+          <!-- Family Favorites Block -->
+          <article class="rounded-xl bg-light-surface-container-lowest border border-light-outline-variant/60 p-5 shadow-sm flex flex-col gap-3">
+            <header class="flex items-center justify-between gap-2">
+              <div class="flex items-center gap-2">
+                <span class="material-symbols-outlined text-[18px] text-accent" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">star</span>
+                <h2 data-design-text-token="title-md" class="font-title text-title-md text-light-on-surface whitespace-nowrap">Sempre compramos</h2>
+              </div>
+              <span data-design-text-token="label-md" class="font-label text-label-md text-light-on-surface-variant">Favoritos</span>
+            </header>
+            <div class="flex flex-wrap gap-2">
+              <button type="button" data-fav-name="Café moído" data-fav-qty="2 pct" class="fav-add-btn inline-flex items-center gap-1.5 rounded-full bg-light-surface-container-low border border-light-outline-variant/60 px-3 py-1.5 text-light-on-surface transition-colors duration-state-change ease-state-change hover:bg-light-surface-container focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary">
+                <span class="material-symbols-outlined text-[16px] text-light-primary" aria-hidden="true">add</span>
+                <span data-design-text-token="label-md" class="font-label text-label-md">Café moído</span>
+              </button>
+              <button type="button" data-fav-name="Leite integral" data-fav-qty="4 L" class="fav-add-btn inline-flex items-center gap-1.5 rounded-full bg-light-surface-container-low border border-light-outline-variant/60 px-3 py-1.5 text-light-on-surface transition-colors duration-state-change ease-state-change hover:bg-light-surface-container focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary">
+                <span class="material-symbols-outlined text-[16px] text-light-primary" aria-hidden="true">add</span>
+                <span data-design-text-token="label-md" class="font-label text-label-md">Leite integral</span>
+              </button>
+              <button type="button" data-fav-name="Pão francês" data-fav-qty="8 un" class="fav-add-btn inline-flex items-center gap-1.5 rounded-full bg-light-surface-container-low border border-light-outline-variant/60 px-3 py-1.5 text-light-on-surface transition-colors duration-state-change ease-state-change hover:bg-light-surface-container focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary">
+                <span class="material-symbols-outlined text-[16px] text-light-primary" aria-hidden="true">add</span>
+                <span data-design-text-token="label-md" class="font-label text-label-md">Pão francês</span>
+              </button>
+              <button type="button" data-fav-name="Ovos caipiras" data-fav-qty="1 dúzia" class="fav-add-btn inline-flex items-center gap-1.5 rounded-full bg-light-surface-container-low border border-light-outline-variant/60 px-3 py-1.5 text-light-on-surface transition-colors duration-state-change ease-state-change hover:bg-light-surface-container focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary">
+                <span class="material-symbols-outlined text-[16px] text-light-primary" aria-hidden="true">add</span>
+                <span data-design-text-token="label-md" class="font-label text-label-md">Ovos caipiras</span>
+              </button>
+              <button type="button" data-fav-name="Banana prata" data-fav-qty="1 cacho" class="fav-add-btn inline-flex items-center gap-1.5 rounded-full bg-light-surface-container-low border border-light-outline-variant/60 px-3 py-1.5 text-light-on-surface transition-colors duration-state-change ease-state-change hover:bg-light-surface-container focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary">
+                <span class="material-symbols-outlined text-[16px] text-light-primary" aria-hidden="true">add</span>
+                <span data-design-text-token="label-md" class="font-label text-label-md">Banana prata</span>
+              </button>
+            </div>
+          </article>
+        </section>
+
+        <!-- Active List Detail Column -->
+        <section aria-label="Itens da lista selecionada" class="lg:col-span-8 flex flex-col gap-6">
+          <article data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="rounded-xl bg-light-surface-container-lowest border border-light-outline-variant/60 p-6 shadow-sm flex flex-col gap-6">
+            <!-- List Header -->
+            <header class="flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-light-outline-variant/50">
+              <div class="flex items-center gap-3.5">
+                <div class="w-12 h-12 rounded-xl bg-light-primary/10 text-light-primary flex items-center justify-center shrink-0">
+                  <span class="material-symbols-outlined text-[24px]" aria-hidden="true">shopping_cart</span>
+                </div>
+                <div class="flex flex-col">
+                  <h2 id="active-list-title" data-design-text-token="headline-md" class="font-headline text-headline-md text-light-on-surface">Mercado</h2>
+                  <p id="active-list-summary" data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant tabular-nums">6 faltando · 3 pegos</p>
+                </div>
+              </div>
+
+              <div class="flex items-center gap-2">
+                <button data-component-id="button-secondary" data-component-type="button" data-component-variant="secondary" type="button" class="inline-flex items-center justify-center gap-2 rounded-full bg-light-surface-container-lowest text-light-on-surface border border-light-outline-variant px-4 py-2 min-h-[40px] transition-colors duration-state-change ease-state-change hover:bg-light-surface-container-low focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary">
+                  <span class="material-symbols-outlined text-[18px]" aria-hidden="true">print</span>
+                  <span data-design-text-token="label-lg" class="font-label text-label-lg">Imprimir</span>
+                </button>
+                <button data-component-id="button-icon" data-component-type="button" data-component-variant="icon" type="button" aria-label="Mais opções da lista" class="inline-flex items-center justify-center w-10 h-10 rounded-full text-light-on-surface-variant border border-light-outline-variant/60 transition-colors duration-state-change ease-state-change hover:bg-light-surface-container hover:text-light-on-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary">
+                  <span class="material-symbols-outlined text-[20px]" aria-hidden="true">more_horiz</span>
+                </button>
+              </div>
+            </header>
+
+            <!-- Quick Add Form -->
+            <form id="add-item-form" class="grid grid-cols-1 sm:grid-cols-12 gap-3 items-end">
+              <label class="sm:col-span-7 flex flex-col gap-1">
+                <span data-design-text-token="label-md" class="font-label text-label-md text-light-on-surface-variant">Novo item</span>
+                <input id="new-item-name" type="text" placeholder="Ex.: Queijo minas frescal" class="w-full rounded-lg bg-light-surface-container-low border border-light-outline-variant px-4 py-2.5 min-h-[44px] font-body text-body-md text-light-on-surface placeholder:text-light-on-surface-variant/60 focus:outline-none focus:bg-light-surface-container-lowest focus:border-light-primary focus:ring-2 focus:ring-light-primary/20">
+              </label>
+              <label class="sm:col-span-3 flex flex-col gap-1">
+                <span data-design-text-token="label-md" class="font-label text-label-md text-light-on-surface-variant">Quantidade</span>
+                <input id="new-item-qty" type="text" placeholder="Ex.: 1 un" class="w-full rounded-lg bg-light-surface-container-low border border-light-outline-variant px-4 py-2.5 min-h-[44px] font-body text-body-md text-light-on-surface placeholder:text-light-on-surface-variant/60 focus:outline-none focus:bg-light-surface-container-lowest focus:border-light-primary focus:ring-2 focus:ring-light-primary/20">
+              </label>
+              <div class="sm:col-span-2">
+                <button data-component-id="button-primary" data-component-type="button" data-component-variant="primary" type="submit" class="w-full inline-flex items-center justify-center gap-1.5 rounded-full bg-light-primary text-light-on-primary px-4 py-2.5 min-h-[44px] transition-colors duration-state-change ease-state-change hover:bg-light-primary-container focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary focus-visible:ring-offset-2">
+                  <span class="material-symbols-outlined text-[18px]" aria-hidden="true">add</span>
+                  <span data-design-text-token="label-lg" class="font-label text-label-lg">Incluir</span>
+                </button>
+              </div>
+            </form>
+
+            <!-- Items To Pick -->
+            <div class="flex flex-col gap-2">
+              <h3 data-design-text-token="label-md" class="font-label text-label-md text-light-on-surface-variant px-1">Para pegar</h3>
+              <ul id="todo-items" class="divide-y divide-light-outline-variant/40 border border-light-outline-variant/50 rounded-lg bg-light-surface-container-lowest">
+                <li class="list-item-row flex items-center justify-between gap-4 px-4 py-3 transition-colors duration-state-change ease-state-change hover:bg-light-surface-container-low/50">
+                  <label class="flex items-center gap-3.5 min-w-0 flex-1 cursor-pointer">
+                    <input type="checkbox" class="item-check w-5 h-5 rounded-sm border-light-outline text-light-primary focus:ring-light-primary">
+                    <span class="flex flex-wrap items-baseline gap-2 min-w-0">
+                      <span data-design-text-token="body-lg" class="font-body text-body-lg text-light-on-surface">Café moído</span>
+                      <span data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant tabular-nums">2 pct</span>
+                      <span data-design-text-token="label-md" class="font-label text-label-md text-light-on-surface-variant">· Pedido por Ana</span>
+                    </span>
+                  </label>
+                  <div class="flex items-center gap-1 shrink-0">
+                    <button type="button" aria-label="Favoritar Café moído" aria-pressed="true" class="star-btn inline-flex items-center justify-center w-9 h-9 rounded-full text-accent hover:bg-light-surface-container focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary">
+                      <span class="material-symbols-outlined text-[20px]" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">star</span>
+                    </button>
+                    <button type="button" aria-label="Editar Café moído" class="inline-flex items-center justify-center w-9 h-9 rounded-full text-light-on-surface-variant hover:bg-light-surface-container hover:text-light-on-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary">
+                      <span class="material-symbols-outlined text-[20px]" aria-hidden="true">edit</span>
+                    </button>
+                    <button type="button" aria-label="Remover Café moído" class="delete-btn inline-flex items-center justify-center w-9 h-9 rounded-full text-light-on-surface-variant hover:bg-light-error-container hover:text-light-on-error-container focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-error">
+                      <span class="material-symbols-outlined text-[20px]" aria-hidden="true">delete</span>
+                    </button>
+                  </div>
+                </li>
+
+                <li class="list-item-row flex items-center justify-between gap-4 px-4 py-3 transition-colors duration-state-change ease-state-change hover:bg-light-surface-container-low/50">
+                  <label class="flex items-center gap-3.5 min-w-0 flex-1 cursor-pointer">
+                    <input type="checkbox" class="item-check w-5 h-5 rounded-sm border-light-outline text-light-primary focus:ring-light-primary">
+                    <span class="flex flex-wrap items-baseline gap-2 min-w-0">
+                      <span data-design-text-token="body-lg" class="font-body text-body-lg text-light-on-surface">Leite integral</span>
+                      <span data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant tabular-nums">4 L</span>
+                      <span data-design-text-token="label-md" class="font-label text-label-md text-light-on-surface-variant">· Pedido por Bruno</span>
+                    </span>
+                  </label>
+                  <div class="flex items-center gap-1 shrink-0">
+                    <button type="button" aria-label="Favoritar Leite integral" aria-pressed="true" class="star-btn inline-flex items-center justify-center w-9 h-9 rounded-full text-accent hover:bg-light-surface-container focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary">
+                      <span class="material-symbols-outlined text-[20px]" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">star</span>
+                    </button>
+                    <button type="button" aria-label="Editar Leite integral" class="inline-flex items-center justify-center w-9 h-9 rounded-full text-light-on-surface-variant hover:bg-light-surface-container hover:text-light-on-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary">
+                      <span class="material-symbols-outlined text-[20px]" aria-hidden="true">edit</span>
+                    </button>
+                    <button type="button" aria-label="Remover Leite integral" class="delete-btn inline-flex items-center justify-center w-9 h-9 rounded-full text-light-on-surface-variant hover:bg-light-error-container hover:text-light-on-error-container focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-error">
+                      <span class="material-symbols-outlined text-[20px]" aria-hidden="true">delete</span>
+                    </button>
+                  </div>
+                </li>
+
+                <li class="list-item-row flex items-center justify-between gap-4 px-4 py-3 transition-colors duration-state-change ease-state-change hover:bg-light-surface-container-low/50">
+                  <label class="flex items-center gap-3.5 min-w-0 flex-1 cursor-pointer">
+                    <input type="checkbox" class="item-check w-5 h-5 rounded-sm border-light-outline text-light-primary focus:ring-light-primary">
+                    <span class="flex flex-wrap items-baseline gap-2 min-w-0">
+                      <span data-design-text-token="body-lg" class="font-body text-body-lg text-light-on-surface">Pão de queijo congelado</span>
+                      <span data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant tabular-nums">1 pct</span>
+                      <span data-design-text-token="label-md" class="font-label text-label-md text-light-on-surface-variant">· Pedido por Clara</span>
+                    </span>
+                  </label>
+                  <div class="flex items-center gap-1 shrink-0">
+                    <button type="button" aria-label="Favoritar Pão de queijo congelado" aria-pressed="false" class="star-btn inline-flex items-center justify-center w-9 h-9 rounded-full text-light-on-surface-variant hover:bg-light-surface-container focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary">
+                      <span class="material-symbols-outlined text-[20px]" aria-hidden="true">star</span>
+                    </button>
+                    <button type="button" aria-label="Editar Pão de queijo congelado" class="inline-flex items-center justify-center w-9 h-9 rounded-full text-light-on-surface-variant hover:bg-light-surface-container hover:text-light-on-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary">
+                      <span class="material-symbols-outlined text-[20px]" aria-hidden="true">edit</span>
+                    </button>
+                    <button type="button" aria-label="Remover Pão de queijo congelado" class="delete-btn inline-flex items-center justify-center w-9 h-9 rounded-full text-light-on-surface-variant hover:bg-light-error-container hover:text-light-on-error-container focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-error">
+                      <span class="material-symbols-outlined text-[20px]" aria-hidden="true">delete</span>
+                    </button>
+                  </div>
+                </li>
+
+                <li class="list-item-row flex items-center justify-between gap-4 px-4 py-3 transition-colors duration-state-change ease-state-change hover:bg-light-surface-container-low/50">
+                  <label class="flex items-center gap-3.5 min-w-0 flex-1 cursor-pointer">
+                    <input type="checkbox" class="item-check w-5 h-5 rounded-sm border-light-outline text-light-primary focus:ring-light-primary">
+                    <span class="flex flex-wrap items-baseline gap-2 min-w-0">
+                      <span data-design-text-token="body-lg" class="font-body text-body-lg text-light-on-surface">Tomate italiano</span>
+                      <span data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant tabular-nums">1 kg</span>
+                    </span>
+                  </label>
+                  <div class="flex items-center gap-1 shrink-0">
+                    <button type="button" aria-label="Favoritar Tomate italiano" aria-pressed="false" class="star-btn inline-flex items-center justify-center w-9 h-9 rounded-full text-light-on-surface-variant hover:bg-light-surface-container focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary">
+                      <span class="material-symbols-outlined text-[20px]" aria-hidden="true">star</span>
+                    </button>
+                    <button type="button" aria-label="Editar Tomate italiano" class="inline-flex items-center justify-center w-9 h-9 rounded-full text-light-on-surface-variant hover:bg-light-surface-container hover:text-light-on-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary">
+                      <span class="material-symbols-outlined text-[20px]" aria-hidden="true">edit</span>
+                    </button>
+                    <button type="button" aria-label="Remover Tomate italiano" class="delete-btn inline-flex items-center justify-center w-9 h-9 rounded-full text-light-on-surface-variant hover:bg-light-error-container hover:text-light-on-error-container focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-error">
+                      <span class="material-symbols-outlined text-[20px]" aria-hidden="true">delete</span>
+                    </button>
+                  </div>
+                </li>
+
+                <li class="list-item-row flex items-center justify-between gap-4 px-4 py-3 transition-colors duration-state-change ease-state-change hover:bg-light-surface-container-low/50">
+                  <label class="flex items-center gap-3.5 min-w-0 flex-1 cursor-pointer">
+                    <input type="checkbox" class="item-check w-5 h-5 rounded-sm border-light-outline text-light-primary focus:ring-light-primary">
+                    <span class="flex flex-wrap items-baseline gap-2 min-w-0">
+                      <span data-design-text-token="body-lg" class="font-body text-body-lg text-light-on-surface">Azeite extra virgem</span>
+                      <span data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant tabular-nums">500 ml</span>
+                    </span>
+                  </label>
+                  <div class="flex items-center gap-1 shrink-0">
+                    <button type="button" aria-label="Favoritar Azeite extra virgem" aria-pressed="false" class="star-btn inline-flex items-center justify-center w-9 h-9 rounded-full text-light-on-surface-variant hover:bg-light-surface-container focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary">
+                      <span class="material-symbols-outlined text-[20px]" aria-hidden="true">star</span>
+                    </button>
+                    <button type="button" aria-label="Editar Azeite extra virgem" class="inline-flex items-center justify-center w-9 h-9 rounded-full text-light-on-surface-variant hover:bg-light-surface-container hover:text-light-on-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary">
+                      <span class="material-symbols-outlined text-[20px]" aria-hidden="true">edit</span>
+                    </button>
+                    <button type="button" aria-label="Remover Azeite extra virgem" class="delete-btn inline-flex items-center justify-center w-9 h-9 rounded-full text-light-on-surface-variant hover:bg-light-error-container hover:text-light-on-error-container focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-error">
+                      <span class="material-symbols-outlined text-[20px]" aria-hidden="true">delete</span>
+                    </button>
+                  </div>
+                </li>
+
+                <li class="list-item-row flex items-center justify-between gap-4 px-4 py-3 transition-colors duration-state-change ease-state-change hover:bg-light-surface-container-low/50">
+                  <label class="flex items-center gap-3.5 min-w-0 flex-1 cursor-pointer">
+                    <input type="checkbox" class="item-check w-5 h-5 rounded-sm border-light-outline text-light-primary focus:ring-light-primary">
+                    <span class="flex flex-wrap items-baseline gap-2 min-w-0">
+                      <span data-design-text-token="body-lg" class="font-body text-body-lg text-light-on-surface">Sabão líquido de coco</span>
+                      <span data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant tabular-nums">1 galão</span>
+                    </span>
+                  </label>
+                  <div class="flex items-center gap-1 shrink-0">
+                    <button type="button" aria-label="Favoritar Sabão líquido de coco" aria-pressed="false" class="star-btn inline-flex items-center justify-center w-9 h-9 rounded-full text-light-on-surface-variant hover:bg-light-surface-container focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary">
+                      <span class="material-symbols-outlined text-[20px]" aria-hidden="true">star</span>
+                    </button>
+                    <button type="button" aria-label="Editar Sabão líquido de coco" class="inline-flex items-center justify-center w-9 h-9 rounded-full text-light-on-surface-variant hover:bg-light-surface-container hover:text-light-on-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary">
+                      <span class="material-symbols-outlined text-[20px]" aria-hidden="true">edit</span>
+                    </button>
+                    <button type="button" aria-label="Remover Sabão líquido de coco" class="delete-btn inline-flex items-center justify-center w-9 h-9 rounded-full text-light-on-surface-variant hover:bg-light-error-container hover:text-light-on-error-container focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-error">
+                      <span class="material-symbols-outlined text-[20px]" aria-hidden="true">delete</span>
+                    </button>
+                  </div>
+                </li>
+              </ul>
+            </div>
+
+            <!-- Pegos Section -->
+            <div class="flex flex-col gap-2 pt-2">
+              <div class="flex items-center justify-between gap-4 px-1">
+                <h3 data-design-text-token="label-md" class="font-label text-label-md text-light-on-surface-variant">Pegos</h3>
+                <button id="clear-picked-btn" data-component-id="button-tertiary" data-component-type="button" data-component-variant="tertiary" type="button" class="inline-flex items-center justify-center gap-1.5 rounded-full bg-transparent text-light-primary px-3 py-1.5 min-h-8 transition-colors duration-state-change ease-state-change hover:bg-light-surface-container focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary">
+                  <span data-design-text-token="label-md" class="font-label text-label-md">Limpar pegos</span>
+                </button>
+              </div>
+              <ul id="picked-items" class="divide-y divide-light-outline-variant/40 border border-light-outline-variant/40 rounded-lg bg-light-surface-container-low/60">
+                <li class="flex items-center justify-between gap-4 px-4 py-2.5">
+                  <label class="flex items-center gap-3.5 min-w-0 flex-1 cursor-pointer">
+                    <input type="checkbox" checked class="item-check w-5 h-5 rounded-sm border-light-outline text-light-primary focus:ring-light-primary">
+                    <span class="flex flex-wrap items-baseline gap-2 min-w-0">
+                      <span data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface-variant line-through">Banana prata</span>
+                      <span data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant tabular-nums">1 cacho</span>
+                    </span>
+                  </label>
+                </li>
+                <li class="flex items-center justify-between gap-4 px-4 py-2.5">
+                  <label class="flex items-center gap-3.5 min-w-0 flex-1 cursor-pointer">
+                    <input type="checkbox" checked class="item-check w-5 h-5 rounded-sm border-light-outline text-light-primary focus:ring-light-primary">
+                    <span class="flex flex-wrap items-baseline gap-2 min-w-0">
+                      <span data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface-variant line-through">Manteiga com sal</span>
+                      <span data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant tabular-nums">2 un</span>
+                    </span>
+                  </label>
+                </li>
+                <li class="flex items-center justify-between gap-4 px-4 py-2.5">
+                  <label class="flex items-center gap-3.5 min-w-0 flex-1 cursor-pointer">
+                    <input type="checkbox" checked class="item-check w-5 h-5 rounded-sm border-light-outline text-light-primary focus:ring-light-primary">
+                    <span class="flex flex-wrap items-baseline gap-2 min-w-0">
+                      <span data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface-variant line-through">Arroz tipo 1</span>
+                      <span data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant tabular-nums">5 kg</span>
+                    </span>
+                  </label>
+                </li>
+              </ul>
+            </div>
+          </article>
+        </section>
+      </div>
+    </main>
+  </div>
+
+  <!-- Undo Toast -->
+  <div id="undo-toast" role="status" aria-live="polite" class="fixed bottom-6 right-6 z-40 rounded-full bg-light-inverse-surface text-light-inverse-on-surface px-5 py-3 shadow-lg flex items-center gap-4">
+    <span id="undo-message" data-design-text-token="body-md" class="font-body text-body-md">Item &#34;Iogurte natural&#34; removido.</span>
+    <button id="undo-btn" type="button" class="inline-flex items-center rounded-full text-light-inverse-primary px-2 py-1 hover:opacity-85 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-inverse-primary">
+      <span data-design-text-token="label-lg" class="font-label text-label-lg">Desfazer</span>
+    </button>
+  </div>
+
+  <script>
+    (function () {
+      const undoToast = document.getElementById('undo-toast');
+      const undoMsg = document.getElementById('undo-message');
+      const undoBtn = document.getElementById('undo-btn');
+      const todoList = document.getElementById('todo-items');
+      const pickedList = document.getElementById('picked-items');
+      const clearPickedBtn = document.getElementById('clear-picked-btn');
+      const addForm = document.getElementById('add-item-form');
+      const nameInput = document.getElementById('new-item-name');
+      const qtyInput = document.getElementById('new-item-qty');
+      let lastRemoved = null;
+
+      todoList.addEventListener('click', function (e) {
+        const delBtn = e.target.closest('.delete-btn');
+        if (delBtn) {
+          const row = delBtn.closest('li');
+          lastRemoved = { node: row, parent: row.parentElement };
+          const itemName = row.querySelector('span[data-design-text-token="body-lg"]').textContent;
+          row.remove();
+          undoMsg.textContent = 'Item "' + itemName + '" removido.';
+          undoToast.classList.remove('hidden');
+          return;
+        }
+        const starBtn = e.target.closest('.star-btn');
+        if (starBtn) {
+          const pressed = starBtn.getAttribute('aria-pressed') === 'true';
+          starBtn.setAttribute('aria-pressed', String(!pressed));
+          const icon = starBtn.querySelector('.material-symbols-outlined');
+          icon.style.fontVariationSettings = pressed ? "'FILL' 0" : "'FILL' 1";
+          starBtn.classList.toggle('text-accent', !pressed);
+          starBtn.classList.toggle('text-light-on-surface-variant', pressed);
+        }
+      });
+
+      undoBtn.addEventListener('click', function () {
+        if (lastRemoved) {
+          lastRemoved.parent.appendChild(lastRemoved.node);
+          lastRemoved = null;
+        }
+        undoToast.classList.add('hidden');
+      });
+
+      clearPickedBtn.addEventListener('click', function () {
+        pickedList.innerHTML = '';
+      });
+
+      addForm.addEventListener('submit', function (e) {
+        e.preventDefault();
+        const name = nameInput.value.trim();
+        if (!name) return;
+        const qty = qtyInput.value.trim() || '1 un';
+        const li = document.createElement('li');
+        li.className = 'list-item-row flex items-center justify-between gap-4 px-4 py-3 transition-colors duration-state-change ease-state-change hover:bg-light-surface-container-low/50';
+        li.innerHTML =
+          '<label class="flex items-center gap-3.5 min-w-0 flex-1 cursor-pointer">' +
+          '<input type="checkbox" class="item-check w-5 h-5 rounded-sm border-light-outline text-light-primary focus:ring-light-primary">' +
+          '<span class="flex flex-wrap items-baseline gap-2 min-w-0">' +
+          '<span data-design-text-token="body-lg" class="font-body text-body-lg text-light-on-surface"></span>' +
+          '<span data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant tabular-nums"></span>' +
+          '</span></label>';
+        li.querySelector('span[data-design-text-token="body-lg"]').textContent = name;
+        li.querySelector('span[data-design-text-token="body-sm"]').textContent = qty;
+        todoList.prepend(li);
+        nameInput.value = '';
+        qtyInput.value = '';
+      });
+    })();
+  </script>
+
+
+</body></html>

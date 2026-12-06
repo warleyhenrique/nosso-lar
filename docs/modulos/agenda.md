@@ -4,7 +4,7 @@
 - **Decisões:** ADR 0005, 0009, 0013, 0019 (mascaramento, a partir da F2)
 - **Modelo:** `event`, `event_exception`, `tag`, aniversário calculado (`../03-modelo-de-dados.md`)
 - **Permissões:** linhas "Agenda: eventos" e "Etiquetas" de `../02-permissoes.md`
-- **Telas:** app [Agenda](https://claude.ai/artifact/6DsvoBdmTtsfsshqZNxSci#artboard-Agenda), [Novo evento](https://claude.ai/artifact/6DsvoBdmTtsfsshqZNxSci#artboard-NovoEvento); web [Agenda](https://claude.ai/artifact/61jeyiYNaCoVoHBwz4XpYq#artboard-Agenda), [Semana](https://claude.ai/artifact/61jeyiYNaCoVoHBwz4XpYq#artboard-Semana)
+- **Telas:** web [Agenda](../design/stitch/agenda.html). O app e a tela Semana serão pedidos ao Stitch na fatia (`../design/telas.md`)
 
 ## Objetivo
 

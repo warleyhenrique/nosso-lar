@@ -1,88 +1,41 @@
 # Telas
 
-As telas desenhadas nos dois quadros, com link direto, a fase em que entram (ADR 0030) e o módulo. A especificação de cada módulo da F1 está em `../modulos/`; lá cada tela é citada pelo mesmo link.
+As telas de referência do pacote do Stitch (ADR 0039), guardadas em `stitch/`. São HTML com Tailwind, a referência de **disposição e hierarquia**: barra lateral, filtros, cartões, ordem das seções. Papéis de acesso, nomes de campo e os termos do glossário vêm do código e das specs (`../modulos/`), não do HTML.
 
-As telas usam lugares para nomes (`[Filho 1]`, `[Cônjuge]`, `[Vó Maria]`). Ao implementar e testar, use a família de exemplo (`../familia-de-exemplo.md`).
-
-## App Android (390 × 844)
-
-Quadro: <https://claude.ai/artifact/6DsvoBdmTtsfsshqZNxSci>
-
-| Tela | Fase | Módulo / documento |
-|---|---|---|
-| [Guia · fundamentos](https://claude.ai/artifact/6DsvoBdmTtsfsshqZNxSci#artboard-Main) | — | Cores, letras, marca |
-| [Guia · ícones, forma e tom](https://claude.ai/artifact/6DsvoBdmTtsfsshqZNxSci#artboard-Icones) | — | Ícones, cantos, espaços, tom de voz |
-| [Guia · componentes](https://claude.ai/artifact/6DsvoBdmTtsfsshqZNxSci#artboard-Componentes) | — | Peças do app |
-| [Conectar ao servidor](https://claude.ai/artifact/6DsvoBdmTtsfsshqZNxSci#artboard-Conectar) | F0 | Pareamento (06-seguranca) |
-| [Quem está usando?](https://claude.ai/artifact/6DsvoBdmTtsfsshqZNxSci#artboard-Perfis) | F0 | Escolha de quem usa este celular, antes da senha (06-seguranca) |
-| [Desbloquear com PIN](https://claude.ai/artifact/6DsvoBdmTtsfsshqZNxSci#artboard-Desbloquear) | F0 | PIN, digital, ficha de emergência |
-| [Hoje · adulto](https://claude.ai/artifact/6DsvoBdmTtsfsshqZNxSci#artboard-Hoje) | F1 | Hoje |
-| [Hoje · criança](https://claude.ai/artifact/6DsvoBdmTtsfsshqZNxSci#artboard-HojeCrianca) | F4 | Hoje |
-| [Hoje · modo escuro](https://claude.ai/artifact/6DsvoBdmTtsfsshqZNxSci#artboard-HojeEscuro) | F1 | Hoje, tema escuro |
-| [Mais e ajustes](https://claude.ai/artifact/6DsvoBdmTtsfsshqZNxSci#artboard-Mais) | F1 | Navegação, Ajustes |
-| [Agenda](https://claude.ai/artifact/6DsvoBdmTtsfsshqZNxSci#artboard-Agenda) | F1 | Agenda |
-| [Novo evento](https://claude.ai/artifact/6DsvoBdmTtsfsshqZNxSci#artboard-NovoEvento) | F1 | Agenda |
-| [Lista de compras](https://claude.ai/artifact/6DsvoBdmTtsfsshqZNxSci#artboard-Compras) | F1 | Listas |
-| [Tarefas](https://claude.ai/artifact/6DsvoBdmTtsfsshqZNxSci#artboard-Tarefas) | F1 | Tarefas |
-| [Lembretes](https://claude.ai/artifact/6DsvoBdmTtsfsshqZNxSci#artboard-Lembretes) | F1 | Lembretes |
-| [Família](https://claude.ai/artifact/6DsvoBdmTtsfsshqZNxSci#artboard-Familia) | F1 | Família e pessoas |
-| [Pessoa](https://claude.ai/artifact/6DsvoBdmTtsfsshqZNxSci#artboard-Pessoa) | F1 | Família e pessoas |
-| [Documentos](https://claude.ai/artifact/6DsvoBdmTtsfsshqZNxSci#artboard-Documentos) | F1 | Documentos |
-| [Documento](https://claude.ai/artifact/6DsvoBdmTtsfsshqZNxSci#artboard-Documento) | F1 | Documentos |
-| [Saúde · início](https://claude.ai/artifact/6DsvoBdmTtsfsshqZNxSci#artboard-SaudeInicio) | F2 | Saúde |
-| [Perfil de saúde](https://claude.ai/artifact/6DsvoBdmTtsfsshqZNxSci#artboard-PerfilSaude) | F2 | Saúde |
-| [Remédio](https://claude.ai/artifact/6DsvoBdmTtsfsshqZNxSci#artboard-Remedio) | F2 | Saúde, lembretes de dose |
-| [Diário alimentar](https://claude.ai/artifact/6DsvoBdmTtsfsshqZNxSci#artboard-Diario) | F3 | Alimentação |
-| [Corpo e atividade](https://claude.ai/artifact/6DsvoBdmTtsfsshqZNxSci#artboard-Corpo) | F3 | Medições, Health Connect |
+As telas usam nomes de exemplo (Ana, Bruno, Clara, Vovó Lúcia). Ao implementar e testar, use a família de exemplo (`../familia-de-exemplo.md`).
 
 ## Web (1440 de largura)
 
-Quadro: <https://claude.ai/artifact/61jeyiYNaCoVoHBwz4XpYq>
+| Tela | Arquivo | Fase | Módulo / documento | Na web hoje |
+|---|---|---|---|---|
+| Entrar | `stitch/entrar.html` | F0 | Login (`../06-seguranca.md`) | Feita na F1.2d |
+| Listas | `stitch/listas.html` | F1.2 | `../modulos/listas.md` | Feita na F1.2d |
+| Família | `stitch/fam_lia.html` | F1.1 | `../modulos/familia-e-pessoas.md` | Feita na F1.2d |
+| Nova pessoa | `stitch/nova_pessoa.html` | F1.1 | `../modulos/familia-e-pessoas.md` | Feita na F1.2d (por estado, sem rota nova) |
+| Aparelhos | `stitch/aparelhos.html` | F1.1 | Os celulares pareados: no glossário são **Celular pareado** e ficam dentro de Família, em cada pessoa | O desenho das linhas entra no detalhe da pessoa |
+| Hoje | `stitch/hoje.html` | F1.7 | `../modulos/hoje.md` | Referência de fase futura |
+| Agenda | `stitch/agenda.html` | F1.4 | `../modulos/agenda.md` | Referência de fase futura |
+| Tarefas | `stitch/tarefas.html` | F1.3 | `../modulos/tarefas.md` | Referência de fase futura |
+| Ajustes | `stitch/ajustes.html` | F1.5 e F1.8 | Notificações, aparência, estado do servidor e do backup | Referência de fase futura |
 
-| Tela | Fase | Módulo / documento |
-|---|---|---|
-| [Guia web: fundamentos](https://claude.ai/artifact/61jeyiYNaCoVoHBwz4XpYq#artboard-Main) | — | Grade, letras, estados, atalhos, tom |
-| [Guia web: componentes](https://claude.ai/artifact/61jeyiYNaCoVoHBwz4XpYq#artboard-Componentes) | — | Peças só da web |
-| [Entrar](https://claude.ai/artifact/61jeyiYNaCoVoHBwz4XpYq#artboard-Entrar) | F0 | Sessão web (06-seguranca) |
-| [Hoje](https://claude.ai/artifact/61jeyiYNaCoVoHBwz4XpYq#artboard-Hoje) | F1 | Hoje |
-| [Hoje no modo escuro](https://claude.ai/artifact/61jeyiYNaCoVoHBwz4XpYq#artboard-HojeEscuro) | F1 | Hoje, tema escuro |
-| [Semana](https://claude.ai/artifact/61jeyiYNaCoVoHBwz4XpYq#artboard-Semana) | F1 | Agenda e tarefas da família em grade |
-| [Agenda](https://claude.ai/artifact/61jeyiYNaCoVoHBwz4XpYq#artboard-Agenda) | F1 | Agenda |
-| [Listas](https://claude.ai/artifact/61jeyiYNaCoVoHBwz4XpYq#artboard-Listas) | F1 | Listas |
-| [Tarefas](https://claude.ai/artifact/61jeyiYNaCoVoHBwz4XpYq#artboard-Tarefas) | F1 | Tarefas |
-| [Lembretes](https://claude.ai/artifact/61jeyiYNaCoVoHBwz4XpYq#artboard-Lembretes) | F1 | Lembretes |
-| [Documentos](https://claude.ai/artifact/61jeyiYNaCoVoHBwz4XpYq#artboard-Documentos) | F1 | Documentos |
-| [Documento aberto](https://claude.ai/artifact/61jeyiYNaCoVoHBwz4XpYq#artboard-Documento) | F1 | Documentos |
-| [Família](https://claude.ai/artifact/61jeyiYNaCoVoHBwz4XpYq#artboard-Familia) | F1 | Família e pessoas, celulares |
-| [Ajustes](https://claude.ai/artifact/61jeyiYNaCoVoHBwz4XpYq#artboard-Ajustes) | F1 | Ajustes, servidor e backup (admin) |
-| [Saúde: visão geral](https://claude.ai/artifact/61jeyiYNaCoVoHBwz4XpYq#artboard-SaudeInicio) | F2 | Saúde |
-| [Saúde: perfil de uma criança](https://claude.ai/artifact/61jeyiYNaCoVoHBwz4XpYq#artboard-PerfilSaude) | F2 | Saúde |
-| [Exames](https://claude.ai/artifact/61jeyiYNaCoVoHBwz4XpYq#artboard-Exames) | F2 | Exames |
-| [Enviar exames em PDF](https://claude.ai/artifact/61jeyiYNaCoVoHBwz4XpYq#artboard-EnviarExame) | F2 | Exames |
-| [Ficha de emergência (A4)](https://claude.ai/artifact/61jeyiYNaCoVoHBwz4XpYq#artboard-FichaEmergencia) | F2 | Ficha de emergência, impressão |
-| [Vacinas](https://claude.ai/artifact/61jeyiYNaCoVoHBwz4XpYq#artboard-Vacinas) | F2 | Vacinas |
-| [Remédios](https://claude.ai/artifact/61jeyiYNaCoVoHBwz4XpYq#artboard-Remedios) | F2 | Remédios |
-| [Alimentação](https://claude.ai/artifact/61jeyiYNaCoVoHBwz4XpYq#artboard-Alimentacao) | F3 | Alimentação |
-| [Corpo e atividade](https://claude.ai/artifact/61jeyiYNaCoVoHBwz4XpYq#artboard-Corpo) | F3 | Medições |
+Fica sem tela de referência: Documentos (F1.6), Saúde (F2), Lembretes (F1.5), a escolha de quem usa o celular e o PIN (app). Quando a fatia chegar, a tela é pedida ao Stitch com o mesmo sistema.
 
-A ficha de emergência da web é uma folha A4 (794 × 1123) para imprimir. Na F1, imprimir vale para a lista de compras (`../roadmap.md`).
+Na barra lateral, os módulos sem tela aparecem como "em breve", sem link e sem foco (`componentes.md`, `NavItem`).
 
-## Telas que faltam desenhar
+### O que o Stitch tem que a spec não aceita
 
-Não estão nos quadros e serão feitas seguindo `tokens.md` e `componentes.md`, sem novo quadro, a não ser que o Warley peça (a Trocar senha da web foi feita assim na F0.3):
+Quando a tela do Stitch for implementada, estas frases e escolhas **não** passam:
 
-| Tela | Fase | Onde aparece |
-|---|---|---|
-| Trocar senha (primeiro login, `must_change_password`) | F0 | App e web |
-| "Este celular foi desconectado da casa" | F0 | App |
-| Atualização do app disponível (cartão e instalador) | F1 | App |
-| Nova tarefa e nova lista | F1 | App e web |
-| Novo documento (foto ou arquivo, tipo, validade) | F1 | App |
-| Novo lembrete manual | F1 | App e web |
-| Histórico de acesso ("Quem abriu") | F2 | App e web |
-| Notificação de dose em tela cheia | F2 | App |
+- "Aparelhos" no lugar de **Celular pareado**; "Incluir" no lugar de **Adicionar**; "Remover" no lugar de **Apagar** (apagar pessoa, apagar item); "Para pegar" no lugar de **Abertos**; "Ocultar senha" no lugar de **Esconder**.
+- Parentesco como lista de escolha: é texto livre (`../modulos/familia-e-pessoas.md`).
+- "Rede local" e `http://nossolar.local`: o servidor é alcançado por HTTPS na rede de casa ou pela VPN (`../04-arquitetura.md`).
+- Dica "Apelido: usado para entrar": quem entra usa o **usuário** (`../06-seguranca.md`).
+- Valores preenchidos em Entrar (usuário e nome da casa): o campo começa vazio.
+- Título "Bem-vindo de volta": fica "Quem está entrando?" até a spec mudar.
 
-A tela Entrar da web, na F0.3, pede login e senha (`../06-seguranca.md`), e não a escolha da pessoa do quadro; o símbolo da casa já existe na web (favicon e `BrandMark`) e entra nessa tela na F1.2c; o app ainda usa um ícone provisório.
+## App Android (390 × 844)
+
+O Stitch gerou só a web. O app usa **os mesmos tokens e componentes** (`tokens.md`, `componentes.md`) em Compose, e as telas dele são derivadas das da web nas fatias A1 a A5 (`../roadmap.md`): tema, depois Listas, Família, Entrar e pareamento. Para cada tela do app, o Stitch pode ser pedido em formato de celular quando chegar a hora (prompt em `prompt-stitch.md`).
 
 ## Tom de voz
 
