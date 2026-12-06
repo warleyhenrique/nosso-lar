@@ -53,6 +53,25 @@ const PATHS = {
       <path d="M10 20.5a2 2 0 0 0 4 0" />
     </>
   ),
+  // Farmácia, presentes e viagem: ícones das listas, no mesmo traço.
+  pill: (
+    <>
+      <path d="M10.6 19.9a4.9 4.9 0 0 1-6.9-6.9l6.6-6.6a4.9 4.9 0 0 1 6.9 6.9z" />
+      <path d="M7 9.7l7 7" />
+    </>
+  ),
+  gift: (
+    <>
+      <rect x="4" y="9" width="16" height="11" rx="2" />
+      <path d="M12 9v11M4 13.5h16M12 9C9 9 7.5 7.8 7.5 6.3S9 4 10 4.8 12 9 12 9s1-3.4 2-4.2 2.5 0 2.5 1.5S15 9 12 9z" />
+    </>
+  ),
+  suitcase: (
+    <>
+      <rect x="4" y="8" width="16" height="12" rx="2.5" />
+      <path d="M9 8V6a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2M9 12v4M15 12v4" />
+    </>
+  ),
   shopping: (
     <>
       <path d="M3.5 4.5h2.2l2 11h10.5l1.8-7.5H7" />

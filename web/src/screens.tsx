@@ -194,6 +194,14 @@ export function HomeScreen({
   const printing = PRINT_PATH.exec(path)?.[1];
   const family = path === DEVICES_PATH;
 
+  // A aba do navegador diz onde se está.
+  useEffect(() => {
+    document.title = `${family ? 'Família' : 'Listas'} · Nosso Lar`;
+    return () => {
+      document.title = 'Nosso Lar';
+    };
+  }, [family]);
+
   // Sem o menu: só o que vai para o papel.
   if (printing) return <PrintList listId={printing} onExpired={onExpired} />;
 

@@ -19,11 +19,14 @@ import { ConfirmDialog, LarButton, LarCard, LarChip, LarTextField, Notice, Perso
 import { PageHeader } from './shell';
 import { ageOn, yearsOn } from './dates';
 import { DevicesScreen } from './devices';
+import { Icon } from './icons';
 import { errorMessage, OFFLINE } from './messages';
 import { PhotoField } from './photo';
 import type { PhotoChoice } from './photo';
 
 const COLORS = ['person.1', 'person.2', 'person.3', 'person.4', 'person.5'];
+const COLOR_NAMES = ['Âmbar', 'Azul', 'Verde', 'Rosa', 'Cinza'];
+const colorName = (color: string) => COLOR_NAMES[COLORS.indexOf(color)] ?? color;
 const TEXT_FIELDS = ['name', 'nickname', 'birth_date', 'kinship', 'phone', 'notes'] as const;
 const ONLY_YOU =
   'Por enquanto só você. Cadastre quem mora com você e quem é de fora, para os aniversários e documentos.';
@@ -225,9 +228,10 @@ export function PeopleSection({
                 Editar grupo
               </LarButton>
             )}
-            <LarButton variant="ghost" onClick={() => setDialog({ kind: 'group', group: null })}>
+            <button type="button" className="family__chip" onClick={() => setDialog({ kind: 'group', group: null })}>
+              <Icon name="add" size={16} />
               Novo grupo
-            </LarButton>
+            </button>
           </div>
           {people.length <= 1 && <p>{ONLY_YOU}</p>}
           {shown.length > 0 && (
@@ -338,7 +342,7 @@ export function PeopleSection({
                 <dl className="people__rows">
                   <Row label="Cor">
                     <span className={`people__dot people__dot--${(selected.color ?? 'person.5').replace('.', '-')}`} />
-                    {selected.color ? `Cor ${COLORS.indexOf(selected.color) + 1}` : '—'}
+                    {selected.color ? colorName(selected.color) : '—'}
                   </Row>
                   <Row label="Telefone">{selected.phone ?? '—'}</Row>
                   <Row label="Responsável por">{names(wardsOf(selected)) || '—'}</Row>
@@ -606,9 +610,9 @@ function ColorField(props: { value?: string; defaultValue?: string; onChange?: (
         onChange={(event) => props.onChange?.(event.target.value)}
       >
         {props.defaultValue === '' && <option value="">Automática</option>}
-        {COLORS.map((color, index) => (
+        {COLORS.map((color) => (
           <option key={color} value={color}>
-            Cor {index + 1}
+            {colorName(color)}
           </option>
         ))}
       </select>
