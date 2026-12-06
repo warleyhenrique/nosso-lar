@@ -184,7 +184,7 @@ Calculado de `person.birth_date`. Não é gravado. Aparece na agenda como evento
 | `quantity` | texto | Livre: "2", "1 kg" |
 | `checked` | booleano | |
 | `checked_by`, `checked_at` | id de usuário, instante | Preenchidos pela casa ao marcar; nulos ao desmarcar |
-| `requested_by_person_id` | id | Pedido de criança |
+| `requested_by_person_id` | id | Pedido de criança. A casa preenche quando quem cria é criança, e limpa se a pessoa for apagada |
 | `position` | número | Ordem manual |
 
 No servidor há também `text_key`: o texto sem acento, caixa e espaços repetidos, para comparar. Não sincroniza.

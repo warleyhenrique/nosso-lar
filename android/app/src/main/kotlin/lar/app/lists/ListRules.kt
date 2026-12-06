@@ -11,6 +11,7 @@ import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.doubleOrNull
+import kotlinx.serialization.json.longOrNull
 import lar.app.sync.LocalRow
 import java.text.Normalizer
 import java.time.Instant
@@ -43,6 +44,60 @@ fun findOpenDuplicate(
     items: List<LocalRow>,
     text: String,
 ): LocalRow? = items.find { !it.checked() && textKey(it.text("text").orEmpty()) == textKey(text) }
+
+fun LocalRow.useCount(): Long = (values["use_count"] as? JsonPrimitive)?.longOrNull ?: 0
+
+/** Marcado esta quantidade de vezes, o app sugere o favorito. */
+private const val SUGGEST_AFTER = 3L
+
+/** O favorito de mesmo texto, se houver. */
+fun favoriteOf(
+    favorites: List<LocalRow>,
+    text: String,
+): LocalRow? = favorites.find { textKey(it.text("text").orEmpty()) == textKey(text) }
+
+/** "Sempre compramos": os favoritos que não estão abertos na lista, por uso. */
+fun missingFavorites(
+    favorites: List<LocalRow>,
+    items: List<LocalRow>,
+): List<LocalRow> =
+    favorites
+        .filter { findOpenDuplicate(items, it.text("text").orEmpty()) == null }
+        .sortedWith(
+            compareByDescending<LocalRow> { it.useCount() }
+                .thenBy { textKey(it.text("text").orEmpty()) }
+                .thenBy { it.id },
+        )
+
+/** Só na terceira marcação, para um "Agora não" não ser perguntado de novo. */
+fun shouldSuggestFavorite(
+    count: Long,
+    favorites: List<LocalRow>,
+    text: String,
+): Boolean = count == SUGGEST_AFTER && favoriteOf(favorites, text) == null
+
+/** O favorito criado a partir de um item. O uso não vai: só a casa soma (ADR 0038). */
+fun favoriteFields(item: LocalRow): Map<String, JsonElement> =
+    listOf("list_id", "text", "quantity")
+        .mapNotNull { field -> item.values[field]?.let { field to it } }
+        .toMap()
+
+/** A criança não marca (ADR 0007). Quem garante é a casa; isto só esconde o que ela recusaria. */
+fun isChild(role: String?): Boolean = role == "child"
+
+/** O que ainda não foi à casa foi criado neste celular, e o "pedido por" só chega depois. */
+fun requestedBy(
+    item: LocalRow,
+    role: String?,
+    myPersonId: String?,
+): String? = item.text("requested_by_person_id") ?: myPersonId.takeIf { isChild(role) && item.isNew }
+
+/** Adulto edita tudo; a criança, só os próprios pedidos. */
+fun canEditItem(
+    item: LocalRow,
+    role: String?,
+    myPersonId: String?,
+): Boolean = !isChild(role) || item.isNew || (myPersonId != null && requestedBy(item, role, myPersonId) == myPersonId)
 
 /** Sem quantidade vale 1. Inteiros da mesma unidade somam; o resto fica junto. */
 fun sumQuantity(

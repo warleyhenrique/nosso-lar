@@ -22,6 +22,7 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -67,19 +68,25 @@ import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonPrimitive
 import lar.app.HomeState
 import lar.app.LarViewModel
+import lar.app.files.PHOTO
 import lar.app.lists.archived
+import lar.app.lists.canEditItem
 import lar.app.lists.checked
+import lar.app.lists.favoriteOf
 import lar.app.lists.findOpenDuplicate
-import lar.app.lists.markFields
+import lar.app.lists.isChild
+import lar.app.lists.missingFavorites
 import lar.app.lists.nextPosition
 import lar.app.lists.orderChecked
 import lar.app.lists.orderLists
 import lar.app.lists.orderOpen
 import lar.app.lists.position
 import lar.app.lists.positionAt
+import lar.app.lists.requestedBy
 import lar.app.lists.sumQuantity
 import lar.app.people.shownName
 import lar.app.sync.LIST
+import lar.app.sync.LIST_FAVORITE
 import lar.app.sync.LIST_ITEM
 import lar.app.sync.LocalRow
 import kotlin.math.roundToInt
@@ -136,6 +143,15 @@ fun MainScreen(
     }
 }
 
+/** O que a tela sabe da lista aberta e de quem usa o celular. */
+private data class Opened(
+    val id: String,
+    val shopping: Boolean,
+    val favorites: List<LocalRow>,
+    /** A pessoa de quem usa este celular. */
+    val myPersonId: String?,
+)
+
 private data class Duplicate(
     val item: LocalRow,
     val quantity: String,
@@ -156,6 +172,10 @@ private fun ListsScreen(
     val active = lists.filterNot { it.archived() }
     val selected = lists.find { it.id == state.lastList } ?: active.firstOrNull()
     val hidden by model.clearing.hidden.collectAsStateWithLifecycle()
+    val suggested by model.suggested.collectAsStateWithLifecycle()
+    // A criança não mexe nas listas: só pede itens.
+    val child = isChild(state.role)
+    val myPersonId = state.users.find { it.id == state.userId }?.text("person_id")
 
     PullToRefreshBox(
         isRefreshing = refreshing,
@@ -190,14 +210,17 @@ private fun ListsScreen(
                 if (lists.any { it.archived() }) {
                     TextButton(onClick = { showArchived = !showArchived }) { Text("Arquivadas") }
                 }
-                TextButton(onClick = { editingList = "" }) { Text("Nova lista") }
+                if (!child) TextButton(onClick = { editingList = "" }) { Text("Nova lista") }
             }
             if (selected != null) {
-                TextButton(onClick = { editingList = selected.id }) { Text("Editar lista") }
+                if (!child) TextButton(onClick = { editingList = selected.id }) { Text("Editar lista") }
                 selected.rejection?.let { Text(rejectionText(it), color = MaterialTheme.colorScheme.error) }
                 val items = state.items.filter { it.text("list_id") == selected.id && it.id !in hidden }
+                val shopping = selected.text("kind") == "shopping"
+                val favorites = state.favorites.filter { shopping && it.text("list_id") == selected.id }
+                val opened = Opened(selected.id, shopping, favorites, myPersonId)
                 key(selected.id) {
-                    Items(state, model, selected.id, items, showChecked) { showChecked = !showChecked }
+                    Items(state, model, opened, items, showChecked) { showChecked = !showChecked }
                 }
             }
             if (hidden.isNotEmpty()) {
@@ -207,6 +230,22 @@ private fun ListsScreen(
                 }
             }
         }
+    }
+
+    suggested?.let { item ->
+        val name = item.text("text").orEmpty()
+        AlertDialog(
+            onDismissRequest = model::dismissSuggestion,
+            title = { Text("$name já foi 3 vezes") },
+            text = { Text("Pôr em sempre compramos?") },
+            confirmButton = {
+                TextButton(onClick = {
+                    model.addFavorite(item)
+                    model.dismissSuggestion()
+                }) { Text("Sim") }
+            },
+            dismissButton = { TextButton(onClick = model::dismissSuggestion) { Text("Agora não") } },
+        )
     }
 
     editingList?.let { id ->
@@ -224,7 +263,7 @@ private fun ListsScreen(
 private fun Items(
     state: HomeState,
     model: LarViewModel,
-    listId: String,
+    opened: Opened,
     items: List<LocalRow>,
     showChecked: Boolean,
     toggleChecked: () -> Unit,
@@ -235,6 +274,22 @@ private fun Items(
     var editing by remember { mutableStateOf<LocalRow?>(null) }
     val open = orderOpen(items)
     val checked = orderChecked(items)
+    val child = isChild(state.role)
+
+    fun create(
+        name: String,
+        amount: String?,
+    ) {
+        val fields =
+            mutableMapOf<String, JsonElement>(
+                "list_id" to JsonPrimitive(opened.id),
+                "text" to JsonPrimitive(name),
+                "checked" to JsonPrimitive(false),
+                "position" to JsonPrimitive(nextPosition(items)),
+            )
+        if (!amount.isNullOrBlank()) fields["quantity"] = JsonPrimitive(amount.trim())
+        model.save(null, fields, LIST_ITEM)
+    }
 
     fun add() {
         val typed = text.trim()
@@ -244,15 +299,7 @@ private fun Items(
             duplicate = Duplicate(same, quantity.trim())
             return
         }
-        val fields =
-            mutableMapOf<String, JsonElement>(
-                "list_id" to JsonPrimitive(listId),
-                "text" to JsonPrimitive(typed),
-                "checked" to JsonPrimitive(false),
-                "position" to JsonPrimitive(nextPosition(items)),
-            )
-        if (quantity.isNotBlank()) fields["quantity"] = JsonPrimitive(quantity.trim())
-        model.save(null, fields, LIST_ITEM)
+        create(typed, quantity)
         text = ""
         quantity = ""
     }
@@ -290,7 +337,24 @@ private fun Items(
         }
     }
     open.forEach { item ->
-        key(item.id) { ItemRow(state, model, item, { editing = item }) { move(item.id, it) } }
+        key(item.id) {
+            // A ordem é dos adultos.
+            val drag: ((Int) -> Unit)? = if (child) null else { steps -> move(item.id, steps) }
+            ItemRow(state, model, opened, item, { editing = item }, drag)
+        }
+    }
+    val missing = missingFavorites(opened.favorites, items)
+    if (missing.isNotEmpty()) {
+        Text("Sempre compramos", style = MaterialTheme.typography.titleSmall)
+        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            missing.forEach { favorite ->
+                val name = favorite.text("text").orEmpty()
+                AssistChip(
+                    onClick = { create(name, favorite.text("quantity")) },
+                    label = { Text("+ $name") },
+                )
+            }
+        }
     }
     if (checked.isNotEmpty()) {
         if (open.isEmpty()) Text("Pegou tudo.")
@@ -298,28 +362,41 @@ private fun Items(
             TextButton(onClick = toggleChecked) {
                 Text("${if (showChecked) "▾" else "▸"} Pegos (${checked.size})")
             }
-            TextButton(onClick = { model.clearing.clear(checked.map { it.id }) }) { Text("Limpar pegos") }
+            if (!child) {
+                TextButton(onClick = { model.clearing.clear(checked.map { it.id }) }) { Text("Limpar pegos") }
+            }
         }
         if (showChecked) {
-            checked.forEach { item -> key(item.id) { ItemRow(state, model, item, { editing = item }, null) } }
+            checked.forEach { item ->
+                key(item.id) { ItemRow(state, model, opened, item, { editing = item }, null) }
+            }
         }
     }
 
     duplicate?.let { found ->
+        // A criança não muda a quantidade do item de outra pessoa.
+        val canSum = canEditItem(found.item, state.role, opened.myPersonId)
+        val sum = {
+            val total = sumQuantity(found.item.text("quantity"), found.quantity)
+            model.save(found.item.id, mapOf("quantity" to JsonPrimitive(total)), LIST_ITEM)
+            duplicate = null
+            text = ""
+            quantity = ""
+        }
         AlertDialog(
             onDismissRequest = { duplicate = null },
             title = { Text("${found.item.text("text").orEmpty()} já está na lista") },
-            text = { Text("Somar a quantidade?") },
+            text = { if (canSum) Text("Somar a quantidade?") },
             confirmButton = {
-                TextButton(onClick = {
-                    val total = sumQuantity(found.item.text("quantity"), found.quantity)
-                    model.save(found.item.id, mapOf("quantity" to JsonPrimitive(total)), LIST_ITEM)
-                    duplicate = null
-                    text = ""
-                    quantity = ""
-                }) { Text("Somar") }
+                if (canSum) {
+                    TextButton(onClick = sum) { Text("Somar") }
+                } else {
+                    TextButton(onClick = { duplicate = null }) { Text("Entendi") }
+                }
             },
-            dismissButton = { TextButton(onClick = { duplicate = null }) { Text("Deixar como está") } },
+            dismissButton = {
+                if (canSum) TextButton(onClick = { duplicate = null }) { Text("Deixar como está") }
+            },
         )
     }
     editing?.let { item -> ItemEditor(item, model) { editing = null } }
@@ -331,6 +408,7 @@ private fun Items(
 private fun ItemRow(
     state: HomeState,
     model: LarViewModel,
+    opened: Opened,
     item: LocalRow,
     edit: () -> Unit,
     move: ((Int) -> Unit)?,
@@ -341,9 +419,16 @@ private fun ItemRow(
     var height by remember { mutableIntStateOf(1) }
     val currentMove by rememberUpdatedState(move)
     val done = item.checked()
+    val child = isChild(state.role)
+    val editable = canEditItem(item, state.role, opened.myPersonId)
+    val favorite = favoriteOf(opened.favorites, item.text("text").orEmpty())
+    val requester =
+        requestedBy(item, state.role, opened.myPersonId)?.let { id -> state.people.find { it.id == id } }
     val toggle = {
-        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-        model.save(item.id, markFields(!done, state.userId), LIST_ITEM)
+        if (!child) {
+            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+            model.mark(item, opened.shopping)
+        }
     }
     val by =
         item.text("checked_by")?.let { userId ->
@@ -355,16 +440,26 @@ private fun ItemRow(
             Modifier
                 .fillMaxWidth()
                 .heightIn(min = 48.dp)
-                .combinedClickable(onClick = toggle, onLongClick = { menu = true }),
+                .combinedClickable(onClick = toggle, onLongClick = { if (editable) menu = true }),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Checkbox(checked = done, onCheckedChange = { toggle() })
+            Checkbox(checked = done, onCheckedChange = { toggle() }, enabled = !child)
             Column(Modifier.weight(1f)) {
                 Text(
                     listOfNotNull(item.text("text"), item.text("quantity")).joinToString(" · "),
                     textDecoration = if (done) TextDecoration.LineThrough else null,
                 )
                 if (by != null) Text(by, style = MaterialTheme.typography.bodySmall)
+                requester?.let { person ->
+                    val name = shownName(person)
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Avatar(person.text("color"), name.take(1).uppercase(), person.text(PHOTO), 24.dp)
+                        Text("pedido por $name", style = MaterialTheme.typography.bodySmall)
+                    }
+                }
                 item.rejection?.let { Text(rejectionText(it), color = MaterialTheme.colorScheme.error) }
             }
             if (move != null) {
@@ -398,6 +493,17 @@ private fun ItemRow(
                     edit()
                 },
             )
+            if (opened.shopping && !child) {
+                DropdownMenuItem(
+                    text = {
+                        Text(if (favorite == null) "Pôr em sempre compramos" else "Tirar de sempre compramos")
+                    },
+                    onClick = {
+                        menu = false
+                        if (favorite == null) model.addFavorite(item) else model.delete(LIST_FAVORITE, favorite.id)
+                    },
+                )
+            }
             DropdownMenuItem(
                 text = { Text("Apagar") },
                 onClick = {

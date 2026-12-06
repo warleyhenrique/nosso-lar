@@ -105,7 +105,7 @@ data class ListFavoriteEntity(
     val rejection: String?,
 )
 
-/** Quantas vezes cada texto foi marcado neste celular. Usada na F1.2b; não sincroniza. */
+/** Quantas vezes cada texto foi marcado neste celular, para sugerir o favorito. Não sincroniza. */
 @Entity(tableName = "list_mark_count", primaryKeys = ["list_id", "text_key"])
 data class ListMarkCount(
     @ColumnInfo(name = "list_id") val listId: String,
@@ -200,6 +200,21 @@ interface SyncDao {
 
     @Query("DELETE FROM list_favorite WHERE id = :id")
     fun deleteFavorite(id: String)
+
+    @Query("SELECT * FROM list_favorite")
+    fun watchFavorites(): Flow<List<ListFavoriteEntity>>
+
+    @Query("SELECT * FROM list_favorite WHERE list_id = :listId")
+    fun favoritesOf(listId: String): List<ListFavoriteEntity>
+
+    @Query("SELECT `count` FROM list_mark_count WHERE list_id = :listId AND text_key = :textKey")
+    fun markCount(
+        listId: String,
+        textKey: String,
+    ): Long?
+
+    @Upsert
+    fun put(count: ListMarkCount)
 
     @Query("SELECT * FROM app_user WHERE id = :id")
     fun user(id: String): UserEntity?

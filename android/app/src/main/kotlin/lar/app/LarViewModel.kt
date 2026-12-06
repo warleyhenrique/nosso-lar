@@ -29,6 +29,7 @@ import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonPrimitive
 import lar.api.model.Device
 import lar.app.data.LarDatabase
+import lar.app.data.ListMarkCount
 import lar.app.data.Local
 import lar.app.data.LocalMeta
 import lar.app.data.MetaKeys
@@ -41,6 +42,10 @@ import lar.app.flow.AppFlow
 import lar.app.flow.Screen
 import lar.app.lists.PendingClear
 import lar.app.lists.checked
+import lar.app.lists.favoriteFields
+import lar.app.lists.markFields
+import lar.app.lists.shouldSuggestFavorite
+import lar.app.lists.textKey
 import lar.app.network.HouseException
 import lar.app.network.HttpHouse
 import lar.app.push.PushKeys
@@ -48,6 +53,7 @@ import lar.app.push.PushSetup
 import lar.app.push.pushHint
 import lar.app.security.KeystorePinHasher
 import lar.app.security.LockTimer
+import lar.app.sync.LIST_FAVORITE
 import lar.app.sync.LIST_ITEM
 import lar.app.sync.LocalRow
 import lar.app.sync.PERSON
@@ -78,6 +84,8 @@ data class HomeState(
     /** Os itens de todas as listas. */
     val items: List<LocalRow> = emptyList(),
     val lastList: String? = null,
+    /** Os favoritos de todas as listas. */
+    val favorites: List<LocalRow> = emptyList(),
 )
 
 private fun watchHome(database: LarDatabase): Flow<HomeState> {
@@ -97,18 +105,25 @@ private fun watchHome(database: LarDatabase): Flow<HomeState> {
             )
         }
     val shopping =
-        combine(dao.watchLists(), dao.watchItems(), dao.watchDeleting()) { lists, items, deleting ->
+        combine(
+            dao.watchLists(),
+            dao.watchItems(),
+            dao.watchFavorites(),
+            dao.watchDeleting(),
+        ) { lists, items, favorites, deleting ->
             val kept = lists.map { it.toLocal() }.filterNot { it.id in deleting }
             val ids = kept.map { it.id }.toSet()
-            // Item de uma lista que já saiu da tela vai junto.
-            kept to items.map { it.toLocal() }.filter { it.id !in deleting && it.text("list_id") in ids }
+
+            // O que é de uma lista que já saiu da tela vai junto.
+            fun inLists(rows: List<LocalRow>) = rows.filter { it.id !in deleting && it.text("list_id") in ids }
+            Triple(kept, inLists(items.map { it.toLocal() }), inLists(favorites.map { it.toLocal() }))
         }
     return combine(
         family,
         shopping,
         dao.watchPendingCount(),
         dao.watchMeta(),
-    ) { (people, groups, users), (lists, items), pending, rows ->
+    ) { (people, groups, users), (lists, items, favorites), pending, rows ->
         val meta = rows.associate { it.key to it.value }
         val failed = MetaKeys.FAILED in meta
         HomeState(
@@ -126,6 +141,7 @@ private fun watchHome(database: LarDatabase): Flow<HomeState> {
             lists = lists,
             items = items,
             lastList = meta[MetaKeys.LAST_LIST],
+            favorites = favorites,
         )
     }
 }
@@ -222,6 +238,51 @@ class LarViewModel(
         }
         SyncScheduler.afterWrite(getApplication())
         viewModelScope.launch { Syncer.sync(getApplication()) }
+    }
+
+    private val toSuggest = MutableStateFlow<LocalRow?>(null)
+
+    /** O item marcado pela terceira vez, esperando o sim ou o não para virar favorito. */
+    val suggested = toSuggest.asStateFlow()
+
+    /** Marca ou desmarca. Em lista de compras, conta as marcações deste celular. */
+    fun mark(
+        item: LocalRow,
+        shopping: Boolean,
+    ) {
+        val database = store.current() ?: return
+        val userId = home.value?.userId
+        val checked = !item.checked()
+        change { engine ->
+            val rows = RoomSyncStore(database)
+            rows.transaction {
+                // Dois toques antes de a tela mudar contam uma vez só.
+                val current = rows.row(LIST_ITEM, item.id)
+                if (current == null || current.checked() == checked) return@transaction
+                engine.write(item.id, markFields(checked, userId), LIST_ITEM)
+                if (checked && shopping) countMark(database, current)
+            }
+        }
+    }
+
+    private fun countMark(
+        database: LarDatabase,
+        item: LocalRow,
+    ) {
+        val dao = database.sync()
+        val listId = item.text("list_id") ?: return
+        val text = item.text("text") ?: return
+        val key = textKey(text)
+        val count = (dao.markCount(listId, key) ?: 0) + 1
+        dao.put(ListMarkCount(listId, key, count))
+        val favorites = dao.favoritesOf(listId).map { it.toLocal() }
+        if (shouldSuggestFavorite(count, favorites, text)) toSuggest.value = item
+    }
+
+    fun addFavorite(item: LocalRow) = save(null, favoriteFields(item), LIST_FAVORITE)
+
+    fun dismissSuggestion() {
+        toSuggest.value = null
     }
 
     fun openList(id: String) {
@@ -338,6 +399,7 @@ class LarViewModel(
     fun leave() {
         SyncScheduler.cancel(getApplication())
         lastSync = 0
+        toSuggest.value = null
         viewModelScope.launch { flow.leave() }
     }
 

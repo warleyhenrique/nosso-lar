@@ -111,7 +111,8 @@ Casos especiais:
 |---|---|
 | Um apaga, outro edita | Apagar vence. A edição que chegar depois de apagado é rejeitada com `deleted` |
 | Edita um item que o usuário não pode mais ver | Rejeitada com `forbidden`; o app recebe `revoke` no pull |
-| Lista: dois marcam o mesmo item | Campo `checked` comum: último vence. Resultado igual para os dois |
+| Lista: dois marcam o mesmo item | Campo `checked` comum: último vence. Resultado igual para os dois. O uso do favorito soma uma vez só (ADR 0038); reenviar a mesma mudança não soma |
+| Criança marca um item ou mexe no que não é pedido dela | Rejeitada com `forbidden`; o app desfaz |
 | Tarefa com repetição: dois concluem a mesma ocorrência | `task_completion` é só acréscimo; a API aceita a primeira e ignora a segunda (mesma tarefa e data) |
 | Dose: dois marcam "Tomei" | Os dois `dose` ficam registrados; a tela mostra o primeiro (`07-lembretes.md`) |
 

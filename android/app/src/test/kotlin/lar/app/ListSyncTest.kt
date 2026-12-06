@@ -132,6 +132,25 @@ class ListSyncTest {
         }
 
     @Test
+    fun `o uso que chega pelo pull substitui o do celular`() =
+        runTest {
+            val milk = add("leite", LIST_FAVORITE)
+            engine.sync(House())
+            val change =
+                Incoming(
+                    milk,
+                    "upsert",
+                    JsonObject(mapOf("use_count" to JsonPrimitive(4))),
+                    mapOf("use_count" to 9L),
+                    LIST_FAVORITE,
+                )
+
+            engine.sync(House(changes = listOf(change)))
+
+            assertEquals("4", store.rows.getValue(milk).text("use_count"))
+        }
+
+    @Test
     fun `item novo recusado some e avisa, favorito repetido some calado`() =
         runTest {
             add("leite")
