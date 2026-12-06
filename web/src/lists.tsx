@@ -1,10 +1,13 @@
 import type { DragEvent, FormEvent, KeyboardEvent } from 'react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
+  createFavorite,
   createItem,
   createList,
+  deleteFavorite,
   deleteItem,
   deleteList,
+  listFavorites,
   listItems,
   listLists,
   listPeople,
@@ -12,12 +15,22 @@ import {
   updateItem,
   updateList,
 } from './api';
-import type { ApiError, List, ListCreate, ListFields, ListItem } from './api';
+import type { ApiError, List, ListCreate, ListFavorite, ListFields, ListItem, Person } from './api';
 import { LarButton, LarTextField, Notice } from './components';
 import { ConfirmDialog } from './devices';
-import { findOpenDuplicate, orderChecked, orderOpen, positionAt, sumQuantity } from './list-rules';
+import {
+  favoriteOf,
+  findOpenDuplicate,
+  missingFavorites,
+  orderChecked,
+  orderOpen,
+  positionAt,
+  sumQuantity,
+} from './list-rules';
 import { errorMessage, OFFLINE } from './messages';
+import { Avatar } from './people';
 
+export const LISTS_PATH = '/listas';
 export const UNDO_MS = 4_000;
 
 const ICONS = {
@@ -32,13 +45,19 @@ type Icon = keyof typeof ICONS;
 
 type Duplicate = { item: ListItem; quantity: string };
 
-/** Web "Listas": as listas à esquerda e os itens da escolhida ao centro. */
+export const printPath = (listId: string) => `/listas/${listId}/imprimir`;
+
+export const shownName = (person: Person) => person.nickname || person.name.split(/\s+/)[0]!;
+
+/** Web "Listas": as listas à esquerda, os itens da escolhida ao centro e "Sempre compramos" à direita. */
 export function ListsScreen({ onExpired }: { onExpired: () => void }) {
   const [lists, setLists] = useState<List[] | null>(null);
   const [selectedId, setSelectedId] = useState('');
   /** `null` enquanto a lista escolhida não chegou. */
   const [items, setItems] = useState<ListItem[] | null>(null);
   const [names, setNames] = useState<Map<string, string>>(new Map());
+  const [people, setPeople] = useState<Map<string, Person>>(new Map());
+  const [favorites, setFavorites] = useState<ListFavorite[]>([]);
   const [error, setError] = useState('');
   const [form, setForm] = useState<List | 'new' | null>(null);
   const [removing, setRemoving] = useState<List | null>(null);
@@ -66,8 +85,16 @@ export function ListsScreen({ onExpired }: { onExpired: () => void }) {
       const [found, people, users] = await Promise.all([listLists(), listPeople(), listUsers()]);
       const problem = found.error ?? people.error ?? users.error;
       if (problem) return fail(problem);
-      const person = new Map(people.data!.map((item) => [item.id, item.nickname || item.name.split(/\s+/)[0]!]));
-      setNames(new Map(users.data!.map((user) => [user.id, person.get(user.person_id) ?? ''])));
+      const person = new Map(people.data!.map((item) => [item.id, item]));
+      setPeople(person);
+      setNames(
+        new Map(
+          users.data!.map((user) => {
+            const found = person.get(user.person_id);
+            return [user.id, found ? shownName(found) : ''];
+          }),
+        ),
+      );
       setLists(found.data!);
       setSelectedId((current) =>
         found.data!.some((list) => list.id === current)
@@ -87,10 +114,12 @@ export function ListsScreen({ onExpired }: { onExpired: () => void }) {
       wanted.current = listId;
       if (!listId) return setItems([]);
       try {
-        const found = await listItems(listId);
+        const [found, kept] = await Promise.all([listItems(listId), listFavorites(listId)]);
         if (wanted.current !== listId) return;
-        if (found.error) return fail(found.error);
-        setItems(found.data);
+        const problem = found.error ?? kept.error;
+        if (problem) return fail(problem);
+        setItems(found.data!);
+        setFavorites(kept.data!);
       } catch {
         setError(OFFLINE);
       }
@@ -104,6 +133,7 @@ export function ListsScreen({ onExpired }: { onExpired: () => void }) {
 
   useEffect(() => {
     setItems(null);
+    setFavorites([]);
     setDuplicate(null);
     setEditing('');
     void loadItems(selectedId);
@@ -166,6 +196,31 @@ export function ListsScreen({ onExpired }: { onExpired: () => void }) {
       document.querySelector<HTMLFormElement>('.lists__add')?.reset();
     }
   }
+
+  const shopping = selected?.kind === 'shopping';
+  // Só com os itens na tela: sem eles, o que já está aberto apareceria como faltando.
+  const missing = shopping && items ? missingFavorites(favorites, visible) : [];
+
+  const addFavorite = ({ text, quantity }: ListFavorite) =>
+    run(() => createItem(selectedId, { text, ...(quantity && { quantity }) }));
+
+  /** Outro pode ter posto ou tirado antes: aí a tela só se atualiza, sem aviso. */
+  const quietly = async (action: Promise<ApiError | null>) => {
+    const problem = await action;
+    return problem && ['invalid', 'invalid_request', 'deleted', 'not_found'].includes(problem.error) ? null : problem;
+  };
+
+  const star = (item: ListItem) => {
+    const favorite = favoriteOf(favorites, item.text);
+    const { text, quantity } = item;
+    return run(() =>
+      quietly(
+        favorite
+          ? deleteFavorite(selectedId, favorite.id)
+          : createFavorite(selectedId, { text, ...(quantity && { quantity }) }),
+      ),
+    );
+  };
 
   const mark = (item: ListItem) => run(() => updateItem(selectedId, item.id, { checked: !item.checked }));
 
@@ -296,6 +351,18 @@ export function ListsScreen({ onExpired }: { onExpired: () => void }) {
     </li>
   );
 
+  const requester = (item: ListItem) => {
+    const person = item.requested_by_person_id ? people.get(item.requested_by_person_id) : undefined;
+    return (
+      person && (
+        <span className="lists__muted lists__request">
+          <Avatar person={person} />
+          pedido por {shownName(person)}
+        </span>
+      )
+    );
+  };
+
   const row = (item: ListItem, index: number) => (
     <li
       key={item.id}
@@ -330,7 +397,18 @@ export function ListsScreen({ onExpired }: { onExpired: () => void }) {
             {item.checked_by && names.get(item.checked_by) && (
               <span className="lists__muted">{names.get(item.checked_by)}</span>
             )}
+            {requester(item)}
           </button>
+          {shopping && (
+            <button type="button" className="lists__action" onClick={() => void star(item)}>
+              <span aria-hidden="true">{favoriteOf(favorites, item.text) ? '★' : '☆'}</span>
+              <span className="lists__hidden">
+                {favoriteOf(favorites, item.text)
+                  ? `Tirar ${item.text} de sempre compramos`
+                  : `Pôr ${item.text} em sempre compramos`}
+              </span>
+            </button>
+          )}
           <button type="button" className="lists__action" onClick={() => setEditing(item.id)}>
             Editar<span className="lists__hidden"> {item.text}</span>
           </button>
@@ -409,6 +487,9 @@ export function ListsScreen({ onExpired }: { onExpired: () => void }) {
             <>
               <div className="family__chips">
                 <h2>{selected.name}</h2>
+                <a className="lists__print" href={printPath(selected.id)} target="_blank" rel="noreferrer">
+                  Imprimir
+                </a>
                 <LarButton variant="ghost" onClick={() => setForm(selected)}>
                   Editar lista
                 </LarButton>
@@ -479,6 +560,29 @@ export function ListsScreen({ onExpired }: { onExpired: () => void }) {
             </>
           )}
         </section>
+        {missing.length > 0 && (
+          <aside className="lists__favorites" aria-labelledby="favorites-title">
+            <h2 id="favorites-title">Sempre compramos</h2>
+            <ul>
+              {missing.map((favorite) => (
+                <li key={favorite.id}>
+                  <button type="button" className="family__chip" onClick={() => void addFavorite(favorite)}>
+                    + {favorite.text}
+                    {favorite.quantity && <span className="lists__muted"> {favorite.quantity}</span>}
+                  </button>
+                  <button
+                    type="button"
+                    className="lists__action"
+                    onClick={() => void run(() => quietly(deleteFavorite(selectedId, favorite.id)))}
+                  >
+                    <span aria-hidden="true">×</span>
+                    <span className="lists__hidden">Remover {favorite.text} dos favoritos</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </aside>
+        )}
       </div>
       {removing && (
         <ConfirmDialog

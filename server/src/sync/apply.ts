@@ -2,7 +2,14 @@ import type pg from 'pg';
 import type { Me } from '../auth/session.js';
 import { textKey } from '../modules/lists/text.js';
 import { canWriteGroup, GROUP_FIELDS } from '../permissions/groups.js';
-import { canWriteList, FAVORITE_FIELDS, ITEM_FIELDS, LIST_FIELDS } from '../permissions/lists.js';
+import {
+  canDeleteItem,
+  canWriteItem,
+  canWriteList,
+  FAVORITE_FIELDS,
+  ITEM_FIELDS,
+  LIST_FIELDS,
+} from '../permissions/lists.js';
 import type { ListKind } from '../permissions/lists.js';
 import { canCreateOrEditPerson, canDeletePerson, canEditGuardians, PERSON_FIELDS } from '../permissions/people.js';
 import type { PersonField } from '../permissions/people.js';
@@ -74,11 +81,13 @@ interface Spec {
   fields: readonly string[];
   canWrite(writer: Writer, values: Values): boolean;
   canDelete(writer: Writer): boolean;
+  /** Permissão que depende do que está no banco. `values` vem como o cliente mandou. */
+  authorize?(client: pg.PoolClient, writer: Writer, entityId: string, change: Authorization): Promise<boolean>;
   /** Campos que não podem ser apagados com `null`. */
   required: readonly string[];
   /** Campos sem os quais não se cria. */
   creation: readonly string[];
-  defaults(client: pg.PoolClient, values: Values): Promise<void>;
+  defaults(client: pg.PoolClient, values: Values, writer: Writer): Promise<void>;
   /**
    * Tira o que deixou de existir enquanto a mudança esperava, ou troca o que só a casa grava.
    * Devolve os campos ajustados.
@@ -92,6 +101,12 @@ interface Spec {
   /** O `set` que apaga o conteúdo de verdade e deixa só a marca (ADR 0028). */
   blank: string;
   afterDelete(client: pg.PoolClient, writer: Writer, entityId: string, now: Date): Promise<void>;
+}
+
+interface Authorization {
+  op: 'upsert' | 'delete';
+  exists: boolean;
+  values: Values;
 }
 
 /** Todos os ids existem e batem com a condição. Sem repetidos, mesmo mudando maiúsculas. */
@@ -160,6 +175,20 @@ const SPECS: Record<EntityName, Spec> = {
              versions = versions || jsonb_build_object('member_person_ids', $3::bigint), updated_at = $4
            where id = $1`,
           [id, entityId, seq, now],
+        );
+      }
+      // Os pedidos dela ficam, sem o "pedido por" (docs/modulos/listas.md).
+      const requests = await client.query<{ id: string }>(
+        'select id from list_item where requested_by_person_id = $1 and deleted_at is null order by id',
+        [entityId],
+      );
+      for (const { id } of requests.rows) {
+        const seq = await record(client, writer, 'list_item', id, 'upsert', ['requested_by_person_id'], now);
+        await client.query(
+          `update list_item set requested_by_person_id = null,
+             versions = versions || jsonb_build_object('requested_by_person_id', $2::bigint), updated_at = $3
+           where id = $1`,
+          [id, seq, now],
         );
       }
     },
@@ -236,12 +265,37 @@ const SPECS: Record<EntityName, Spec> = {
   list_item: {
     table: 'list_item',
     fields: ITEM_FIELDS,
-    canWrite: canWriteList,
-    canDelete: canWriteList,
+    // Quem decide é o `authorize`: depende do tipo da lista e de quem pediu.
+    canWrite: () => true,
+    canDelete: () => true,
+    authorize: async (client, writer, entityId, { op, exists, values }) => {
+      if (writer.role !== 'child') return true;
+      const { rows } = exists
+        ? await client.query<{ kind: ListKind; own: boolean | null }>(
+            `select l.kind, i.requested_by_person_id = u.person_id as own from list_item i
+             join list l on l.id = i.list_id join "user" u on u.id = $2 where i.id = $1`,
+            [entityId, writer.userId],
+          )
+        : await client.query<{ kind: ListKind; own: boolean | null }>(
+            'select kind, false as own from list where id = $1',
+            [values.list_id ?? null],
+          );
+      // Sem lista, quem recusa é o `check`, como `invalid`.
+      if (!rows[0]) return true;
+      const target = { kind: rows[0].kind, ownRequest: rows[0].own === true };
+      return op === 'delete' ? canDeleteItem(writer, target) : canWriteItem(writer, target, !exists, values);
+    },
     required: ['list_id', 'text', 'checked', 'position'],
     creation: ['list_id', 'text'],
     // Item novo entra no fim.
-    defaults: async (client, values) => {
+    defaults: async (client, values, writer) => {
+      // O que a criança cria é um pedido, e quem diz de quem é a casa.
+      if (writer.role === 'child') {
+        const { rows } = await client.query<{ person_id: string }>('select person_id from "user" where id = $1', [
+          writer.userId,
+        ]);
+        values.requested_by_person_id = rows[0]!.person_id;
+      }
       values.checked ??= false;
       if (values.position === undefined) {
         const { rows } = await client.query<{ next: number }>(
@@ -318,6 +372,24 @@ async function checkInList(
   const list = await client.query<{ deleted_at: Date | null }>('select deleted_at from list where id = $1', [sent]);
   if (!list.rows[0]) return false;
   return list.rows[0].deleted_at ? 'deleted' : true;
+}
+
+/** Soma 1 no favorito de mesmo texto do item. Só a casa soma (ADR 0038). */
+async function countUse(client: pg.PoolClient, writer: Writer, itemId: string, now: Date): Promise<void> {
+  const { rows } = await client.query<{ id: string }>(
+    `select f.id from list_favorite f join list_item i on i.list_id = f.list_id and i.text_key = f.text_key
+     where i.id = $1 and f.deleted_at is null`,
+    [itemId],
+  );
+  for (const { id } of rows) {
+    const seq = await record(client, writer, 'list_favorite', id, 'upsert', ['use_count'], now);
+    await client.query(
+      `update list_favorite set use_count = use_count + 1,
+         versions = versions || jsonb_build_object('use_count', $2::bigint), updated_at = $3
+       where id = $1`,
+      [id, seq, now],
+    );
+  }
 }
 
 /** Grava a marca de exclusão e limpa o conteúdo (ADR 0028). */
@@ -418,6 +490,11 @@ export async function applyChange(
     );
     if (taken.rowCount) return rejected('invalid');
   }
+  // Depois de ver se está apagado: apagar vence, e aí a resposta é `deleted`.
+  const authorization = { op, exists: Boolean(row), values: fields };
+  if ((row || op === 'upsert') && spec.authorize && !(await spec.authorize(client, writer, entityId, authorization))) {
+    return rejected('forbidden');
+  }
 
   if (op === 'delete') {
     if (!row || !(await spec.canBeDeleted(client, entityId))) return rejected('invalid');
@@ -441,7 +518,7 @@ export async function applyChange(
   if (checked === 'deleted') return rejected('deleted');
   if (!checked) return rejected('invalid');
   // Depois do `check`: o padrão da ordem olha a lista.
-  if (!row) await spec.defaults(client, values);
+  if (!row) await spec.defaults(client, values, writer);
   // Os nomes das colunas vêm sempre desta lista, nunca do que o cliente mandou.
   const changed = spec.fields.filter((field) => values[field] !== undefined);
 
@@ -450,6 +527,13 @@ export async function applyChange(
     const current = row?.versions[field] ?? 0;
     return base < current ? [{ field, base, current }] : [];
   });
+
+  // Marcar o que já estava marcado não conta outra vez.
+  const wasChecked =
+    entity === 'list_item' && row
+      ? (await client.query<{ checked: boolean }>('select checked from list_item where id = $1', [entityId])).rows[0]!
+          .checked
+      : false;
 
   const seq = await record(client, writer, entity, entityId, 'upsert', changed, now);
   const versions = Object.fromEntries(changed.map((field) => [field, seq]));
@@ -471,6 +555,8 @@ export async function applyChange(
       [entityId, JSON.stringify(versions), now, writer.userId, ...params],
     );
   }
+  // Depois de gravar: texto e marca podem vir juntos, e vale o texto novo.
+  if (entity === 'list_item' && values.checked === true && !wasChecked) await countUse(client, writer, entityId, now);
   // Só a versão do que veio de fora: um padrão preenchido aqui ainda tem de chegar pelo pull.
   // Campo ajustado fica sem versão na resposta, para o celular aceitar o valor que vier pelo pull.
   const sent = Object.fromEntries(

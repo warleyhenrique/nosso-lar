@@ -68,51 +68,152 @@ describe('o texto comparado', () => {
   ])('%s', (raw, key) => expect(textKey(raw)).toBe(key));
 });
 
-describe('admin e member', () => {
-  it.each(['ana', 'bruno'])('%s cria, vê, edita e apaga lista, item e favorito', async (who) => {
-    const headers = who === 'ana' ? ana : bruno;
-    for (const kind of ['shopping', 'other']) {
-      const list = await create('/lists', { name: kind, kind }, headers);
-      expect(list).toMatchObject({ icon: 'list', archived: false });
-      const items = `/lists/${list.id}/items`;
-      const item = await create(items, { text: 'pão' }, headers);
-      expect(item).toMatchObject({ list_id: list.id, checked: false });
-      const marked = await call('PATCH', `${items}/${item.id}`, headers, { checked: true });
-      expect(marked.json()).toMatchObject({
-        checked: true,
-        checked_by: who === 'ana' ? house.ana : house.bruno,
-        checked_at: '2027-06-10T12:00:00.000Z',
-      });
-      const unmarked = await call('PATCH', `${items}/${item.id}`, headers, { checked: false });
-      expect(unmarked.json()).not.toHaveProperty('checked_by');
-      expect((await call('DELETE', `${items}/${item.id}`, headers)).statusCode).toBe(204);
-      expect(await get(items, headers)).toEqual([]);
+// Uma célula da matriz de docs/02-permissoes.md por teste.
+const adultCrud = async (headers: Headers, userId: string, kind: 'shopping' | 'other') => {
+  const list = await create('/lists', { name: kind, kind }, headers);
+  expect(list).toMatchObject({ icon: 'list', archived: false });
+  expect((await get('/lists', headers)).map((row) => row.id)).toContain(list.id);
+  const items = `/lists/${list.id}/items`;
+  const item = await create(items, { text: 'pão' }, headers);
+  expect(item).toMatchObject({ list_id: list.id, checked: false });
+  expect(item).not.toHaveProperty('requested_by_person_id');
+  const marked = await call('PATCH', `${items}/${item.id}`, headers, { checked: true });
+  expect(marked.json()).toMatchObject({ checked: true, checked_by: userId, checked_at: '2027-06-10T12:00:00.000Z' });
+  const unmarked = await call('PATCH', `${items}/${item.id}`, headers, { checked: false });
+  expect(unmarked.json()).not.toHaveProperty('checked_by');
+  expect((await call('DELETE', `${items}/${item.id}`, headers)).statusCode).toBe(204);
+  expect(await get(items, headers)).toEqual([]);
 
-      const renamed = await call('PATCH', `/lists/${list.id}`, headers, { name: 'x', archived: true });
-      expect(renamed.json()).toMatchObject({ name: 'x', archived: true, kind });
-      expect((await call('DELETE', `/lists/${list.id}`, headers)).statusCode).toBe(204);
-    }
-    const shop = await create('/lists', { name: 'Mercado', kind: 'shopping' }, headers);
-    const favorites = `/lists/${shop.id}/favorites`;
-    const favorite = await create(favorites, { text: 'café' }, headers);
-    expect(favorite).toMatchObject({ use_count: 0 });
-    const patched = await call('PATCH', `${favorites}/${favorite.id}`, headers, { quantity: '500 g' });
-    expect(patched.json()).toMatchObject({ quantity: '500 g' });
-    expect((await call('DELETE', `${favorites}/${favorite.id}`, headers)).statusCode).toBe(204);
+  const renamed = await call('PATCH', `/lists/${list.id}`, headers, { name: 'x', archived: true });
+  expect(renamed.json()).toMatchObject({ name: 'x', archived: true, kind });
+  expect((await call('DELETE', `/lists/${list.id}`, headers)).statusCode).toBe(204);
+};
+
+const adultFavorites = async (headers: Headers) => {
+  const shop = await create('/lists', { name: 'Mercado', kind: 'shopping' }, headers);
+  const favorites = `/lists/${shop.id}/favorites`;
+  const favorite = await create(favorites, { text: 'café' }, headers);
+  expect(favorite).toMatchObject({ use_count: 0 });
+  expect(await get(favorites, headers)).toHaveLength(1);
+  const patched = await call('PATCH', `${favorites}/${favorite.id}`, headers, { quantity: '500 g' });
+  expect(patched.json()).toMatchObject({ quantity: '500 g' });
+  expect((await call('DELETE', `${favorites}/${favorite.id}`, headers)).statusCode).toBe(204);
+};
+
+/** O que a casa respondeu a cada mudança da fila. `undefined` é aceito. */
+const reasons = async (phone: Awaited<ReturnType<typeof childPhone>>) =>
+  (await phone.client.push()).map((result) => result.reason);
+
+const requestedBy = async (id: string) =>
+  (await database.db.query('select requested_by_person_id from list_item where id = $1', [id])).rows[0]
+    .requested_by_person_id;
+
+const claraPerson = async () =>
+  (await database.db.query(`select person_id from "user" where login = 'clara'`)).rows[0].person_id as string;
+
+describe('matriz de permissões', () => {
+  it('admin: listas de compras, vê, cria, edita e apaga', () => adultCrud(ana, house.ana, 'shopping'));
+  it('member: listas de compras, vê, cria, edita e apaga', () => adultCrud(bruno, house.bruno, 'shopping'));
+  it('admin: outras listas, vê, cria, edita e apaga', () => adultCrud(ana, house.ana, 'other'));
+  it('member: outras listas, vê, cria, edita e apaga', () => adultCrud(bruno, house.bruno, 'other'));
+  it('admin: favoritos, vê, cria, edita e apaga', () => adultFavorites(ana));
+  it('member: favoritos, vê, cria, edita e apaga', () => adultFavorites(bruno));
+
+  it('criança: listas de compras, vê e pede; só mexe nos próprios pedidos e não marca', async () => {
+    const { market, milk } = await sample();
+    const child = await childPhone();
+    await child.client.pull();
+    expect(child.client.rows.has(milk.id)).toBe(true);
+
+    const yogurt = child.client.create({ list_id: market.id, text: 'iogurte', checked: false }, 'list_item');
+    expect(await reasons(child)).toEqual([undefined]);
+    child.client.change(yogurt, { text: 'iogurte de morango', quantity: '2' }, 'list_item');
+    expect(await reasons(child)).toEqual([undefined]);
+
+    child.client.change(yogurt, { checked: true }, 'list_item');
+    child.client.change(yogurt, { position: 0 }, 'list_item');
+    child.client.change(milk.id, { checked: true }, 'list_item');
+    child.client.change(milk.id, { text: 'refrigerante' }, 'list_item');
+    child.client.remove(milk.id, 'list_item');
+    child.client.create({ list_id: market.id, text: 'suco', checked: true }, 'list_item');
+    child.client.create({ name: 'Minha', kind: 'shopping' }, 'list');
+    child.client.change(market.id, { name: 'outro' }, 'list');
+    child.client.remove(market.id, 'list');
+    expect(await reasons(child)).toEqual(Array(9).fill('forbidden'));
+
+    child.client.remove(yogurt, 'list_item');
+    expect(await reasons(child)).toEqual([undefined]);
+  });
+
+  it('criança: outras listas, nada', async () => {
+    const { gifts, gift } = await sample();
+    const child = await childPhone();
+    expect((await get('/lists', child.auth)).map((list) => list.name)).not.toContain('Presentes');
+    expect((await call('GET', `/lists/${gifts.id}/items`, child.auth)).statusCode).toBe(404);
+    child.client.create({ name: 'Segredos', kind: 'other' }, 'list');
+    child.client.change(gifts.id, { name: 'x' }, 'list');
+    child.client.remove(gifts.id, 'list');
+    child.client.create({ list_id: gifts.id, text: 'bicicleta' }, 'list_item');
+    child.client.change(gift.id, { text: 'x' }, 'list_item');
+    child.client.remove(gift.id, 'list_item');
+    expect(await reasons(child)).toEqual(Array(6).fill('forbidden'));
+  });
+
+  it('criança: favoritos, só vê os das listas de compras', async () => {
+    const { market, gifts, eggs } = await sample();
+    const child = await childPhone();
+    expect(await get(`/lists/${market.id}/favorites`, child.auth)).toHaveLength(1);
+    expect((await call('GET', `/lists/${gifts.id}/favorites`, child.auth)).statusCode).toBe(404);
+    child.client.create({ list_id: market.id, text: 'chocolate' }, 'list_favorite');
+    child.client.change(eggs.id, { text: 'chocolate' }, 'list_favorite');
+    child.client.remove(eggs.id, 'list_favorite');
+    expect(await reasons(child)).toEqual(Array(3).fill('forbidden'));
+  });
+});
+
+describe('pedido de criança', () => {
+  it('critério 5: recebe só Mercado e Farmácia, o iogurte sai como pedido da Clara e marcar é recusado', async () => {
+    const { market, milk } = await sample();
+    const child = await childPhone();
+    expect((await get('/lists', child.auth)).map((list) => list.name)).toEqual(['Mercado', 'Farmácia']);
+    await child.client.pull();
+    const yogurt = child.client.create({ list_id: market.id, text: 'iogurte', checked: false }, 'list_item');
+    child.client.change(milk.id, { checked: true }, 'list_item');
+    expect(await reasons(child)).toEqual([undefined, 'forbidden']);
+    expect(await requestedBy(yogurt)).toBe(await claraPerson());
+    await child.client.pull();
+    expect(child.client.rows.get(yogurt)!.values.requested_by_person_id).toBe(await claraPerson());
+  });
+
+  it('o pedido apagado por um adulto volta como apagado para quem o editava sem rede', async () => {
+    const { market } = await sample();
+    const child = await childPhone();
+    const yogurt = child.client.create({ list_id: market.id, text: 'iogurte' }, 'list_item');
+    await child.client.sync();
+    expect((await call('DELETE', `/lists/${market.id}/items/${yogurt}`, ana)).statusCode).toBe(204);
+    child.client.change(yogurt, { quantity: '2' }, 'list_item');
+    expect(await reasons(child)).toEqual(['deleted']);
+  });
+
+  it('apagada a pessoa que pediu, o item fica sem o "pedido por"', async () => {
+    const { market } = await sample();
+    const child = await childPhone();
+    const yogurt = child.client.create({ list_id: market.id, text: 'iogurte' }, 'list_item');
+    await child.client.sync();
+    const person = await claraPerson();
+    const adult = (await house.phone(house.ana)).client;
+    await adult.pull();
+    expect(adult.rows.get(yogurt)!.values.requested_by_person_id).toBe(person);
+
+    await database.db.query(`update "user" set active = false where login = 'clara'`);
+    expect((await call('DELETE', `/people/${person}`, ana)).statusCode).toBe(204);
+    expect(await requestedBy(yogurt)).toBeNull();
+    await adult.pull();
+    expect(adult.rows.get(yogurt)!.values.requested_by_person_id).toBeNull();
   });
 });
 
 describe('criança', () => {
-  it('critério 5: vê só as listas de compras, com itens e favoritos', async () => {
-    const { market, gifts } = await sample();
-    const child = await childPhone();
-    expect((await get('/lists', child.auth)).map((list) => list.name)).toEqual(['Mercado', 'Farmácia']);
-    expect(await get(`/lists/${market.id}/items`, child.auth)).toHaveLength(1);
-    expect(await get(`/lists/${market.id}/favorites`, child.auth)).toHaveLength(1);
-    expect((await call('GET', `/lists/${gifts.id}/items`, child.auth)).statusCode).toBe(404);
-    expect((await call('GET', `/lists/${gifts.id}/favorites`, child.auth)).statusCode).toBe(404);
-  });
-
   it('o sync não manda a ela outra lista, nem os itens, nem as marcas de exclusão', async () => {
     const { market, gifts, gift, milk } = await sample();
     const child = await childPhone();
@@ -127,19 +228,6 @@ describe('criança', () => {
     const page = await child.client.page();
     expect(page.changes).toEqual([]);
     expect(page.next_cursor).toBeGreaterThan(before);
-  });
-
-  it('não grava lista, item nem favorito (o pedido entra na F1.2b)', async () => {
-    const { market, milk, eggs } = await sample();
-    const child = await childPhone();
-    await child.client.pull();
-    child.client.create({ name: 'Minha', kind: 'shopping' }, 'list');
-    child.client.change(market.id, { name: 'outro' }, 'list');
-    child.client.change(milk.id, { checked: true }, 'list_item');
-    child.client.change(eggs.id, { text: 'chocolate' }, 'list_favorite');
-    child.client.remove(milk.id, 'list_item');
-    const results = await child.client.push();
-    expect(results.map((result) => result.reason)).toEqual(Array(5).fill('forbidden'));
   });
 });
 
@@ -162,6 +250,17 @@ describe('regras', () => {
     const url = `/lists/${pharmacy.id}/items/${milk.id}`;
     expect((await call('PATCH', url, ana, { checked: true })).statusCode).toBe(404);
     expect((await call('DELETE', url, ana)).statusCode).toBe(404);
+  });
+
+  it('critério 3: os favoritos vêm por uso', async () => {
+    const { market, milk, eggs } = await sample();
+    const favorites = `/lists/${market.id}/favorites`;
+    await create(favorites, { text: 'café' });
+    await create(favorites, { text: 'leite' });
+    await call('PATCH', `/lists/${market.id}/items/${milk.id}`, ana, { checked: true });
+    const rows = await get(favorites);
+    expect(rows.map((row) => row.text)).toEqual(['leite', 'café', 'Ovos']);
+    expect(rows[2]!.id).toBe(eggs.id);
   });
 
   it('item novo entra no fim', async () => {

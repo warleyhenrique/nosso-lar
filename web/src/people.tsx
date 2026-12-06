@@ -32,7 +32,7 @@ const shownName = (person: Person) => person.nickname || person.name.split(/\s+/
 /** A primeira cor que ninguém usa ainda (docs/modulos/familia-e-pessoas.md). */
 const freeColor = (used: (string | undefined)[]) => COLORS.find((color) => !used.includes(color)) ?? COLORS[0]!;
 
-function Avatar({ person }: { person: Person }) {
+export function Avatar({ person }: { person: Person }) {
   const color = (person.color ?? 'person.1').replace('.', '-');
   const photo = person.photo_sha256;
   // Foto que não carregou volta à inicial; uma foto nova tenta de novo.

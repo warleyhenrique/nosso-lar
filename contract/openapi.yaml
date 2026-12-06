@@ -1631,6 +1631,9 @@ components:
         requested_by_person_id:
           type: string
           format: uuid
+          description: >-
+            Pedido de criança. Quem preenche é a casa, quando quem cria é criança; sai se a
+            pessoa for apagada.
         position:
           type: number
           format: double
@@ -1701,6 +1704,7 @@ components:
           type: string
         use_count:
           type: integer
+          description: Quantas vezes foi pego. Só a casa soma (ADR 0038).
     ListFavoriteFields:
       type: object
       additionalProperties: false

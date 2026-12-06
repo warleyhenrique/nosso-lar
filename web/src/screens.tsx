@@ -5,7 +5,8 @@ import { changePassword, login } from './api';
 import type { Me } from './api';
 import { LarButton, LarTextField, Notice } from './components';
 import { DevicesScreen } from './devices';
-import { ListsScreen } from './lists';
+import { LISTS_PATH, ListsScreen } from './lists';
+import { PrintList } from './list-print';
 import { errorMessage, MISMATCH, OFFLINE } from './messages';
 import { PeopleSection } from './people';
 
@@ -151,7 +152,7 @@ export function ChangePasswordScreen({
 }
 
 const DEVICES_PATH = '/familia/celulares';
-const LISTS_PATH = '/listas';
+const PRINT_PATH = /^\/listas\/([0-9a-fA-F-]+)\/imprimir$/;
 const TABS = ['Pessoas', 'Acesso', 'Celulares'] as const;
 type Tab = (typeof TABS)[number];
 
@@ -189,6 +190,10 @@ export function HomeScreen({
       {label}
     </a>
   );
+
+  const printing = PRINT_PATH.exec(path)?.[1];
+  // Sem o menu: só o que vai para o papel.
+  if (printing) return <PrintList listId={printing} onExpired={onExpired} />;
 
   return (
     <main className={path === DEVICES_PATH || path === LISTS_PATH ? 'home home--wide' : 'home'}>

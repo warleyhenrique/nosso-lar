@@ -218,7 +218,10 @@ export async function listRoutes(app: FastifyInstance, { db, now, contract }: Op
       },
       async (request, reply) => {
         if (request.validationError) return notFound(reply);
-        if (!canWriteList(request.session!.me)) return reply.code(403).send({ error: 'forbidden' });
+        // O item é julgado no `applyChange`: a criança apaga o próprio pedido.
+        if (child.entity !== 'list_item' && !canWriteList(request.session!.me)) {
+          return reply.code(403).send({ error: 'forbidden' });
+        }
         if (!(await belongs(request.params))) return notFound(reply);
         const id = request.params[child.param]!;
         const result = await write(request, { entity: child.entity, entityId: id, op: 'delete', fields: {} });

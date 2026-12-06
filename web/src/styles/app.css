@@ -502,3 +502,74 @@ h2 {
   clip-path: inset(50%);
   white-space: nowrap;
 }
+
+.lists__favorites {
+  flex: 1 1 200px;
+}
+
+.lists__favorites li {
+  display: flex;
+  align-items: center;
+  gap: var(--lar-space-2);
+  margin-bottom: var(--lar-space-2);
+}
+
+.lists__request {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--lar-space-2);
+}
+
+.lists__print {
+  color: var(--lar-primary);
+  font-weight: 700;
+}
+
+/* A página de impressão é preta e branca na tela e no papel, em qualquer tema. */
+.print {
+  min-height: 100vh;
+  padding: var(--lar-space-6);
+  background: #fff;
+  color: #000;
+}
+
+.print ul {
+  padding: 0;
+  list-style: none;
+}
+
+.print li {
+  display: flex;
+  align-items: center;
+  gap: var(--lar-space-3);
+  padding: var(--lar-space-2) 0;
+  break-inside: avoid;
+}
+
+.print__box {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  border: 2px solid #000;
+}
+
+.print__actions {
+  display: flex;
+  align-items: center;
+  gap: var(--lar-space-4);
+}
+
+.print__actions a {
+  color: #000;
+}
+
+@media print {
+  .print {
+    min-height: 0;
+    padding: 0;
+  }
+
+  .print__actions {
+    display: none;
+  }
+}
