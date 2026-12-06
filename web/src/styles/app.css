@@ -135,12 +135,13 @@ form {
 .lar-select:focus-visible {
   border-color: var(--lar-primary);
   box-shadow: 0 0 0 1px var(--lar-primary);
-  outline: none;
+  /* Transparente: o alto contraste do Windows a pinta, e a borda e a sombra ele ignora. */
+  outline: 2px solid transparent;
 }
 
 .lar-field__box input:focus-visible,
 .lar-field__box textarea:focus-visible {
-  outline: none;
+  outline: 2px solid transparent;
 }
 
 .lar-field__box input,
@@ -1265,7 +1266,7 @@ textarea {
   color: var(--lar-on-background);
 }
 
-select {
+.lar-select {
   min-height: 44px;
   padding: 0 var(--lar-space-3);
   border: 1.5px solid var(--lar-outline-strong);
@@ -1430,13 +1431,13 @@ input[type='range'] {
 }
 
 /* Ações de texto dentro de linhas: mesma altura da linha e alinhadas à borda do cartão. */
-.people__rows .lar-button,
-.people__phones .lar-button,
-.lists__row .lar-button--ghost {
+.people__rows .lar-button--ghost,
+.people__phones .lar-button--ghost,
+.lists__done .lar-button--ghost {
   min-height: 36px;
 }
 
-.people__rows dd .lar-button,
+.people__rows dd .lar-button--ghost,
 .people__phones .lar-button--ghost,
 .lists__done .lar-button--ghost {
   margin-right: calc(-1 * var(--lar-space-3));

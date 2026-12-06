@@ -68,7 +68,7 @@ export function LarSelect({
   return (
     <div className="lar-field">
       <label htmlFor={id}>{label}</label>
-      <select id={id} className="lar-select" {...props}>
+      <select {...props} id={id} className="lar-select">
         {children}
       </select>
     </div>
