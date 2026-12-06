@@ -43,7 +43,7 @@ import type { PhotoChoice } from './photo';
 import { personColor } from './ui/person';
 
 const COLORS = ['person.1', 'person.2', 'person.3', 'person.4', 'person.5'];
-const COLOR_NAMES = ['Âmbar', 'Azul', 'Verde', 'Rosa', 'Cinza'];
+const COLOR_NAMES = ['Âmbar', 'Azul', 'Verde', 'Rosa', 'Pêssego'];
 const colorName = (color: string) => COLOR_NAMES[COLORS.indexOf(color)] ?? color;
 const TEXT_FIELDS = ['name', 'nickname', 'birth_date', 'kinship', 'phone', 'notes'] as const;
 const ONLY_YOU =
@@ -249,7 +249,7 @@ export function PeopleSection({
           />
           {people.length <= 1 && <p className="m-0 text-body-md text-on-surface-variant">{ONLY_YOU}</p>}
           {shown.length > 0 && (
-            <LarCard padding="md" className="p-0!">
+            <LarCard padding="none" className="overflow-hidden">
               <Table
                 label="Pessoas da família"
                 head={
@@ -359,10 +359,9 @@ export function PeopleSection({
                       term: 'Cor',
                       detail: (
                         <span className="inline-flex items-center gap-2">
-                          <span
-                            className={`size-3 rounded-full ${personColor(selected.color ?? 'person.5').dot}`}
-                            aria-hidden="true"
-                          />
+                          {selected.color && (
+                            <span className={`size-3 rounded-full ${personColor(selected.color).dot}`} aria-hidden="true" />
+                          )}
                           {selected.color ? colorName(selected.color) : '—'}
                         </span>
                       ),
