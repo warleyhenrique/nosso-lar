@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { Icon } from '../src/icons';
 import { IconButton, LarCheckbox, Notice, PersonAvatar, Segmented, Snackbar } from '../src/components';
 
 afterEach(() => {
@@ -68,5 +69,18 @@ describe('componentes da base', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Semana' }));
     expect(onChange).toHaveBeenCalledWith('week');
     expect(screen.getByRole<HTMLInputElement>('checkbox', { name: 'leite' }).checked).toBe(true);
+  });
+
+  it('ícone não põe o nome do símbolo no texto da página', () => {
+    const { container } = render(
+      <p>
+        <Icon name="shopping" size={18} filled /> Mercado
+      </p>,
+    );
+    expect(container.textContent?.trim()).toBe('Mercado');
+    const icon = container.querySelector('.material-symbols-outlined');
+    expect(icon?.getAttribute('aria-hidden')).toBe('true');
+    expect(icon?.getAttribute('data-icon')).toBe('shopping_cart');
+    expect(icon?.classList.contains('icon-fill')).toBe(true);
   });
 });
