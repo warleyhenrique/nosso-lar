@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { listDevices, revokeDevice } from './api';
 import type { ApiError, Device } from './api';
-import { ConfirmDialog, LarButton, Notice } from './components';
+import { ConfirmDialog, IconTile, LarButton, Notice } from './components';
 import { formatSeen } from './dates';
 import { errorMessage, OFFLINE } from './messages';
 
@@ -61,18 +61,22 @@ export function DevicesScreen({
 
   return (
     <>
-      <h3>Celulares</h3>
+      <h3 className="m-0 font-display text-title-md text-on-surface">Celulares</h3>
       {error && <Notice kind="error">{error}</Notice>}
       {error && !devices && <LarButton onClick={() => void load()}>Tentar de novo</LarButton>}
-      {devices?.length === 0 && <p>{self ? EMPTY : 'Nenhum celular conectado.'}</p>}
+      {devices?.length === 0 && <p className="m-0 text-body-md text-on-surface-variant">{self ? EMPTY : 'Nenhum celular conectado.'}</p>}
       {devices && devices.length > 0 && (
         <>
-          <ul className="people__phones">
+          <ul className="m-0 flex list-none flex-col p-0">
             {devices.map((device) => (
-              <li key={device.id}>
-                <div>
-                  <strong>{device.name}</strong>
-                  <small>
+              <li
+                key={device.id}
+                className="flex min-h-14 items-center gap-3 border-b border-outline-variant/60 last:border-b-0"
+              >
+                <IconTile icon="phone" tone="neutral" />
+                <div className="flex min-w-0 flex-1 flex-col">
+                  <strong className="text-label-lg text-on-surface">{device.name}</strong>
+                  <span className="text-body-sm text-on-surface-variant">
                     {[
                       `último acesso: ${formatSeen(new Date(device.last_seen_at), new Date())}`,
                       device.app_version && `versão ${device.app_version}`,
@@ -80,15 +84,15 @@ export function DevicesScreen({
                     ]
                       .filter(Boolean)
                       .join(' · ')}
-                  </small>
+                  </span>
                 </div>
-                <LarButton variant="ghost" onClick={() => setAsking(device)}>
+                <LarButton variant="ghost" size="sm" onClick={() => setAsking(device)}>
                   Desconectar
                 </LarButton>
               </li>
             ))}
           </ul>
-          <p className="entry__support">O último acesso é atualizado no máximo a cada hora.</p>
+          <p className="m-0 text-body-sm text-on-surface-variant">O último acesso é atualizado no máximo a cada hora.</p>
         </>
       )}
       {asking && (
