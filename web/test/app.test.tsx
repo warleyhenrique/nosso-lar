@@ -157,6 +157,8 @@ describe('sessão parada', () => {
   it('sai quando outra aba vê a sessão fechar', async () => {
     render(<App />);
     await screen.findByText('Conectado à casa');
+    // A tela aparece antes de o App começar a ouvir as outras abas: espera os efeitos rodarem.
+    await wait(0);
     routes['GET /api/v1/session'] = json({ error: 'unauthenticated' }, 401);
     await act(async () => {
       window.dispatchEvent(new StorageEvent('storage', { key: 'lar.lastCall', newValue: null }));
