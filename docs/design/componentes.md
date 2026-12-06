@@ -169,7 +169,7 @@ Sobretítulo em `support` ("Compras e listas" em Listas, "Casa" em Família), t�
 
 ### Diálogo — `ConfirmDialog`
 
-Só para confirmar o que não dá para desfazer ou para tarefas curtas (enviar exames). Título com a pergunta ("Apagar o RG de Clara?"), uma frase com a consequência ("O arquivo some do servidor e dos celulares. Não dá para desfazer."), botões "Cancelar" e a ação com verbo em `danger`.
+Só para confirmar o que não dá para desfazer ou para tarefas curtas (enviar exames). Título com a pergunta ("Apagar o RG de Clara?"), uma frase com a consequência ("O arquivo some do servidor e dos celulares. Não dá para desfazer."), botões "Cancelar" e a ação com verbo em `danger`. Nas tarefas curtas que não apagam nem tiram nada (grupo, responsáveis, dar acesso), a ação é `primary`.
 
 ### Dica no mouse — `Tooltip`
 

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { createUser, listPeople, listUsers, resetUserPassword, updateUser } from './api';
 import type { ApiError, Me, Person, User } from './api';
-import { ConfirmDialog, LarButton, LarTextField, Notice } from './components';
+import { ConfirmDialog, LarButton, LarChip, LarTextField, Notice, PersonAvatar } from './components';
 import { errorMessage, NEEDS_HOME, OFFLINE } from './messages';
 
 export const ROLES = { admin: 'Admin', member: 'Membro', child: 'Criança' } as const;
@@ -135,6 +135,7 @@ export function AccessActions({
         <ConfirmDialog
           title={`Dar acesso a ${name}`}
           action="Dar acesso"
+          danger={false}
           disabled={busy || !login.trim()}
           onCancel={close}
           onConfirm={() => void give()}
@@ -241,7 +242,6 @@ export function AccessScreen({ me, onSelfChanged, onExpired }: { me: Me } & Omit
 
   return (
     <section>
-      <h2>Acesso</h2>
       {error && <Notice kind="error">{error}</Notice>}
       {error && !data && <LarButton onClick={() => void load()}>Tentar de novo</LarButton>}
       {data && (
@@ -263,10 +263,21 @@ export function AccessScreen({ me, onSelfChanged, onExpired }: { me: Me } & Omit
                 return (
                   person && (
                     <tr key={user.id}>
-                      <td>{shown(person)}</td>
+                      <td>
+                        <PersonAvatar name={shown(person)} color={person.color} size={32} decorative />
+                        {shown(person)}
+                      </td>
                       <td>{user.login}</td>
-                      <td>{user.role ? ROLES[user.role] : '—'}</td>
-                      <td>{user.active ? 'Ativo' : 'Desativado'}</td>
+                      <td>
+                        {user.role ? (
+                          <LarChip tone={user.role === 'admin' ? 'action' : 'info'}>{ROLES[user.role]}</LarChip>
+                        ) : (
+                          '—'
+                        )}
+                      </td>
+                      <td>
+                        <LarChip>{user.active ? 'Ativo' : 'Desativado'}</LarChip>
+                      </td>
                       <td>
                         <AccessActions
                           me={me}

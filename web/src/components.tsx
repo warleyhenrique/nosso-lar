@@ -261,11 +261,14 @@ export function ConfirmDialog({
   onCancel,
   onConfirm,
   disabled = false,
+  danger = true,
 }: {
   title: string;
   action: string;
   children: ReactNode;
   disabled?: boolean;
+  /** `false` nas tarefas curtas que não apagam nem tiram nada. */
+  danger?: boolean;
   onCancel: () => void;
   onConfirm: () => void;
 }) {
@@ -282,7 +285,7 @@ export function ConfirmDialog({
         <LarButton variant="ghost" onClick={onCancel}>
           Cancelar
         </LarButton>
-        <LarButton variant="danger" disabled={disabled} onClick={onConfirm}>
+        <LarButton variant={danger ? 'danger' : 'primary'} disabled={disabled} onClick={onConfirm}>
           {action}
         </LarButton>
       </div>

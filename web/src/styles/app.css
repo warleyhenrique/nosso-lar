@@ -1242,3 +1242,104 @@ h2 {
     padding: var(--lar-space-5) var(--lar-space-4);
   }
 }
+
+/* Entrar e Família. */
+.entry__signature {
+  display: flex;
+  align-items: center;
+  gap: var(--lar-space-3);
+}
+
+select,
+textarea {
+  font: inherit;
+  color: var(--lar-on-background);
+}
+
+select {
+  min-height: 40px;
+  padding: 0 var(--lar-space-3);
+  border: 1.5px solid var(--lar-outline);
+  border-radius: var(--lar-radius-sm);
+  background: var(--lar-surface);
+}
+
+input[type='checkbox'],
+input[type='range'] {
+  accent-color: var(--lar-primary);
+}
+
+.people,
+.people .family {
+  display: flex;
+  align-self: stretch;
+}
+
+.people {
+  flex-direction: column;
+  gap: var(--lar-space-4);
+}
+
+.lar-table {
+  border-radius: var(--lar-radius-lg);
+}
+
+.lar-table th {
+  color: var(--lar-on-background-muted);
+}
+
+.lar-table tbody tr:hover {
+  background: var(--lar-surface-variant);
+}
+
+.lar-table tbody tr[aria-selected='true'] {
+  background: var(--lar-primary-container);
+}
+
+.lar-table small {
+  margin-left: var(--lar-space-2);
+  color: var(--lar-on-background-muted);
+}
+
+.people__detail {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--lar-space-2);
+}
+
+.people__detail h2 {
+  display: flex;
+  align-items: center;
+  gap: var(--lar-space-2);
+  padding: var(--lar-space-1);
+}
+
+.people__detail h3 {
+  margin: var(--lar-space-3) 0 0;
+  color: var(--lar-on-background-muted);
+  font: 700 12px/16px var(--lar-font-body);
+  text-transform: uppercase;
+}
+
+.people__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--lar-space-2);
+  margin-top: var(--lar-space-4);
+}
+
+/* Sem pessoa escolhida, a tabela usa a largura toda. */
+.family__detail:empty {
+  display: none;
+}
+
+.people .lar-table td .lar-button {
+  min-height: 36px;
+  padding: 0 var(--lar-space-2);
+}
+
+.lar-table th,
+.lar-table td {
+  padding: 0 var(--lar-space-3);
+}

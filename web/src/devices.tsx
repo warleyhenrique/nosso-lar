@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { listDevices, revokeDevice } from './api';
 import type { ApiError, Device, Me } from './api';
-import { ConfirmDialog, LarButton, Notice } from './components';
+import { ConfirmDialog, LarButton, Notice, PersonAvatar } from './components';
 import { formatSeen } from './dates';
 import { errorMessage, OFFLINE } from './messages';
 
@@ -52,7 +52,8 @@ export function DevicesScreen({ me, userId, onExpired }: { me: Me; userId?: stri
 
   return (
     <>
-      {userId ? <h3>Celulares</h3> : <h2>{me.role === 'admin' ? 'Celulares' : 'Seus celulares'}</h2>}
+      {/* O admin já vê o nome da parte no seletor do alto. */}
+      {userId ? <h3>Celulares</h3> : me.role !== 'admin' && <h2>Seus celulares</h2>}
       {error && <Notice kind="error">{error}</Notice>}
       {error && !devices && <LarButton onClick={() => void load()}>Tentar de novo</LarButton>}
       {devices?.length === 0 && <p>{userId ? 'Nenhum celular conectado.' : EMPTY}</p>}
@@ -74,9 +75,8 @@ export function DevicesScreen({ me, userId, onExpired }: { me: Me; userId?: stri
                 {devices.map((device) => (
                   <tr key={device.id}>
                     <td>
-                      <span className={`lar-avatar lar-avatar--${device.color.replace('.', '-')}`} aria-hidden="true">
-                        {device.initial}
-                      </span>
+                      {/* Só a inicial vem do servidor aqui. */}
+                      <PersonAvatar name={device.initial} color={device.color} size={32} decorative />
                       {device.person_name}
                     </td>
                     <td>{device.name}</td>

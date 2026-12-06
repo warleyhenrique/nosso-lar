@@ -15,7 +15,7 @@ import {
 } from './api';
 import { AccessActions, ROLES } from './access';
 import type { ApiError, Group, GroupCreate, Me, Person, PersonCreate, PersonFields, User } from './api';
-import { ConfirmDialog, LarButton, LarTextField, Notice, PersonAvatar } from './components';
+import { ConfirmDialog, LarButton, LarCard, LarChip, LarTextField, Notice, PersonAvatar } from './components';
 import { ageOn, yearsOn } from './dates';
 import { DevicesScreen } from './devices';
 import { errorMessage, OFFLINE } from './messages';
@@ -32,9 +32,10 @@ export const shownName = (person: Person) => person.nickname || person.name.spli
 /** A primeira cor que ninguém usa ainda (docs/modulos/familia-e-pessoas.md). */
 const freeColor = (used: (string | undefined)[]) => COLORS.find((color) => !used.includes(color)) ?? COLORS[0]!;
 
-export function Avatar({ person }: { person: Person }) {
+export function Avatar({ person, size }: { person: Person; size?: 32 | 64 }) {
   return (
     <PersonAvatar
+      size={size}
       name={shownName(person)}
       color={person.color}
       photo={person.photo_sha256 ? photoUrl(person.photo_sha256) : undefined}
@@ -179,8 +180,9 @@ export function PeopleSection({
   const close = () => setDialog(null);
 
   return (
-    <section>
-      <h2>Pessoas</h2>
+    <section className="people">
+      {/* O admin já vê o nome da parte no seletor do alto. */}
+      {!admin && <h2>Pessoas</h2>}
       {error && <Notice kind="error">{error}</Notice>}
       {error && !data && <LarButton onClick={() => void load()}>Tentar de novo</LarButton>}
       {data && (
@@ -216,7 +218,7 @@ export function PeopleSection({
                       <th>Nome</th>
                       <th>Parentesco</th>
                       <th>Idade</th>
-                      <th>Acesso</th>
+                      <th>Papel</th>
                       <th>Responsáveis</th>
                     </tr>
                   </thead>
@@ -226,7 +228,7 @@ export function PeopleSection({
                       return (
                         <tr key={person.id} aria-selected={person.id === selectedId}>
                           <td>
-                            <Avatar person={person} />
+                            <Avatar person={person} size={32} />
                             <LarButton
                               variant="ghost"
                               onClick={() => {
@@ -236,11 +238,20 @@ export function PeopleSection({
                             >
                               {shownName(person)}
                             </LarButton>
+                            {person.id === me.person_id && <small>você</small>}
                             {person.lives_here === false && <small>De fora da casa</small>}
                           </td>
                           <td>{person.kinship ?? '—'}</td>
                           <td>{person.birth_date ? ageOn(person.birth_date, new Date()) : '—'}</td>
-                          <td>{user ? (user.role ? ROLES[user.role] : 'Sim') : '—'}</td>
+                          <td>
+                            {user ? (
+                              <LarChip tone={user.role === 'admin' ? 'action' : 'info'}>
+                                {user.role ? ROLES[user.role] : 'Sim'}
+                              </LarChip>
+                            ) : (
+                              '—'
+                            )}
+                          </td>
                           <td>{guardiansOf(person).map(shownName).join(', ') || '—'}</td>
                         </tr>
                       );
@@ -249,24 +260,30 @@ export function PeopleSection({
                 </table>
               </div>
             )}
-            {!editing && <LarButton onClick={() => setEditing('new')}>Nova pessoa</LarButton>}
+            {!editing && (
+              <LarButton icon="add" onClick={() => setEditing('new')}>
+                Nova pessoa
+              </LarButton>
+            )}
           </div>
           <div className="family__detail">
             {editing ? (
-              <PersonForm
-                key={editing === 'new' ? 'new' : editing.id}
-                person={editing === 'new' ? null : editing}
-                onSave={save}
-                onCancel={() => {
-                  setEditing(null);
-                  setError('');
-                }}
-              />
+              <LarCard>
+                <PersonForm
+                  key={editing === 'new' ? 'new' : editing.id}
+                  person={editing === 'new' ? null : editing}
+                  onSave={save}
+                  onCancel={() => {
+                    setEditing(null);
+                    setError('');
+                  }}
+                />
+              </LarCard>
             ) : (
               selected && (
-                <section aria-label={`Pessoa: ${shownName(selected)}`}>
+                <LarCard className="people__detail" aria-label={`Pessoa: ${shownName(selected)}`}>
                   <h2>
-                    <Avatar person={selected} />
+                    <Avatar person={selected} size={64} />
                     {selected.name}
                   </h2>
                   {needsGuardian(selected) && (
@@ -322,22 +339,26 @@ export function PeopleSection({
                   {admin && account?.active && (
                     <DevicesScreen key={account.id} me={me} userId={account.id} onExpired={onExpired} />
                   )}
-                  <LarButton onClick={() => setEditing(selected)}>Editar</LarButton>
-                  {admin && (
-                    <LarButton
-                      variant="ghost"
-                      onClick={() => {
-                        setError('');
-                        // A recusa aparece antes de pedir o nome.
-                        if (userOf(selected)) {
-                          setError(`Desative o acesso de ${shownName(selected)} antes de apagar.`);
-                        } else setDialog({ kind: 'delete', person: selected });
-                      }}
-                    >
-                      Apagar
+                  <div className="people__actions">
+                    <LarButton variant="secondary" icon="edit" onClick={() => setEditing(selected)}>
+                      Editar
                     </LarButton>
-                  )}
-                </section>
+                    {admin && (
+                      <LarButton
+                        variant="danger"
+                        onClick={() => {
+                          setError('');
+                          // A recusa aparece antes de pedir o nome.
+                          if (userOf(selected)) {
+                            setError(`Desative o acesso de ${shownName(selected)} antes de apagar.`);
+                          } else setDialog({ kind: 'delete', person: selected });
+                        }}
+                      >
+                        Apagar
+                      </LarButton>
+                    )}
+                  </div>
+                </LarCard>
               )
             )}
           </div>
@@ -460,6 +481,7 @@ function GuardiansDialog({
     <ConfirmDialog
       title={`Responsáveis por ${shownName(person)}`}
       action="Salvar"
+      danger={false}
       onCancel={onCancel}
       onConfirm={() => onSave(chosen)}
     >
@@ -490,6 +512,7 @@ function GroupDialog({
     <ConfirmDialog
       title={group ? 'Editar grupo' : 'Novo grupo'}
       action="Salvar"
+      danger={false}
       disabled={!name.trim()}
       onCancel={onCancel}
       onConfirm={() => {
