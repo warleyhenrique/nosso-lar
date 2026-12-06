@@ -8,28 +8,30 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.AssistChip
-import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -44,16 +46,17 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
-import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.serialization.json.JsonElement
@@ -61,6 +64,7 @@ import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonPrimitive
 import lar.app.HomeState
 import lar.app.LarViewModel
+import lar.app.R
 import lar.app.files.PHOTO
 import lar.app.lists.archived
 import lar.app.lists.canEditItem
@@ -82,19 +86,36 @@ import lar.app.sync.LIST
 import lar.app.sync.LIST_FAVORITE
 import lar.app.sync.LIST_ITEM
 import lar.app.sync.LocalRow
+import lar.app.ui.kit.ChipButton
+import lar.app.ui.kit.ConfirmDialog
+import lar.app.ui.kit.EmptyState
+import lar.app.ui.kit.LarButton
+import lar.app.ui.kit.LarButtonSize
+import lar.app.ui.kit.LarButtonVariant
+import lar.app.ui.kit.LarCard
+import lar.app.ui.kit.LarCheckbox
+import lar.app.ui.kit.LarDialog
+import lar.app.ui.kit.LarIconButton
+import lar.app.ui.kit.LarIconTone
+import lar.app.ui.kit.LarSnackbar
+import lar.app.ui.kit.LarTextField
+import lar.app.ui.kit.ListRow
+import lar.app.ui.kit.ListTab
+import lar.app.ui.kit.Notice
+import lar.app.ui.kit.NoticeTone
+import lar.app.ui.theme.LarIcon
+import lar.app.ui.theme.LarTheme
 import kotlin.math.roundToInt
 
 private val ICONS =
     linkedMapOf(
-        "cart" to ("🛒" to "Compras"),
-        "pill" to ("💊" to "Farmácia"),
-        "gift" to ("🎁" to "Presentes"),
-        "suitcase" to ("🧳" to "Viagem"),
-        "home" to ("🏠" to "Casa"),
-        "list" to ("📝" to "Lista"),
+        "cart" to "Compras",
+        "pill" to "Farmácia",
+        "gift" to "Presentes",
+        "suitcase" to "Viagem",
+        "home" to "Casa",
+        "list" to "Lista",
     )
-
-private fun emoji(icon: String?) = (ICONS[icon] ?: ICONS.getValue("list")).first
 
 /** O que a tela sabe da lista aberta e de quem usa o celular. */
 private data class Opened(
@@ -170,45 +191,60 @@ internal fun ListsContent(
     val child = isChild(state.role)
     val myPersonId = state.users.find { it.id == state.userId }?.text("person_id")
 
+    val items = state.items.filter { it.text("list_id") == selected?.id && it.id !in hidden }
+
     PullToRefreshBox(
         isRefreshing = refreshing,
         onRefresh = actions.refresh,
         modifier = Modifier.safeDrawingPadding().fillMaxSize(),
     ) {
         Column(
-            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(LarTheme.spacing.md),
+            verticalArrangement = Arrangement.spacedBy(LarTheme.spacing.md),
         ) {
-            if (state.failed && state.pending > 0) Banner(waiting(state.pending))
+            Header(
+                title = selected?.text("name") ?: "Listas",
+                summary =
+                    items.takeIf { it.isNotEmpty() }?.let {
+                        listSummary(orderOpen(it).size, orderChecked(it).size)
+                    },
+                newList = if (child) null else ({ editingList = "" }),
+                editList = if (child || selected == null) null else ({ editingList = selected.id }),
+            )
+            if (state.failed && state.pending > 0) Notice(waiting(state.pending), tone = NoticeTone.Offline)
             if (state.firstSync) {
                 Text("Trazendo os dados da casa")
                 LinearProgressIndicator(Modifier.fillMaxWidth())
             }
             state.notice?.let { notice ->
-                Banner(notice)
-                TextButton(onClick = actions.dismissNotice) { Text("Entendi") }
+                Notice(notice) {
+                    LarButton(
+                        "Entendi",
+                        actions.dismissNotice,
+                        variant = LarButtonVariant.Ghost,
+                        size = LarButtonSize.Sm,
+                    )
+                }
             }
             Row(
                 Modifier.horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                horizontalArrangement = Arrangement.spacedBy(LarTheme.spacing.sm),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 lists.filter { showArchived || !it.archived() }.forEach { list ->
-                    FilterChip(
+                    ListTab(
+                        text = list.text("name").orEmpty(),
                         selected = list.id == selected?.id,
                         onClick = { actions.openList(list.id) },
-                        label = { Text("${emoji(list.text("icon"))} ${list.text("name").orEmpty()}") },
+                        symbol = listSymbol(list.text("icon")),
                     )
                 }
                 if (lists.any { it.archived() }) {
-                    TextButton(onClick = { showArchived = !showArchived }) { Text("Arquivadas") }
+                    ListTab("Arquivadas", selected = showArchived, onClick = { showArchived = !showArchived })
                 }
-                if (!child) TextButton(onClick = { editingList = "" }) { Text("Nova lista") }
             }
             if (selected != null) {
-                if (!child) TextButton(onClick = { editingList = selected.id }) { Text("Editar lista") }
-                selected.rejection?.let { Text(rejectionText(it), color = MaterialTheme.colorScheme.error) }
-                val items = state.items.filter { it.text("list_id") == selected.id && it.id !in hidden }
+                selected.rejection?.let { Rejection(it) }
                 val shopping = selected.text("kind") == "shopping"
                 val favorites = state.favorites.filter { shopping && it.text("list_id") == selected.id }
                 val opened = Opened(selected.id, shopping, favorites, myPersonId)
@@ -216,29 +252,32 @@ internal fun ListsContent(
                     Items(state, actions, opened, items, showChecked) { showChecked = !showChecked }
                 }
             }
-            if (hidden.isNotEmpty()) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("Pegos apagados.")
-                    TextButton(onClick = actions.undoClear) { Text("Desfazer") }
-                }
-            }
+            // Espaço para o aviso de baixo não cobrir o fim da lista.
+            if (hidden.isNotEmpty()) Spacer(Modifier.height(64.dp))
+        }
+        if (hidden.isNotEmpty()) {
+            LarSnackbar(
+                message = "Pegos apagados.",
+                action = "Desfazer",
+                onAction = actions.undoClear,
+                modifier = Modifier.align(Alignment.BottomCenter).padding(LarTheme.spacing.md),
+            )
         }
     }
 
     suggested?.let { item ->
         val name = item.text("text").orEmpty()
-        AlertDialog(
-            onDismissRequest = actions.dismissSuggestion,
-            title = { Text("$name já foi 3 vezes") },
-            text = { Text("Pôr em sempre compramos?") },
-            confirmButton = {
-                TextButton(onClick = {
+        LarDialog(
+            title = "$name já foi 3 vezes",
+            onDismiss = actions.dismissSuggestion,
+            confirm = {
+                LarButton("Sim", {
                     actions.addFavorite(item)
                     actions.dismissSuggestion()
-                }) { Text("Sim") }
+                })
             },
-            dismissButton = { TextButton(onClick = actions.dismissSuggestion) { Text("Agora não") } },
-        )
+            dismiss = { LarButton("Agora não", actions.dismissSuggestion, variant = LarButtonVariant.Ghost) },
+        ) { Text("Pôr em sempre compramos?") }
     }
 
     editingList?.let { id ->
@@ -252,6 +291,42 @@ internal fun ListsContent(
     }
 }
 
+@Composable
+private fun Header(
+    title: String,
+    summary: String?,
+    newList: (() -> Unit)?,
+    editList: (() -> Unit)?,
+) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text(title, style = MaterialTheme.typography.headlineLarge)
+            if (summary != null) {
+                Text(
+                    summary,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+        if (newList != null) LarIconButton(R.drawable.ms_add, "Nova lista", newList)
+        if (editList != null) LarIconButton(R.drawable.ms_edit, "Editar lista", editList)
+    }
+}
+
+@Composable
+private fun Rejection(reason: String) {
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(LarTheme.spacing.xs),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        val color = MaterialTheme.colorScheme.error
+        LarIcon(R.drawable.ms_warning, null, Modifier.size(16.dp), color)
+        Text(rejectionText(reason), style = MaterialTheme.typography.bodySmall, color = color)
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun Items(
     state: HomeState,
@@ -300,27 +375,38 @@ private fun Items(
     // O teclado fica aberto para o próximo item.
     val done = KeyboardActions(onDone = { add() })
     val keyboard = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Done)
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        OutlinedTextField(
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(LarTheme.spacing.sm),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        LarTextField(
             value = text,
             onValueChange = { text = it.take(120) },
-            label = { Text("Adicionar à lista") },
-            singleLine = true,
+            label = "Adicionar à lista",
+            modifier = Modifier.weight(2f),
             keyboardOptions = keyboard,
             keyboardActions = done,
-            modifier = Modifier.weight(2f),
         )
-        OutlinedTextField(
+        LarTextField(
             value = quantity,
             onValueChange = { quantity = it.take(40) },
-            label = { Text("Qtd.") },
-            singleLine = true,
+            label = "Qtd.",
+            modifier = Modifier.weight(1f),
             keyboardOptions = keyboard,
             keyboardActions = done,
-            modifier = Modifier.weight(1f),
+        )
+        // O rótulo do campo ocupa 8 dp em cima: o botão desce o mesmo para alinhar.
+        LarIconButton(
+            R.drawable.ms_add,
+            "Adicionar",
+            { add() },
+            Modifier.padding(top = LarTheme.spacing.sm),
+            tone = LarIconTone.Primary,
         )
     }
-    if (items.isEmpty()) Text("Lista vazia. O que está faltando em casa?")
+    if (items.isEmpty()) {
+        EmptyState(R.drawable.ms_checklist, "Lista vazia", "O que está faltando em casa?")
+    }
 
     val move = { id: String, steps: Int ->
         val from = open.indexOfFirst { it.id == id }
@@ -329,39 +415,69 @@ private fun Items(
             actions.save(id, mapOf("position" to JsonPrimitive(positionAt(open, id, to))), LIST_ITEM)
         }
     }
-    open.forEach { item ->
-        key(item.id) {
-            // A ordem é dos adultos.
-            val drag: ((Int) -> Unit)? = if (child) null else { steps -> move(item.id, steps) }
-            ItemRow(state, actions, opened, item, { editing = item }, drag)
+    if (open.isNotEmpty()) {
+        LarCard {
+            open.forEachIndexed { index, item ->
+                key(item.id) {
+                    // A ordem é dos adultos.
+                    val drag: ((Int) -> Unit)? = if (child) null else { steps -> move(item.id, steps) }
+                    ItemRow(state, actions, opened, item, { editing = item }, drag, index < open.lastIndex)
+                }
+            }
         }
     }
     val missing = missingFavorites(opened.favorites, items)
     if (missing.isNotEmpty()) {
-        Text("Sempre compramos", style = MaterialTheme.typography.titleSmall)
-        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            missing.forEach { favorite ->
-                val name = favorite.text("text").orEmpty()
-                AssistChip(
-                    onClick = { create(name, favorite.text("quantity")) },
-                    label = { Text("+ $name") },
-                )
+        Column(verticalArrangement = Arrangement.spacedBy(LarTheme.spacing.sm)) {
+            Text("Sempre compramos", style = MaterialTheme.typography.labelLarge)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(LarTheme.spacing.sm)) {
+                missing.forEach { favorite ->
+                    val name = favorite.text("text").orEmpty()
+                    val amount = favorite.text("quantity")
+                    ChipButton(
+                        listOfNotNull(name, amount).joinToString(" "),
+                        { create(name, amount) },
+                    )
+                }
             }
         }
     }
     if (checked.isNotEmpty()) {
-        if (open.isEmpty()) Text("Pegou tudo.")
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            TextButton(onClick = toggleChecked) {
-                Text("${if (showChecked) "▾" else "▸"} Pegos (${checked.size})")
-            }
-            if (!child) {
-                TextButton(onClick = { actions.clearChecked(checked.map { it.id }) }) { Text("Limpar pegos") }
-            }
-        }
-        if (showChecked) {
-            checked.forEach { item ->
-                key(item.id) { ItemRow(state, actions, opened, item, { editing = item }, null) }
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            shape = MaterialTheme.shapes.extraLarge,
+            color = MaterialTheme.colorScheme.surfaceContainerLow,
+        ) {
+            Column(Modifier.padding(LarTheme.spacing.md)) {
+                if (open.isEmpty()) Text("Pegou tudo.", style = MaterialTheme.typography.titleMedium)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Row(
+                        Modifier
+                            .weight(1f)
+                            .heightIn(min = 48.dp)
+                            .clickable(role = Role.Button, onClick = toggleChecked),
+                        horizontalArrangement = Arrangement.spacedBy(LarTheme.spacing.xs),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(pickedTitle(checked.size), style = MaterialTheme.typography.labelLarge)
+                        LarIcon(R.drawable.ms_chevron_right, null, Modifier.rotate(if (showChecked) 90f else 0f))
+                    }
+                    if (!child) {
+                        LarButton(
+                            "Limpar pegos",
+                            { actions.clearChecked(checked.map { it.id }) },
+                            variant = LarButtonVariant.Ghost,
+                            size = LarButtonSize.Sm,
+                        )
+                    }
+                }
+                if (showChecked) {
+                    checked.forEachIndexed { index, item ->
+                        key(item.id) {
+                            ItemRow(state, actions, opened, item, { editing = item }, null, index < checked.lastIndex)
+                        }
+                    }
+                }
             }
         }
     }
@@ -376,21 +492,22 @@ private fun Items(
             text = ""
             quantity = ""
         }
-        AlertDialog(
-            onDismissRequest = { duplicate = null },
-            title = { Text("${found.item.text("text").orEmpty()} já está na lista") },
-            text = { if (canSum) Text("Somar a quantidade?") },
-            confirmButton = {
+        LarDialog(
+            title = "${found.item.text("text").orEmpty()} já está na lista",
+            onDismiss = { duplicate = null },
+            confirm = {
                 if (canSum) {
-                    TextButton(onClick = sum) { Text("Somar") }
+                    LarButton("Somar", sum)
                 } else {
-                    TextButton(onClick = { duplicate = null }) { Text("Entendi") }
+                    LarButton("Entendi", { duplicate = null })
                 }
             },
-            dismissButton = {
-                if (canSum) TextButton(onClick = { duplicate = null }) { Text("Deixar como está") }
+            dismiss = {
+                if (canSum) {
+                    LarButton("Deixar como está", { duplicate = null }, variant = LarButtonVariant.Ghost)
+                }
             },
-        )
+        ) { if (canSum) Text("Somar a quantidade?") }
     }
     editing?.let { item -> ItemEditor(item, actions) { editing = null } }
 }
@@ -405,6 +522,7 @@ private fun ItemRow(
     item: LocalRow,
     edit: () -> Unit,
     move: ((Int) -> Unit)?,
+    divider: Boolean,
 ) {
     val haptic = LocalHapticFeedback.current
     var menu by remember { mutableStateOf(false) }
@@ -428,39 +546,34 @@ private fun ItemRow(
             val person = state.users.find { it.id == userId }?.text("person_id")
             state.people.find { it.id == person }?.let(::shownName)
         }
+    val asked = requester?.let(::shownName)
     Box(Modifier.onSizeChanged { height = it.height }.graphicsLayer { translationY = dragged }) {
-        Row(
-            Modifier
-                .fillMaxWidth()
-                .heightIn(min = 48.dp)
-                .combinedClickable(onClick = toggle, onLongClick = { if (editable) menu = true }),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Checkbox(checked = done, onCheckedChange = { toggle() }, enabled = !child)
-            Column(Modifier.weight(1f)) {
-                Text(
-                    listOfNotNull(item.text("text"), item.text("quantity")).joinToString(" · "),
-                    textDecoration = if (done) TextDecoration.LineThrough else null,
-                )
-                if (by != null) Text(by, style = MaterialTheme.typography.bodySmall)
-                requester?.let { person ->
-                    val name = shownName(person)
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Avatar(person.text("color"), name.take(1).uppercase(), person.text(PHOTO), 24.dp)
-                        Text("pedido por $name", style = MaterialTheme.typography.bodySmall)
-                    }
+        Column {
+            ListRow(
+                title = item.text("text").orEmpty(),
+                modifier =
+                    Modifier.combinedClickable(onClick = toggle, onLongClick = { if (editable) menu = true }),
+                support = itemSupport(item.text("quantity"), by, asked),
+                done = done,
+                leading = { LarCheckbox(done, { toggle() }, enabled = !child) },
+                extra = { item.rejection?.let { Rejection(it) } },
+            ) {
+                if (requester != null && asked != null) {
+                    Avatar(requester.text("color"), asked.take(1).uppercase(), requester.text(PHOTO), 32.dp)
                 }
-                item.rejection?.let { Text(rejectionText(it), color = MaterialTheme.colorScheme.error) }
-            }
-            if (move != null) {
-                Text(
-                    "≡",
-                    style = MaterialTheme.typography.headlineSmall,
-                    modifier =
+                // Só mostra: o favorito se cria e se tira pelo toque longo.
+                if (favorite != null) {
+                    LarIcon(
+                        R.drawable.ms_star_fill,
+                        "Favorito",
+                        Modifier.size(20.dp),
+                        MaterialTheme.colorScheme.secondary,
+                    )
+                }
+                if (move != null) {
+                    Box(
                         Modifier
+                            .size(48.dp)
                             .semantics { contentDescription = "Arrastar para mudar a ordem" }
                             .pointerInput(item.id) {
                                 detectDragGestures(
@@ -474,9 +587,18 @@ private fun ItemRow(
                                     },
                                     onDragCancel = { dragged = 0f },
                                 )
-                            }.padding(12.dp),
-                )
+                            },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        LarIcon(
+                            R.drawable.ms_drag_indicator,
+                            null,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
             }
+            if (divider) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
         }
         DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
             DropdownMenuItem(
@@ -498,7 +620,7 @@ private fun ItemRow(
                 )
             }
             DropdownMenuItem(
-                text = { Text("Apagar") },
+                text = { Text("Apagar", color = MaterialTheme.colorScheme.error) },
                 onClick = {
                     menu = false
                     actions.delete(LIST_ITEM, item.id)
@@ -516,24 +638,13 @@ private fun ItemEditor(
 ) {
     var text by remember(item.id) { mutableStateOf(item.text("text").orEmpty()) }
     var quantity by remember(item.id) { mutableStateOf(item.text("quantity").orEmpty()) }
-    AlertDialog(
-        onDismissRequest = close,
-        title = { Text("Editar item") },
-        text = {
-            Column {
-                OutlinedTextField(text, { text = it.take(120) }, label = { Text("Item") }, singleLine = true)
-                OutlinedTextField(
-                    quantity,
-                    { quantity = it.take(40) },
-                    label = { Text("Quantidade") },
-                    singleLine = true,
-                )
-            }
-        },
-        confirmButton = {
-            TextButton(
-                enabled = text.isNotBlank(),
-                onClick = {
+    LarDialog(
+        title = "Editar item",
+        onDismiss = close,
+        confirm = {
+            LarButton(
+                "Salvar",
+                {
                     // Só o que mudou, para não passar por cima do que outro mudou em outro campo.
                     val fields = mutableMapOf<String, JsonElement>()
                     if (text.trim() != item.text("text")) fields["text"] = JsonPrimitive(text.trim())
@@ -544,10 +655,16 @@ private fun ItemEditor(
                     if (fields.isNotEmpty()) actions.save(item.id, fields, LIST_ITEM)
                     close()
                 },
-            ) { Text("Salvar") }
+                enabled = text.isNotBlank(),
+            )
         },
-        dismissButton = { TextButton(onClick = close) { Text("Cancelar") } },
-    )
+        dismiss = { LarButton("Cancelar", close, variant = LarButtonVariant.Ghost) },
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(LarTheme.spacing.sm)) {
+            LarTextField(text, { text = it.take(120) }, "Item")
+            LarTextField(quantity, { quantity = it.take(40) }, "Quantidade")
+        }
+    }
 }
 
 @Composable
@@ -566,17 +683,15 @@ private fun ListEditor(
     var confirming by remember { mutableStateOf(false) }
 
     if (confirming && list != null) {
-        AlertDialog(
-            onDismissRequest = { confirming = false },
-            title = { Text("Apagar a lista ${list.text("name").orEmpty()}?") },
-            text = { Text("Os itens dela são apagados junto.") },
-            confirmButton = {
-                TextButton(onClick = {
-                    actions.delete(LIST, list.id)
-                    close()
-                }) { Text("Apagar") }
+        ConfirmDialog(
+            title = "Apagar a lista ${list.text("name").orEmpty()}?",
+            text = "Os itens dela são apagados junto.",
+            action = "Apagar",
+            onConfirm = {
+                actions.delete(LIST, list.id)
+                close()
             },
-            dismissButton = { TextButton(onClick = { confirming = false }) { Text("Cancelar") } },
+            onDismiss = { confirming = false },
         )
         return
     }
@@ -593,53 +708,13 @@ private fun ListEditor(
         close()
     }
 
-    AlertDialog(
-        onDismissRequest = close,
-        title = { Text(if (list == null) "Nova lista" else "Editar lista") },
-        text = {
-            Column(Modifier.verticalScroll(rememberScrollState())) {
-                OutlinedTextField(name, { name = it.take(60) }, label = { Text("Nome") }, singleLine = true)
-                Row(Modifier.horizontalScroll(rememberScrollState())) {
-                    ICONS.forEach { (value, shown) ->
-                        FilterChip(
-                            selected = icon == value,
-                            onClick = { icon = value },
-                            label = { Text(shown.first) },
-                            modifier = Modifier.semantics { contentDescription = shown.second },
-                        )
-                    }
-                }
-                if (list == null) {
-                    // O tipo não muda depois.
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        FilterChip(kind == "shopping", { kind = "shopping" }, { Text("Compras") })
-                        FilterChip(kind == "other", { kind = "other" }, { Text("Outra") })
-                    }
-                } else {
-                    if (!list.archived()) {
-                        Text("Mover para a esquerda", Modifier.clickable { swap(-1) }.padding(vertical = 12.dp))
-                        Text("Mover para a direita", Modifier.clickable { swap(1) }.padding(vertical = 12.dp))
-                    }
-                    Text(
-                        if (list.archived()) "Desarquivar" else "Arquivar",
-                        Modifier
-                            .clickable {
-                                actions.save(list.id, mapOf("archived" to JsonPrimitive(!list.archived())), LIST)
-                                close()
-                            }.padding(vertical = 12.dp),
-                    )
-                    Text(
-                        "Apagar lista",
-                        Modifier.clickable { confirming = true }.padding(vertical = 12.dp),
-                        color = MaterialTheme.colorScheme.error,
-                    )
-                }
-            }
-        },
-        confirmButton = {
-            TextButton(
-                enabled = name.isNotBlank(),
-                onClick = {
+    LarDialog(
+        title = if (list == null) "Nova lista" else "Editar lista",
+        onDismiss = close,
+        confirm = {
+            LarButton(
+                "Salvar",
+                {
                     val fields = mutableMapOf<String, JsonElement>()
                     if (name.trim() != opened?.text("name")) fields["name"] = JsonPrimitive(name.trim())
                     if (icon != opened?.text("icon")) fields["icon"] = JsonPrimitive(icon)
@@ -652,8 +727,49 @@ private fun ListEditor(
                     if (fields.isNotEmpty()) actions.save(list?.id, fields, LIST)
                     close()
                 },
-            ) { Text("Salvar") }
+                enabled = name.isNotBlank(),
+            )
         },
-        dismissButton = { TextButton(onClick = close) { Text("Cancelar") } },
-    )
+        dismiss = { LarButton("Cancelar", close, variant = LarButtonVariant.Ghost) },
+    ) {
+        Column(
+            Modifier.verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(LarTheme.spacing.sm),
+        ) {
+            LarTextField(name, { name = it.take(60) }, "Nome")
+            Row(
+                Modifier.horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(LarTheme.spacing.sm),
+            ) {
+                ICONS.forEach { (value, label) ->
+                    FilterChip(
+                        selected = icon == value,
+                        onClick = { icon = value },
+                        label = { LarIcon(listSymbol(value), label) },
+                    )
+                }
+            }
+            if (list == null) {
+                // O tipo não muda depois.
+                Row(horizontalArrangement = Arrangement.spacedBy(LarTheme.spacing.sm)) {
+                    FilterChip(kind == "shopping", { kind = "shopping" }, { Text("Compras") })
+                    FilterChip(kind == "other", { kind = "other" }, { Text("Outra") })
+                }
+            } else {
+                if (!list.archived()) {
+                    LarButton("Mover para a esquerda", { swap(-1) }, variant = LarButtonVariant.Ghost)
+                    LarButton("Mover para a direita", { swap(1) }, variant = LarButtonVariant.Ghost)
+                }
+                LarButton(
+                    if (list.archived()) "Desarquivar" else "Arquivar",
+                    {
+                        actions.save(list.id, mapOf("archived" to JsonPrimitive(!list.archived())), LIST)
+                        close()
+                    },
+                    variant = LarButtonVariant.Ghost,
+                )
+                LarButton("Apagar lista", { confirming = true }, variant = LarButtonVariant.Danger)
+            }
+        }
+    }
 }
