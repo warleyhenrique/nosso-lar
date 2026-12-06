@@ -1,0 +1,20 @@
+/* Fontes empacotadas no build e servidas pela própria API: nada vem do Google (ADR 0039, CSP font-src 'self'). */
+@import '@fontsource/figtree/400.css';
+@import '@fontsource/figtree/500.css';
+@import '@fontsource/figtree/600.css';
+@import '@fontsource/figtree/700.css';
+@import '@fontsource/nunito/600.css';
+@import '@fontsource/nunito/700.css';
+@import '@fontsource/nunito/800.css';
+@import '@fontsource/source-code-pro/400.css';
+@import '@fontsource/source-code-pro/500.css';
+
+/* Ícones. O eixo FILL (estrela cheia) vem do arquivo "fill". `block` evita mostrar o nome do símbolo por um instante. */
+@font-face {
+  font-family: 'Material Symbols Outlined';
+  font-style: normal;
+  font-weight: 100 700;
+  font-display: block;
+  src: url('../../node_modules/@fontsource-variable/material-symbols-outlined/files/material-symbols-outlined-latin-fill-normal.woff2')
+    format('woff2-variations');
+}

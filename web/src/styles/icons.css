@@ -1,0 +1,52 @@
+/* Ícones Material Symbols Outlined. O glifo vem de `data-icon` (ver `Icon` em icons.tsx), nunca do texto. */
+.material-symbols-outlined {
+  display: inline-block;
+  flex: none;
+  font-family: 'Material Symbols Outlined';
+  font-size: 20px;
+  font-style: normal;
+  font-weight: 400;
+  font-variation-settings: 'FILL' 0;
+  font-feature-settings: 'liga';
+  letter-spacing: normal;
+  line-height: 1;
+  direction: ltr;
+  text-transform: none;
+  white-space: nowrap;
+  word-wrap: normal;
+  -webkit-font-smoothing: antialiased;
+  user-select: none;
+}
+
+.material-symbols-outlined::before {
+  content: attr(data-icon);
+}
+
+.material-symbols-outlined.icon-fill {
+  font-variation-settings: 'FILL' 1;
+}
+
+.icon-14 {
+  font-size: 14px;
+}
+.icon-16 {
+  font-size: 16px;
+}
+.icon-18 {
+  font-size: 18px;
+}
+.icon-20 {
+  font-size: 20px;
+}
+.icon-22 {
+  font-size: 22px;
+}
+.icon-24 {
+  font-size: 24px;
+}
+.icon-32 {
+  font-size: 32px;
+}
+.icon-48 {
+  font-size: 48px;
+}

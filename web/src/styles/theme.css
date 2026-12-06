@@ -1,0 +1,259 @@
+/* O tema do Nosso Lar (ADR 0039, docs/design/tokens.md). Tailwind v4 compilado no build.
+   Só existe o que está em tokens.md: a paleta padrão do Tailwind é apagada, então uma cor fora do sistema nem compila.
+   Durante a migração, o CSS antigo (tokens.css e app.css) fica numa camada abaixo das utilidades. */
+@layer theme, base, legacy, components, utilities;
+
+@import 'tailwindcss/theme.css' layer(theme);
+@import 'tailwindcss/utilities.css' layer(utilities);
+@import './tokens.css' layer(legacy);
+@import './app.css' layer(legacy);
+
+@plugin '@tailwindcss/forms' {
+  strategy: class;
+}
+
+/* Valores que trocam no modo escuro. O escuro só é ligado na F1.8; as variáveis já existem. */
+:root {
+  --background: #fbf8f3;
+  --surface: #fbf8f3;
+  --surface-dim: #ede5d8;
+  --surface-bright: #fffdf9;
+  --surface-container-lowest: #fffdf9;
+  --surface-container-low: #f5f0e6;
+  --surface-container: #efe8dc;
+  --surface-container-high: #e8dfd1;
+  --surface-container-highest: #e2d8c8;
+  --surface-variant: #efe8dc;
+  --on-background: #2a241d;
+  --on-surface: #2a241d;
+  --on-surface-variant: #6a5f52;
+  --outline: #8c7f70;
+  --outline-variant: #e2d8c8;
+  --inverse-surface: #2a241d;
+  --inverse-on-surface: #fbf8f3;
+  --inverse-primary: #e6b89c;
+  --primary: #6b4226;
+  --on-primary: #fffdf9;
+  --primary-container: #845433;
+  --on-primary-container: #fffdf9;
+  --secondary: #8a5410;
+  --on-secondary: #fffdf9;
+  --secondary-container: #fbebcb;
+  --on-secondary-container: #5e3706;
+  --tertiary: #4e6a45;
+  --on-tertiary: #fffdf9;
+  --tertiary-container: #e2edd6;
+  --on-tertiary-container: #22381c;
+  --error: #b42318;
+  --on-error: #fffdf9;
+  --error-container: #fde8e6;
+  --on-error-container: #7a160e;
+}
+
+:root[data-theme='dark'] {
+  --background: #181411;
+  --surface: #181411;
+  --surface-dim: #14100e;
+  --surface-bright: #38302a;
+  --surface-container-lowest: #120f0c;
+  --surface-container-low: #1f1a16;
+  --surface-container: #26201b;
+  --surface-container-high: #302923;
+  --surface-container-highest: #3b332c;
+  --surface-variant: #473d35;
+  --on-background: #efe8dc;
+  --on-surface: #efe8dc;
+  --on-surface-variant: #c9beb0;
+  --outline: #968a7c;
+  --outline-variant: #473d35;
+  --inverse-surface: #efe8dc;
+  --inverse-on-surface: #2a241d;
+  --inverse-primary: #6b4226;
+  --primary: #e6b89c;
+  --on-primary: #3d210e;
+  --primary-container: #54331c;
+  --on-primary-container: #fbe8da;
+  --secondary: #f2c57c;
+  --on-secondary: #422700;
+  --secondary-container: #5e3905;
+  --on-secondary-container: #fbebcb;
+  --tertiary: #b4cfa9;
+  --on-tertiary: #1e3317;
+  --tertiary-container: #324b29;
+  --on-tertiary-container: #e2edd6;
+  --error: #ffb4ab;
+  --on-error: #690005;
+  --error-container: #93000a;
+  --on-error-container: #ffdad6;
+}
+
+/* Apaga o que não é do sistema. */
+@theme {
+  --color-*: initial;
+  --font-*: initial;
+  --text-*: initial;
+  --radius-*: initial;
+  --shadow-*: initial;
+  --ease-*: initial;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-surface: var(--surface);
+  --color-surface-dim: var(--surface-dim);
+  --color-surface-bright: var(--surface-bright);
+  --color-surface-container-lowest: var(--surface-container-lowest);
+  --color-surface-container-low: var(--surface-container-low);
+  --color-surface-container: var(--surface-container);
+  --color-surface-container-high: var(--surface-container-high);
+  --color-surface-container-highest: var(--surface-container-highest);
+  --color-surface-variant: var(--surface-variant);
+  --color-on-background: var(--on-background);
+  --color-on-surface: var(--on-surface);
+  --color-on-surface-variant: var(--on-surface-variant);
+  --color-outline: var(--outline);
+  --color-outline-variant: var(--outline-variant);
+  --color-inverse-surface: var(--inverse-surface);
+  --color-inverse-on-surface: var(--inverse-on-surface);
+  --color-inverse-primary: var(--inverse-primary);
+  --color-primary: var(--primary);
+  --color-on-primary: var(--on-primary);
+  --color-primary-container: var(--primary-container);
+  --color-on-primary-container: var(--on-primary-container);
+  --color-secondary: var(--secondary);
+  --color-on-secondary: var(--on-secondary);
+  --color-secondary-container: var(--secondary-container);
+  --color-on-secondary-container: var(--on-secondary-container);
+  --color-tertiary: var(--tertiary);
+  --color-on-tertiary: var(--on-tertiary);
+  --color-tertiary-container: var(--tertiary-container);
+  --color-on-tertiary-container: var(--on-tertiary-container);
+  --color-error: var(--error);
+  --color-on-error: var(--on-error);
+  --color-error-container: var(--error-container);
+  --color-on-error-container: var(--on-error-container);
+}
+
+@theme {
+  /* Iguais nos dois modos. */
+  --color-accent: #e9a23b;
+  --color-success: #2e6f4e;
+  --color-on-success: #fffdf9;
+  --color-success-container: #e2edd6;
+  --color-on-success-container: #22381c;
+  --color-warning: #8a5410;
+  --color-on-warning: #fffdf9;
+  --color-warning-container: #fbebcb;
+  --color-on-warning-container: #5e3706;
+  --color-member-pine: #6b4226;
+  --color-member-apricot: #d98a4e;
+  --color-member-sage: #4b6d43;
+  --color-member-plum: #9b5b72;
+  --color-member-ochre: #b38036;
+  --color-member-river: #4e7491;
+  --color-pastel-sage: #e2edd6;
+  --color-on-pastel-sage: #22381c;
+  --color-pastel-peach: #f6dfd6;
+  --color-on-pastel-peach: #5c2212;
+  --color-pastel-sky: #dce8f2;
+  --color-on-pastel-sky: #183b56;
+  --color-pastel-lavender: #f6dde6;
+  --color-on-pastel-lavender: #5a2036;
+  --color-pastel-butter: #fbebcb;
+  --color-on-pastel-butter: #5e3706;
+  --color-scrim: #000000;
+
+  --font-display: 'Nunito', sans-serif;
+  --font-body: 'Figtree', sans-serif;
+  --font-mono: 'Source Code Pro', monospace;
+
+  --text-display-lg: 40px;
+  --text-display-lg--line-height: 48px;
+  --text-display-lg--font-weight: 800;
+  --text-display-lg--letter-spacing: -0.5px;
+  --text-headline-lg: 30px;
+  --text-headline-lg--line-height: 36px;
+  --text-headline-lg--font-weight: 800;
+  --text-headline-lg--letter-spacing: -0.25px;
+  --text-headline-md: 22px;
+  --text-headline-md--line-height: 28px;
+  --text-headline-md--font-weight: 800;
+  --text-headline-md--letter-spacing: -0.2px;
+  --text-headline-sm: 18px;
+  --text-headline-sm--line-height: 24px;
+  --text-headline-sm--font-weight: 800;
+  --text-headline-sm--letter-spacing: 0;
+  --text-title-md: 16px;
+  --text-title-md--line-height: 22px;
+  --text-title-md--font-weight: 700;
+  --text-title-md--letter-spacing: 0;
+  --text-body-lg: 16px;
+  --text-body-lg--line-height: 24px;
+  --text-body-lg--font-weight: 400;
+  --text-body-lg--letter-spacing: 0;
+  --text-body-md: 14px;
+  --text-body-md--line-height: 20px;
+  --text-body-md--font-weight: 400;
+  --text-body-md--letter-spacing: 0;
+  --text-body-sm: 13px;
+  --text-body-sm--line-height: 18px;
+  --text-body-sm--font-weight: 400;
+  --text-body-sm--letter-spacing: 0;
+  --text-label-lg: 14px;
+  --text-label-lg--line-height: 20px;
+  --text-label-lg--font-weight: 600;
+  --text-label-lg--letter-spacing: 0.1px;
+  --text-label-md: 12px;
+  --text-label-md--line-height: 16px;
+  --text-label-md--font-weight: 600;
+  --text-label-md--letter-spacing: 0.2px;
+  --text-label-sm: 11px;
+  --text-label-sm--line-height: 14px;
+  --text-label-sm--font-weight: 600;
+  --text-label-sm--letter-spacing: 0.3px;
+  --text-mono-sm: 12px;
+  --text-mono-sm--line-height: 16px;
+  --text-mono-sm--font-weight: 400;
+  --text-mono-sm--letter-spacing: 0;
+
+  --radius: 12px;
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --radius-xl: 20px;
+  --radius-full: 9999px;
+
+  --shadow-sm: 0 1px 2px 0 rgb(42 36 29 / 0.05);
+  --shadow-dialog: 0 8px 24px 0 rgb(42 36 29 / 0.12);
+
+  --ease-state-change: ease-out;
+  --ease-surface-enter: cubic-bezier(0.2, 0, 0, 1);
+  --ease-surface-exit: cubic-bezier(0.3, 0, 1, 1);
+
+  --spacing-gutter-xs: 4px;
+  --spacing-gutter-sm: 8px;
+  --spacing-gutter-md: 16px;
+  --spacing-gutter-lg: 24px;
+  --spacing-gutter-xl: 32px;
+  --spacing-section: 40px;
+  --spacing-page-margin: 32px;
+}
+
+@utility duration-state-change {
+  transition-duration: 120ms;
+}
+@utility duration-surface-enter {
+  transition-duration: 220ms;
+}
+@utility duration-surface-exit {
+  transition-duration: 150ms;
+}
+
+/* O Tailwind v4 usa `currentColor` nas bordas; aqui o padrão é a linha suave do sistema. */
+@layer base {
+  *,
+  ::after,
+  ::before {
+    border-color: var(--outline-variant);
+  }
+}
