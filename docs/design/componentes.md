@@ -10,7 +10,7 @@ Fonte: quadros "Guia · componentes" (app) e "Guia web: componentes" (links em `
 
 Do Human Interface Guidelines (Buttons, Toolbars, Text fields, Lists and tables), aplicadas à web e ao app:
 
-- Todo alvo de toque ou clique tem pelo menos 44 px (o ícone sozinho também: `IconButton` tem 44 px).
+- Alvo de toque ou clique de 44 px; o ícone sozinho (`IconButton`) também. Só o botão de texto dentro de uma linha pode ter 36 px, como diz a regra dos botões.
 - No alto de uma tela ou cartão, as ações são símbolos simples com dica; o que sobra vai no menu "Mais opções". Mesmo tamanho e mesma altura para todos.
 - Um botão destacado por tela (no máximo dois). Para destacar a escolha, muda o estilo, nunca o tamanho.
 - Todo botão tem estado de pressionado. O que apaga é vermelho, e nunca o principal.
