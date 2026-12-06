@@ -162,6 +162,8 @@ Nomes usados (o ícone é guardado como dado nas listas, por isso a tabela é ú
 | Família | `group` |
 | Hoje, Agenda, Tarefas | `today`, `calendar_month`, `task_alt` |
 | Documentos, Saúde, Mais | `description`, `favorite`, `more_horiz` |
+| Mais (barra de baixo do app) | `menu` |
+| Arrastar (app) | `drag_indicator` |
 | Imprimir, Mais opções | `print`, `more_horiz` |
 | Estrela | `star` (com `FILL` quando é favorito) |
 | Editar, Apagar, Fechar | `edit`, `delete`, `close` |

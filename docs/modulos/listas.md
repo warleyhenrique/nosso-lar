@@ -4,7 +4,7 @@
 - **Decisões:** ADR 0007, 0011, 0038
 - **Modelo:** `list`, `list_item`, `list_favorite` (`../03-modelo-de-dados.md`)
 - **Permissões:** linhas "Listas de compras", "Outras listas" e "Favoritos" de `../02-permissoes.md`
-- **Telas:** web [Listas](../design/stitch/listas.html); o app segue os mesmos tokens (A1 a A5)
+- **Telas:** web [Listas](../design/stitch/listas.html); app [Listas](../design/stitch/listas_app.html), com os mesmos tokens (A2)
 
 ## Objetivo
 
@@ -65,9 +65,13 @@ Lista não é tarefa (ADR 0011): o que tem responsável e prazo é tarefa (`tare
 
 ### App — Lista de compras
 
-- Abas ou seletor no topo com as listas; a aba Listas da navegação abre na última usada.
-- Campo "Adicionar à lista" no topo, itens abertos, "Sempre compramos" (chips com +), "Pegos" recolhido.
+- No alto, o nome da lista aberta e a contagem "4 para pegar, 2 pegos" (só quando há itens). Os adultos têm os botões "Nova lista" e "Editar lista"; a criança não.
+- Abas em pílula com o ícone de cada lista, sem emoji; "Arquivadas" é a última. A aba Listas da navegação abre na última usada.
+- "Adicionar à lista" e "Qtd." no alto, com o botão redondo "Adicionar"; Enter também adiciona.
+- Itens abertos num cartão: caixa de marcar, nome, uma linha com quantidade, quem marcou e "pedido por" (com o avatar, no pedido de criança), a estrela cheia no favorito e a alça de arrastar. A estrela só mostra; não se toca.
+- "Sempre compramos" (chips com +), depois "Pegos (N)", recolhido, com "Limpar pegos" para os adultos.
 - Toque longo no item: editar, quantidade, favoritar, apagar.
+- Embaixo, a barra com Hoje, Agenda, Listas, Tarefas e Mais; Hoje, Agenda e Tarefas aparecem "em breve".
 
 ### Web — Listas
 
