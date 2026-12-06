@@ -140,7 +140,7 @@ describe('Listas', () => {
     favorites = ['leite', 'pão', 'ovos', 'café'].map((text, n) => favorite(n, text, { use_count: 4 - n }));
     await open();
     const section = await screen.findByRole('complementary', { name: 'Sempre compramos' });
-    const shown = [...section.querySelectorAll('.family__chip')].map((chip) => chip.textContent);
+    const shown = [...section.querySelectorAll('.lists__chip')].map((chip) => chip.textContent);
     expect(shown).toEqual(['+ ovos', '+ café']);
   });
 
@@ -170,6 +170,32 @@ describe('Listas', () => {
     press('Tirar pão de sempre compramos');
     await vi.waitFor(() => expect(sent('DELETE')).toHaveLength(1));
     expect(sent('DELETE')[0]!.url).toContain(favorites[0]!.id);
+  });
+
+  it('a estrela avisa, e "Desfazer" tira o favorito', async () => {
+    await open();
+    const put = await screen.findByRole('button', { name: 'Pôr leite em sempre compramos' });
+    favorites = [favorite(1, 'leite')];
+    fireEvent.click(put);
+    expect(await screen.findByText('leite entrou em sempre compramos.')).toBeTruthy();
+    press('Desfazer');
+    await vi.waitFor(() => expect(sent('DELETE')).toHaveLength(1));
+    expect(sent('DELETE')[0]!.url).toContain(favorites[0]!.id);
+  });
+
+  it('com tudo na lista, "Sempre compramos" diz isso', async () => {
+    favorites = [favorite(1, 'leite')];
+    await open();
+    expect(await screen.findByText('Tudo o que vocês sempre compram já está na lista.')).toBeTruthy();
+  });
+
+  it('as ações da lista ficam em "Mais opções"', async () => {
+    await open();
+    expect(screen.queryByRole('button', { name: 'Apagar lista' })).toBeNull();
+    press('Mais opções');
+    press('Apagar lista');
+    expect(screen.getByText('Apagar a lista Mercado?')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Subir' })).toBeNull();
   });
 
   it('mostra "pedido por Clara"', async () => {

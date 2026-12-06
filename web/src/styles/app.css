@@ -404,11 +404,12 @@ h2 {
   gap: var(--lar-space-2);
 }
 
-.lists__menu {
+.lists {
   display: flex;
-  flex: 1 1 200px;
-  flex-direction: column;
-  gap: var(--lar-space-3);
+  flex-wrap: wrap;
+  align-items: flex-start;
+  align-self: stretch;
+  gap: var(--lar-space-5);
 }
 
 .lists ul {
@@ -417,22 +418,107 @@ h2 {
   list-style: none;
 }
 
-.lists__menu button:not(.lar-button) {
+.lists__menu {
+  display: flex;
+  flex: 1 1 220px;
+  flex-direction: column;
+  gap: var(--lar-space-3);
+}
+
+.lists__menu li button {
   width: 100%;
   min-height: 44px;
-  padding: 0 var(--lar-space-4);
+  padding: 0 var(--lar-space-3);
   border: 0;
-  border-radius: var(--lar-radius-pill);
+  border-radius: var(--lar-radius-sm);
   background: transparent;
   color: var(--lar-on-background);
   text-align: left;
   cursor: pointer;
 }
 
-.lists__menu button[aria-current='true'] {
+.lists__menu li button:hover {
+  background: var(--lar-surface-variant);
+}
+
+.lists__menu li button[aria-current='true'] {
   background: var(--lar-primary-container);
   color: var(--lar-primary);
   font-weight: 700;
+}
+
+.lists__main {
+  display: flex;
+  flex: 3 1 480px;
+  flex-direction: column;
+  gap: var(--lar-space-5);
+  min-width: 0;
+}
+
+.lists__card,
+.lists__favorites {
+  display: flex;
+  flex-direction: column;
+  gap: var(--lar-space-3);
+}
+
+.lists__head,
+.lists__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--lar-space-2);
+}
+
+.lists__head > div:first-child {
+  flex: 1;
+}
+
+.lists__head a {
+  text-decoration: none;
+}
+
+.lists__more {
+  position: relative;
+}
+
+.lists__popup {
+  position: absolute;
+  z-index: 3;
+  top: 100%;
+  right: 0;
+  display: flex;
+  flex-direction: column;
+  min-width: 180px;
+  padding: var(--lar-space-1);
+  border: 1px solid var(--lar-outline);
+  border-radius: var(--lar-radius-md);
+  background: var(--lar-surface);
+  box-shadow: var(--lar-elevation-dialog);
+}
+
+/* Com o menu aberto, a dica ficaria por cima dele. */
+.lists__more [aria-expanded='true'] .lar-tooltip {
+  display: none;
+}
+
+.lists__popup button {
+  min-height: 40px;
+  padding: 0 var(--lar-space-3);
+  border: 0;
+  border-radius: var(--lar-radius-xs);
+  background: transparent;
+  color: var(--lar-on-background);
+  text-align: left;
+  cursor: pointer;
+}
+
+.lists__popup button:hover {
+  background: var(--lar-surface-variant);
+}
+
+.lists__popup .lists__danger {
+  color: var(--lar-state-error);
 }
 
 .lists__add,
@@ -440,33 +526,41 @@ h2 {
   flex: 1;
   flex-direction: row;
   flex-wrap: wrap;
+  align-items: center;
   gap: var(--lar-space-2);
 }
 
 .lists__add input,
 .lists__edit input {
   flex: 1 1 120px;
+  min-width: 0;
   min-height: 44px;
-  padding: 0 var(--lar-space-3);
-  border: 0;
-  border-radius: var(--lar-radius-md);
-  background: var(--lar-surface-variant);
+  padding: 0 14px;
+  border: 1.5px solid var(--lar-outline);
+  border-radius: var(--lar-radius-sm);
+  background: var(--lar-surface);
+  color: var(--lar-on-background);
+}
+
+.lists__add input:first-child {
+  flex-grow: 3;
+}
+
+.lists__add button,
+.lists__edit button {
+  align-self: center;
 }
 
 .lists__items li {
   display: flex;
   align-items: center;
-  gap: var(--lar-space-2);
-  min-height: 48px;
+  gap: var(--lar-space-1);
+  min-height: 52px;
   border-bottom: 1px solid var(--lar-outline);
 }
 
-.lists__mark,
-.lists__action {
-  border: 0;
-  background: transparent;
-  color: var(--lar-on-background);
-  cursor: pointer;
+.lists__items li:last-child {
+  border-bottom: 0;
 }
 
 .lists__mark {
@@ -474,55 +568,106 @@ h2 {
   flex: 1;
   align-items: center;
   gap: var(--lar-space-3);
-  min-height: 44px;
+  min-width: 0;
+  min-height: 48px;
+  padding: var(--lar-space-1) 0;
+  border: 0;
+  background: transparent;
+  color: var(--lar-on-background);
   text-align: left;
+  cursor: pointer;
+}
+
+.lists__box {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border: 2px solid var(--lar-outline-strong);
+  border-radius: var(--lar-radius-xs);
+  color: transparent;
+}
+
+.lists__mark[aria-checked='true'] .lists__box {
+  border-color: var(--lar-primary);
+  background: var(--lar-primary);
+  color: var(--lar-surface);
+}
+
+.lists__middle {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.lists__text {
+  font: 600 15px/20px var(--lar-font-body);
+  overflow-wrap: anywhere;
 }
 
 .lists__mark[aria-checked='true'] .lists__text {
+  color: var(--lar-on-background-muted);
   text-decoration: line-through;
 }
 
-.lists__action {
+.lar-icon-button.lists__star {
   color: var(--lar-primary);
-  font-size: 13px;
-  font-weight: 600;
+}
+
+.lists__quiet {
+  opacity: 0;
+}
+
+.lists__items li:hover .lists__quiet,
+.lists__items li:focus-within .lists__quiet {
+  opacity: 1;
+}
+
+/* Sem mouse, não há como passar por cima: ficam à vista. */
+@media (hover: none) {
+  .lists__quiet {
+    opacity: 1;
+  }
+}
+
+.lists__section {
+  margin: 0;
+  color: var(--lar-on-background-muted);
+  font: 700 12px/16px var(--lar-font-body);
+  text-transform: uppercase;
 }
 
 .lists__muted {
   color: var(--lar-on-background-muted);
   font-size: 13px;
+  line-height: 18px;
 }
 
-/* Fora da vista, mas lido pelo leitor de tela. */
-.lists__hidden {
-  position: absolute;
-  overflow: hidden;
-  width: 1px;
-  height: 1px;
-  clip-path: inset(50%);
-  white-space: nowrap;
-}
-
-.lists__favorites {
-  flex: 1 1 200px;
+.lists__favorites ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--lar-space-2);
 }
 
 .lists__favorites li {
   display: flex;
   align-items: center;
-  gap: var(--lar-space-2);
-  margin-bottom: var(--lar-space-2);
+  border-radius: var(--lar-radius-pill);
+  background: var(--lar-primary-container);
 }
 
-.lists__request {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--lar-space-2);
-}
-
-.lists__print {
+.lists__chip {
+  min-height: 40px;
+  padding: 0 var(--lar-space-2) 0 var(--lar-space-4);
+  border: 0;
+  border-radius: var(--lar-radius-pill);
+  background: transparent;
   color: var(--lar-primary);
   font-weight: 700;
+  cursor: pointer;
 }
 
 /* A página de impressão é preta e branca na tela e no papel, em qualquer tema. */
