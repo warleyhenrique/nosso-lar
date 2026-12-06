@@ -17,17 +17,22 @@ import {
 } from './api';
 import type { ApiError, List, ListCreate, ListFavorite, ListFields, ListItem, Person } from './api';
 import {
+  ChipButton,
   ConfirmDialog,
+  EmptyState,
   IconButton,
+  IconLink,
   LarButton,
   LarCard,
   LarSelect,
   LarTextField,
+  ListPickerItem,
   Notice,
   PageHeader,
   Snackbar,
 } from './components';
 import { Icon } from './icons';
+import { cx, FOCUS } from './ui/cx';
 import {
   favoriteOf,
   findOpenDuplicate,
@@ -58,6 +63,14 @@ type Duplicate = { item: ListItem; quantity: string };
 /** A última estrela tocada, para o "Desfazer". */
 type Starred = { n: number; listId: string; text: string; added: boolean };
 
+/** Editar e apagar só aparecem com o mouse ou o foco na linha. */
+const QUIET =
+  'opacity-0 [@media(hover:none)]:opacity-100 group-hover/row:opacity-100 group-focus-within/row:opacity-100 focus-visible:opacity-100';
+const MENU_ITEM = cx(
+  'min-h-11 cursor-pointer rounded-md px-3 text-left text-body-md text-on-surface hover:bg-surface-container',
+  FOCUS,
+);
+
 export const printPath = (listId: string) => `/listas/${listId}/imprimir`;
 
 /** Web "Listas": as listas à esquerda; os itens da escolhida e, abaixo, "Sempre compramos". */
@@ -82,6 +95,7 @@ export function ListsScreen({ onExpired }: { onExpired: () => void }) {
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const [starred, setStarred] = useState<Starred | null>(null);
   const stars = useRef(0);
+  const addForm = useRef<HTMLFormElement>(null);
   /** Favorito tirado pela estrela: só é apagado quando o aviso fecha, para o "Desfazer" não zerar o uso. */
   const [removal, setRemoval] = useState<{ listId: string; id: string } | null>(null);
 
@@ -211,7 +225,7 @@ export function ListsScreen({ onExpired }: { onExpired: () => void }) {
     const total = sumQuantity(item.quantity, quantity);
     if (await run(() => updateItem(selectedId, item.id, { quantity: total }))) {
       setDuplicate(null);
-      document.querySelector<HTMLFormElement>('.lists__add')?.reset();
+      addForm.current?.reset();
     }
   }
 
@@ -405,17 +419,16 @@ export function ListsScreen({ onExpired }: { onExpired: () => void }) {
 
   const choose = (list: List) => (
     <li key={list.id}>
-      <button
-        type="button"
-        aria-current={list.id === selectedId}
+      <ListPickerItem
+        icon={ICONS[list.icon as ListIcon]?.[0] ?? ICONS.list[0]}
+        title={list.name}
+        support={list.id === selectedId && items ? `${open.length} faltando` : undefined}
+        selected={list.id === selectedId}
         onClick={() => {
           void settle();
           setSelectedId(list.id);
         }}
-      >
-        <Icon name={ICONS[list.icon as ListIcon]?.[0] ?? ICONS.list[0]} size={18} />
-        {list.name}
-      </button>
+      />
     </li>
   );
 
@@ -435,15 +448,19 @@ export function ListsScreen({ onExpired }: { onExpired: () => void }) {
         key={item.id}
         data-id={item.id}
         data-checked={item.checked || undefined}
+        className="group/row flex items-center gap-1 border-b border-outline-variant/60 last:border-b-0"
         draggable={!item.checked && editing !== item.id}
         onDragStart={() => setDragged(item.id)}
         onDragOver={(event) => !item.checked && event.preventDefault()}
         onDrop={(event) => !item.checked && drop(event, index)}
       >
         {editing === item.id ? (
-          <form className="lists__edit" onSubmit={(event) => void saveItem(event, item)}>
-            <input name="text" aria-label="Item" defaultValue={item.text} maxLength={120} autoFocus />
-            <input name="quantity" aria-label="Quantidade do item" defaultValue={item.quantity} maxLength={40} />
+          <form
+            className="grid flex-1 grid-cols-1 items-end sm:grid-cols-[1fr_9rem_auto_auto] gap-3 py-3"
+            onSubmit={(event) => void saveItem(event, item)}
+          >
+            <LarTextField label="Item" name="text" defaultValue={item.text} maxLength={120} autoFocus />
+            <LarTextField label="Quantidade do item" name="quantity" defaultValue={item.quantity} maxLength={40} />
             <LarButton type="submit">Salvar</LarButton>
             <LarButton variant="ghost" onClick={() => setEditing('')}>
               Cancelar
@@ -455,15 +472,25 @@ export function ListsScreen({ onExpired }: { onExpired: () => void }) {
               type="button"
               role="checkbox"
               aria-checked={item.checked}
-              className="lists__mark"
+              className={cx(
+                'group/mark flex min-h-14 min-w-0 flex-1 cursor-pointer items-center gap-3 rounded-md py-1 text-left',
+                FOCUS,
+              )}
               onClick={() => void mark(item)}
             >
-              <span className="lists__box" aria-hidden="true">
+              <span
+                className="grid size-5 shrink-0 place-items-center rounded-sm border-[1.5px] border-outline bg-surface-bright text-on-primary group-aria-checked/mark:border-primary group-aria-checked/mark:bg-primary *:opacity-0 group-aria-checked/mark:*:opacity-100"
+                aria-hidden="true"
+              >
                 <Icon name="done" size={16} />
               </span>
-              <span className="lists__middle">
-                <span className="lists__text">{item.text}</span>
-                {support.length > 0 && <span className="lists__muted">{support.join(' · ')}</span>}
+              <span className="flex min-w-0 flex-1 flex-col">
+                <span className="text-body-lg wrap-anywhere text-on-surface group-aria-checked/mark:text-on-surface-variant group-aria-checked/mark:line-through">
+                  {item.text}
+                </span>
+                {support.length > 0 && (
+                  <span className="text-body-sm text-on-surface-variant">{support.join(' · ')}</span>
+                )}
               </span>
               {person && <Avatar person={person} />}
             </button>
@@ -471,7 +498,7 @@ export function ListsScreen({ onExpired }: { onExpired: () => void }) {
               <IconButton
                 icon="star"
                 filled={!!favorite}
-                className="lists__star"
+                tone={favorite ? 'highlight' : 'default'}
                 label={
                   favorite ? `Tirar ${item.text} de sempre compramos` : `Pôr ${item.text} em sempre compramos`
                 }
@@ -480,13 +507,13 @@ export function ListsScreen({ onExpired }: { onExpired: () => void }) {
             )}
             <IconButton
               icon="edit"
-              className="lists__quiet"
+              className={QUIET}
               label={`Editar ${item.text}`}
               onClick={() => setEditing(item.id)}
             />
             <IconButton
               icon="close"
-              className="lists__quiet"
+              className={QUIET}
               label={`Apagar ${item.text}`}
               onClick={() => removeItem(item)}
             />
@@ -502,25 +529,64 @@ export function ListsScreen({ onExpired }: { onExpired: () => void }) {
 
   return (
     <>
-      <PageHeader title="Listas" description="Compras e listas da casa." />
-      {error && <Notice kind="error">{error}</Notice>}
-      <div className="lists">
-        <LarCard className="lists__menu">
-          <ul>{active.map(choose)}</ul>
-          {archived.length > 0 && (
-            <details>
-              <summary>Arquivadas</summary>
-              <ul>{archived.map(choose)}</ul>
-            </details>
-          )}
+      <PageHeader
+        title="Listas"
+        description="Compras e listas da casa."
+        actions={
           <LarButton variant="secondary" icon="add" onClick={() => setForm('new')}>
             Nova lista
           </LarButton>
-        </LarCard>
-        <div className="lists__main">
+        }
+      />
+      {error && <Notice kind="error">{error}</Notice>}
+      <div className="grid grid-cols-1 items-start gap-8 lg:grid-cols-12">
+        <div className="flex flex-col gap-4 lg:col-span-4">
+          <LarCard aria-label="Listas da casa">
+            <ul className="m-0 flex list-none flex-col gap-1 p-0">{active.map(choose)}</ul>
+            {archived.length > 0 && (
+              <details className="mt-3 border-t border-outline-variant/60 pt-3">
+                <summary className="cursor-pointer text-label-lg text-on-surface-variant">Arquivadas</summary>
+                <ul className="m-0 mt-2 flex list-none flex-col gap-1 p-0">{archived.map(choose)}</ul>
+              </details>
+            )}
+          </LarCard>
+          {shopping && items && kept.length > 0 && (
+            <LarCard as="aside" aria-labelledby="favorites-title" className="flex flex-col gap-3">
+              <h2 id="favorites-title" className="m-0 font-display text-title-md text-on-surface">
+                Sempre compramos
+              </h2>
+              {missing.length === 0 ? (
+                <p className="m-0 text-body-sm text-on-surface-variant">
+                  Tudo o que vocês sempre compram já está na lista.
+                </p>
+              ) : (
+                <ul className="m-0 flex list-none flex-wrap gap-2 p-0">
+                  {missing.map((favorite) => (
+                    <li key={favorite.id} className="flex items-center">
+                      <ChipButton icon="add" onClick={() => void addFavorite(favorite)}>
+                        {favorite.text}
+                        {favorite.quantity && <span className="text-body-sm"> {favorite.quantity}</span>}
+                      </ChipButton>
+                      <IconButton
+                        icon="close"
+                        label={`Remover ${favorite.text} dos favoritos`}
+                        onClick={() => void run(() => quietly(deleteFavorite(selectedId, favorite.id)))}
+                      />
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </LarCard>
+          )}
+        </div>
+        <div className="flex flex-col gap-6 lg:col-span-8">
           {form && (
             <LarCard>
-              <form key={form === 'new' ? 'new' : form.id} onSubmit={(event) => void saveList(event)}>
+              <form
+                className="flex flex-col gap-4"
+                key={form === 'new' ? 'new' : form.id}
+                onSubmit={(event) => void saveList(event)}
+              >
                 <LarTextField
                   label="Nome da lista"
                   name="name"
@@ -542,7 +608,7 @@ export function ListsScreen({ onExpired }: { onExpired: () => void }) {
                     <option value="other">Outra</option>
                   </LarSelect>
                 )}
-                <div className="lists__row">
+                <div className="flex items-center gap-2">
                   <LarButton type="submit">Salvar lista</LarButton>
                   <LarButton variant="ghost" onClick={() => setForm(null)}>
                     Cancelar
@@ -552,53 +618,57 @@ export function ListsScreen({ onExpired }: { onExpired: () => void }) {
             </LarCard>
           )}
           {selected && (
-            <LarCard className="lists__card">
-              <div className="lists__head">
-                <div>
-                  <h2>{selected.name}</h2>
+            <LarCard className="flex flex-col gap-5">
+              <div className="flex items-start gap-1">
+                <div className="min-w-0 flex-1">
+                  <h2 className="m-0 font-display text-headline-sm text-on-surface">{selected.name}</h2>
                   {items && visible.length > 0 && (
-                    <p className="lists__muted">
+                    <p className="m-0 text-body-sm text-on-surface-variant">
                       {open.length} para pegar, {checked.length} {checked.length === 1 ? 'pego' : 'pegos'}
                     </p>
                   )}
                 </div>
-                <a
-                  className="lar-icon-button"
+                <IconLink
+                  icon="print"
+                  label="Imprimir"
                   href={printPath(selected.id)}
                   target="_blank"
                   rel="noreferrer"
-                  aria-label="Imprimir"
-                >
-                  <Icon name="print" />
-                  <span className="lar-tooltip" aria-hidden="true">
-                    Imprimir
-                  </span>
-                </a>
+                />
                 <Menu key={selected.id} label="Mais opções">
-                  <button type="button" onClick={() => setForm(selected)}>
+                  <button type="button" className={MENU_ITEM} onClick={() => setForm(selected)}>
                     Editar lista
                   </button>
                   {!selected.archived && (
                     <>
-                      <button type="button" onClick={() => void moveList(selected, -1)}>
+                      <button type="button" className={MENU_ITEM} onClick={() => void moveList(selected, -1)}>
                         Subir
                       </button>
-                      <button type="button" onClick={() => void moveList(selected, 1)}>
+                      <button type="button" className={MENU_ITEM} onClick={() => void moveList(selected, 1)}>
                         Descer
                       </button>
                     </>
                   )}
-                  <button type="button" onClick={() => void changeList(selected.id, { archived: !selected.archived })}>
+                  <button
+                    type="button"
+                    className={MENU_ITEM}
+                    onClick={() => void changeList(selected.id, { archived: !selected.archived })}
+                  >
                     {selected.archived ? 'Desarquivar' : 'Arquivar'}
                   </button>
-                  <button type="button" className="lists__danger" onClick={() => setRemoving(selected)}>
+                  <button type="button" className={cx(MENU_ITEM, 'text-error')} onClick={() => setRemoving(selected)}>
                     Apagar lista
                   </button>
                 </Menu>
               </div>
-              <form className="lists__add" onSubmit={(event) => void add(event)} onChange={() => setDuplicate(null)}>
-                <input name="text" aria-label="Adicionar à lista" placeholder="Adicionar à lista" maxLength={120} />
-                <input name="quantity" aria-label="Quantidade" placeholder="Quantidade" maxLength={40} />
+              <form
+                ref={addForm}
+                className="grid grid-cols-1 items-end gap-3 sm:grid-cols-[1fr_9rem_auto]"
+                onSubmit={(event) => void add(event)}
+                onChange={() => setDuplicate(null)}
+              >
+                <LarTextField label="Adicionar à lista" name="text" placeholder="Adicionar à lista" maxLength={120} />
+                <LarTextField label="Quantidade" name="quantity" placeholder="Quantidade" maxLength={40} />
                 <LarButton type="submit">Adicionar</LarButton>
               </form>
               {duplicate && (
@@ -618,51 +688,31 @@ export function ListsScreen({ onExpired }: { onExpired: () => void }) {
                   {duplicate.item.text} já está na lista.
                 </Notice>
               )}
-              {items && !visible.length && <p>Lista vazia. O que está faltando em casa?</p>}
+              {items && !visible.length && (
+                <EmptyState icon="lists" title="Lista vazia">
+                  O que está faltando em casa?
+                </EmptyState>
+              )}
               {open.length > 0 && (
-                <ul className="lists__items" aria-label="Abertos" onKeyDown={keys}>
+                <ul className="m-0 flex list-none flex-col p-0" aria-label="Abertos" onKeyDown={keys}>
                   {open.map(row)}
                 </ul>
               )}
               {checked.length > 0 && (
-                <div className="lists__done">
-                  {!open.length && <p>Pegou tudo.</p>}
-                  <div className="lists__row">
-                    <h3 className="lists__section">Pegos</h3>
+                <div className="flex flex-col gap-2">
+                  {!open.length && <p className="m-0 text-body-md text-on-surface">Pegou tudo.</p>}
+                  <div className="flex items-center justify-between gap-3">
+                    <h3 className="m-0 font-display text-title-md text-on-surface">Pegos</h3>
                     <LarButton variant="ghost" onClick={clearChecked}>
                       Limpar pegos
                     </LarButton>
                   </div>
-                  <ul className="lists__items" aria-label="Pegos" onKeyDown={keys}>
+                  <ul className="m-0 flex list-none flex-col p-0" aria-label="Pegos" onKeyDown={keys}>
                     {checked.map(row)}
                   </ul>
                 </div>
               )}
             </LarCard>
-          )}
-          {shopping && items && kept.length > 0 && (
-            <aside className="lar-card lists__favorites" aria-labelledby="favorites-title">
-              <h2 id="favorites-title">Sempre compramos</h2>
-              {missing.length === 0 ? (
-                <p className="lists__muted">Tudo o que vocês sempre compram já está na lista.</p>
-              ) : (
-                <ul>
-                  {missing.map((favorite) => (
-                    <li key={favorite.id}>
-                      <button type="button" className="lists__chip" onClick={() => void addFavorite(favorite)}>
-                        + {favorite.text}
-                        {favorite.quantity && <span className="lists__muted"> {favorite.quantity}</span>}
-                      </button>
-                      <IconButton
-                        icon="close"
-                        label={`Remover ${favorite.text} dos favoritos`}
-                        onClick={() => void run(() => quietly(deleteFavorite(selectedId, favorite.id)))}
-                      />
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </aside>
           )}
         </div>
       </div>
@@ -711,7 +761,7 @@ function Menu({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div
       ref={ref}
-      className="lists__more"
+      className="relative"
       onBlur={(event) => !event.currentTarget.contains(event.relatedTarget) && setOpen(false)}
       onKeyDown={(event) => {
         if (event.key !== 'Escape' || !open) return;
@@ -731,7 +781,7 @@ function Menu({ label, children }: { label: string; children: ReactNode }) {
       />
       {open && (
         <div
-          className="lists__popup"
+          className="absolute top-full right-0 z-10 mt-1 flex min-w-44 flex-col rounded-lg border border-outline-variant/60 bg-surface-bright p-1 shadow-dialog"
           onMouseDown={(event) => event.preventDefault()}
           onClick={() => {
             // O botão escolhido vai sumir: o foco volta ao "⋯" (um formulário que abra o pega depois).

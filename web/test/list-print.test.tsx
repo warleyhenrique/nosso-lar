@@ -43,10 +43,10 @@ afterEach(() => {
 
 describe('imprimir', () => {
   it('critério 6: mostra só os abertos, na ordem da lista, com caixas, e abre a impressão', async () => {
-    const { container } = render(<PrintList listId={market.id} onExpired={() => {}} />);
+    render(<PrintList listId={market.id} onExpired={() => {}} />);
     await screen.findByRole('heading', { name: 'Mercado' });
     expect(screen.getAllByRole('listitem').map((row) => row.textContent)).toEqual(['leite · 2', 'pão']);
-    expect(container.querySelectorAll('.print__box')).toHaveLength(2);
+    for (const row of screen.getAllByRole('listitem')) expect(row.querySelector('[aria-hidden="true"]')).toBeTruthy();
     await vi.waitFor(() => expect(print).toHaveBeenCalledTimes(1));
   });
 

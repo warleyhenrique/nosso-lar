@@ -3,7 +3,7 @@ export { Badge, ChipButton, FilterChips, LarChip, Segmented, StatusBadge } from 
 export type { ChipTone } from './ui/chip';
 export { LarButton } from './ui/button';
 export type { ButtonVariant } from './ui/button';
-export { IconButton } from './ui/icon-button';
+export { IconButton, IconLink } from './ui/icon-button';
 export { ColorPicker, LarCheckbox, LarSelect, LarTextField } from './ui/field';
 export { DescriptionList, IconTile, LarCard, PageHeader } from './ui/card';
 export { PersonAvatar } from './ui/avatar';

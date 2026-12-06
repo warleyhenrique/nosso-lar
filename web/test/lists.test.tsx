@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { List, ListFavorite, ListItem, Person } from '../src/api';
 import { ListsScreen, UNDO_MS } from '../src/lists';
@@ -140,14 +140,17 @@ describe('Listas', () => {
     favorites = ['leite', 'pão', 'ovos', 'café'].map((text, n) => favorite(n, text, { use_count: 4 - n }));
     await open();
     const section = await screen.findByRole('complementary', { name: 'Sempre compramos' });
-    const shown = [...section.querySelectorAll('.lists__chip')].map((chip) => chip.textContent);
-    expect(shown).toEqual(['+ ovos', '+ café']);
+    const shown = within(section)
+      .getAllByRole('button')
+      .filter((button) => !button.getAttribute('aria-label'))
+      .map((chip) => chip.textContent);
+    expect(shown).toEqual(['ovos', 'café']);
   });
 
   it('um toque põe o favorito na lista com a quantidade salva', async () => {
     favorites = [favorite(1, 'ovos', { quantity: '12' })];
     await open();
-    fireEvent.click(await screen.findByRole('button', { name: /^\+ ovos/ }));
+    fireEvent.click(await screen.findByRole('button', { name: /^ovos/ }));
     await vi.waitFor(() => expect(sent('POST')).toHaveLength(1));
     expect(await sent('POST')[0]!.json()).toEqual({ text: 'ovos', quantity: '12' });
   });
