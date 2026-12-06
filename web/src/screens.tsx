@@ -1,16 +1,14 @@
 import type { FormEvent, ReactNode } from 'react';
 import { useEffect, useState } from 'react';
-import { AccessScreen } from './access';
 import { changePassword, login } from './api';
 import type { Me } from './api';
-import { LarButton, LarTextField, Notice, Segmented } from './components';
-import { DevicesScreen } from './devices';
+import { LarButton, LarTextField, Notice } from './components';
 import { LISTS_PATH, ListsScreen } from './lists';
 import { BrandMark } from './icons';
 import { PrintList } from './list-print';
 import { errorMessage, MISMATCH, OFFLINE } from './messages';
 import { PeopleSection } from './people';
-import { PageHeader, Shell } from './shell';
+import { Shell } from './shell';
 
 /** Moldura das telas de entrada: a casa de um lado, o formulário do outro (quadro "Entrar"). */
 function Frame({ homeName, children }: { homeName: string; children: ReactNode }) {
@@ -158,8 +156,6 @@ export function ChangePasswordScreen({
 
 const DEVICES_PATH = '/familia/celulares';
 const PRINT_PATH = /^\/listas\/([0-9a-fA-F-]+)\/imprimir$/;
-const TABS = ['Pessoas', 'Acesso', 'Celulares'] as const;
-type Tab = (typeof TABS)[number];
 
 // O início ainda não tem tela própria (o Hoje é a F1.7): quem chega vai para Listas.
 // Feito na leitura do endereço, e não num efeito, para não desfazer um clique que chegue antes dele.
@@ -183,7 +179,6 @@ export function HomeScreen({
   onExpired: () => void;
   onSelfChanged: () => void;
 }) {
-  const [tab, setTab] = useState<Tab>('Pessoas');
   const [path, setPath] = useState(currentPath);
   useEffect(() => {
     const back = () => setPath(currentPath());
@@ -198,6 +193,16 @@ export function HomeScreen({
 
   const printing = PRINT_PATH.exec(path)?.[1];
   const family = path === DEVICES_PATH;
+
+  // A aba do navegador diz onde se está.
+  useEffect(() => {
+    // No papel o título pode sair no cabeçalho: fica só o nome da casa.
+    if (printing) return;
+    document.title = `${family ? 'Família' : 'Listas'} · Nosso Lar`;
+    return () => {
+      document.title = 'Nosso Lar';
+    };
+  }, [family, printing]);
 
   // Sem o menu: só o que vai para o papel.
   if (printing) return <PrintList listId={printing} onExpired={onExpired} />;
@@ -216,34 +221,7 @@ export function HomeScreen({
       {!family ? (
         <ListsScreen onExpired={onExpired} />
       ) : (
-        <>
-          <PageHeader
-            overline="Pessoas, papéis e responsáveis"
-            title="Família"
-            actions={
-              me.role === 'admin' && (
-                <Segmented
-                  label="Partes da Família"
-                  options={TABS.map((name) => ({ value: name, label: name }))}
-                  value={tab}
-                  onChange={setTab}
-                />
-              )
-            }
-          />
-          {me.role !== 'admin' ? (
-            <>
-              <PeopleSection me={me} onExpired={onExpired} />
-              <DevicesScreen me={me} onExpired={onExpired} />
-            </>
-          ) : tab === 'Pessoas' ? (
-            <PeopleSection me={me} onExpired={onExpired} onSelfChanged={onSelfChanged} />
-          ) : tab === 'Acesso' ? (
-            <AccessScreen me={me} onSelfChanged={onSelfChanged} onExpired={onExpired} />
-          ) : (
-            <DevicesScreen me={me} onExpired={onExpired} />
-          )}
-        </>
+        <PeopleSection me={me} onExpired={onExpired} onSelfChanged={onSelfChanged} />
       )}
     </Shell>
   );

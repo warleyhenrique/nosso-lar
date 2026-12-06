@@ -307,7 +307,7 @@ Instalar o APK do CI por cima do da F0.4.
 | 2 | Com a VPN ligada, olhar a tela Família | Ana e as pessoas que já existiam; "Sincronizado às …" |
 | 3 | Ligar o modo avião (em casa, só desligar a VPN pode não cortar o acesso) e cadastrar "Vó Helena", sem marcar "Mora na casa" | Aparece na hora em "De fora da casa"; em instantes, "1 mudança esperando a VPN" |
 | 4 | Desligar o modo avião, ligar a VPN e puxar a tela para baixo | A faixa some |
-| 5 | Na web, Família > Pessoas | Vó Helena aparece |
+| 5 | Na web, Família | Vó Helena aparece |
 | 6 | Na web, cadastrar "Davi"; puxar a tela no app | Davi chega ao celular |
 | 7 | No app, mudar o telefone de uma pessoa e esperar sem puxar | Em poucos segundos, o telefone aparece na web (depois de recarregar) |
 | 8 | Ler o logcat (marcas `NossoLar` e `AndroidRuntime`) | Sem erros, sem token e sem dados de pessoas |
@@ -334,7 +334,7 @@ Depois, os passos 4 a 6 da seção 7. A migração é só para frente. Depois do
 |---|---|---|
 | 1 | Com a VPN, abrir `https://push.<LAR_DOMAIN>/v1/health` | `{"healthy":true}`, certificado válido |
 | 2 | Preparar o app ntfy (seção 6, passo 5) e instalar o APK do CI por cima | Continua pareado; sem aviso sobre o ntfy no Início |
-| 3 | Na web, Família > Celulares | "Avisos na hora: Sim" no celular |
+| 3 | Na web, Família > pessoa > Celulares | "Avisos na hora: Sim" no celular |
 | 4 | Tirar o Nosso Lar dos recentes (sem "forçar parada"), apagar a tela e, na web, cadastrar "Teste Push". Esperar 10 s, **ligar o modo avião** e só então abrir o app | "Teste Push" já está lá |
 | 5 | No servidor: `docker compose logs api --since 2m` | `push enviado` e, logo depois, um `GET /api/v1/sync/changes` do celular |
 | 6 | Mudar uma pessoa no próprio celular e olhar o log | Nenhum push para ele; com um segundo celular, só o outro recebe |

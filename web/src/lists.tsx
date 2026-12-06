@@ -16,7 +16,16 @@ import {
   updateList,
 } from './api';
 import type { ApiError, List, ListCreate, ListFavorite, ListFields, ListItem, Person } from './api';
-import { ConfirmDialog, IconButton, LarButton, LarCard, LarTextField, Notice, Snackbar } from './components';
+import {
+  ConfirmDialog,
+  IconButton,
+  LarButton,
+  LarCard,
+  LarSelect,
+  LarTextField,
+  Notice,
+  Snackbar,
+} from './components';
 import { Icon } from './icons';
 import {
   favoriteOf,
@@ -34,13 +43,14 @@ import { PageHeader } from './shell';
 export const LISTS_PATH = '/listas';
 export const UNDO_MS = 4_000;
 
+/** O `icon` guardado na lista, com o desenho e o nome de cada um. */
 const ICONS = {
-  cart: ['🛒', 'Compras'],
-  pill: ['💊', 'Farmácia'],
-  gift: ['🎁', 'Presentes'],
-  suitcase: ['🧳', 'Viagem'],
-  home: ['🏠', 'Casa'],
-  list: ['📝', 'Lista'],
+  cart: ['shopping', 'Compras'],
+  pill: ['pill', 'Farmácia'],
+  gift: ['gift', 'Presentes'],
+  suitcase: ['suitcase', 'Viagem'],
+  home: ['home', 'Casa'],
+  list: ['lists', 'Lista'],
 } as const;
 type ListIcon = keyof typeof ICONS;
 
@@ -154,7 +164,10 @@ export function ListsScreen({ onExpired }: { onExpired: () => void }) {
     return () => window.removeEventListener('focus', refresh);
   }, [load, loadItems]);
 
-  // Fechar a tela dentro dos 4 s deixa os itens em "Pegos".
+  /** Os que esperam por terem sido apagados um a um. */
+  const single = useRef(new Set<string>());
+
+  // Fechar a tela dentro dos 4 s deixa os itens onde estavam.
   useEffect(() => () => clearTimeout(timer.current), []);
 
   /** Grava, recarrega e diz se deu certo. */
@@ -270,10 +283,12 @@ export function ListsScreen({ onExpired }: { onExpired: () => void }) {
     const ok = await run(async () => {
       for (const listId of new Set(pending.map((item) => item.list_id))) {
         const found = await listItems(listId);
+        if (found.error?.error === 'not_found') continue;
         if (found.error) return found.error;
         // Quem foi desmarcado por outro durante os 4 s fica.
+        // O apagado pelo "×" vai mesmo sem estar pego.
         const still = new Set(found.data.filter((item) => item.checked).map((item) => item.id));
-        for (const item of pending.filter((entry) => still.has(entry.id))) {
+        for (const item of pending.filter((entry) => single.current.has(entry.id) || still.has(entry.id))) {
           const problem = await deleteItem(listId, item.id);
           // Já apagado por outro: está como se queria.
           if (problem && problem.error !== 'deleted') return problem;
@@ -283,18 +298,28 @@ export function ListsScreen({ onExpired }: { onExpired: () => void }) {
     });
     // Parou no meio: busca de novo, para os já apagados não voltarem à tela.
     if (!ok) await loadItems(wanted.current);
+    for (const item of pending) single.current.delete(item.id);
     setDeleting((current) => current.filter((item) => !pending.includes(item)));
   };
 
-  function clearChecked() {
+  /** Esconde já e apaga depois dos 4 s, para dar para desfazer. */
+  function later(more: ListItem[]) {
     void settle();
-    const pending = [...clearing, ...checked];
+    const pending = [...clearing, ...more];
     setClearing(pending);
     clearTimeout(timer.current);
     timer.current = setTimeout(() => void flush(pending), UNDO_MS);
   }
 
+  const clearChecked = () => later(checked);
+
+  function removeItem(item: ListItem) {
+    single.current.add(item.id);
+    later([item]);
+  }
+
   function undo() {
+    for (const item of clearing) single.current.delete(item.id);
     clearTimeout(timer.current);
     setClearing([]);
   }
@@ -388,7 +413,8 @@ export function ListsScreen({ onExpired }: { onExpired: () => void }) {
           setSelectedId(list.id);
         }}
       >
-        <span aria-hidden="true">{ICONS[list.icon as ListIcon]?.[0] ?? ICONS.list[0]}</span> {list.name}
+        <Icon name={ICONS[list.icon as ListIcon]?.[0] ?? ICONS.list[0]} size={18} />
+        {list.name}
       </button>
     </li>
   );
@@ -462,7 +488,7 @@ export function ListsScreen({ onExpired }: { onExpired: () => void }) {
               icon="close"
               className="lists__quiet"
               label={`Apagar ${item.text}`}
-              onClick={() => void run(() => deleteItem(selectedId, item.id))}
+              onClick={() => removeItem(item)}
             />
           </>
         )}
@@ -503,24 +529,18 @@ export function ListsScreen({ onExpired }: { onExpired: () => void }) {
                   required
                   autoFocus
                 />
-                <label>
-                  Ícone{' '}
-                  <select name="icon" defaultValue={form === 'new' ? 'list' : form.icon}>
-                    {Object.entries(ICONS).map(([value, [emoji, label]]) => (
-                      <option key={value} value={value}>
-                        {emoji} {label}
-                      </option>
-                    ))}
-                  </select>
-                </label>
+                <LarSelect label="Ícone" name="icon" defaultValue={form === 'new' ? 'list' : form.icon}>
+                  {Object.entries(ICONS).map(([value, [, label]]) => (
+                    <option key={value} value={value}>
+                      {label}
+                    </option>
+                  ))}
+                </LarSelect>
                 {form === 'new' && (
-                  <label>
-                    Tipo{' '}
-                    <select name="kind" defaultValue="shopping">
-                      <option value="shopping">Compras</option>
-                      <option value="other">Outra</option>
-                    </select>
-                  </label>
+                  <LarSelect label="Tipo" name="kind" defaultValue="shopping">
+                    <option value="shopping">Compras</option>
+                    <option value="other">Outra</option>
+                  </LarSelect>
                 )}
                 <div className="lists__row">
                   <LarButton type="submit">Salvar lista</LarButton>
@@ -543,13 +563,16 @@ export function ListsScreen({ onExpired }: { onExpired: () => void }) {
                   )}
                 </div>
                 <a
-                  className="lar-button lar-button--neutral"
+                  className="lar-icon-button"
                   href={printPath(selected.id)}
                   target="_blank"
                   rel="noreferrer"
+                  aria-label="Imprimir"
                 >
-                  <Icon name="print" size={18} />
-                  Imprimir
+                  <Icon name="print" />
+                  <span className="lar-tooltip" aria-hidden="true">
+                    Imprimir
+                  </span>
                 </a>
                 <Menu key={selected.id} label="Mais opções">
                   <button type="button" onClick={() => setForm(selected)}>
@@ -602,7 +625,7 @@ export function ListsScreen({ onExpired }: { onExpired: () => void }) {
                 </ul>
               )}
               {checked.length > 0 && (
-                <>
+                <div className="lists__done">
                   {!open.length && <p>Pegou tudo.</p>}
                   <div className="lists__row">
                     <h3 className="lists__section">Pegos</h3>
@@ -613,7 +636,7 @@ export function ListsScreen({ onExpired }: { onExpired: () => void }) {
                   <ul className="lists__items" aria-label="Pegos" onKeyDown={keys}>
                     {checked.map(row)}
                   </ul>
-                </>
+                </div>
               )}
             </LarCard>
           )}
@@ -644,7 +667,18 @@ export function ListsScreen({ onExpired }: { onExpired: () => void }) {
         </div>
       </div>
       {clearing.length > 0 ? (
-        <Snackbar message="Pegos apagados." action="Desfazer" onAction={undo} onClose={() => {}} />
+        <Snackbar
+          message={
+            !clearing.some((item) => single.current.has(item.id))
+              ? 'Pegos apagados.'
+              : clearing.length === 1
+                ? 'Item apagado.'
+                : 'Itens apagados.'
+          }
+          action="Desfazer"
+          onAction={undo}
+          onClose={() => {}}
+        />
       ) : (
         starred && (
           <Snackbar
