@@ -161,6 +161,8 @@ describe('Listas', () => {
   it('a estrela põe e tira de sempre compramos', async () => {
     favorites = [favorite(1, 'Pão')];
     await open();
+    // O título aparece antes dos itens.
+    await screen.findByRole('button', { name: 'Pôr leite em sempre compramos' });
     press('Pôr leite em sempre compramos');
     await vi.waitFor(() => expect(sent('POST')).toHaveLength(1));
     expect(sent('POST')[0]!.url).toContain('/favorites');

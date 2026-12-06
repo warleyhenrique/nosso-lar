@@ -3,12 +3,13 @@ import { useEffect, useState } from 'react';
 import { AccessScreen } from './access';
 import { changePassword, login } from './api';
 import type { Me } from './api';
-import { LarButton, LarTextField, Notice } from './components';
+import { LarButton, LarTextField, Notice, Segmented } from './components';
 import { DevicesScreen } from './devices';
 import { LISTS_PATH, ListsScreen } from './lists';
 import { PrintList } from './list-print';
 import { errorMessage, MISMATCH, OFFLINE } from './messages';
 import { PeopleSection } from './people';
+import { PageHeader, Shell } from './shell';
 
 /** Moldura das telas de entrada: a casa de um lado, o formulário do outro (quadro "Entrar"). */
 function Frame({ homeName, children }: { homeName: string; children: ReactNode }) {
@@ -156,6 +157,15 @@ const PRINT_PATH = /^\/listas\/([0-9a-fA-F-]+)\/imprimir$/;
 const TABS = ['Pessoas', 'Acesso', 'Celulares'] as const;
 type Tab = (typeof TABS)[number];
 
+// O início ainda não tem tela própria (o Hoje é a F1.7): quem chega vai para Listas.
+// Feito na leitura do endereço, e não num efeito, para não desfazer um clique que chegue antes dele.
+function currentPath(): string {
+  const path = window.location.pathname;
+  if (path === LISTS_PATH || path === DEVICES_PATH || PRINT_PATH.test(path)) return path;
+  window.history.replaceState(null, '', LISTS_PATH);
+  return LISTS_PATH;
+}
+
 export function HomeScreen({
   me,
   error,
@@ -170,62 +180,53 @@ export function HomeScreen({
   onSelfChanged: () => void;
 }) {
   const [tab, setTab] = useState<Tab>('Pessoas');
-  const [path, setPath] = useState(window.location.pathname);
+  const [path, setPath] = useState(currentPath);
   useEffect(() => {
-    const back = () => setPath(window.location.pathname);
+    const back = () => setPath(currentPath());
     window.addEventListener('popstate', back);
     return () => window.removeEventListener('popstate', back);
   }, []);
 
-  const link = (to: string, label: string) => (
-    <a
-      href={to}
-      aria-current={path === to ? 'page' : undefined}
-      onClick={(event) => {
-        event.preventDefault();
-        window.history.pushState(null, '', to);
-        setPath(to);
-      }}
-    >
-      {label}
-    </a>
-  );
+  function navigate(to: string) {
+    window.history.pushState(null, '', to);
+    setPath(to);
+  }
 
   const printing = PRINT_PATH.exec(path)?.[1];
+  const family = path === DEVICES_PATH;
+
   // Sem o menu: só o que vai para o papel.
   if (printing) return <PrintList listId={printing} onExpired={onExpired} />;
 
   return (
-    <main className={path === DEVICES_PATH || path === LISTS_PATH ? 'home home--wide' : 'home'}>
-      <nav className="home__nav">
-        {link('/', 'Início')}
-        {link(LISTS_PATH, 'Listas')}
-        {link(DEVICES_PATH, 'Família')}
-        <LarButton variant="ghost" onClick={onLogout}>
-          Sair
-        </LarButton>
-      </nav>
+    <Shell
+      me={me}
+      items={[
+        { to: LISTS_PATH, label: 'Listas', icon: 'lists', current: !family },
+        { to: DEVICES_PATH, label: 'Família', icon: 'family', current: family, group: 'Casa' },
+      ]}
+      onNavigate={navigate}
+      onLogout={onLogout}
+    >
       {error && <Notice kind="error">{error}</Notice>}
-      {path === LISTS_PATH ? (
+      {!family ? (
         <ListsScreen onExpired={onExpired} />
-      ) : path === DEVICES_PATH ? (
+      ) : (
         <>
-          <h1>Família</h1>
-          {me.role === 'admin' && (
-            <div className="family__chips" role="group" aria-label="Partes da Família">
-              {TABS.map((name) => (
-                <button
-                  key={name}
-                  type="button"
-                  className="family__chip"
-                  aria-pressed={name === tab}
-                  onClick={() => setTab(name)}
-                >
-                  {name}
-                </button>
-              ))}
-            </div>
-          )}
+          <PageHeader
+            overline="Casa"
+            title="Família"
+            actions={
+              me.role === 'admin' && (
+                <Segmented
+                  label="Partes da Família"
+                  options={TABS.map((name) => ({ value: name, label: name }))}
+                  value={tab}
+                  onChange={setTab}
+                />
+              )
+            }
+          />
           {me.role !== 'admin' ? (
             <>
               <PeopleSection me={me} onExpired={onExpired} />
@@ -239,12 +240,7 @@ export function HomeScreen({
             <DevicesScreen me={me} onExpired={onExpired} />
           )}
         </>
-      ) : (
-        <>
-          <h1>Olá, {me.name}</h1>
-          <p>As próximas partes do Nosso Lar aparecem aqui.</p>
-        </>
       )}
-    </main>
+    </Shell>
   );
 }

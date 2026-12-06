@@ -152,7 +152,7 @@ Fundo cinza quente, páginas brancas, barra com nome do arquivo, "página 1 de 2
 
 ### Barra lateral — `Sidebar`
 
-232 px, `surface`. De cima para baixo:
+232 px, `surface`. Só aparecem os itens que já existem; sem tela própria, o início abre Listas até o Hoje existir. Até 899 px a barra vira um menu no topo. De cima para baixo:
 
 1. Assinatura (símbolo e "Nosso Lar").
 2. "Buscar em tudo" com o atalho Ctrl K.
@@ -162,6 +162,10 @@ Fundo cinza quente, páginas brancas, barra com nome do arquivo, "página 1 de 2
 6. Embaixo: Ajustes, quem está usando (avatar e nome) e o estado da conexão ("Conectado à casa", ponto `state.success`).
 
 Item: cantos 12, padding 0 × 12, ativo em `primaryContainer`.
+
+### Cabeçalho da página — `PageHeader`
+
+Sobretítulo em `support` ("Compras e listas" em Listas, "Casa" em Família), título em `titlePage` e, à direita, as ações da página.
 
 ### Diálogo — `ConfirmDialog`
 

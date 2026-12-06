@@ -246,7 +246,7 @@ No servidor, com a branch da fatia:
 | 2 | Medir o Argon2 (comando abaixo) | Perto de 250 ms |
 | 3 | `create-admin` (seção 5) | Senha temporária uma vez |
 | 4 | Abrir `https://<LAR_DOMAIN>/` pela VPN ou em casa e entrar | Tela "Crie sua senha" |
-| 5 | Tentar uma senha curta e uma comum; depois uma boa | As duas recusadas; a boa leva ao Início |
+| 5 | Tentar uma senha curta e uma comum; depois uma boa | As duas recusadas; a boa entra na casa (hoje, em Listas) |
 | 6 | Sair; entrar com a senha nova e com a temporária | Só a nova entra |
 | 7 | Deixar a aba parada 16 min | Volta sozinha para Entrar, avisando |
 | 8 | Errar a senha 5 vezes | Espera de 1 min |

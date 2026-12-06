@@ -33,6 +33,7 @@ beforeEach(() => {
     'GET /api/v1/people': json([]),
     'GET /api/v1/groups': json([]),
     'GET /api/v1/users': json([]),
+    'GET /api/v1/lists': json([]),
   };
   vi.stubGlobal('fetch', async (request: Request) => {
     calls.push(request.clone());
@@ -43,6 +44,7 @@ afterEach(() => {
   cleanup();
   vi.useRealTimers();
   vi.unstubAllGlobals();
+  window.history.replaceState(null, '', '/');
 });
 
 const type = (label: string, value: string) =>
@@ -65,7 +67,7 @@ describe('Entrar', () => {
     fireEvent.click(screen.getByLabelText('Lembrar neste computador por 30 dias'));
     await enter();
 
-    expect(await screen.findByText('Olá, Ana')).toBeTruthy();
+    expect(await screen.findByText('Conectado à casa')).toBeTruthy();
     const sent = calls.find((c) => c.method === 'POST')!;
     expect(sent.headers.get('x-requested-with')).toBe('lar');
     expect(await sent.json()).toEqual({ login: 'ana', password: 'janela-verde-42', remember: true });
@@ -109,7 +111,7 @@ describe('troca obrigatória', () => {
     expect(calls.some((c) => c.url.endsWith('/me/password'))).toBe(false);
   });
 
-  it('depois de salvar, vai para o Início', async () => {
+  it('depois de salvar, entra nas Listas', async () => {
     routes['POST /api/v1/me/password'] = empty();
     render(<App />);
     await enter();
@@ -118,7 +120,7 @@ describe('troca obrigatória', () => {
     type('Nova senha', 'telhado-azul-77');
     type('Repetir a nova senha', 'telhado-azul-77');
     press('Salvar senha');
-    expect(await screen.findByText('Olá, Ana')).toBeTruthy();
+    expect(await screen.findByText('Conectado à casa')).toBeTruthy();
   });
 });
 
@@ -131,7 +133,7 @@ describe('sessão parada', () => {
 
   it('não pergunta nada antes de 15 minutos e depois volta para Entrar', async () => {
     render(<App />);
-    await screen.findByText('Olá, Ana');
+    await screen.findByText('Conectado à casa');
     routes['GET /api/v1/session'] = json({ error: 'session_expired' }, 401);
 
     await wait(14 * MINUTE);
@@ -145,7 +147,7 @@ describe('sessão parada', () => {
 
   it('espera quando outra aba usou a sessão há pouco', async () => {
     render(<App />);
-    await screen.findByText('Olá, Ana');
+    await screen.findByText('Conectado à casa');
     await wait(10 * MINUTE);
     localStorage.setItem('lar.lastCall', String(Date.now()));
     await wait(10 * MINUTE);
@@ -154,7 +156,9 @@ describe('sessão parada', () => {
 
   it('sai quando outra aba vê a sessão fechar', async () => {
     render(<App />);
-    await screen.findByText('Olá, Ana');
+    await screen.findByText('Conectado à casa');
+    // A tela aparece antes de o App começar a ouvir as outras abas: espera os efeitos rodarem.
+    await wait(0);
     routes['GET /api/v1/session'] = json({ error: 'unauthenticated' }, 401);
     await act(async () => {
       window.dispatchEvent(new StorageEvent('storage', { key: 'lar.lastCall', newValue: null }));
@@ -172,9 +176,9 @@ describe('sessão parada', () => {
 
   it('sessão lembrada continua aberta', async () => {
     render(<App />);
-    await screen.findByText('Olá, Ana');
+    await screen.findByText('Conectado à casa');
     await wait(31 * MINUTE);
-    expect(screen.getByText('Olá, Ana')).toBeTruthy();
+    expect(screen.getByText('Conectado à casa')).toBeTruthy();
   });
 });
 
@@ -199,11 +203,10 @@ describe('Família > Celulares', () => {
     routes['GET /api/v1/session'] = json(me);
     routes['GET /api/v1/devices'] = json(devices);
     render(<App />);
-    await screen.findByText(`Olá, ${me.name}`);
+    await screen.findByText('Conectado à casa');
     fireEvent.click(screen.getByRole('link', { name: 'Família' }));
     if (me.role === 'admin') press('Celulares');
   };
-  afterEach(() => window.history.replaceState(null, '', '/'));
 
   it.each([
     ['desconecta', () => new Response(null, { status: 204 })],
@@ -228,5 +231,41 @@ describe('Família > Celulares', () => {
     await open({ ...ana, role: 'member', name: 'Bruno' }, []);
     expect(await screen.findByText(/Nenhum celular conectado ainda/)).toBeTruthy();
     expect(screen.getByText('Seus celulares')).toBeTruthy();
+  });
+});
+
+describe('barra lateral', () => {
+  beforeEach(() => {
+    routes['GET /api/v1/session'] = json(ana);
+  });
+
+  it('o início leva a Listas, e a barra diz onde você está', async () => {
+    render(<App />);
+    await screen.findByRole('heading', { name: 'Listas' });
+    expect(window.location.pathname).toBe('/listas');
+    expect(screen.getByRole('link', { name: 'Listas' }).getAttribute('aria-current')).toBe('page');
+    fireEvent.click(screen.getByRole('link', { name: 'Família' }));
+    expect(screen.getByRole('link', { name: 'Família' }).getAttribute('aria-current')).toBe('page');
+    expect(screen.getByRole('heading', { name: 'Família' })).toBeTruthy();
+  });
+
+  it('avisa quando a casa para de responder', async () => {
+    render(<App />);
+    await screen.findByText('Conectado à casa');
+    expect(screen.getByText('Ana')).toBeTruthy();
+    routes['DELETE /api/v1/session'] = () => new Response(null, { status: 502 });
+    press('Sair');
+    expect(await screen.findByText('Sem conexão com a casa')).toBeTruthy();
+    routes['DELETE /api/v1/session'] = json({ error: 'not_found' }, 404);
+    press('Sair');
+    expect(await screen.findByText('Conectado à casa')).toBeTruthy();
+    routes['DELETE /api/v1/session'] = () => {
+      throw new TypeError('sem rede');
+    };
+    press('Sair');
+    expect(await screen.findByText('Sem conexão com a casa')).toBeTruthy();
+    routes['DELETE /api/v1/session'] = empty();
+    press('Sair');
+    expect(await screen.findByText('Quem está entrando?')).toBeTruthy();
   });
 });
