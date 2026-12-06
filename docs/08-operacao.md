@@ -458,6 +458,8 @@ Depois, instalar o APK do CI por cima do atual.
 
 O pedido de criança (critério 5) só tem teste automatizado: o login de criança é da F4.
 
+Resultados: em 05/12/2026, o Warley informou que todos os testes da fatia deram certo. Ficou anotado que o favorito é difícil de achar e que o visual das telas ainda está fraco.
+
 ## Atualizar
 
 ### Servidor
