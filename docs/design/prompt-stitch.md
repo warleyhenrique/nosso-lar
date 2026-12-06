@@ -39,3 +39,23 @@ Also show: empty states for each module, a confirmation dialog for deleting a pe
 
 Use realistic family data (Ana, Bruno, Clara, Vovó Lúcia). No lorem ipsum.
 ```
+
+## Pedido para o app: pareamento e Família
+
+Cole no mesmo projeto do Stitch, depois de pedir "now design the native Android app". As telas Hoje, Agenda, Tarefas e Listas do app já vieram e ficam como referência dos módulos futuros. Faltam estas, mantendo o mesmo sistema visual (nada de cor, letra ou componente novo).
+
+```
+Using the same "Nosso Lar" design system, add these mobile screens (390 x 844), in Brazilian Portuguese, with the same bottom navigation. Modules that do not exist yet (Hoje, Agenda, Tarefas) appear in the bottom bar dimmed with a small "em breve" label and are not tappable.
+
+1. "Conectar ao servidor": brand tile at the top, title "Conectar ao servidor", one field "Endereço da casa" (placeholder: casa.exemplo.com.br), a hint "A VPN precisa estar ligada" with an icon, a primary button "Conectar". An error state below the field: "Não achei a casa nesse endereço. Confira a VPN e o endereço." No pairing code and no QR scanner.
+
+2. "Quem está usando este celular?": the house name as subtitle (e.g. "Casa da Ana"), then a vertical list of the people of the house who have a login (avatar with the person's pastel color, name, role chip Admin or Membro). Tapping one opens a step with the password field (show/hide), a field "Nome do celular" prefilled with "Celular de Ana", and a primary button "Entrar neste celular". Include a wrong-password error state.
+
+3. "Criar PIN": 4 to 6 digit PIN dots with a numeric keypad, and a secondary option "Usar digital".
+
+4. "Família" (app): list of people as rows (avatar, name, kinship, role chip), a filter chip row by group (Todos, Casa, Avós), and a top action "Adicionar pessoa". Tapping a person opens "Pessoa": large avatar, name, a description list (Parentesco, Cor, Telefone, Responsáveis, Grupos), a section "Celulares" with each paired phone (name, "último acesso: hoje, 15:38") and a "Desconectar" text button, and actions "Editar pessoa" (secondary) and "Apagar" (danger, with a confirmation dialog).
+
+5. "Nova pessoa" as a full-screen form: Nome, Apelido, Nascimento, Parentesco, Telefone, Foto (round preview with "Escolher foto"), Cor da pessoa (five pastel circles), a checkbox "Mora na casa", Notas, and a bottom bar with "Cancelar" and "Salvar".
+
+Use realistic data (Ana, Bruno, Clara, Vovó Lúcia). In the Listas screen, an item added by an adult shows only the quantity; "pedido por Clara" appears only on items requested by a child.
+```

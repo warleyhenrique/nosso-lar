@@ -172,7 +172,19 @@ Nomes usados (o ícone é guardado como dado nas listas, por isso a tabela é ú
 | Foto, Pessoa, Senha | `photo_camera`, `person`, `lock` |
 | Mostrar, Esconder | `visibility`, `visibility_off` |
 
+No app, cada símbolo vira um **vetor** (`res/drawable/ms_<símbolo>.xml`, 24 dp) gerado da mesma fonte por `android/tools/fontes.py`, em duas versões quando preciso (`FILL` 0 e 1, como `ms_star_fill`). Não há fonte de ícones em tempo de execução e `material-icons-extended` é proibido.
+
 Na web, o glifo é desenhado por `::before` com o nome em `data-icon`, e o `<span>` leva `aria-hidden="true"`: o nome do símbolo nunca vai para o texto da página, nem para a leitura de tela, nem para a cópia. Um ícone novo entra na tabela quando a primeira tela precisa dele.
+
+## No app (Compose)
+
+Código em `android/app/src/main/kotlin/lar/app/ui/theme/`. Os testes JVM leem as tabelas deste arquivo e comparam com o código, então uma cor, letra ou canto muda aqui e no tema juntos.
+
+- **Cores:** `lightColorScheme` do Material 3 com todos os papéis das tabelas. Os que não têm token seguem este mapa: `surfaceTint` = `surface`; `primaryFixed*`, `secondaryFixed*`, `tertiaryFixed*` = o `*-container` e o `on-*-container` do mesmo papel; `surfaceContainer*` como nas tabelas. O que o Material não conhece (pastéis, `member-*`, `success`, `warning`, `accent`) vive em `LarTheme.colors`, e `LarTheme.colors.person(token)` devolve fundo, inicial e anel da pessoa (`person.1` a `person.5`; token desconhecido cai em `person.1`).
+- **Letras:** `Typography` com Nunito 700/800, Figtree 400/600/700 e Source Code Pro 400, em `sp`. Mapa: `displayLarge` = `display-lg` (32/38 no celular), `displayMedium` e `displaySmall` = `display-lg` também, `headlineLarge` = `headline-lg` (26/32), `headlineMedium` = `headline-md`, `headlineSmall` = `headline-sm`, `titleLarge` = `headline-sm`, `titleMedium` = `title-md`, `titleSmall` = `label-lg`, `body*` e `label*` pelo mesmo nome; `mono-sm` em `LarTheme.type.mono`.
+- **Cantos:** `extraSmall` = `small` = 8, `medium` = 12, `large` = 16, `extraLarge` = 20; `full` em `CircleShape`.
+- **Espaços:** `LarTheme.spacing` (4, 8, 16, 24, 32, 40) em dp.
+- **Sem modo escuro** até a F1.8.
 
 ## Grade da web
 
@@ -182,4 +194,4 @@ Na web, o glifo é desenhado por `::before` com o nome em `data-icon`, e o `<spa
 
 ## Marca
 
-A placa da casa: o símbolo `cottage` em branco sobre `primary-container`, canto `lg`, 40 px. O nome "Nosso Lar" em Nunito 800. O favicon e o ícone do app usam a mesma placa. O lugar de cada uma está em `componentes.md` (`BrandMark`).
+A placa da casa: o símbolo `cottage` em branco sobre `primary-container`, canto `lg`, 40 px. O nome "Nosso Lar" em Nunito 800. O favicon e o ícone do app usam a mesma placa. No Android o ícone de abrir o app é a casa branca sobre `primary-container`, na zona segura de 66 dp, e a versão monocromática (Android 13+) usa só a casa; o formato final vem da máscara do sistema. O lugar de cada uma está em `componentes.md` (`BrandMark`).

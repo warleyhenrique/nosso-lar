@@ -32,6 +32,7 @@ Se o pacote do Stitch e `tokens.md` discordarem, vale `tokens.md`.
 ## Como usar ao implementar
 
 - **Web:** Tailwind v4 compilado no build, com o tema em `web/src/styles/theme.css` (só as cores, letras, cantos e espaços de `tokens.md`). Ao converter uma tela do `stitch/`, `light-X` vira `X`, sem `dark:`, sem `style=`, sem cor ou valor fora do tema, e os ícones são Material Symbols Outlined. A regra completa está no `CLAUDE.md`.
+- **App:** tema do Compose em `android/app/src/main/kotlin/lar/app/ui/theme/`, com testes JVM que leem as tabelas de `tokens.md` (seção "No app"). Fontes `.ttf` em `res/font`, ícones como vetores `ms_*.xml`, licenças em `android/app/assets/licenses/`.
 - **App:** `MaterialTheme` com os papéis de `tokens.md` e as mesmas fontes e ícones, empacotados.
 - **Nada carregado de fora.** Tailwind, fontes e ícones entram no build e são servidos pela própria API (CSP de `../06-seguranca.md`).
 - **As telas são referência, não pixel a pixel.** Os textos seguem o glossário e `telas.md`, e os nomes dos testes e do seed vêm da família de exemplo (`../familia-de-exemplo.md`).

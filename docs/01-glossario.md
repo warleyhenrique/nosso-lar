@@ -50,6 +50,7 @@ Um termo, um significado. Se um termo mudar aqui, muda no código, nos testes, n
 | **Lista** | `list` | Coleção de itens para marcar: compras, farmácia, presentes, mala de viagem. Não guarda tarefas (ADR 0011). |
 | **Item** | `list_item` | Uma linha de uma lista, que se marca e desmarca. |
 | **Pego** | `checked` | Item já marcado na lista. Fica na seção "Pegos". |
+| **Para pegar** | — | Item ainda aberto. O cabeçalho da lista diz "N para pegar, M pegos", na web e no app. Nunca "faltando". |
 | **Pedido** | `requested_by_person_id` | Item de lista posto por uma criança. Aparece como "pedido por [nome]". |
 | **Favorito** | `favorite` | Item que volta sempre a uma lista ("sempre compramos"). Fica guardado na lista para ser readicionado com um toque. |
 | **Uso** | `use_count` | Quantas vezes um favorito foi pego. Só a casa conta. |
@@ -101,6 +102,7 @@ Um termo, um significado. Se um termo mudar aqui, muda no código, nos testes, n
 | Termo | No código | Significado |
 |---|---|---|
 | **Sincronização** | `sync` | Troca de mudanças entre o banco local do celular e o servidor. A web não sincroniza: lê e grava direto na API. |
+| **Estado da conexão** | — | Faixa que diz ao usuário onde está. Web: "Conectado à casa" ou "Sem conexão com a casa". App: "Salvo no celular" (sem rede, tudo gravado e à espera de sincronizar) e "Sincronizado". Nunca "Offline ok". |
 | **Registro de mudanças** | `change_log` | Tabela do servidor onde cada mudança aceita ganha um número sequencial. |
 | **Mudança** | `change` | Uma criação, edição ou exclusão de um item, com só os campos mudados. |
 | **Envio** | `sync_push` | A parte do sync em que o celular manda as mudanças pendentes, antes do pull. A rota é `/sync/push`; apesar do nome no código, não é o push. |
