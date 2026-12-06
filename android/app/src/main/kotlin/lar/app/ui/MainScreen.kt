@@ -42,13 +42,21 @@ fun MainScreen(
                     }
                 }
             }
-            BottomBar {
-                NavItem(R.drawable.ms_today, "Hoje", soon = true)
-                NavItem(R.drawable.ms_calendar_month, "Agenda", soon = true)
-                NavItem(R.drawable.ms_checklist, "Listas", selected = tab == "lists") { tab = "lists" }
-                NavItem(R.drawable.ms_task_alt, "Tarefas", soon = true)
-                NavItem(R.drawable.ms_menu, "Mais", selected = tab == "more") { tab = "more" }
-            }
+            AppBottomBar(tab) { tab = it }
         }
+    }
+}
+
+@Composable
+internal fun AppBottomBar(
+    tab: String,
+    select: (String) -> Unit,
+) {
+    BottomBar {
+        NavItem(R.drawable.ms_today, "Hoje", soon = true)
+        NavItem(R.drawable.ms_calendar_month, "Agenda", soon = true)
+        NavItem(R.drawable.ms_checklist, "Listas", selected = tab == "lists") { select("lists") }
+        NavItem(R.drawable.ms_task_alt, "Tarefas", soon = true)
+        NavItem(R.drawable.ms_menu, "Mais", selected = tab == "more") { select("more") }
     }
 }
