@@ -58,7 +58,7 @@ export function PrintList({ listId, onExpired }: { listId: string; onExpired: ()
             {list.open.map((item) => (
               <li
                 key={item.id}
-                className="flex items-center gap-3 border-b border-outline-variant py-3 text-body-lg print:border-black"
+                className="flex items-center gap-3 border-b border-outline-variant py-3 text-body-lg print:break-inside-avoid print:border-black"
               >
                 <span className="size-5 shrink-0 rounded-sm border-[1.5px] border-outline print:border-black" aria-hidden="true" />
                 {[item.text, item.quantity].filter(Boolean).join(' · ')}

@@ -65,7 +65,7 @@ type Starred = { n: number; listId: string; text: string; added: boolean };
 
 /** Editar e apagar só aparecem com o mouse ou o foco na linha. */
 const QUIET =
-  'opacity-0 group-hover/row:opacity-100 group-focus-within/row:opacity-100 focus-visible:opacity-100';
+  'opacity-0 [@media(hover:none)]:opacity-100 group-hover/row:opacity-100 group-focus-within/row:opacity-100 focus-visible:opacity-100';
 const MENU_ITEM = cx(
   'min-h-11 cursor-pointer rounded-md px-3 text-left text-body-md text-on-surface hover:bg-surface-container',
   FOCUS,
@@ -456,7 +456,7 @@ export function ListsScreen({ onExpired }: { onExpired: () => void }) {
       >
         {editing === item.id ? (
           <form
-            className="grid flex-1 grid-cols-[1fr_9rem_auto_auto] items-end gap-3 py-3"
+            className="grid flex-1 grid-cols-1 items-end sm:grid-cols-[1fr_9rem_auto_auto] gap-3 py-3"
             onSubmit={(event) => void saveItem(event, item)}
           >
             <LarTextField label="Item" name="text" defaultValue={item.text} maxLength={120} autoFocus />
@@ -663,7 +663,7 @@ export function ListsScreen({ onExpired }: { onExpired: () => void }) {
               </div>
               <form
                 ref={addForm}
-                className="grid grid-cols-[1fr_9rem_auto] items-end gap-3"
+                className="grid grid-cols-1 items-end gap-3 sm:grid-cols-[1fr_9rem_auto]"
                 onSubmit={(event) => void add(event)}
                 onChange={() => setDuplicate(null)}
               >

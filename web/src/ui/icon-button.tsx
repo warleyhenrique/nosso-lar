@@ -83,7 +83,7 @@ export function IconLink({
       className={cx(
         'group',
         HIT,
-        'inline-flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-full transition-colors duration-state-change ease-state-change enabled:active:brightness-90',
+        'inline-flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-full transition-colors duration-state-change ease-state-change active:brightness-90',
         TONES.default,
         FOCUS,
         className,
