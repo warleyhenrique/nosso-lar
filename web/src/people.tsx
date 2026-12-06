@@ -627,16 +627,14 @@ function GroupDialog({
   );
 }
 
-function ColorField(props: { value?: string; defaultValue?: string; onChange?: (value: string) => void }) {
+function ColorField(props: { value: string; onChange: (value: string) => void }) {
   return (
     <LarSelect
       label="Cor"
       name="color"
       value={props.value}
-      defaultValue={props.defaultValue}
-      onChange={(event) => props.onChange?.(event.target.value)}
+      onChange={(event) => props.onChange(event.target.value)}
     >
-      {props.defaultValue === '' && <option value="">Automática</option>}
       {COLORS.map((color) => (
         <option key={color} value={color}>
           {colorName(color)}
@@ -660,6 +658,7 @@ function PersonForm({
 }) {
   const [busy, setBusy] = useState(false);
   const [photo, setPhoto] = useState<PhotoChoice>();
+  // Pessoa sem cor guardada fica sem nenhuma marcada: só vai cor nova se a pessoa escolher uma.
   const [color, setColor] = useState(person ? (person.color ?? '') : suggested);
   const title = person ? 'Editar pessoa' : 'Nova pessoa';
 

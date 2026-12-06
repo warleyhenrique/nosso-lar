@@ -1,10 +1,10 @@
 import { useRef, useState } from 'react';
 import { photoUrl } from './api';
 import { LarButton, Notice } from './components';
-import { cx, FOCUS } from './ui/cx';
 import { BAD_TYPE } from './messages';
 import { decode, draw } from './photo-canvas';
 import type { Photo } from './photo-canvas';
+import { cx, FOCUS } from './ui/cx';
 
 export const PHOTO_SIZE = 512;
 
@@ -74,9 +74,7 @@ export function PhotoField({
           />
         )}
         <label
-          className={cx(
-            'relative inline-flex min-h-11 cursor-pointer items-center justify-center rounded-full bg-secondary-container px-5 text-label-lg text-on-secondary-container has-focus-visible:ring-2 has-focus-visible:ring-primary has-focus-visible:ring-offset-2 has-focus-visible:ring-offset-surface',
-          )}
+          className="relative inline-flex min-h-11 cursor-pointer items-center justify-center rounded-full bg-secondary-container px-5 text-label-lg text-on-secondary-container has-focus-visible:ring-2 has-focus-visible:ring-primary has-focus-visible:ring-offset-2 has-focus-visible:ring-offset-surface"
         >
           {preview ? 'Trocar foto' : 'Escolher foto'}
           <input
