@@ -124,7 +124,7 @@ form {
   gap: var(--lar-space-2);
   min-height: 50px;
   padding: 0 14px;
-  border: 1.5px solid var(--lar-outline);
+  border: 1.5px solid var(--lar-outline-strong);
   border-radius: var(--lar-radius-md);
   background: var(--lar-surface);
 }
@@ -360,6 +360,9 @@ h2 {
 }
 
 .family__chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--lar-space-1);
   min-height: 36px;
   padding: 0 var(--lar-space-4);
   border: 1px solid var(--lar-outline);
@@ -403,6 +406,9 @@ h2 {
 }
 
 .lists__menu li button {
+  display: flex;
+  align-items: center;
+  gap: var(--lar-space-2);
   width: 100%;
   min-height: 44px;
   padding: 0 var(--lar-space-3);
@@ -513,7 +519,7 @@ h2 {
   min-width: 0;
   min-height: 44px;
   padding: 0 14px;
-  border: 1.5px solid var(--lar-outline);
+  border: 1.5px solid var(--lar-outline-strong);
   border-radius: var(--lar-radius-sm);
   background: var(--lar-surface);
   color: var(--lar-on-background);
@@ -615,6 +621,15 @@ h2 {
   color: var(--lar-on-background-muted);
   font: 700 12px/16px var(--lar-font-body);
   text-transform: uppercase;
+}
+
+.lists__done .lists__row {
+  justify-content: space-between;
+}
+
+.lists__done .lar-button {
+  min-height: 36px;
+  align-self: center;
 }
 
 .lists__muted {
@@ -1236,7 +1251,7 @@ textarea {
 select {
   min-height: 40px;
   padding: 0 var(--lar-space-3);
-  border: 1.5px solid var(--lar-outline);
+  border: 1.5px solid var(--lar-outline-strong);
   border-radius: var(--lar-radius-sm);
   background: var(--lar-surface);
 }
@@ -1268,6 +1283,11 @@ input[type='range'] {
 
 .people .lar-table tbody tr {
   cursor: pointer;
+}
+
+/* O selo de "Admin" tem a cor da linha selecionada. */
+.lar-table tr[aria-selected='true'] .lar-chip--action {
+  background: var(--lar-surface);
 }
 
 .people__who,

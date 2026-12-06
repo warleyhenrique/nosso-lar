@@ -17,7 +17,7 @@ Fonte: quadros "Guia · fundamentos", "Guia · ícones, forma e tom" e "Guia web
 | `onBackground` | Tinta | `#2A241D` | Texto principal |
 | `onBackgroundMuted` | Tinta 2 | `#6A5F52` | Texto de apoio (5,5:1 sobre Linho) |
 | `onBackgroundSubtle` | — | `#8F8577` | Dica dentro do campo vazio. Não usar em texto que precisa ser lido |
-| `outlineStrong` | — | `#A2978A` | Borda de caixa de marcar vazia |
+| `outlineStrong` | — | `#948979` | Borda de campo e de caixa de marcar vazia (3:1 sobre `surface` e `background`) |
 | `primary` | Nogueira | `#6B4226` | Marca, botão principal, item ativo, foco, links |
 | `primaryPressed` | — | `#4E2F1A` | Botão e link com mouse por cima ou pressionado |
 | `primaryContainer` | Nogueira clara | `#F0E2D3` | Item ativo da navegação, linha selecionada |
@@ -44,7 +44,7 @@ Cada estado vem **sempre com ícone e texto**, nunca só com a cor.
 
 | Token | Estado | Cor | Tom claro | Exemplo |
 |---|---|---|---|---|
-| `state.success` | Sucesso | `#3D7A4F` | `#DDEDE1` | "Tomado às 08:12" |
+| `state.success` | Sucesso | `#37704A` | `#DDEDE1` | "Tomado às 08:12" |
 | `state.warning` | Atenção | `#8A5410` | `#FBEBCB` | "Vence em 20 dias" |
 | `state.error` | Erro | `#A63A2C` | `#F6DFD6` | "Dose esquecida" |
 | `state.offline` | Offline | `#6A5F52` | `#EFE8DC` | "Sem conexão com a casa" |
@@ -60,6 +60,8 @@ Cada pessoa escolhe uma cor no perfil. A cor aparece no anel do avatar e no pont
 | `person.3` | `#5E8A3A` | `#E2EDD6` | `#3B5A22` |
 | `person.4` | `#B0476C` | `#F6DDE6` | `#7E2848` |
 | `person.5` | `#8B8178` | `#ECE7E1` | `#4A433C` |
+
+Nas telas, as cores se chamam Âmbar, Azul, Verde, Rosa e Cinza, nessa ordem.
 
 Mais de 5 pessoas: as cores repetem em ordem; a inicial continua diferenciando. O campo `person.color` (`03-modelo-de-dados.md`) guarda o nome do token (`person.1` a `person.5`), não o valor, para que a paleta possa mudar sem mexer nos dados.
 
@@ -85,7 +87,7 @@ Valores que aparecem na tela "Hoje · modo escuro" e ainda não têm nome no gui
 | `module.agenda` | `#9CC6DD` |
 | `state.warning` | `#F0C987` |
 
-No claro, `onBackgroundSubtle` é `#8F8577` e `#A2978A` é `outlineStrong`: ao fazer o tema escuro, conferir qual dos dois papéis o quadro usa.
+No claro, `onBackgroundSubtle` é `#8F8577` e `outlineStrong` é `#948979` (o quadro usa `#A2978A`, claro demais para borda de campo): ao fazer o tema escuro, conferir qual dos dois papéis o quadro usa.
 
 Regra para o que faltar no escuro: o ícone de módulo e o estado usam a versão clara da cor (a que tem contraste ≥ 4,5:1 sobre `#26211B`), e o tom de fundo vira a cor com 18% de opacidade sobre a superfície. As cores de pessoa ficam iguais. O símbolo da casa fica em caramelo, com a luz mais forte, não mais fraca.
 

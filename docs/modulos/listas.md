@@ -74,7 +74,7 @@ Lista não é tarefa (ADR 0011): o que tem responsável e prazo é tarefa (`tare
 - Listas à esquerda; à direita, os itens da selecionada e, abaixo deles, "Sempre compramos".
 - No alto da lista aberta, quantos itens faltam pegar e quantos já foram pegos.
 - No alto da lista, "Imprimir" e o menu "Mais opções" (editar, subir, descer, arquivar, apagar).
-- Cada item mostra a estrela (favorito) sempre; editar e apagar aparecem com o mouse ou o foco. Depois da estrela, um aviso de 4 s com "Desfazer". Tirar só apaga o favorito quando o aviso fecha, para o "Desfazer" manter o uso contado.
+- Cada item mostra a estrela (favorito) sempre; editar e apagar aparecem com o mouse ou o foco. Depois da estrela, um aviso de 4 s com "Desfazer". Tirar só apaga o favorito quando o aviso fecha, para o "Desfazer" manter o uso contado. Apagar um item ("×") também: ele some na hora, o aviso oferece "Desfazer" e só depois dos 4 s é apagado; fechar a tela antes mantém o item. Cada lista mostra o ícone de linha dela, sem emoji.
 - Se todos os favoritos já estão na lista, a seção diz "Tudo o que vocês sempre compram já está na lista."
 - Teclado: Enter adiciona, setas navegam, espaço marca.
 

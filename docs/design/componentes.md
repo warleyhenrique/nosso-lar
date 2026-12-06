@@ -27,7 +27,7 @@ O (+) no canto do Hoje e das listas. Abre a folha "Adicionar" (abaixo). Único b
 
 ### Campos — `LarTextField`
 
-- Fundo `surface`, borda de 1,5 px `outline` (`primary` com o foco), cantos `radius.md` (14), altura mínima 50 px, padding 0 × 14.
+- Fundo `surface`, borda de 1,5 px `outlineStrong` (`primary` com o foco), cantos `radius.md` (14), altura mínima 50 px, padding 0 × 14.
 - Rótulo sempre visível acima do campo (não só como dica dentro).
 - Ícone à esquerda quando ajuda ("Buscar alimento", "Endereço do servidor").
 - Erro: borda `state.error` e uma frase embaixo, com ícone, dizendo o que fazer.
