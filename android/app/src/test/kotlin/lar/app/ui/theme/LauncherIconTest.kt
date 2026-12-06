@@ -16,8 +16,8 @@ class LauncherIconTest {
         assertTrue("<monochrome" in icon)
         assertTrue("<foreground" in icon)
         val colors = File(res, "values/colors.xml").readText()
-        assertTrue(Regex("lar_primary_container\">#FF?845433<", RegexOption.IGNORE_CASE).containsMatchIn(colors))
-        assertTrue(Regex("lar_background\">#FF?FBF8F3<", RegexOption.IGNORE_CASE).containsMatchIn(colors))
+        assertTrue(Regex("lar_primary_container\">#(FF)?845433<", RegexOption.IGNORE_CASE).containsMatchIn(colors))
+        assertTrue(Regex("lar_background\">#(FF)?FBF8F3<", RegexOption.IGNORE_CASE).containsMatchIn(colors))
     }
 
     @Test

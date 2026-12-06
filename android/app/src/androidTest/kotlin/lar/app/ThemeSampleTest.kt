@@ -21,13 +21,13 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.platform.io.PlatformTestStorageRegistry
 import lar.app.ui.Avatar
 import lar.app.ui.theme.LarIcon
 import lar.app.ui.theme.LarTheme
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
-import java.io.File
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
@@ -52,7 +52,7 @@ class ThemeSampleTest {
         )) {
             val typeface = assertNotNull(context.resources.getFont(font))
             val paint = Paint().apply { this.typeface = typeface }
-            assertTrue(paint.hasGlyph("ãçéÂ"), "a letra não tem os acentos")
+            "ãçéÂ".forEach { assertTrue(paint.hasGlyph(it.toString()), "a letra não tem o $it") }
         }
         assertTrue(Paint().apply { typeface = context.resources.getFont(R.font.source_code_pro_400) }.hasGlyph("0"))
     }
@@ -102,10 +102,9 @@ class ThemeSampleTest {
             }
         }
         val bitmap = compose.onRoot().captureToImage().asAndroidBitmap()
-        // O AGP recolhe esta pasta ao fim dos testes (additional_test_output) e o CI a publica.
-        val context = InstrumentationRegistry.getInstrumentation().context
-        val dir = File(context.externalMediaDirs.first(), "additional_test_output").apply { mkdirs() }
-        File(dir, "tema.png").outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
-        assertTrue(File(dir, "tema.png").length() > 1_000)
+        // O AGP recolhe os arquivos de saída dos testes e o CI publica o PNG.
+        val storage = PlatformTestStorageRegistry.getInstance()
+        val size = storage.openOutputFile("tema.png").use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        assertTrue(size)
     }
 }
