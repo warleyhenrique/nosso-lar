@@ -18,7 +18,7 @@ As telas usam nomes de exemplo (Ana, Bruno, Clara, Vovó Lúcia). Ao implementar
 | Tarefas | `stitch/tarefas.html` | F1.3 | `../modulos/tarefas.md` | Referência de fase futura |
 | Ajustes | `stitch/ajustes.html` | F1.5 e F1.8 | Notificações, aparência, estado do servidor e do backup | Referência de fase futura |
 
-Fica sem tela de referência: Documentos (F1.6), Saúde (F2), Lembretes (F1.5), a escolha de quem usa o celular e o PIN (app). Quando a fatia chegar, a tela é pedida ao Stitch com o mesmo sistema.
+Fica sem tela de referência: Documentos (F1.6), Saúde (F2), Lembretes (F1.5), a escolha de quem usa o celular (app). As telas do PIN são derivadas de Entrar. Quando a fatia chegar, a tela é pedida ao Stitch com o mesmo sistema.
 
 Na barra lateral, os módulos sem tela aparecem como "em breve", sem link e sem foco (`componentes.md`, `NavItem`).
 
@@ -41,6 +41,7 @@ O app usa **os mesmos tokens e componentes** (`tokens.md`, `componentes.md`) em 
 |---|---|---|---|
 | Listas | `stitch/listas_app.html` | A2 | Pronta |
 | Família, Pessoa, Nova pessoa | derivadas da web (`stitch/fam_lia.html`, `nova_pessoa.html`) | A3 | Pronta |
+| Entrar (Desbloquear, Desconectado) | derivada de `stitch/entrar.html` e da web | A4 | Em andamento |
 
 Na Família do app não entram: a tabela da web e as colunas "Como entra" e "Situação"; o cartão "Quem vê o quê"; "Papel na casa" no formulário (o papel é dado em "Dar acesso"); parentesco como lista (é texto livre); "Aparelhos" (o termo é **Celulares**); as seções de módulos futuros da Pessoa.
 
@@ -53,6 +54,8 @@ Na tela de Listas do app, estas escolhas do HTML **não** passam:
 - Campo único "Adicionar item (ex.: Maçã 1 kg)": são "Adicionar à lista" e "Qtd.".
 - Botão "Nova lista" com `playlist_add`: `add`, com "Editar lista" ao lado.
 - Hoje com `wb_sunny`: `today` (tabela de ícones).
+
+Do `entrar.html` não entram no Desbloquear: "Bem-vindo de volta", "Rede local", os campos Usuário e Senha, "Esqueceu sua senha?" (o app tem "Esqueci o PIN") e o botão de mostrar o que foi digitado no PIN.
 
 ## Tom de voz
 

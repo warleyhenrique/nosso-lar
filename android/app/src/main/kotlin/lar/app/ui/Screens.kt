@@ -55,6 +55,24 @@ fun LarScreen(
         if (home != null) MainScreen(home, refreshing, model) { LeaveButton(model) }
         return
     }
+    val entry =
+        EntryActions(
+            unlock = {
+                model.flow.unlock(it)
+                model.run { checkDevice() }
+            },
+            askBiometric = askBiometric,
+            leave = { model.leave() },
+            reconnect = { model.flow.reconnect() },
+        )
+    if (screen is Screen.Locked) {
+        LockedContent(screen, canUseBiometric, entry)
+        return
+    }
+    if (screen is Screen.Disconnected) {
+        DisconnectedContent(screen, entry)
+        return
+    }
     Surface(Modifier.fillMaxSize()) {
         Column(
             Modifier
@@ -71,12 +89,7 @@ fun LarScreen(
                 is Screen.Password -> Password(screen, busy, model)
                 is Screen.CreatePin -> CreatePin(screen, model)
                 Screen.OfferBiometric -> OfferBiometric(model, canUseBiometric)
-                is Screen.Locked -> Locked(screen, model, canUseBiometric, askBiometric)
-                is Screen.Home -> Unit
-                is Screen.Disconnected -> {
-                    Title(screen.message)
-                    Primary("Conectar de novo") { model.flow.reconnect() }
-                }
+                is Screen.Locked, is Screen.Home, is Screen.Disconnected -> Unit
             }
         }
     }
@@ -177,34 +190,6 @@ private fun OfferBiometric(
 }
 
 @Composable
-private fun Locked(
-    screen: Screen.Locked,
-    model: LarViewModel,
-    canUseBiometric: Boolean,
-    askBiometric: () -> Unit,
-) {
-    var pin by remember { mutableStateOf("") }
-    var leaving by remember { mutableStateOf(false) }
-    val biometric = screen.biometric && canUseBiometric
-    if (biometric) LaunchedEffect(Unit) { askBiometric() }
-
-    Title("Desbloquear")
-    PinField("PIN", pin) {
-        pin = it
-        if (it.length == PinPolicy.LENGTH) {
-            pin = ""
-            model.flow.unlock(it)
-            model.run { checkDevice() }
-        }
-    }
-    ErrorText(screen.error)
-    if (biometric) TextButton(onClick = askBiometric) { Text("Usar a digital") }
-    if (screen.offerExit) Text("Muitos erros. Você pode sair deste celular e conectar de novo com sua senha.")
-    TextButton(onClick = { leaving = true }) { Text(if (screen.offerExit) "Sair deste celular" else "Esqueci o PIN") }
-    if (leaving) LeaveDialog(model) { leaving = false }
-}
-
-@Composable
 private fun LeaveButton(model: LarViewModel) {
     var leaving by remember { mutableStateOf(false) }
     LarButton(
@@ -213,12 +198,12 @@ private fun LeaveButton(model: LarViewModel) {
         variant = LarButtonVariant.Ghost,
         icon = R.drawable.ms_logout,
     )
-    if (leaving) LeaveDialog(model) { leaving = false }
+    if (leaving) LeaveDialog({ model.leave() }) { leaving = false }
 }
 
 @Composable
-private fun LeaveDialog(
-    model: LarViewModel,
+internal fun LeaveDialog(
+    leave: () -> Unit,
     onDismiss: () -> Unit,
 ) {
     ConfirmDialog(
@@ -227,7 +212,7 @@ private fun LeaveDialog(
         action = "Sair deste celular",
         onConfirm = {
             onDismiss()
-            model.leave()
+            leave()
         },
         onDismiss = onDismiss,
     )
