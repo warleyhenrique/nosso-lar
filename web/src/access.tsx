@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { createUser, resetUserPassword, updateUser } from './api';
 import type { ApiError, Me, Person, User } from './api';
-import { ConfirmDialog, LarButton, LarTextField, Notice } from './components';
+import { ConfirmDialog, LarButton, LarSelect, LarTextField, Notice } from './components';
 import { errorMessage, NEEDS_HOME } from './messages';
 
 export const ROLES = { admin: 'Admin', member: 'Membro', child: 'Criança' } as const;
@@ -91,6 +91,7 @@ export function AccessActions({
       {error && !dialog && <Notice kind="error">{error}</Notice>}
       {!user && (
         <LarButton
+          variant="secondary"
           onClick={() => {
             setLogin('');
             setRole('member');
@@ -103,7 +104,7 @@ export function AccessActions({
       {user?.active && (
         <>
           <LarButton
-            variant="ghost"
+            variant="secondary"
             disabled={busy}
             onClick={() => {
               // Quem tira o próprio papel não consegue desfazer sozinho.
@@ -115,10 +116,10 @@ export function AccessActions({
           </LarButton>
           {!self && (
             <>
-              <LarButton variant="ghost" onClick={() => setDialog('reset')}>
+              <LarButton variant="secondary" onClick={() => setDialog('reset')}>
                 Redefinir senha
               </LarButton>
-              <LarButton variant="ghost" onClick={() => setDialog('deactivate')}>
+              <LarButton variant="danger" onClick={() => setDialog('deactivate')}>
                 Desativar acesso
               </LarButton>
             </>
@@ -126,7 +127,7 @@ export function AccessActions({
         </>
       )}
       {user && !user.active && (
-        <LarButton variant="ghost" disabled={busy} onClick={() => void change({ active: true })}>
+        <LarButton variant="secondary" disabled={busy} onClick={() => void change({ active: true })}>
           Reativar acesso
         </LarButton>
       )}
@@ -148,13 +149,14 @@ export function AccessActions({
             maxLength={64}
             onChange={(event) => setLogin(event.target.value)}
           />
-          <label className="entry__remember">
-            Papel
-            <select value={role} onChange={(event) => setRole(event.target.value as 'admin' | 'member')}>
-              <option value="member">Membro</option>
-              <option value="admin">Admin</option>
-            </select>
-          </label>
+          <LarSelect
+            label="Papel"
+            value={role}
+            onChange={(event) => setRole(event.target.value as 'admin' | 'member')}
+          >
+            <option value="member">Membro</option>
+            <option value="admin">Admin</option>
+          </LarSelect>
           {person.lives_here === false && (
             <p className="entry__support">
               Como não mora na casa, {name} não aparece em "Quem está usando?" no celular. O acesso é só pelo site.

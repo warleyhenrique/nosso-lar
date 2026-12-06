@@ -16,7 +16,16 @@ import {
   updateList,
 } from './api';
 import type { ApiError, List, ListCreate, ListFavorite, ListFields, ListItem, Person } from './api';
-import { ConfirmDialog, IconButton, LarButton, LarCard, LarTextField, Notice, Snackbar } from './components';
+import {
+  ConfirmDialog,
+  IconButton,
+  LarButton,
+  LarCard,
+  LarSelect,
+  LarTextField,
+  Notice,
+  Snackbar,
+} from './components';
 import { Icon } from './icons';
 import {
   favoriteOf,
@@ -520,24 +529,18 @@ export function ListsScreen({ onExpired }: { onExpired: () => void }) {
                   required
                   autoFocus
                 />
-                <label>
-                  Ícone{' '}
-                  <select name="icon" defaultValue={form === 'new' ? 'list' : form.icon}>
-                    {Object.entries(ICONS).map(([value, [, label]]) => (
-                      <option key={value} value={value}>
-                        {label}
-                      </option>
-                    ))}
-                  </select>
-                </label>
+                <LarSelect label="Ícone" name="icon" defaultValue={form === 'new' ? 'list' : form.icon}>
+                  {Object.entries(ICONS).map(([value, [, label]]) => (
+                    <option key={value} value={value}>
+                      {label}
+                    </option>
+                  ))}
+                </LarSelect>
                 {form === 'new' && (
-                  <label>
-                    Tipo{' '}
-                    <select name="kind" defaultValue="shopping">
-                      <option value="shopping">Compras</option>
-                      <option value="other">Outra</option>
-                    </select>
-                  </label>
+                  <LarSelect label="Tipo" name="kind" defaultValue="shopping">
+                    <option value="shopping">Compras</option>
+                    <option value="other">Outra</option>
+                  </LarSelect>
                 )}
                 <div className="lists__row">
                   <LarButton type="submit">Salvar lista</LarButton>

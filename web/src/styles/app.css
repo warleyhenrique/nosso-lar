@@ -129,8 +129,18 @@ form {
   background: var(--lar-surface);
 }
 
-.lar-field__box:focus-within {
+.lar-field__box:focus-within,
+.lists__add input:focus-visible,
+.lists__edit input:focus-visible,
+.lar-select:focus-visible {
   border-color: var(--lar-primary);
+  box-shadow: 0 0 0 1px var(--lar-primary);
+  outline: none;
+}
+
+.lar-field__box input:focus-visible,
+.lar-field__box textarea:focus-visible {
+  outline: none;
 }
 
 .lar-field__box input,
@@ -183,6 +193,7 @@ form {
 }
 
 .lar-button--ghost {
+  padding: 0 var(--lar-space-3);
   background: transparent;
   color: var(--lar-primary);
 }
@@ -405,6 +416,12 @@ h2 {
   gap: var(--lar-space-3);
 }
 
+.lists__menu ul {
+  display: flex;
+  flex-direction: column;
+  gap: var(--lar-space-1);
+}
+
 .lists__menu li button {
   display: flex;
   align-items: center;
@@ -520,7 +537,7 @@ h2 {
   min-height: 44px;
   padding: 0 14px;
   border: 1.5px solid var(--lar-outline-strong);
-  border-radius: var(--lar-radius-sm);
+  border-radius: var(--lar-radius-md);
   background: var(--lar-surface);
   color: var(--lar-on-background);
 }
@@ -1249,11 +1266,16 @@ textarea {
 }
 
 select {
-  min-height: 40px;
+  min-height: 44px;
   padding: 0 var(--lar-space-3);
   border: 1.5px solid var(--lar-outline-strong);
-  border-radius: var(--lar-radius-sm);
+  border-radius: var(--lar-radius-md);
   background: var(--lar-surface);
+}
+
+.lar-select {
+  width: 100%;
+  max-width: 280px;
 }
 
 input[type='checkbox'],
@@ -1405,4 +1427,17 @@ input[type='range'] {
   overflow: hidden;
   clip-path: inset(50%);
   white-space: nowrap;
+}
+
+/* Ações de texto dentro de linhas: mesma altura da linha e alinhadas à borda do cartão. */
+.people__rows .lar-button,
+.people__phones .lar-button,
+.lists__row .lar-button--ghost {
+  min-height: 36px;
+}
+
+.people__rows dd .lar-button,
+.people__phones .lar-button--ghost,
+.lists__done .lar-button--ghost {
+  margin-right: calc(-1 * var(--lar-space-3));
 }
