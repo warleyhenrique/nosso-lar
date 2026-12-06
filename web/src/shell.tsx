@@ -1,5 +1,5 @@
 import type { MouseEvent, ReactNode } from 'react';
-import { useState, useSyncExternalStore } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { houseAnswered, onHouseAnswered } from './api';
 import type { Me } from './api';
 import { ROLES } from './access';
@@ -35,6 +35,22 @@ export function Shell({
   const connected = useSyncExternalStore(onHouseAnswered, houseAnswered);
   /** Só em janela estreita (menos de 900 px): a barra vira gaveta. */
   const [drawer, setDrawer] = useState(false);
+  const menuButton = useRef<HTMLButtonElement>(null);
+  const nav = useRef<HTMLElement>(null);
+  const opened = useRef(false);
+
+  // Gaveta aberta: o foco vai para o primeiro link; fechada por Esc ou pelo fundo, volta ao botão.
+  useEffect(() => {
+    if (drawer) {
+      opened.current = true;
+      nav.current?.querySelector<HTMLElement>('a')?.focus();
+    } else if (opened.current) {
+      opened.current = false;
+      if (nav.current?.contains(document.activeElement) || document.activeElement === document.body) {
+        menuButton.current?.focus();
+      }
+    }
+  }, [drawer]);
 
   function go(event: MouseEvent, to: string) {
     // Com Ctrl, Shift ou o botão do meio, o navegador abre em outra aba como sempre.
@@ -49,8 +65,9 @@ export function Shell({
       className="flex min-h-screen bg-background text-on-surface max-[899px]:flex-col"
       onKeyDown={(event) => event.key === 'Escape' && setDrawer(false)}
     >
-      <header className="flex items-center gap-3 border-b border-outline-variant/60 bg-surface-container-low px-4 py-2 min-[900px]:hidden">
+      <header className="sticky top-0 z-10 flex items-center gap-3 border-b border-outline-variant/60 bg-surface-container-low px-4 py-2 min-[900px]:hidden">
         <IconButton
+          ref={menuButton}
           icon="menu"
           label="Abrir menu"
           aria-expanded={drawer}
@@ -63,6 +80,7 @@ export function Shell({
         <div className="fixed inset-0 z-20 bg-scrim/40 min-[900px]:hidden" aria-hidden="true" onClick={() => setDrawer(false)} />
       )}
       <nav
+        ref={nav}
         id="menu-principal"
         className={cx(
           'flex w-64 shrink-0 flex-col gap-6 border-r border-outline-variant/60 bg-surface-container-low p-6 min-[900px]:sticky min-[900px]:top-0 min-[900px]:h-screen',
@@ -125,7 +143,7 @@ export function Shell({
           <IconButton icon="logout" label="Sair" tooltip="top" onClick={onLogout} />
         </div>
       </nav>
-      <main className="min-w-0 flex-1 px-10 py-8 max-[899px]:px-4">
+      <main className="min-w-0 flex-1 px-10 py-8 max-[899px]:px-4" inert={drawer || undefined}>
         <div className="mx-auto flex max-w-[1180px] flex-col gap-6">{children}</div>
       </main>
     </div>

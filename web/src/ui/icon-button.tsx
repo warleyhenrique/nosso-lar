@@ -1,4 +1,4 @@
-import type { AnchorHTMLAttributes, ButtonHTMLAttributes } from 'react';
+import type { AnchorHTMLAttributes, ButtonHTMLAttributes, Ref } from 'react';
 import { Icon } from '../icons';
 import type { IconName } from '../icons';
 import { cx, FOCUS, HIT } from './cx';
@@ -18,6 +18,7 @@ type IconButtonProps = Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'children' 
   /** Botão que liga e desliga (estrela, filtro). */
   pressed?: boolean;
   tone?: keyof typeof TONES;
+  ref?: Ref<HTMLButtonElement>;
   /** Onde a dica abre. Em cima, para o botão que fica no pé da página. */
   tooltip?: 'bottom' | 'top';
 };

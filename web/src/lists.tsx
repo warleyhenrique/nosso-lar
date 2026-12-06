@@ -545,7 +545,7 @@ export function ListsScreen({ onExpired }: { onExpired: () => void }) {
             <ul className="m-0 flex list-none flex-col gap-1 p-0">{active.map(choose)}</ul>
             {archived.length > 0 && (
               <details className="mt-3 border-t border-outline-variant/60 pt-3">
-                <summary className="cursor-pointer text-label-lg text-on-surface-variant">Arquivadas</summary>
+                <summary className={cx('cursor-pointer rounded-md text-label-lg text-on-surface-variant', FOCUS)}>Arquivadas</summary>
                 <ul className="m-0 mt-2 flex list-none flex-col gap-1 p-0">{archived.map(choose)}</ul>
               </details>
             )}
