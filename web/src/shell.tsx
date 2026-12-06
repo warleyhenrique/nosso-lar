@@ -15,7 +15,7 @@ export interface NavItem {
   current?: boolean;
 }
 
-const ITEM = 'flex min-h-11 items-center gap-3 rounded-lg px-3 text-label-lg';
+const ITEM = 'flex min-h-11 items-center gap-3 rounded-md px-3 text-label-lg';
 
 /** Barra lateral de 256 px e conteúdo ao lado (docs/design/componentes.md, Navegação). */
 export function Shell({
@@ -70,7 +70,7 @@ export function Shell({
                   {item.label}
                 </a>
               ) : (
-                <span aria-disabled="true" className={cx(ITEM, 'cursor-not-allowed text-on-surface-variant/60')}>
+                <span aria-disabled="true" className={cx(ITEM, 'cursor-not-allowed text-on-surface-variant opacity-70')}>
                   <Icon name={item.icon} />
                   <span className="flex-1">{item.label}</span>
                   <Badge>em breve</Badge>

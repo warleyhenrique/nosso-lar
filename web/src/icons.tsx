@@ -68,7 +68,7 @@ export function Icon({ name, size = 20, filled = false }: { name: IconName; size
 export function BrandMark({ size = 40 }: { size?: 40 | 48 }) {
   return (
     <span
-      className={`grid shrink-0 place-items-center rounded-lg bg-primary-container text-on-primary ${size === 48 ? 'size-12' : 'size-10'}`}
+      className={`grid shrink-0 place-items-center rounded-lg bg-primary-container text-on-primary-container ${size === 48 ? 'size-12' : 'size-10'}`}
       aria-hidden="true"
     >
       <Icon name="brand" size={size === 48 ? 32 : 24} filled />

@@ -98,7 +98,7 @@ export function App() {
     case 'offline':
       return (
         <Frame homeName={homeName}>
-          <h1 className="m-0 font-display text-headline-md text-on-surface">Nosso Lar</h1>
+          <h1 className="m-0 font-display text-headline-md text-on-surface">Sem conexão com a casa</h1>
           <Notice kind="error">{OFFLINE}</Notice>
           <LarButton onClick={() => void load()}>Tentar de novo</LarButton>
         </Frame>
