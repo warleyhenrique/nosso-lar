@@ -55,3 +55,4 @@ Cada arquivo registra uma decisão: contexto, decisão e consequências. Os ADRs
 | [0036](0036-celular-com-root.md) | Celular com root é aceito, sem detecção | Warley |
 | [0037](0037-foto-de-perfil.md) | Foto de perfil não é anexo | Proposta aceita |
 | [0038](0038-uso-dos-favoritos-contado-pela-casa.md) | O uso dos favoritos é contado pela casa | Proposta aceita |
+| [0039](0039-visual-stitch-tailwind-material-symbols.md) | Visual do Google Stitch, com Tailwind e Material Symbols dentro de casa | Warley |

@@ -5,7 +5,7 @@
 - **Modelo:** `reminder`, `reminder_ack` (`../03-modelo-de-dados.md`)
 - **Como funciona por baixo:** `../07-lembretes.md` (alarmes locais, push, reforço). Este documento cobre só o que o usuário vê e faz.
 - **Permissões:** linha "Lembretes" de `../02-permissoes.md`
-- **Telas:** app [Lembretes](https://claude.ai/artifact/6DsvoBdmTtsfsshqZNxSci#artboard-Lembretes); web [Lembretes](https://claude.ai/artifact/61jeyiYNaCoVoHBwz4XpYq#artboard-Lembretes)
+- **Telas:** ainda sem tela do Stitch: pedir ao Stitch na F1.5; as notificações moram em [Ajustes](../design/stitch/ajustes.html)
 
 ## Objetivo
 

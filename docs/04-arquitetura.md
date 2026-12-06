@@ -129,6 +129,7 @@ Pacotes do app por módulo, espelhando o servidor: `pessoas`, `documentos`, `age
 ## Web
 
 - React + TypeScript com Vite. Roteamento por módulo.
+- Estilo: Tailwind v4 compilado no build, com o tema de `design/tokens.md` (ADR 0039). Fontes (Nunito, Figtree, Source Code Pro) e ícones (Material Symbols Outlined) empacotados por `@fontsource` e servidos pela própria API: nada de CDN, por causa da CSP. Componentes base em `web/src/ui/`.
 - Tipos e cliente gerados do contrato.
 - Sessão por cookie `HttpOnly`, `Secure`, `SameSite=Strict` (`06-seguranca.md`).
 - Sem modo offline nem service worker de cache de dados.

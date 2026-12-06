@@ -3,7 +3,7 @@
 - **Fase:** F1 (cartões da casa); cartões de saúde na F2 e de alimentação na F3
 - **Decisões:** ADR 0030 (Hoje feito de cartões), 0015 e 0022 (avisos do admin), 0029 (versão nova do app)
 - **Permissões:** linha "Hoje" de `../02-permissoes.md`. Cada cartão mostra só o que o usuário pode ver.
-- **Telas:** app [Hoje · adulto](https://claude.ai/artifact/6DsvoBdmTtsfsshqZNxSci#artboard-Hoje), [Hoje · criança](https://claude.ai/artifact/6DsvoBdmTtsfsshqZNxSci#artboard-HojeCrianca), [Hoje · modo escuro](https://claude.ai/artifact/6DsvoBdmTtsfsshqZNxSci#artboard-HojeEscuro); web [Hoje](https://claude.ai/artifact/61jeyiYNaCoVoHBwz4XpYq#artboard-Hoje), [Hoje no modo escuro](https://claude.ai/artifact/61jeyiYNaCoVoHBwz4XpYq#artboard-HojeEscuro)
+- **Telas:** web [Hoje](../design/stitch/hoje.html). A versão da criança e o app serão pedidos ao Stitch na fatia
 
 ## Objetivo
 

@@ -18,6 +18,7 @@ Este repositório é o gerenciador familiar de uma família só: um servidor em 
 - **Família de exemplo única.** Telas, testes e carga inicial usam a mesma família fictícia (`docs/familia-de-exemplo.md`). Não invente outra.
 - **Saúde é o dado mais sensível.** A regra de quem vê o quê vive na API, nunca só na interface. O celular só recebe a saúde que o usuário pode ver.
 - **Nada sai de casa.** Nenhum serviço de terceiros guarda dados da família, exceto o backup criptografado no Backblaze B2 (ADR 0015). Nada de Firebase, analytics ou crash reporting externo.
+- **Visual vem do Stitch (ADR 0039).** Ao converter o HTML de `docs/design/stitch/` em componentes React reutilizáveis (`web/src/ui/`), preserve exatamente os tokens de `docs/design/tokens.md` (que vêm do Stitch e vencem o pacote onde divergem, como na sombra), as fontes (Nunito, Figtree, Source Code Pro) e os ícones Material Symbols Outlined, sem criar cores ou estilos fora do sistema. `light-X` do Stitch vira `X`; nada de `dark:`, de `style=` ou de cor arbitrária (`[#...]`); a escala de espaços de 4 px do Tailwind vale. O HTML é referência de disposição: papéis de acesso, nomes de campos e termos vêm do código e do glossário. Tailwind, fontes e ícones entram no build; nenhum CDN nem Google Fonts.
 - **Português nas telas e nos docs.** Código, nomes de tabela e de função em inglês; textos que o usuário vê em português do Brasil.
 
 ## Ciclo de cada fatia
@@ -50,7 +51,7 @@ docs/
   06-seguranca.md         login, pareamento, PIN, sessões, criptografia
   07-lembretes.md         lembretes, avisados, reforço de dose, push
   08-operacao.md          instalar, atualizar, backup, restaurar
-  design/                 tokens e componentes tirados dos quadros
+  design/                 tokens, componentes e telas do Stitch (design/stitch/)
   modulos/                uma spec por módulo
   roadmap.md              fases e fatias
 contract/                 openapi.yaml, a fonte da verdade da API

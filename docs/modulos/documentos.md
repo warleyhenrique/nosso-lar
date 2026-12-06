@@ -4,7 +4,7 @@
 - **Decisões:** ADR 0006, 0010, 0018, 0028
 - **Modelo:** `document_type`, `document`, `attachment`, `blob` (`../03-modelo-de-dados.md`)
 - **Permissões:** linhas "Tipos de documento" e "Documentos e seus arquivos" de `../02-permissoes.md`. Adultos veem os documentos de todos; a criança não vê documentos.
-- **Telas:** app [Documentos](https://claude.ai/artifact/6DsvoBdmTtsfsshqZNxSci#artboard-Documentos), [Documento](https://claude.ai/artifact/6DsvoBdmTtsfsshqZNxSci#artboard-Documento); web [Documentos](https://claude.ai/artifact/61jeyiYNaCoVoHBwz4XpYq#artboard-Documentos), [Documento aberto](https://claude.ai/artifact/61jeyiYNaCoVoHBwz4XpYq#artboard-Documento)
+- **Telas:** ainda sem tela do Stitch: pedir ao Stitch na F1.6 (`../design/telas.md`)
 
 ## Objetivo
 

@@ -1,38 +1,39 @@
 # Design
 
-A identidade visual do app e da web, escrita para virar código: o tema do Compose no Android e as variáveis CSS na web.
+A identidade visual do app e da web, escrita para virar código: o tema do Compose no Android e as variáveis do Tailwind na web.
 
-Nome: **Nosso Lar** (ADR 0032). Os quadros ainda mostram o nome provisório "Lar": ao implementar, a assinatura e os textos usam "Nosso Lar". Cores, letras e componentes ficam como estão.
+Nome: **Nosso Lar** (ADR 0032). A referência visual é o pacote do Google Stitch (ADR 0039), guardado em `stitch/`.
 
 ## Onde está cada coisa
 
 | Arquivo | O que tem |
 |---|---|
-| `tokens.md` | Cores, letras, espaços, cantos, sombras, movimento, acessibilidade, grade da web |
-| `componentes.md` | Botões, campos, chips, avatares, itens de lista, avisos, navegação e os componentes só da web |
-| `telas.md` | Lista das telas desenhadas, com link para cada uma, a fase e o módulo, e o tom de voz |
+| `tokens.md` | Cores, pessoas, letras, espaços, cantos, sombras, movimento, acessibilidade, ícones, grade da web |
+| `componentes.md` | As peças que se repetem (botão, campo, cartão, tabela, etiquetas, avatar, linhas, avisos, navegação) e as escolhas únicas |
+| `telas.md` | As telas do Stitch, com fase e módulo, o que não passa da spec e o tom de voz |
+| `stitch/` | O pacote original: `design-system.md` e uma tela em HTML por arquivo. Referência de disposição, **não código para copiar** |
+| `prompt-stitch.md` | O prompt que gerou o pacote. Histórico |
 
-## Fontes
+## Ordem de prioridade
 
-Os quadros desenhados são a referência visual. Estes arquivos tiram deles os números e as regras.
+1. Os ADRs e o glossário (nomes, termos, regras de acesso).
+2. `tokens.md` e `componentes.md`, que mandam sobre o pacote.
+3. As telas de `stitch/`, para disposição e hierarquia.
 
-- Quadro do app Android: <https://claude.ai/artifact/6DsvoBdmTtsfsshqZNxSci>
-- Quadro da web: <https://claude.ai/artifact/61jeyiYNaCoVoHBwz4XpYq>
-
-Cada tela tem link direto em `telas.md`, no formato `<quadro>#artboard-<Nome>`.
+Se o pacote do Stitch e `tokens.md` discordarem, vale `tokens.md`.
 
 ## A ideia, em quatro linhas
 
-1. **Madeira e luz quente.** Nogueira, linho e um ponto de luz âmbar. Casa à noite com a luz acesa, não sistema de empresa.
-2. **Calma, uma coisa por vez.** Fundo claro e quente, sem sombras pesadas, sem cor sobrando. A cor só diz de quem é ou de que módulo é.
-3. **Para a família toda.** Letra redonda e grande, alvos de 48 px. A criança entende o próprio Hoje e a avó lê sem óculos.
-4. **A mesma casa, com mais mesa.** A web usa as mesmas cores, letras, ícones e tom. Muda o espaço: barra lateral, duas colunas, tabelas, atalhos.
+1. **Quente e calma.** Linho, castanha e pastéis suaves. Casa com a luz acesa, não sistema de empresa.
+2. **Um jeito só.** Todo botão, campo, cartão e linha segue o mesmo sistema. Duas peças que fazem o mesmo trabalho têm a mesma cara.
+3. **Para a família toda.** Letra redonda, alvos de 44 px, nada que dependa só de cor.
+4. **A mesma casa, com mais mesa.** A web usa as mesmas cores, letras, ícones e tom do app. Muda o espaço: barra lateral, duas colunas, tabelas.
 
 ## Como usar ao implementar
 
-- **Os números deste diretório mandam.** Se um quadro e um arquivo daqui discordarem, vale o arquivo, e o quadro é corrigido depois.
-- **As telas são referência, não pixel a pixel.** Os textos com colchetes (`[Filho 1]`, `[Cônjuge]`) são lugares para nomes. Nos testes e no seed, use a família de exemplo (`../familia-de-exemplo.md`).
-- **Ícones:** os SVGs do quadro, iguais no app e na web (`tokens.md`, Ícones).
-- **Fontes:** Nunito e Figtree, do Google Fonts, empacotadas no app e servidas pela própria API na web (nada carregado de fora, por causa da CSP de `../06-seguranca.md`).
-- **Modo escuro** desde a F1, seguindo o sistema, com opção em Ajustes (Claro, Escuro, Seguir o celular).
+- **Web:** Tailwind v4 compilado no build, com o tema em `web/src/styles/theme.css` (só as cores, letras, cantos e espaços de `tokens.md`). Ao converter uma tela do `stitch/`, `light-X` vira `X`, sem `dark:`, sem `style=`, sem cor ou valor fora do tema, e os ícones são Material Symbols Outlined. A regra completa está no `CLAUDE.md`.
+- **App:** `MaterialTheme` com os papéis de `tokens.md` e as mesmas fontes e ícones, empacotados.
+- **Nada carregado de fora.** Tailwind, fontes e ícones entram no build e são servidos pela própria API (CSP de `../06-seguranca.md`).
+- **As telas são referência, não pixel a pixel.** Os textos seguem o glossário e `telas.md`, e os nomes dos testes e do seed vêm da família de exemplo (`../familia-de-exemplo.md`).
+- **Modo escuro:** os tokens existem; a interface liga o escuro na F1.8.
 - **Textos da interface em pt-BR**, no tom de `telas.md`. Código em inglês (`../../CLAUDE.md`).

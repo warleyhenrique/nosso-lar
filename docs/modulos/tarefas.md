@@ -4,7 +4,7 @@
 - **Decisões:** ADR 0005, 0009, 0011, 0013
 - **Modelo:** `task`, `task_completion` (`../03-modelo-de-dados.md`)
 - **Permissões:** linha "Tarefas" de `../02-permissoes.md`
-- **Telas:** app [Tarefas](https://claude.ai/artifact/6DsvoBdmTtsfsshqZNxSci#artboard-Tarefas); web [Tarefas](https://claude.ai/artifact/61jeyiYNaCoVoHBwz4XpYq#artboard-Tarefas), [Semana](https://claude.ai/artifact/61jeyiYNaCoVoHBwz4XpYq#artboard-Semana)
+- **Telas:** web [Tarefas](../design/stitch/tarefas.html). O app será pedido ao Stitch na fatia
 
 ## Objetivo
 

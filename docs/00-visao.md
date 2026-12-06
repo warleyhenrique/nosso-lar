@@ -90,5 +90,5 @@ A F4 pode vir antes da F3 se a filha precisar antes. Detalhes em `roadmap.md`.
 
 - Revisão do projeto e área de saúde (04/12): https://claude.ai/artifact/VgQcjhmucpYTF6LLVaFhgR
 - Pendências antes das specs (04/12): https://claude.ai/artifact/Dng5sBMsswsGM4qRpAJJPt
-- Identidade visual do app: https://claude.ai/artifact/6DsvoBdmTtsfsshqZNxSci
-- Identidade visual da web: https://claude.ai/artifact/61jeyiYNaCoVoHBwz4XpYq
+- Identidade visual do app (quadro antigo, histórico; vale `design/stitch/`): https://claude.ai/artifact/6DsvoBdmTtsfsshqZNxSci
+- Identidade visual da web (quadro antigo, histórico; vale `design/stitch/`): https://claude.ai/artifact/61jeyiYNaCoVoHBwz4XpYq
