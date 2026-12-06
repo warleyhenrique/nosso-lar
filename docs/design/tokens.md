@@ -16,6 +16,8 @@ Fonte: quadros "Guia · fundamentos", "Guia · ícones, forma e tom" e "Guia web
 | `outline` | Borda | `#E2D8C8` | Linhas de 1 px, borda de cartão |
 | `onBackground` | Tinta | `#2A241D` | Texto principal |
 | `onBackgroundMuted` | Tinta 2 | `#6A5F52` | Texto de apoio (5,5:1 sobre Linho) |
+| `onBackgroundSubtle` | — | `#8F8577` | Dica dentro do campo vazio. Não usar em texto que precisa ser lido |
+| `outlineStrong` | — | `#A2978A` | Borda de caixa de marcar vazia |
 | `primary` | Nogueira | `#6B4226` | Marca, botão principal, item ativo, foco, links |
 | `primaryPressed` | — | `#4E2F1A` | Botão e link com mouse por cima ou pressionado |
 | `primaryContainer` | Nogueira clara | `#F0E2D3` | Item ativo da navegação, linha selecionada |
@@ -82,6 +84,8 @@ Valores que aparecem na tela "Hoje · modo escuro" e ainda não têm nome no gui
 | `state.success` | `#9ED3AE` |
 | `module.agenda` | `#9CC6DD` |
 | `state.warning` | `#F0C987` |
+
+No claro, `onBackgroundSubtle` é `#8F8577` e `#A2978A` é `outlineStrong`: ao fazer o tema escuro, conferir qual dos dois papéis o quadro usa.
 
 Regra para o que faltar no escuro: o ícone de módulo e o estado usam a versão clara da cor (a que tem contraste ≥ 4,5:1 sobre `#26211B`), e o tom de fundo vira a cor com 18% de opacidade sobre a superfície. As cores de pessoa ficam iguais. O símbolo da casa fica em caramelo, com a luz mais forte, não mais fraca.
 
@@ -177,9 +181,9 @@ Tudo em múltiplos de 4, no app e na web.
 ## Ícones
 
 - Um traço só: **1,8 px numa grade de 24**, pontas e cantos arredondados. No item ativo da navegação o traço vai a 2,2 px, na cor `primary`.
-- Implementação: Material Symbols Rounded, peso 400, preenchimento 0, grade óptica 24 (no item ativo, peso 600).
+- Implementação: os próprios SVGs do quadro, em `web/src/icons.tsx` (no app, `ImageVector` com os mesmos desenhos). Nada de biblioteca de ícones.
 - **Placa de ícone:** 40 px, cantos de 12, fundo no tom claro do módulo, ícone na cor do módulo. É o que diz de onde a coisa vem.
-- Nomes dos ícones usados nas telas (a lista do quadro): Hoje, Agenda, Listas, Saúde, Mais, Documento, Família, Lembrete, Remédio, Vacina, Consulta, Exame (PDF), Peso, Atividade, Sono, Glicose, Refeição, Calorias, Código de barras, Compras, Escola, Aniversário, Repete, Horário, Local, Foto, Anexo, Manter offline, Offline, Sincronizar, Servidor, VPN, Bloqueio, Digital, Mostrar, Editar, Buscar, Filtrar, Etiqueta, Atenção, Ajustes, Aparência, Casa, Copiar, Adicionar, Feito, Sair, Compartilhar. Um arquivo `icons.kt` (e `icons.ts`) liga cada nome ao símbolo escolhido.
+- Nomes dos ícones usados nas telas (a lista do quadro): Hoje, Agenda, Listas, Saúde, Mais, Documento, Família, Lembrete, Remédio, Vacina, Consulta, Exame (PDF), Peso, Atividade, Sono, Glicose, Refeição, Calorias, Código de barras, Compras, Escola, Aniversário, Repete, Horário, Local, Foto, Anexo, Manter offline, Offline, Sincronizar, Servidor, VPN, Bloqueio, Digital, Mostrar, Editar, Buscar, Filtrar, Etiqueta, Atenção, Ajustes, Aparência, Casa, Copiar, Adicionar, Feito, Sair, Compartilhar. Das telas vêm ainda: Imprimir, Mais opções, Fechar, Avançar e Voltar. Estrela e Informação não têm desenho no quadro e seguem o mesmo traço. Um arquivo `icons.kt` (e `icons.tsx`) liga cada nome ao desenho; cada ícone entra no arquivo quando a primeira tela precisa dele.
 
 ## Grade da web
 

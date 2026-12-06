@@ -1,8 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { createUser, listPeople, listUsers, resetUserPassword, updateUser } from './api';
 import type { ApiError, Me, Person, User } from './api';
-import { LarButton, LarTextField, Notice } from './components';
-import { ConfirmDialog } from './devices';
+import { ConfirmDialog, LarButton, LarTextField, Notice } from './components';
 import { errorMessage, NEEDS_HOME, OFFLINE } from './messages';
 
 export const ROLES = { admin: 'Admin', member: 'Membro', child: 'Criança' } as const;

@@ -15,9 +15,9 @@ import {
 } from './api';
 import { AccessActions, ROLES } from './access';
 import type { ApiError, Group, GroupCreate, Me, Person, PersonCreate, PersonFields, User } from './api';
-import { LarButton, LarTextField, Notice } from './components';
+import { ConfirmDialog, LarButton, LarTextField, Notice, PersonAvatar } from './components';
 import { ageOn, yearsOn } from './dates';
-import { ConfirmDialog, DevicesScreen } from './devices';
+import { DevicesScreen } from './devices';
 import { errorMessage, OFFLINE } from './messages';
 import { PhotoField } from './photo';
 import type { PhotoChoice } from './photo';
@@ -33,18 +33,13 @@ export const shownName = (person: Person) => person.nickname || person.name.spli
 const freeColor = (used: (string | undefined)[]) => COLORS.find((color) => !used.includes(color)) ?? COLORS[0]!;
 
 export function Avatar({ person }: { person: Person }) {
-  const color = (person.color ?? 'person.1').replace('.', '-');
-  const photo = person.photo_sha256;
-  // Foto que não carregou volta à inicial; uma foto nova tenta de novo.
-  const [broken, setBroken] = useState('');
   return (
-    <span className={`lar-avatar lar-avatar--${color}`} aria-hidden="true">
-      {photo && photo !== broken ? (
-        <img src={photoUrl(photo)} alt="" onError={() => setBroken(photo)} />
-      ) : (
-        [...shownName(person)][0]!.toUpperCase()
-      )}
-    </span>
+    <PersonAvatar
+      name={shownName(person)}
+      color={person.color}
+      photo={person.photo_sha256 ? photoUrl(person.photo_sha256) : undefined}
+      decorative
+    />
   );
 }
 

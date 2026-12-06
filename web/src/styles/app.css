@@ -122,10 +122,15 @@ form {
   display: flex;
   align-items: center;
   gap: var(--lar-space-2);
-  min-height: 44px;
-  padding: 0 var(--lar-space-3);
+  min-height: 50px;
+  padding: 0 14px;
+  border: 1.5px solid var(--lar-outline);
   border-radius: var(--lar-radius-md);
-  background: var(--lar-surface-variant);
+  background: var(--lar-surface);
+}
+
+.lar-field__box:focus-within {
+  border-color: var(--lar-primary);
 }
 
 .lar-field__box input,
@@ -148,11 +153,16 @@ form {
 }
 
 .lar-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--lar-space-2);
   align-self: flex-start;
   min-height: 44px;
   padding: 0 22px;
   border: 0;
   border-radius: var(--lar-radius-pill);
+  font-size: 15px;
   font-weight: 700;
   cursor: pointer;
   transition: background var(--lar-motion);
@@ -183,13 +193,14 @@ form {
 
 .lar-notice {
   display: flex;
-  gap: var(--lar-space-2);
+  align-items: center;
+  gap: var(--lar-space-3);
   padding: var(--lar-space-3) var(--lar-space-4);
   border-radius: var(--lar-radius-md);
 }
 
-.lar-notice span {
-  font-weight: 700;
+.lar-notice p {
+  flex: 1;
 }
 
 .lar-notice--error {
@@ -197,7 +208,13 @@ form {
   color: var(--lar-state-error);
 }
 
-.lar-notice--info {
+.lar-notice--attention {
+  background: var(--lar-accent-container);
+  color: var(--lar-on-accent-container);
+}
+
+.lar-notice--info,
+.lar-notice--offline {
   background: var(--lar-surface-variant);
   color: var(--lar-on-background-muted);
 }
@@ -326,22 +343,27 @@ h2 {
 }
 
 .lar-button--danger {
-  background: var(--lar-state-error);
-  color: var(--lar-surface);
+  border: 1.5px solid var(--lar-state-error);
+  background: var(--lar-surface);
+  color: var(--lar-state-error);
+}
+
+.lar-button--danger:hover:enabled {
+  background: var(--lar-state-error-container);
 }
 
 .lar-dialog {
   max-width: 420px;
   padding: var(--lar-space-6);
   border: 0;
-  border-radius: 18px;
+  border-radius: var(--lar-radius-lg);
   background: var(--lar-surface);
   color: var(--lar-on-background);
-  box-shadow: 0 16px 48px rgba(42, 36, 29, 0.22);
+  box-shadow: var(--lar-elevation-dialog);
 }
 
 .lar-dialog::backdrop {
-  background: rgba(42, 36, 29, 0.42);
+  background: var(--lar-backdrop);
 }
 
 .lar-dialog__body {
@@ -572,4 +594,329 @@ h2 {
   .print__actions {
     display: none;
   }
+}
+
+/* Componentes da base (docs/design/componentes.md). */
+.lar-icon {
+  flex: none;
+}
+
+.lar-brand-light {
+  fill: var(--lar-accent);
+}
+
+.lar-button--secondary {
+  background: var(--lar-primary-container);
+  color: var(--lar-primary);
+}
+
+.lar-button--neutral {
+  background: var(--lar-surface-variant);
+  color: var(--lar-on-background);
+}
+
+.lar-button--secondary:hover:enabled,
+.lar-button--neutral:hover:enabled {
+  filter: brightness(0.96);
+}
+
+.lar-icon-button {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--lar-radius-pill);
+  background: transparent;
+  color: var(--lar-on-background-muted);
+  cursor: pointer;
+}
+
+.lar-icon-button:hover:enabled {
+  background: var(--lar-surface-variant);
+}
+
+.lar-icon-button[aria-pressed='true'] {
+  color: var(--lar-primary);
+}
+
+.lar-icon-button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.lar-tooltip {
+  position: absolute;
+  z-index: 1;
+  top: calc(100% + var(--lar-space-1));
+  right: 0;
+  display: none;
+  padding: var(--lar-space-1) var(--lar-space-2);
+  border-radius: var(--lar-radius-xs);
+  background: var(--lar-on-background);
+  color: var(--lar-surface);
+  font-size: 13px;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.lar-icon-button:hover .lar-tooltip,
+.lar-icon-button:focus-visible .lar-tooltip {
+  display: block;
+}
+
+.lar-snackbar {
+  position: fixed;
+  z-index: 2;
+  bottom: var(--lar-space-6);
+  left: 50%;
+  display: flex;
+  align-items: center;
+  gap: var(--lar-space-4);
+  width: max-content;
+  max-width: calc(100vw - 32px);
+  padding: var(--lar-space-3) var(--lar-space-4);
+  border-radius: var(--lar-radius-md);
+  background: var(--lar-on-background);
+  color: var(--lar-surface);
+  transform: translateX(-50%);
+}
+
+.lar-snackbar button {
+  min-height: 36px;
+  border: 0;
+  background: transparent;
+  color: var(--lar-surface);
+  font-weight: 700;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.lar-snackbar :focus-visible {
+  outline-color: var(--lar-surface);
+}
+
+.lar-card {
+  padding: var(--lar-space-4);
+  border: 1px solid var(--lar-outline);
+  border-radius: var(--lar-radius-lg);
+  background: var(--lar-surface);
+}
+
+.lar-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--lar-space-1);
+  padding: 3px 9px;
+  border-radius: var(--lar-radius-pill);
+  font: 600 12px/16px var(--lar-font-body);
+  white-space: nowrap;
+}
+
+.lar-chip--info {
+  background: var(--lar-surface-variant);
+  color: var(--lar-on-background-muted);
+}
+
+.lar-chip--action {
+  background: var(--lar-primary-container);
+  color: var(--lar-primary);
+}
+
+.lar-chip--success {
+  background: var(--lar-state-success-container);
+  color: var(--lar-state-success);
+}
+
+.lar-chip--warning {
+  background: var(--lar-state-warning-container);
+  color: var(--lar-state-warning);
+}
+
+.lar-chip--error {
+  background: var(--lar-state-error-container);
+  color: var(--lar-state-error);
+}
+
+.lar-chip--agenda {
+  background: var(--lar-module-agenda-container);
+  color: var(--lar-module-agenda);
+}
+
+.lar-chip--lists {
+  background: var(--lar-module-lists-container);
+  color: var(--lar-module-lists);
+}
+
+.lar-chip--documents {
+  background: var(--lar-module-documents-container);
+  color: var(--lar-module-documents);
+}
+
+.lar-chip--health {
+  background: var(--lar-module-health-container);
+  color: var(--lar-module-health);
+}
+
+.lar-chip--family {
+  background: var(--lar-module-family-container);
+  color: var(--lar-module-family);
+}
+
+.lar-segmented {
+  display: inline-flex;
+  gap: 2px;
+  padding: 3px;
+  border-radius: var(--lar-radius-pill);
+  background: var(--lar-surface-variant);
+}
+
+.lar-segmented button {
+  min-height: 36px;
+  padding: 0 var(--lar-space-4);
+  border: 0;
+  border-radius: var(--lar-radius-pill);
+  background: transparent;
+  color: var(--lar-on-background);
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.lar-segmented button[aria-pressed='true'] {
+  background: var(--lar-surface);
+  color: var(--lar-primary);
+}
+
+.lar-avatar--24 {
+  width: 24px;
+  height: 24px;
+  font-size: 11px;
+}
+
+.lar-avatar--32 {
+  width: 32px;
+  height: 32px;
+  font-size: 14px;
+}
+
+.lar-avatar--40 {
+  width: 40px;
+  height: 40px;
+  font-size: 16px;
+}
+
+.lar-avatar--56 {
+  width: 56px;
+  height: 56px;
+  font-size: 22px;
+}
+
+.lar-avatar--64 {
+  width: 64px;
+  height: 64px;
+  font-size: 26px;
+}
+
+.lar-avatar--76 {
+  width: 76px;
+  height: 76px;
+  font-size: 30px;
+}
+
+.lar-row {
+  display: flex;
+  align-items: center;
+  gap: var(--lar-space-3);
+  min-height: 52px;
+  padding: var(--lar-space-2) 0;
+}
+
+.lar-row__middle {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.lar-row__title {
+  font: 600 15px/20px var(--lar-font-body);
+}
+
+.lar-row__support {
+  color: var(--lar-on-background-muted);
+  font-size: 13px;
+  line-height: 18px;
+}
+
+.lar-row--done .lar-row__title {
+  color: var(--lar-on-background-muted);
+  text-decoration: line-through;
+}
+
+.lar-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--lar-space-3);
+  padding: var(--lar-space-8);
+  color: var(--lar-on-background-muted);
+  text-align: center;
+}
+
+.lar-empty h2 {
+  color: var(--lar-on-background);
+}
+
+.lar-check {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--lar-space-3);
+  min-height: 40px;
+  cursor: pointer;
+}
+
+/* A caixa de verdade fica por baixo, invisível: foco e teclado continuam os do navegador. */
+.lar-check input {
+  position: absolute;
+  width: 24px;
+  height: 24px;
+  margin: 0;
+  opacity: 0;
+}
+
+.lar-check__box {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border: 2px solid var(--lar-outline-strong);
+  border-radius: var(--lar-radius-xs);
+  color: transparent;
+}
+
+.lar-check input:checked + .lar-check__box {
+  border-color: var(--lar-primary);
+  background: var(--lar-primary);
+  color: var(--lar-surface);
+}
+
+.lar-check input:focus-visible + .lar-check__box {
+  outline: 2px solid var(--lar-primary);
+  outline-offset: 2px;
+}
+
+.lar-check input:disabled ~ span {
+  opacity: 0.5;
+}
+
+/* O avatar guarda um respiro à direita para as tabelas antigas; na linha, quem separa é o gap. */
+.lar-row .lar-avatar {
+  margin-right: 0;
 }

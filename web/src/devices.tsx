@@ -1,7 +1,7 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { listDevices, revokeDevice } from './api';
 import type { ApiError, Device, Me } from './api';
-import { LarButton, Notice } from './components';
+import { ConfirmDialog, LarButton, Notice } from './components';
 import { formatSeen } from './dates';
 import { errorMessage, OFFLINE } from './messages';
 
@@ -108,40 +108,5 @@ export function DevicesScreen({ me, userId, onExpired }: { me: Me; userId?: stri
         </ConfirmDialog>
       )}
     </>
-  );
-}
-
-export function ConfirmDialog({
-  title,
-  action,
-  children,
-  onCancel,
-  onConfirm,
-  disabled = false,
-}: {
-  title: string;
-  action: string;
-  children: React.ReactNode;
-  disabled?: boolean;
-  onCancel: () => void;
-  onConfirm: () => void;
-}) {
-  const ref = useRef<HTMLDialogElement>(null);
-  useEffect(() => {
-    ref.current?.showModal();
-  }, []);
-  return (
-    <dialog ref={ref} className="lar-dialog" aria-labelledby="dialog-title" onClose={onCancel}>
-      <h2 id="dialog-title">{title}</h2>
-      <div className="lar-dialog__body">{children}</div>
-      <div className="lar-dialog__actions">
-        <LarButton variant="ghost" onClick={onCancel}>
-          Cancelar
-        </LarButton>
-        <LarButton variant="danger" disabled={disabled} onClick={onConfirm}>
-          {action}
-        </LarButton>
-      </div>
-    </dialog>
   );
 }

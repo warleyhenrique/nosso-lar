@@ -9,6 +9,29 @@
   --lar-primary: #6b4226;
   --lar-primary-pressed: #4e2f1a;
   --lar-primary-container: #f0e2d3;
+  --lar-outline-strong: #a2978a;
+  --lar-on-background-subtle: #8f8577;
+  --lar-accent: #e9a23b;
+  --lar-accent-container: #fbebcb;
+  --lar-on-accent-container: #8a5410;
+  --lar-state-success: #3d7a4f;
+  --lar-state-success-container: #ddede1;
+  --lar-state-warning: #8a5410;
+  --lar-state-warning-container: #fbebcb;
+  --lar-state-offline: #6a5f52;
+  --lar-state-offline-container: #efe8dc;
+  --lar-module-agenda: #2f6b8a;
+  --lar-module-agenda-container: #dceaf1;
+  --lar-module-lists: #4d6929;
+  --lar-module-lists-container: #e4ecd6;
+  --lar-module-documents: #55606e;
+  --lar-module-documents-container: #e3e6ea;
+  --lar-module-health: #a8452f;
+  --lar-module-health-container: #f6dfd6;
+  --lar-module-family: #6b4226;
+  --lar-module-family-container: #f0e2d3;
+  --lar-module-reminders: #8a5410;
+  --lar-module-reminders-container: #fbebcb;
   --lar-state-error: #a63a2c;
   --lar-state-error-container: #f6dfd6;
 
@@ -32,12 +55,22 @@
   --lar-space-2: 8px;
   --lar-space-3: 12px;
   --lar-space-4: 16px;
+  --lar-space-5: 20px;
   --lar-space-6: 24px;
+  --lar-space-8: 32px;
   --lar-space-10: 40px;
 
   --lar-radius-xs: 8px;
+  --lar-radius-sm: 12px;
   --lar-radius-md: 14px;
+  --lar-radius-lg: 18px;
+  --lar-radius-xl: 28px;
   --lar-radius-pill: 999px;
+
+  --lar-elevation-sheet: 0 -6px 24px rgba(60, 35, 15, 0.16);
+  --lar-elevation-fab: 0 2px 10px rgba(42, 36, 29, 0.18);
+  --lar-elevation-dialog: 0 16px 48px rgba(42, 36, 29, 0.22);
+  --lar-backdrop: rgba(42, 36, 29, 0.42);
 
   --lar-motion: 200ms cubic-bezier(0.4, 0, 0.2, 1);
   --lar-font-title: 'Nunito', system-ui, sans-serif;

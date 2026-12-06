@@ -40,6 +40,7 @@ Objetivo: a família usa agenda, listas e tarefas no lugar do que usa hoje.
 | F1.1c | **Foto.** Envio de arquivos e foto de perfil | `modulos/familia-e-pessoas.md` | Família de exemplo cadastrada pela interface, com foto | Pronta em 2026-12-05 |
 | F1.2a | **Listas.** Listas, itens, pegos, "Limpar pegos", sem conexão | `modulos/listas.md` | A família faz uma ida ao mercado só com o app, sem sinal no mercado; critérios 1, 2, 4 e 7 passam | Pronta em 2026-12-05 |
 | F1.2b | **Favoritos, pedidos e impressão.** "Sempre compramos" com o uso contado pela casa (ADR 0038), pedido de criança (regra), imprimir na web | `modulos/listas.md` | Critérios 3, 5 e 6 passam | Pronta em 2026-12-05 |
+| F1.2c | **Visual.** As telas que já existem, no app e na web, com as cores, letras, ícones e componentes dos quadros | `design/` | As telas existentes no app e na web batem com os quadros nos pontos do diagnóstico, e os PNGs do CI estão anexados ao PR | Em andamento |
 | F1.3 | **Tarefas.** Tarefas, repetição, grupos, conclusão, agrupamentos | `modulos/tarefas.md` | As tarefas que se repetem na casa estão no app e são marcadas por uma semana | Pendente |
 | F1.4 | **Agenda.** Eventos, repetição com exceções, etiquetas, aniversários, Semana na web | `modulos/agenda.md` | A agenda da semana da família está só no app | Pendente |
 | F1.5 | **Lembretes.** Alarmes locais, avisados, manuais, de evento e de tarefa, ações na notificação, Ajustes de notificação | `modulos/lembretes.md`, `07-lembretes.md` | Um lembrete com Ana e Bruno toca nos dois com os celulares em modo avião, e o "Feito" de um para o do outro com a VPN ligada | Pendente |
@@ -47,7 +48,7 @@ Objetivo: a família usa agenda, listas e tarefas no lugar do que usa hoje.
 | F1.7 | **Hoje.** Cartões da F1, cartão de administração, filtro Só eu | `modulos/hoje.md` | O Hoje é a primeira tela que a família abre de manhã | Pendente |
 | F1.8 | **Acabamento.** Atualização do app pelo servidor (ADR 0029), busca em tudo (Ctrl K), modo escuro, revisão de textos e acessibilidade | `08-operacao.md`, `design/` | Uma versão nova do app chega aos dois celulares pelo cartão "Tem uma versão nova" | Pendente |
 
-A F1.1 foi dividida em três para os PRs ficarem revisáveis. A F1.2 foi dividida em duas. F1.2 e F1.3 podem andar juntas. F1.5 depende de F1.3 e F1.4. F1.7 vem por último porque junta os outros.
+A F1.1 foi dividida em três para os PRs ficarem revisáveis. A F1.2 foi dividida em duas. A F1.2c entrou depois, porque as telas estavam longe demais dos quadros para usar, e sai em 9 PRs (4 da web, 5 do app). F1.2 e F1.3 podem andar juntas. F1.5 depende de F1.3 e F1.4. F1.7 vem por último porque junta os outros.
 
 ## F2 — Saúde
 

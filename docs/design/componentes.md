@@ -27,7 +27,7 @@ O (+) no canto do Hoje e das listas. Abre a folha "Adicionar" (abaixo). Único b
 
 ### Campos — `LarTextField`
 
-- Fundo `surfaceVariant`, cantos `radius.md` (14), sem linha embaixo.
+- Fundo `surface`, borda de 1,5 px `outline` (`primary` com o foco), cantos `radius.md` (14), altura mínima 50 px, padding 0 × 14.
 - Rótulo sempre visível acima do campo (não só como dica dentro).
 - Ícone à esquerda quando ajuda ("Buscar alimento", "Endereço do servidor").
 - Erro: borda `state.error` e uma frase embaixo, com ícone, dizendo o que fazer.
@@ -55,7 +55,7 @@ Seletor tipo "Dia · Semana · Mês": trilho `surfaceVariant` em pílula, opçã
 
 ### Avatares — `PersonAvatar`
 
-- Tamanhos: 24, 28, 32, 40, 64 e 76 px.
+- Tamanhos: 24, 28, 32, 40, 56, 64 e 76 px.
 - Inicial em Nunito 800, na cor de inicial da pessoa, sobre o tom claro dela, com anel na cor cheia (`tokens.md`, Pessoas e Sombras e bordas). Tamanhos maiores no seletor de perfil (76 px).
 - Com foto: a foto entra no lugar da inicial e o anel fica.
 - Lido pelo leitor de tela com o nome da pessoa.
