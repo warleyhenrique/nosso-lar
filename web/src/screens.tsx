@@ -196,11 +196,13 @@ export function HomeScreen({
 
   // A aba do navegador diz onde se está.
   useEffect(() => {
+    // No papel o título pode sair no cabeçalho: fica só o nome da casa.
+    if (printing) return;
     document.title = `${family ? 'Família' : 'Listas'} · Nosso Lar`;
     return () => {
       document.title = 'Nosso Lar';
     };
-  }, [family]);
+  }, [family, printing]);
 
   // Sem o menu: só o que vai para o papel.
   if (printing) return <PrintList listId={printing} onExpired={onExpired} />;

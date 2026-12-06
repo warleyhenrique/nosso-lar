@@ -87,7 +87,7 @@ Valores que aparecem na tela "Hoje · modo escuro" e ainda não têm nome no gui
 | `module.agenda` | `#9CC6DD` |
 | `state.warning` | `#F0C987` |
 
-No claro, `onBackgroundSubtle` é `#8F8577` e `#A2978A` é `outlineStrong`: ao fazer o tema escuro, conferir qual dos dois papéis o quadro usa.
+No claro, `onBackgroundSubtle` é `#8F8577` e `outlineStrong` é `#948979` (o quadro usa `#A2978A`, claro demais para borda de campo): ao fazer o tema escuro, conferir qual dos dois papéis o quadro usa.
 
 Regra para o que faltar no escuro: o ícone de módulo e o estado usam a versão clara da cor (a que tem contraste ≥ 4,5:1 sobre `#26211B`), e o tom de fundo vira a cor com 18% de opacidade sobre a superfície. As cores de pessoa ficam iguais. O símbolo da casa fica em caramelo, com a luz mais forte, não mais fraca.
 

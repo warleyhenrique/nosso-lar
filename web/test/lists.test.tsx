@@ -212,6 +212,17 @@ describe('Listas', () => {
     await vi.waitFor(() => expect(sent('DELETE')).toHaveLength(1));
   });
 
+  it('"Limpar pegos" junto com um "×" avisa "Itens apagados."', async () => {
+    items = [item(1, 'leite'), item(2, 'café', { checked: true })];
+    await open();
+    fireEvent.click(await screen.findByRole('button', { name: 'Apagar leite' }));
+    press('Limpar pegos');
+    expect(screen.getByText('Itens apagados.')).toBeTruthy();
+    press('Desfazer');
+    await vi.advanceTimersByTimeAsync(UNDO_MS * 2);
+    expect(sent('DELETE')).toHaveLength(0);
+  });
+
   it('com tudo na lista, "Sempre compramos" diz isso', async () => {
     favorites = [favorite(1, 'leite')];
     await open();

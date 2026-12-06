@@ -274,6 +274,7 @@ export function ListsScreen({ onExpired }: { onExpired: () => void }) {
     const ok = await run(async () => {
       for (const listId of new Set(pending.map((item) => item.list_id))) {
         const found = await listItems(listId);
+        if (found.error?.error === 'not_found') continue;
         if (found.error) return found.error;
         // Quem foi desmarcado por outro durante os 4 s fica.
         // O apagado pelo "×" vai mesmo sem estar pego.
@@ -309,7 +310,7 @@ export function ListsScreen({ onExpired }: { onExpired: () => void }) {
   }
 
   function undo() {
-    single.current.clear();
+    for (const item of clearing) single.current.delete(item.id);
     clearTimeout(timer.current);
     setClearing([]);
   }
@@ -662,7 +663,7 @@ export function ListsScreen({ onExpired }: { onExpired: () => void }) {
       {clearing.length > 0 ? (
         <Snackbar
           message={
-            !clearing.every((item) => single.current.has(item.id))
+            !clearing.some((item) => single.current.has(item.id))
               ? 'Pegos apagados.'
               : clearing.length === 1
                 ? 'Item apagado.'
