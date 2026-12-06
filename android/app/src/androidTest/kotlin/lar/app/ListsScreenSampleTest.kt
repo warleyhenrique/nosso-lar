@@ -13,6 +13,7 @@ import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isSelected
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -172,6 +173,7 @@ class ListsScreenSampleTest {
         show(family.copy(role = "child", userId = "u-clara"))
         compose.onNodeWithContentDescription("Nova lista").assertDoesNotExist()
         compose.onNodeWithText("Limpar pegos").assertDoesNotExist()
+        compose.onAllNodesWithContentDescription("Arrastar para mudar a ordem").assertCountEquals(0)
         compose.onNodeWithContentDescription("Adicionar").assertExists()
         png("listas-crianca.png")
     }

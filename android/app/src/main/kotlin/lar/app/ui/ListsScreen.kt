@@ -1,6 +1,7 @@
 package lar.app.ui
 
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectDragGestures
@@ -35,6 +36,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
@@ -55,9 +57,11 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.zIndex
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
@@ -455,7 +459,8 @@ private fun Items(
                         Modifier
                             .weight(1f)
                             .heightIn(min = 48.dp)
-                            .clickable(role = Role.Button, onClick = toggleChecked),
+                            .clickable(role = Role.Button, onClick = toggleChecked)
+                            .semantics { stateDescription = if (showChecked) "Aberto" else "Fechado" },
                         horizontalArrangement = Arrangement.spacedBy(LarTheme.spacing.xs),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
@@ -547,7 +552,16 @@ private fun ItemRow(
             state.people.find { it.id == person }?.let(::shownName)
         }
     val asked = requester?.let(::shownName)
-    Box(Modifier.onSizeChanged { height = it.height }.graphicsLayer { translationY = dragged }) {
+    // A linha arrastada passa por cima das outras, com fundo próprio.
+    val lifted by remember { derivedStateOf { dragged != 0f } }
+    val surface = MaterialTheme.colorScheme.surfaceBright
+    Box(
+        Modifier
+            .onSizeChanged { height = it.height }
+            .zIndex(if (lifted) 1f else 0f)
+            .graphicsLayer { translationY = dragged }
+            .then(if (lifted) Modifier.background(surface) else Modifier),
+    ) {
         Column {
             ListRow(
                 title = item.text("text").orEmpty(),
