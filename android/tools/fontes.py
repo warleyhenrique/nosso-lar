@@ -34,6 +34,8 @@ LETRAS = [
     ("source-code-pro", "source_code_pro_400", "source-code-pro-latin-400-normal"),
 ]
 ICONES = "material-symbols-outlined-latin-fill-normal.woff2"
+# Símbolos que só o app usa (a web não tem).
+SO_APP = {"drag_indicator"}
 # Símbolos que também vão preenchidos (FILL 1).
 CHEIOS = {"star", "check_box"}
 
@@ -54,9 +56,9 @@ def versao(pacote: str) -> str:
 
 
 def simbolos() -> list[str]:
-    """Os símbolos usados pela web (`web/src/icons.tsx`) mais os da tabela de tokens.md."""
+    """Os símbolos da web (`web/src/icons.tsx`) mais os que só o app usa (`SO_APP`)."""
     achados = set(re.findall(r":\s*'([a-z0-9_]+)',?\s*$", (RAIZ / "web/src/icons.tsx").read_text(encoding="utf-8").split("as const")[0], re.M))
-    return sorted(achados)
+    return sorted(achados | SO_APP)
 
 
 def converter_letras(notas: list[str]) -> None:

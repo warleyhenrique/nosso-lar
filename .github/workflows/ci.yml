@@ -111,14 +111,16 @@ jobs:
         with:
           api-level: 34
           arch: x86_64
+          # Tela de celular (393 x 851 dp), para os PNGs baterem com a referência.
+          profile: pixel_5
           working-directory: android
           script: gradle :app:connectedDebugAndroidTest --no-daemon
-      # O PNG do tema desenhado no emulador, para o Warley conferir.
+      # Os PNGs do tema e das telas desenhados no emulador, para o Warley conferir.
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
-          name: tema-png
-          path: android/app/build/outputs/**/tema.png
+          name: telas-png
+          path: android/app/build/outputs/**/*.png
           retention-days: 14
           if-no-files-found: warn
       # O Gradle só diz que um teste falhou: isto mostra qual e por quê.

@@ -11,4 +11,4 @@ O SHA-256 é do arquivo de origem em `web/node_modules`. Não edite os arquivos 
 | `figtree_600.ttf` | `@fontsource/figtree` 5.3.0 | `files/figtree-latin-600-normal.woff` | `868dd01020c49c3ac3fab667974b5c0a61ea83b517fb58bdd140ef100ad3f4ef` |
 | `figtree_700.ttf` | `@fontsource/figtree` 5.3.0 | `files/figtree-latin-700-normal.woff` | `6463c3f07ef0c1e91438aad4f84c249bd2c23a2f7ef426d072df8df8d14ebc48` |
 | `source_code_pro_400.ttf` | `@fontsource/source-code-pro` 5.3.1 | `files/source-code-pro-latin-400-normal.woff` | `29e65e7de35c2a5d4d33fcee64ccda743c5c8752105525880eb4836cb3b3f073` |
-| `ms_*.xml` (46 vetores) | `@fontsource-variable/material-symbols-outlined` 5.3.9 | `files/material-symbols-outlined-latin-fill-normal.woff2` | `8a5104d7ad4d43c4ec1da4e632d990bb523966fcff487d773ff75e75901ca828` |
+| `ms_*.xml` (47 vetores) | `@fontsource-variable/material-symbols-outlined` 5.3.9 | `files/material-symbols-outlined-latin-fill-normal.woff2` | `8a5104d7ad4d43c4ec1da4e632d990bb523966fcff487d773ff75e75901ca828` |

@@ -26,7 +26,7 @@ Na barra lateral, os módulos sem tela aparecem como "em breve", sem link e sem 
 
 Quando a tela do Stitch for implementada, estas frases e escolhas **não** passam:
 
-- "Aparelhos" no lugar de **Celular pareado**; "Incluir" no lugar de **Adicionar**; "Remover" no lugar de **Apagar** (apagar pessoa, apagar item); "Para pegar" no lugar de **Abertos**; "Ocultar senha" no lugar de **Esconder**.
+- "Aparelhos" no lugar de **Celular pareado**; "Incluir" no lugar de **Adicionar**; "Remover" no lugar de **Apagar** (apagar pessoa, apagar item); "Para pegar" como título de seção (só na contagem "N para pegar, M pegos"); "Ocultar senha" no lugar de **Esconder**.
 - Parentesco como lista de escolha: é texto livre (`../modulos/familia-e-pessoas.md`).
 - "Rede local" e `http://nossolar.local`: o servidor é alcançado por HTTPS na rede de casa ou pela VPN (`../04-arquitetura.md`).
 - Dica "Apelido: usado para entrar": quem entra usa o **usuário** (`../06-seguranca.md`).
@@ -35,7 +35,21 @@ Quando a tela do Stitch for implementada, estas frases e escolhas **não** passa
 
 ## App Android (390 × 844)
 
-O Stitch gerou só a web. O app usa **os mesmos tokens e componentes** (`tokens.md`, `componentes.md`) em Compose, e as telas dele são derivadas das da web nas fatias A1 a A5 (`../roadmap.md`): tema, depois Listas, Família, Entrar e pareamento. Para cada tela do app, o Stitch pode ser pedido em formato de celular quando chegar a hora (prompt em `prompt-stitch.md`).
+O app usa **os mesmos tokens e componentes** (`tokens.md`, `componentes.md`) em Compose, nas fatias A1 a A5 (`../roadmap.md`): tema, depois Listas, Família, Entrar e pareamento. Cada tela do app pode ser pedida ao Stitch em formato de celular quando chegar a hora (prompt em `prompt-stitch.md`); as que não foram são derivadas da web.
+
+| Tela | Arquivo | Fatia | No app hoje |
+|---|---|---|---|
+| Listas | `stitch/listas_app.html` | A2 | Em andamento |
+
+Na tela de Listas do app, estas escolhas do HTML **não** passam:
+
+- "4 faltando" e "Offline ok" no alto: fica "N para pegar, M pegos", e sem conexão aparece só a faixa.
+- "Para pegar" como título de seção: o termo é só da contagem do alto (glossário).
+- Estrela vazia nos itens e toque na estrela: favorito é pelo toque longo; só o favorito mostra a estrela cheia.
+- Chips de "Sempre compramos" em várias cores: só `pastel-butter`.
+- Campo único "Adicionar item (ex.: Maçã 1 kg)": são "Adicionar à lista" e "Qtd.".
+- Botão "Nova lista" com `playlist_add`: `add`, com "Editar lista" ao lado.
+- Hoje com `wb_sunny`: `today` (tabela de ícones).
 
 ## Tom de voz
 

@@ -103,6 +103,10 @@ Círculo de 32, 40 ou 56 px (e 96 no perfil), fundo pastel da pessoa, inicial es
 
 `BrandMark`: a placa da casa (`tokens.md`, Marca). `IconTile`: placa de 40 ou 48 px com o ícone, `tone` `primary` (fundo `primary` a 10%) ou `neutral`.
 
+## No app (Compose)
+
+Cada peça é um arquivo em `android/app/src/main/kotlin/lar/app/ui/kit/`, com o nome da tabela: `LarButton`, `LarIconButton` (o `IconButton`), `ListTab` (a escolha da lista, em pílula), `ChipButton`, `LarCard`, `ListRow`, `LarCheckbox`, `Notice`, `LarSnackbar`, `EmptyState`, `LarDialog` e `ConfirmDialog`, `LarTextField` e `BottomBar`. As telas só passam disposição. O que apaga é `Danger`.
+
 ## Só da web (fases futuras)
 
 Busca em tudo (`CommandPalette`, F1.8), área de envio (`DropZone`), visualizador de PDF (`PdfViewer`, F1.6), atalhos de teclado e o filtro de pessoas (`PersonFilter`, F1.7). Nascem quando a fatia do módulo chegar, feitos com as mesmas peças acima.
