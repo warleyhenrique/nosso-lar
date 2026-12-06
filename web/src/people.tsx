@@ -15,7 +15,7 @@ import {
 } from './api';
 import { AccessActions, ROLES } from './access';
 import type { ApiError, Group, GroupCreate, Me, Person, PersonCreate, PersonFields, User } from './api';
-import { ConfirmDialog, LarButton, LarCard, LarChip, LarTextField, Notice, PersonAvatar } from './components';
+import { ConfirmDialog, LarButton, LarCard, LarChip, LarSelect, LarTextField, Notice, PersonAvatar } from './components';
 import { PageHeader } from './shell';
 import { ageOn, yearsOn } from './dates';
 import { DevicesScreen } from './devices';
@@ -601,22 +601,20 @@ function GroupDialog({
 
 function ColorField(props: { value?: string; defaultValue?: string; onChange?: (value: string) => void }) {
   return (
-    <label className="entry__remember">
-      Cor
-      <select
-        name="color"
-        value={props.value}
-        defaultValue={props.defaultValue}
-        onChange={(event) => props.onChange?.(event.target.value)}
-      >
-        {props.defaultValue === '' && <option value="">Automática</option>}
-        {COLORS.map((color) => (
-          <option key={color} value={color}>
-            {colorName(color)}
-          </option>
-        ))}
-      </select>
-    </label>
+    <LarSelect
+      label="Cor"
+      name="color"
+      value={props.value}
+      defaultValue={props.defaultValue}
+      onChange={(event) => props.onChange?.(event.target.value)}
+    >
+      {props.defaultValue === '' && <option value="">Automática</option>}
+      {COLORS.map((color) => (
+        <option key={color} value={color}>
+          {colorName(color)}
+        </option>
+      ))}
+    </LarSelect>
   );
 }
 

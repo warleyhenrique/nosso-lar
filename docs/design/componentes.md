@@ -6,6 +6,17 @@ Fonte: quadros "Guia · componentes" (app) e "Guia web: componentes" (links em `
 
 ## Do app e da web
 
+### Orientações da Apple que valem para tudo
+
+Do Human Interface Guidelines (Buttons, Toolbars, Text fields, Lists and tables), aplicadas à web e ao app:
+
+- Alvo de toque ou clique de 44 px; o ícone sozinho (`IconButton`) também. Só o botão de texto dentro de uma linha pode ter 36 px, como diz a regra dos botões.
+- No alto de uma tela ou cartão, as ações são símbolos simples com dica; o que sobra vai no menu "Mais opções". Mesmo tamanho e mesma altura para todos.
+- Um botão destacado por tela (no máximo dois). Para destacar a escolha, muda o estilo, nunca o tamanho.
+- Todo botão tem estado de pressionado. O que apaga é vermelho, e nunca o principal.
+- Campos: rótulo sempre visível, mesma largura e espaço entre campos empilhados.
+- Linhas de lista: texto curto, grupos separados por cabeçalho e espaço, e a linha escolhida fica marcada de forma fixa.
+
 ### Botões — `LarButton`
 
 | Variante | Fundo | Texto | Uso |
@@ -18,6 +29,7 @@ Fonte: quadros "Guia · componentes" (app) e "Guia web: componentes" (links em `
 | `taken` | `accent` | `onBackground` | Só o "Tomei" e o que "acende o dia" |
 
 - Forma de pílula, altura de **48 px** no app (36 a 44 na web), padding lateral 22 px (16 no "Tomei"), texto Figtree 700 de 15, ícone opcional a 8 px do texto.
+- Na web: 44 px, e 36 px dentro de linhas e listas. `ghost` é só para ação de texto (Cancelar, Mudar, Desconectar) e leva padding lateral de 12 px, para o texto alinhar com o que está ao lado. Num grupo de ações da mesma pessoa ou item: as comuns são `secondary`, as que tiram ou apagam são `danger`, e só a principal da tela é `primary`.
 - Texto com verbo: "Tomei", "Conectar", "Adicionar à lista". Nunca "OK" ou "Confirmar" sozinhos.
 - Estados na web: normal, mouse por cima (`primaryPressed`), foco do teclado (anel de 2 px afastado 2 px), desligado (50% de opacidade, sem mouse).
 
@@ -31,6 +43,8 @@ O (+) no canto do Hoje e das listas. Abre a folha "Adicionar" (abaixo). Único b
 - Rótulo sempre visível acima do campo (não só como dica dentro).
 - Ícone à esquerda quando ajuda ("Buscar alimento", "Endereço do servidor").
 - Erro: borda `state.error` e uma frase embaixo, com ícone, dizendo o que fazer.
+- Foco: borda `primary` de 1,5 px mais um anel de 1 px da mesma cor, sem o contorno do navegador por cima.
+- Lista de escolha (`LarSelect`): rótulo em cima, mesma borda, canto e altura (44) dos campos da linha.
 - Exemplos no quadro: "Endereço do servidor", "Título", "Buscar alimento", "Número do documento".
 
 ### Etiquetas e chips — `LarChip`

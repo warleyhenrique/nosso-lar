@@ -129,8 +129,19 @@ form {
   background: var(--lar-surface);
 }
 
-.lar-field__box:focus-within {
+.lar-field__box:focus-within,
+.lists__add input:focus-visible,
+.lists__edit input:focus-visible,
+.lar-select:focus-visible {
   border-color: var(--lar-primary);
+  box-shadow: 0 0 0 1px var(--lar-primary);
+  /* Transparente: o alto contraste do Windows a pinta, e a borda e a sombra ele ignora. */
+  outline: 2px solid transparent;
+}
+
+.lar-field__box input:focus-visible,
+.lar-field__box textarea:focus-visible {
+  outline: 2px solid transparent;
 }
 
 .lar-field__box input,
@@ -183,6 +194,7 @@ form {
 }
 
 .lar-button--ghost {
+  padding: 0 var(--lar-space-3);
   background: transparent;
   color: var(--lar-primary);
 }
@@ -405,6 +417,12 @@ h2 {
   gap: var(--lar-space-3);
 }
 
+.lists__menu ul {
+  display: flex;
+  flex-direction: column;
+  gap: var(--lar-space-1);
+}
+
 .lists__menu li button {
   display: flex;
   align-items: center;
@@ -519,7 +537,7 @@ h2 {
   min-width: 0;
   min-height: 44px;
   padding: 0 14px;
-  border: 1.5px solid var(--lar-outline-strong);
+  border: 1.5px solid var(--lar-outline);
   border-radius: var(--lar-radius-sm);
   background: var(--lar-surface);
   color: var(--lar-on-background);
@@ -623,13 +641,10 @@ h2 {
   text-transform: uppercase;
 }
 
-.lists__done .lists__row {
-  justify-content: space-between;
-}
-
-.lists__done .lar-button {
-  min-height: 36px;
-  align-self: center;
+.lists__done {
+  display: flex;
+  flex-direction: column;
+  gap: var(--lar-space-3);
 }
 
 .lists__muted {
@@ -741,8 +756,8 @@ h2 {
   flex: none;
   align-items: center;
   justify-content: center;
-  width: 40px;
-  height: 40px;
+  width: 44px;
+  height: 44px;
   padding: 0;
   border: 0;
   border-radius: var(--lar-radius-pill);
@@ -751,7 +766,8 @@ h2 {
   cursor: pointer;
 }
 
-.lar-icon-button:hover:enabled {
+.lar-icon-button:hover:enabled,
+a.lar-icon-button:hover {
   background: var(--lar-surface-variant);
 }
 
@@ -1248,12 +1264,17 @@ textarea {
   color: var(--lar-on-background);
 }
 
-select {
-  min-height: 40px;
+.lar-select {
+  min-height: 44px;
   padding: 0 var(--lar-space-3);
   border: 1.5px solid var(--lar-outline-strong);
-  border-radius: var(--lar-radius-sm);
+  border-radius: var(--lar-radius-md);
   background: var(--lar-surface);
+}
+
+.lar-select {
+  width: 100%;
+  max-width: 280px;
 }
 
 input[type='checkbox'],
@@ -1405,4 +1426,22 @@ input[type='range'] {
   overflow: hidden;
   clip-path: inset(50%);
   white-space: nowrap;
+}
+
+/* Ações de texto dentro de linhas: mesma altura da linha e alinhadas à borda do cartão. */
+.people__rows .lar-button--ghost,
+.people__phones .lar-button--ghost {
+  min-height: 36px;
+}
+
+.people__rows dd .lar-button--ghost,
+.people__phones .lar-button--ghost {
+  margin-right: calc(-1 * var(--lar-space-3));
+}
+
+/* Estado de toque: todo botão responde ao clique (Apple HIG, Buttons). */
+.lar-button:active:enabled,
+.lar-icon-button:active:enabled,
+a.lar-icon-button:active {
+  filter: brightness(0.92);
 }
