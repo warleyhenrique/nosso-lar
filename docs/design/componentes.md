@@ -152,7 +152,7 @@ Fundo cinza quente, páginas brancas, barra com nome do arquivo, "página 1 de 2
 
 ### Barra lateral — `Sidebar`
 
-232 px, `surface`. De cima para baixo:
+232 px, `surface`. Só aparecem os itens que já existem; sem tela própria, o início abre Listas até o Hoje existir. Até 899 px a barra vira um menu no topo. De cima para baixo:
 
 1. Assinatura (símbolo e "Nosso Lar").
 2. "Buscar em tudo" com o atalho Ctrl K.

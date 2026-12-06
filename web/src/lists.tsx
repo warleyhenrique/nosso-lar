@@ -28,6 +28,7 @@ import {
 } from './list-rules';
 import { errorMessage, OFFLINE } from './messages';
 import { Avatar, shownName } from './people';
+import { PageHeader } from './shell';
 
 export const LISTS_PATH = '/listas';
 export const UNDO_MS = 4_000;
@@ -427,7 +428,7 @@ export function ListsScreen({ onExpired }: { onExpired: () => void }) {
 
   return (
     <>
-      <h1>Listas</h1>
+      <PageHeader overline="Compras e listas" title="Listas" />
       {error && <Notice kind="error">{error}</Notice>}
       <div className="family lists">
         <aside className="lists__menu">

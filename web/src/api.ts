@@ -44,13 +44,35 @@ function track(request: Request, response: Response): void {
   else if (response.ok) localStorage.setItem(ACTIVITY_KEY, String(Date.now()));
 }
 
+// A web só funciona com a casa no ar: o estado mostrado é o da última conversa com ela.
+let answered = true;
+const watchers = new Set<() => void>();
+export const houseAnswered = (): boolean => answered;
+export function onHouseAnswered(watcher: () => void): () => void {
+  watchers.add(watcher);
+  return () => watchers.delete(watcher);
+}
+function setAnswered(value: boolean): void {
+  if (answered === value) return;
+  answered = value;
+  watchers.forEach((watcher) => watcher());
+}
+
 function client(options: ClientOptions = {}) {
   return createClient<paths>({
     baseUrl: '/api/v1',
     credentials: 'same-origin',
     headers: { 'X-Requested-With': 'lar' },
     fetch: async (request) => {
-      const response = await globalThis.fetch(request);
+      let response: Response;
+      try {
+        response = await globalThis.fetch(request);
+      } catch (error) {
+        setAnswered(false);
+        throw error;
+      }
+      // 502 a 504 é o proxy dizendo que a casa não está atrás dele.
+      setAnswered(response.status < 502 || response.status > 504);
       track(request, response);
       return response;
     },
