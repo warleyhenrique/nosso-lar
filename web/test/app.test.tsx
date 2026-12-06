@@ -250,6 +250,13 @@ describe('barra lateral', () => {
   it('avisa quando a casa para de responder', async () => {
     render(<App />);
     await screen.findByText('Conectado à casa');
+    expect(screen.getByText('Ana')).toBeTruthy();
+    routes['DELETE /api/v1/session'] = () => new Response(null, { status: 502 });
+    press('Sair');
+    expect(await screen.findByText('Sem conexão com a casa')).toBeTruthy();
+    routes['DELETE /api/v1/session'] = json({ error: 'not_found' }, 404);
+    press('Sair');
+    expect(await screen.findByText('Conectado à casa')).toBeTruthy();
     routes['DELETE /api/v1/session'] = () => {
       throw new TypeError('sem rede');
     };

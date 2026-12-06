@@ -977,7 +977,7 @@ h2 {
 .sidebar__foot {
   display: flex;
   align-items: center;
-  gap: var(--lar-space-2);
+  gap: var(--lar-space-1);
   margin-top: auto;
   padding: var(--lar-space-3) var(--lar-space-1) 0;
   border-top: 1px solid var(--lar-outline);
@@ -994,6 +994,12 @@ h2 {
   min-width: 0;
   font-size: 14px;
   line-height: 18px;
+}
+
+.sidebar__who strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .sidebar__state {
@@ -1024,7 +1030,7 @@ h2 {
 .shell__main {
   flex: 1;
   min-width: 0;
-  padding: var(--lar-space-8) var(--lar-space-10) var(--lar-space-10);
+  padding: var(--lar-space-10);
 }
 
 .shell__content {
@@ -1090,12 +1096,4 @@ h2 {
   .shell__main {
     padding: var(--lar-space-5) var(--lar-space-4);
   }
-}
-
-.sidebar__state {
-  white-space: nowrap;
-}
-
-.sidebar__foot {
-  gap: var(--lar-space-1);
 }

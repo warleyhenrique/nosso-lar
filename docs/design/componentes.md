@@ -163,6 +163,10 @@ Fundo cinza quente, páginas brancas, barra com nome do arquivo, "página 1 de 2
 
 Item: cantos 12, padding 0 × 12, ativo em `primaryContainer`.
 
+### Cabeçalho da página — `PageHeader`
+
+Sobretítulo em `support` ("Compras e listas" em Listas, "Casa" em Família), título em `titlePage` e, à direita, as ações da página.
+
 ### Diálogo — `ConfirmDialog`
 
 Só para confirmar o que não dá para desfazer ou para tarefas curtas (enviar exames). Título com a pergunta ("Apagar o RG de Clara?"), uma frase com a consequência ("O arquivo some do servidor e dos celulares. Não dá para desfazer."), botões "Cancelar" e a ação com verbo em `danger`.

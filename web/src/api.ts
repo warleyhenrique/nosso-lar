@@ -71,8 +71,8 @@ function client(options: ClientOptions = {}) {
         setAnswered(false);
         throw error;
       }
-      // 502 a 504 é o proxy dizendo que a casa não está atrás dele.
-      setAnswered(response.status < 502 || response.status > 504);
+      // Erro 5xx vale como casa sem resposta, como em `failure`.
+      setAnswered(response.status < 500);
       track(request, response);
       return response;
     },

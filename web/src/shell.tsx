@@ -61,7 +61,7 @@ export function Shell({
           <PersonAvatar name={me.name} color={me.color} size={32} decorative />
           <div className="sidebar__who">
             <strong>{me.name}</strong>
-            <span className={connected ? 'sidebar__state' : 'sidebar__state sidebar__state--off'}>
+            <span role="status" className={connected ? 'sidebar__state' : 'sidebar__state sidebar__state--off'}>
               {connected ? 'Conectado à casa' : 'Sem conexão com a casa'}
             </span>
           </div>
