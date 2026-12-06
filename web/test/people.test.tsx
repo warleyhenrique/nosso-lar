@@ -54,6 +54,7 @@ beforeEach(() => {
     if (request.method !== 'GET') return Response.json(clara);
     const path = new URL(request.url).pathname;
     if (path.endsWith('/users')) return Response.json([anaUser]);
+    if (path.endsWith('/devices')) return Response.json([]);
     return Response.json(path.endsWith('/groups') ? [filhos] : [ana, clara]);
   };
   vi.stubGlobal('fetch', async (request: Request) => {
@@ -76,17 +77,26 @@ const open = async (role: Me['role'] = 'admin') => {
 };
 const sent = (method: string) => calls.find((call) => call.method === method)!;
 const detail = () => press('Clara');
+const row = (name: RegExp) => screen.getByRole('row', { name }).textContent;
 
 describe('Família > Pessoas', () => {
   it('mostra nome, parentesco, idade, acesso e responsáveis', async () => {
     await open();
-    expect(screen.getByRole('row', { name: /filha/ }).textContent).toContain('9 anos');
-    expect(screen.getByRole('row', { name: /Ana/ }).textContent).toContain('Admin');
+    expect(row(/filha/)).toContain('9 anos');
+    expect(row(/filha/)).toContain('Sem login');
+    expect(row(/filha/)).toContain('só cadastro');
+    expect(row(/Ana/)).toContain('Admin');
+    expect(row(/Ana/)).toContain('celular e web');
+  });
+
+  it('abre em quem está usando', async () => {
+    await open();
+    expect(screen.getByRole('heading', { name: 'Ana Souza' })).toBeTruthy();
   });
 
   it('cria com só o que foi preenchido e a primeira cor livre', async () => {
     await open();
-    press('Nova pessoa');
+    press('Adicionar pessoa');
     type('Nome', 'Helena Prado');
     type('Apelido', 'Vó Helena');
     fireEvent.click(screen.getByLabelText('Mora na casa'));
@@ -104,7 +114,7 @@ describe('Família > Pessoas', () => {
   it('edita mandando só o que mudou, com null no que foi apagado', async () => {
     await open();
     detail();
-    press('Editar');
+    press('Editar pessoa');
     type('Telefone', '');
     type('Apelido', 'Clarinha');
     press('Salvar');
@@ -170,7 +180,7 @@ describe('Família > Pessoas', () => {
   it('mostra o erro e mantém o formulário', async () => {
     await open();
     answer = () => Response.json({ error: 'invalid_request' }, { status: 400 });
-    press('Nova pessoa');
+    press('Adicionar pessoa');
     type('Nome', 'Davi Souza');
     press('Salvar');
 
@@ -251,8 +261,19 @@ describe('Família > Acesso', () => {
     home(() => Response.json({}));
     await open('member');
     press('Bruno');
-    expect(screen.queryByText('Acesso', { selector: 'h3' })).toBeNull();
+    expect(screen.queryByText('Login', { selector: 'dt' })).toBeNull();
     expect(screen.queryByText('Redefinir senha')).toBeNull();
     expect(screen.queryByText('Celulares')).toBeNull();
+    expect(screen.getByRole('columnheader', { name: 'Acesso' })).toBeTruthy();
+    expect(screen.queryByRole('columnheader', { name: 'Papel' })).toBeNull();
+  });
+
+  it('o admin vê o login, o acesso e os celulares do outro', async () => {
+    home(() => Response.json({}));
+    await open();
+    press('Bruno');
+    expect(screen.getByText('Login', { selector: 'dt' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Redefinir senha' })).toBeTruthy();
+    expect(screen.getByText('Celulares')).toBeTruthy();
   });
 });

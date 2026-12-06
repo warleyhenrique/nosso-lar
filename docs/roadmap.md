@@ -48,7 +48,7 @@ Objetivo: a família usa agenda, listas e tarefas no lugar do que usa hoje.
 | F1.7 | **Hoje.** Cartões da F1, cartão de administração, filtro Só eu | `modulos/hoje.md` | O Hoje é a primeira tela que a família abre de manhã | Pendente |
 | F1.8 | **Acabamento.** Atualização do app pelo servidor (ADR 0029), busca em tudo (Ctrl K), modo escuro, revisão de textos e acessibilidade | `08-operacao.md`, `design/` | Uma versão nova do app chega aos dois celulares pelo cartão "Tem uma versão nova" | Pendente |
 
-A F1.1 foi dividida em três para os PRs ficarem revisáveis. A F1.2 foi dividida em duas. A F1.2c entrou depois, porque as telas estavam longe demais dos quadros para usar, e sai em 9 PRs (4 da web, 5 do app). F1.2 e F1.3 podem andar juntas. F1.5 depende de F1.3 e F1.4. F1.7 vem por último porque junta os outros.
+A F1.1 foi dividida em três para os PRs ficarem revisáveis. A F1.2 foi dividida em duas. A F1.2c entrou depois, porque as telas estavam longe demais dos quadros para usar, e sai em 9 PRs (4 da web, 5 do app), mais um ajuste na web para a Família seguir a disposição do quadro. F1.2 e F1.3 podem andar juntas. F1.5 depende de F1.3 e F1.4. F1.7 vem por último porque junta os outros.
 
 ## F2 — Saúde
 

@@ -83,8 +83,11 @@ Ter num lugar só as pessoas da família, as que moram na casa e as de fora, e d
 
 ### Web — Família
 
-- Duas colunas: tabela de pessoas à esquerda (Nome, Parentesco, Idade, Papel — "Acesso" para quem não é admin —, Responsáveis) e detalhe da pessoa selecionada à direita.
-- Admin tem ainda as abas "Acesso" (usuários e papéis) e "Celulares" (todos os celulares da casa, com último acesso).
+- Uma página só, na ordem do quadro: cabeçalho com "Adicionar pessoa", chips de grupos, tabela e, abaixo, o detalhe da pessoa selecionada (de início, quem está usando).
+- Colunas: Pessoa (avatar, nome e, abaixo, "você", idade, "de fora da casa"), Parentesco, Papel ("Admin", "Membro" ou "Sem login"; para quem não é admin a coluna se chama "Acesso" e diz "Com login" ou "Sem login"), Responsável por, Entra pelo ("celular e web"; "web" para quem é de fora), Situação ("ativo", "desativado", "só cadastro"). A linha inteira é clicável.
+- Detalhe: cor, telefone, responsável por, responsáveis, grupos, notas, celulares (admin: os da pessoa; os outros: só os próprios) e "Editar pessoa". Só o admin vê o login e dá, muda, desativa acesso, redefine senha e apaga.
+- O formulário de pessoa abre no lugar do detalhe.
+- O cartão "Quem vê o quê" do quadro, a linha "Saúde" e a linha "Web" ficam para quando existir o que mostram.
 
 ### App — Quem está usando? (pareamento)
 
@@ -96,7 +99,7 @@ Descrita em `../06-seguranca.md`. Mostra só pessoas que moram na casa e têm us
 |---|---|
 | Arquivo que não é JPG nem PNG | "Só dá para usar foto JPG ou PNG." |
 | A casa recusou a imagem | "Essa foto não ficou boa para o perfil. Escolha outra." |
-| Só o admin cadastrado | "Por enquanto só você. Cadastre quem mora com você e quem é de fora, para os aniversários e documentos." + "Nova pessoa" |
+| Só o admin cadastrado | "Por enquanto só você. Cadastre quem mora com você e quem é de fora, para os aniversários e documentos." + "Adicionar pessoa" (web) ou "Nova pessoa" (app) |
 | Criança sem responsável | Aviso de atenção na pessoa: "Clara ainda não tem responsável. Os avisos dela não chegam a ninguém." + "Escolher" |
 | Login já existe | No campo: "Esse login já é de outra pessoa." |
 | Tentar tirar o último admin | "A casa precisa de pelo menos um admin. Dê o papel a outra pessoa antes." |

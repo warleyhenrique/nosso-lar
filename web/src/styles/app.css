@@ -352,29 +352,6 @@ h2 {
   margin: var(--lar-space-3) 0 var(--lar-space-6);
 }
 
-.family {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-start;
-  gap: var(--lar-space-6);
-}
-
-.family__list {
-  flex: 3 1 480px;
-  min-width: 0;
-}
-
-.family__detail {
-  flex: 2 1 280px;
-}
-
-.family__list,
-.family__detail {
-  display: flex;
-  flex-direction: column;
-  gap: var(--lar-space-4);
-}
-
 .family__chips {
   display: flex;
   flex-wrap: wrap;
@@ -1269,15 +1246,9 @@ input[type='range'] {
   accent-color: var(--lar-primary);
 }
 
-.access,
-.people,
-.people .family {
+.people {
   display: flex;
   align-self: stretch;
-}
-
-.access,
-.people {
   flex-direction: column;
   gap: var(--lar-space-4);
 }
@@ -1295,23 +1266,51 @@ input[type='range'] {
   background: var(--lar-primary-container);
 }
 
-.lar-table small {
-  margin-left: var(--lar-space-2);
+.people .lar-table tbody tr {
+  cursor: pointer;
+}
+
+.people__who,
+.people__head {
+  display: flex;
+  align-items: center;
+  gap: var(--lar-space-3);
+}
+
+.people__who div,
+.people__head div,
+.people__phones div {
+  display: flex;
+  flex-direction: column;
+}
+
+.people__who button {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--lar-on-background);
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+
+.people__who small,
+.people__head small,
+.people__phones small {
   color: var(--lar-on-background-muted);
 }
 
+/* Largura de leitura: o quadro põe outro cartão ao lado. */
 .people__detail {
   display: flex;
   flex-direction: column;
-  align-items: flex-start;
-  gap: var(--lar-space-2);
+  align-self: stretch;
+  gap: var(--lar-space-3);
+  max-width: 600px;
 }
 
 .people__detail h2 {
-  display: flex;
-  align-items: center;
-  gap: var(--lar-space-2);
-  padding: var(--lar-space-1);
+  margin: 0;
 }
 
 .people__detail h3 {
@@ -1321,21 +1320,62 @@ input[type='range'] {
   text-transform: uppercase;
 }
 
+.people__rows {
+  margin: 0;
+}
+
+.people__rows > div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--lar-space-3);
+  min-height: 40px;
+  border-bottom: 1px solid var(--lar-outline);
+}
+
+.people__rows dt {
+  color: var(--lar-on-background-muted);
+}
+
+.people__rows dd {
+  display: flex;
+  align-items: center;
+  gap: var(--lar-space-2);
+  margin: 0;
+  font-weight: 600;
+}
+
+.people__dot {
+  width: 12px;
+  height: 12px;
+  border-radius: 12px;
+}
+
+.people__dot--person-1 { background: #c9821f; }
+.people__dot--person-2 { background: #3f78a6; }
+.people__dot--person-3 { background: #5e8a3a; }
+.people__dot--person-4 { background: #b0476c; }
+.people__dot--person-5 { background: #8b8178; }
+
+.people__phones {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.people__phones li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--lar-space-3);
+}
+
 .people__actions {
   display: flex;
   flex-wrap: wrap;
   gap: var(--lar-space-2);
-  margin-top: var(--lar-space-4);
-}
-
-/* Sem pessoa escolhida, a tabela usa a largura toda. */
-.family__detail:empty {
-  display: none;
-}
-
-.people .lar-table td .lar-button {
-  min-height: 36px;
-  padding: 0 var(--lar-space-2);
+  margin-top: var(--lar-space-3);
 }
 
 .lar-visually-hidden {
