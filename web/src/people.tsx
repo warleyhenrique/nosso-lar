@@ -18,6 +18,7 @@ import type { ApiError, Group, GroupCreate, Me, Person, PersonCreate, PersonFiel
 import {
   Badge,
   ChipButton,
+  ColorPicker,
   ConfirmDialog,
   DescriptionList,
   FilterChips,
@@ -25,6 +26,7 @@ import {
   LarCard,
   LarCheckbox,
   LarSelect,
+  LarTextArea,
   LarTextField,
   Notice,
   PageHeader,
@@ -40,11 +42,10 @@ import { DevicesScreen } from './devices';
 import { errorMessage, OFFLINE } from './messages';
 import { PhotoField } from './photo';
 import type { PhotoChoice } from './photo';
-import { personColor } from './ui/person';
+import { PERSON_COLORS, personColor } from './ui/person';
 
-const COLORS = ['person.1', 'person.2', 'person.3', 'person.4', 'person.5'];
-const COLOR_NAMES = ['Âmbar', 'Azul', 'Verde', 'Rosa', 'Pêssego'];
-const colorName = (color: string) => COLOR_NAMES[COLORS.indexOf(color)] ?? color;
+const COLORS = Object.keys(PERSON_COLORS);
+const colorName = (color: string) => PERSON_COLORS[color as keyof typeof PERSON_COLORS]?.name ?? color;
 const TEXT_FIELDS = ['name', 'nickname', 'birth_date', 'kinship', 'phone', 'notes'] as const;
 const ONLY_YOU =
   'Por enquanto só você. Cadastre quem mora com você e quem é de fora, para os aniversários e documentos.';
@@ -323,6 +324,7 @@ export function PeopleSection({
               <PersonForm
                 key={editing === 'new' ? 'new' : editing.id}
                 person={editing === 'new' ? null : editing}
+                suggested={freeColor(people.map((person) => person.color))}
                 onSave={save}
                 onCancel={() => {
                   setEditing(null);
@@ -646,15 +648,20 @@ function ColorField(props: { value?: string; defaultValue?: string; onChange?: (
 
 function PersonForm({
   person,
+  suggested,
   onSave,
   onCancel,
 }: {
   person: Person | null;
+  /** A primeira cor que ninguém usa, para quem está sendo cadastrado. */
+  suggested: string;
   onSave: (form: FormData, photo: PhotoChoice) => Promise<void>;
   onCancel: () => void;
 }) {
   const [busy, setBusy] = useState(false);
   const [photo, setPhoto] = useState<PhotoChoice>();
+  const [color, setColor] = useState(person ? (person.color ?? '') : suggested);
+  const title = person ? 'Editar pessoa' : 'Nova pessoa';
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -665,27 +672,27 @@ function PersonForm({
   }
 
   return (
-    <form onSubmit={submit} aria-label={person ? 'Editar pessoa' : 'Nova pessoa'}>
-      <LarTextField label="Nome" name="name" defaultValue={person?.name} maxLength={120} required autoFocus />
-      <LarTextField label="Apelido" name="nickname" defaultValue={person?.nickname} maxLength={60} />
-      <LarTextField label="Nascimento" name="birth_date" type="date" defaultValue={person?.birth_date} />
-      <LarTextField label="Parentesco" name="kinship" defaultValue={person?.kinship} maxLength={60} />
-      <LarTextField label="Telefone" name="phone" type="tel" defaultValue={person?.phone} maxLength={40} />
-      <PhotoField current={person?.photo_sha256} value={photo} onChange={setPhoto} />
-      <ColorField defaultValue={person?.color ?? ''} />
-      <LarCheckbox name="lives_here" label="Mora na casa" defaultChecked={person?.lives_here ?? true} />
-      <div className="lar-field">
-        <label htmlFor="person-notes">Notas</label>
-        <div className="lar-field__box">
-          <textarea id="person-notes" name="notes" defaultValue={person?.notes} maxLength={4000} rows={3} />
-        </div>
+    <form onSubmit={submit} aria-label={title} className="flex flex-col gap-6">
+      <h2 className="m-0 font-display text-headline-sm text-on-surface">{title}</h2>
+      <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
+        <LarTextField label="Nome" name="name" defaultValue={person?.name} maxLength={120} required autoFocus />
+        <LarTextField label="Apelido" name="nickname" defaultValue={person?.nickname} maxLength={60} />
+        <LarTextField label="Nascimento" name="birth_date" type="date" defaultValue={person?.birth_date} />
+        <LarTextField label="Parentesco" name="kinship" defaultValue={person?.kinship} maxLength={60} />
+        <LarTextField label="Telefone" name="phone" type="tel" defaultValue={person?.phone} maxLength={40} />
       </div>
-      <LarButton type="submit" disabled={busy}>
-        Salvar
-      </LarButton>
-      <LarButton variant="ghost" onClick={onCancel}>
-        Cancelar
-      </LarButton>
+      <PhotoField current={person?.photo_sha256} value={photo} onChange={setPhoto} />
+      <ColorPicker label="Cor da pessoa" value={color} onChange={setColor} />
+      <LarCheckbox name="lives_here" label="Mora na casa" defaultChecked={person?.lives_here ?? true} />
+      <LarTextArea label="Notas" name="notes" defaultValue={person?.notes} maxLength={4000} rows={3} />
+      <div className="flex items-center justify-end gap-3 border-t border-outline-variant/60 pt-4">
+        <LarButton variant="ghost" onClick={onCancel}>
+          Cancelar
+        </LarButton>
+        <LarButton type="submit" disabled={busy}>
+          Salvar
+        </LarButton>
+      </div>
     </form>
   );
 }

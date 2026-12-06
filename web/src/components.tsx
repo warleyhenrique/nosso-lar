@@ -4,7 +4,7 @@ export type { ChipTone } from './ui/chip';
 export { LarButton } from './ui/button';
 export type { ButtonVariant } from './ui/button';
 export { IconButton, IconLink } from './ui/icon-button';
-export { ColorPicker, LarCheckbox, LarSelect, LarTextField } from './ui/field';
+export { ColorPicker, LarCheckbox, LarSelect, LarTextArea, LarTextField } from './ui/field';
 export { DescriptionList, IconTile, LarCard, PageHeader } from './ui/card';
 export { PersonAvatar } from './ui/avatar';
 export type { AvatarSize } from './ui/avatar';

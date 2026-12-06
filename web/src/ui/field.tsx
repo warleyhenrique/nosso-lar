@@ -1,4 +1,4 @@
-import type { InputHTMLAttributes, ReactNode, SelectHTMLAttributes } from 'react';
+import type { InputHTMLAttributes, ReactNode, SelectHTMLAttributes, TextareaHTMLAttributes } from 'react';
 import { useId, useState } from 'react';
 import { Icon } from '../icons';
 import type { IconName } from '../icons';
@@ -62,6 +62,36 @@ export function LarTextField({ label, hint, error, icon, type = 'text', classNam
         >
           {error && <Icon name="attention" size={16} />}
           {note}
+        </p>
+      )}
+    </div>
+  );
+}
+
+/** Campo de texto de várias linhas, com o mesmo corpo do `LarTextField`. */
+export function LarTextArea({
+  label,
+  hint,
+  className,
+  ...props
+}: TextareaHTMLAttributes<HTMLTextAreaElement> & { label: string; hint?: string }) {
+  const id = useId();
+  return (
+    <div className={cx('flex flex-col gap-1.5', className)}>
+      <label htmlFor={id} className={LABEL}>
+        {label}
+      </label>
+      <div className={cx(BOX, 'items-start')}>
+        <textarea
+          id={id}
+          className="min-w-0 flex-1 resize-y bg-transparent py-2.5 text-body-lg text-on-surface outline-none placeholder:text-on-surface-variant"
+          aria-describedby={hint ? `${id}-note` : undefined}
+          {...props}
+        />
+      </div>
+      {hint && (
+        <p id={`${id}-note`} className={HINT}>
+          {hint}
         </p>
       )}
     </div>

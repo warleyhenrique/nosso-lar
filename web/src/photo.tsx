@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
 import { photoUrl } from './api';
 import { LarButton, Notice } from './components';
+import { cx, FOCUS } from './ui/cx';
 import { BAD_TYPE } from './messages';
 import { decode, draw } from './photo-canvas';
 import type { Photo } from './photo-canvas';
@@ -62,26 +63,52 @@ export function PhotoField({
 
   const preview = value ? value.preview : value === undefined && current ? photoUrl(current) : null;
   return (
-    <fieldset className="photo-field">
-      <legend>Foto</legend>
-      {preview && <img className="photo-field__preview" src={preview} alt="Foto escolhida" />}
-      <label className="entry__remember">
-        {preview ? 'Trocar foto' : 'Escolher foto'}
-        <input
-          type="file"
-          accept="image/jpeg,image/png"
-          onChange={(event) => {
-            void choose(event.target.files?.[0]);
-            // Escolher o mesmo arquivo de novo também conta.
-            event.target.value = '';
-          }}
-        />
-      </label>
+    <fieldset className="m-0 flex flex-col gap-3 border-0 p-0">
+      <legend className="mb-1.5 text-label-lg text-on-surface">Foto</legend>
+      <div className="flex flex-wrap items-center gap-4">
+        {preview && (
+          <img
+            className="size-16 rounded-full object-cover ring-2 ring-outline-variant"
+            src={preview}
+            alt="Foto escolhida"
+          />
+        )}
+        <label
+          className={cx(
+            'relative inline-flex min-h-11 cursor-pointer items-center justify-center rounded-full bg-secondary-container px-5 text-label-lg text-on-secondary-container has-focus-visible:ring-2 has-focus-visible:ring-primary has-focus-visible:ring-offset-2 has-focus-visible:ring-offset-surface',
+          )}
+        >
+          {preview ? 'Trocar foto' : 'Escolher foto'}
+          <input
+            type="file"
+            className="sr-only"
+            accept="image/jpeg,image/png"
+            onChange={(event) => {
+              void choose(event.target.files?.[0]);
+              // Escolher o mesmo arquivo de novo também conta.
+              event.target.value = '';
+            }}
+          />
+        </label>
+        {preview && (
+          <LarButton
+            variant="ghost"
+            onClick={() => {
+              latest.current += 1;
+              setImage(null);
+              onChange(current ? null : undefined);
+            }}
+          >
+            Remover foto
+          </LarButton>
+        )}
+      </div>
       {value && image && image.width !== image.height && (
-        <label className="entry__remember">
+        <label className="flex flex-col gap-1.5 text-label-lg text-on-surface">
           Enquadrar
           <input
             type="range"
+            className={cx('w-full max-w-xs accent-primary', FOCUS)}
             min={0}
             max={100}
             value={Math.round(position * 100)}
@@ -92,18 +119,6 @@ export function PhotoField({
             }}
           />
         </label>
-      )}
-      {preview && (
-        <LarButton
-          variant="ghost"
-          onClick={() => {
-            latest.current += 1;
-            setImage(null);
-            onChange(current ? null : undefined);
-          }}
-        >
-          Remover foto
-        </LarButton>
       )}
       {error && <Notice kind="error">{error}</Notice>}
     </fieldset>
