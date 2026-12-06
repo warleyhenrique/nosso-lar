@@ -168,6 +168,9 @@ describe('Listas', () => {
     expect(sent('POST')[0]!.url).toContain('/favorites');
     expect(await sent('POST')[0]!.json()).toEqual({ text: 'leite', quantity: '2' });
     press('Tirar pão de sempre compramos');
+    await screen.findByText('pão saiu de sempre compramos.');
+    expect(sent('DELETE')).toHaveLength(0);
+    await vi.advanceTimersByTimeAsync(UNDO_MS);
     await vi.waitFor(() => expect(sent('DELETE')).toHaveLength(1));
     expect(sent('DELETE')[0]!.url).toContain(favorites[0]!.id);
   });
@@ -181,6 +184,17 @@ describe('Listas', () => {
     press('Desfazer');
     await vi.waitFor(() => expect(sent('DELETE')).toHaveLength(1));
     expect(sent('DELETE')[0]!.url).toContain(favorites[0]!.id);
+  });
+
+  it('"Desfazer" depois de tirar a estrela não apaga o favorito', async () => {
+    favorites = [favorite(1, 'leite', { use_count: 5 })];
+    await open();
+    fireEvent.click(await screen.findByRole('button', { name: 'Tirar leite de sempre compramos' }));
+    expect(await screen.findByText('leite saiu de sempre compramos.')).toBeTruthy();
+    press('Desfazer');
+    expect(screen.getByRole('button', { name: 'Tirar leite de sempre compramos' })).toBeTruthy();
+    await vi.advanceTimersByTimeAsync(UNDO_MS * 2);
+    expect(calls.filter((call) => call.method !== 'GET')).toHaveLength(0);
   });
 
   it('com tudo na lista, "Sempre compramos" diz isso', async () => {

@@ -46,7 +46,7 @@ type ListIcon = keyof typeof ICONS;
 
 type Duplicate = { item: ListItem; quantity: string };
 /** A última estrela tocada, para o "Desfazer". */
-type Starred = { n: number; listId: string; text: string; quantity?: string; added: boolean };
+type Starred = { n: number; listId: string; text: string; added: boolean };
 
 export const printPath = (listId: string) => `/listas/${listId}/imprimir`;
 
@@ -72,6 +72,8 @@ export function ListsScreen({ onExpired }: { onExpired: () => void }) {
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const [starred, setStarred] = useState<Starred | null>(null);
   const stars = useRef(0);
+  /** Favorito tirado pela estrela: só é apagado quando o aviso fecha, para o "Desfazer" não zerar o uso. */
+  const [removal, setRemoval] = useState<{ listId: string; id: string } | null>(null);
 
   const selected = lists?.find((list) => list.id === selectedId);
 
@@ -139,7 +141,6 @@ export function ListsScreen({ onExpired }: { onExpired: () => void }) {
     setFavorites([]);
     setDuplicate(null);
     setEditing('');
-    setStarred(null);
     void loadItems(selectedId);
   }, [selectedId, loadItems]);
 
@@ -203,7 +204,8 @@ export function ListsScreen({ onExpired }: { onExpired: () => void }) {
 
   const shopping = selected?.kind === 'shopping';
   // Só com os itens na tela: sem eles, o que já está aberto apareceria como faltando.
-  const missing = shopping && items ? missingFavorites(favorites, visible) : [];
+  const kept = favorites.filter((favorite) => favorite.id !== removal?.id);
+  const missing = shopping && items ? missingFavorites(kept, visible) : [];
 
   const addFavorite = ({ text, quantity }: ListFavorite) =>
     run(() => createItem(selectedId, { text, ...(quantity && { quantity }) }));
@@ -214,29 +216,44 @@ export function ListsScreen({ onExpired }: { onExpired: () => void }) {
     return problem && ['invalid', 'invalid_request', 'deleted', 'not_found'].includes(problem.error) ? null : problem;
   };
 
-  async function star(item: ListItem) {
-    const favorite = favoriteOf(favorites, item.text);
-    const { text, quantity } = item;
+  /** Fecha o aviso da estrela e apaga o favorito que esperava por ele. */
+  async function settle() {
     setStarred(null);
-    const ok = await run(() =>
-      quietly(
-        favorite
-          ? deleteFavorite(selectedId, favorite.id)
-          : createFavorite(selectedId, { text, ...(quantity && { quantity }) }),
-      ),
-    );
-    if (ok) setStarred({ n: ++stars.current, listId: selectedId, text, quantity: favorite?.quantity ?? quantity, added: !favorite });
+    if (!removal) return;
+    await run(() => quietly(deleteFavorite(removal.listId, removal.id)));
+    setRemoval((current) => (current === removal ? null : current));
   }
 
-  async function unstar({ listId, text, quantity, added }: Starred) {
+  const starOf = (text: string) => favoriteOf(kept, text);
+
+  async function star(item: ListItem) {
+    const listId = selectedId;
+    const favorite = starOf(item.text);
+    const { text, quantity } = item;
+    // Sem nada esperando, o aviso aparece na hora.
+    if (removal) await settle();
+    else setStarred(null);
+    const notice = { n: ++stars.current, listId, text, added: !favorite };
+    if (favorite) {
+      setRemoval({ listId, id: favorite.id });
+      setStarred(notice);
+      return;
+    }
+    // Se outro já tinha posto, não há o que avisar nem desfazer.
+    let created = false;
+    await run(async () => {
+      const problem = await createFavorite(listId, { text, ...(quantity && { quantity }) });
+      created = !problem;
+      return quietly(Promise.resolve(problem));
+    });
+    if (created && wanted.current === listId) setStarred(notice);
+  }
+
+  async function unstar({ listId, text, added }: Starred) {
     setStarred(null);
+    if (!added) return setRemoval(null);
     const favorite = favoriteOf(favorites, text);
-    if (added && !favorite) return;
-    await run(() =>
-      quietly(
-        added ? deleteFavorite(listId, favorite!.id) : createFavorite(listId, { text, ...(quantity && { quantity }) }),
-      ),
-    );
+    if (favorite) await run(() => quietly(deleteFavorite(listId, favorite.id)));
   }
 
   const mark = (item: ListItem) => run(() => updateItem(selectedId, item.id, { checked: !item.checked }));
@@ -270,6 +287,7 @@ export function ListsScreen({ onExpired }: { onExpired: () => void }) {
   };
 
   function clearChecked() {
+    void settle();
     const pending = [...clearing, ...checked];
     setClearing(pending);
     clearTimeout(timer.current);
@@ -362,7 +380,14 @@ export function ListsScreen({ onExpired }: { onExpired: () => void }) {
 
   const choose = (list: List) => (
     <li key={list.id}>
-      <button type="button" aria-current={list.id === selectedId} onClick={() => setSelectedId(list.id)}>
+      <button
+        type="button"
+        aria-current={list.id === selectedId}
+        onClick={() => {
+          void settle();
+          setSelectedId(list.id);
+        }}
+      >
         <span aria-hidden="true">{ICONS[list.icon as ListIcon]?.[0] ?? ICONS.list[0]}</span> {list.name}
       </button>
     </li>
@@ -373,7 +398,7 @@ export function ListsScreen({ onExpired }: { onExpired: () => void }) {
 
   const row = (item: ListItem, index: number) => {
     const person = requester(item);
-    const favorite = favoriteOf(favorites, item.text);
+    const favorite = starOf(item.text);
     const support = [
       item.quantity,
       item.checked_by && names.get(item.checked_by),
@@ -592,7 +617,7 @@ export function ListsScreen({ onExpired }: { onExpired: () => void }) {
               )}
             </LarCard>
           )}
-          {shopping && items && favorites.length > 0 && (
+          {shopping && items && kept.length > 0 && (
             <aside className="lar-card lists__favorites" aria-labelledby="favorites-title">
               <h2 id="favorites-title">Sempre compramos</h2>
               {missing.length === 0 ? (
@@ -627,7 +652,7 @@ export function ListsScreen({ onExpired }: { onExpired: () => void }) {
             message={`${starred.text} ${starred.added ? 'entrou em' : 'saiu de'} sempre compramos.`}
             action="Desfazer"
             onAction={() => void unstar(starred)}
-            onClose={() => setStarred(null)}
+            onClose={() => void settle()}
           />
         )
       )}
@@ -660,9 +685,26 @@ function Menu({ label, children }: { label: string; children: ReactNode }) {
         ref.current?.querySelector('button')?.focus();
       }}
     >
-      <IconButton icon="options" label={label} aria-expanded={open} onClick={() => setOpen(!open)} />
+      <IconButton
+        icon="options"
+        label={label}
+        aria-expanded={open}
+        onClick={(event) => {
+          // Safari não dá foco ao botão no clique, e sem foco o menu não fecharia ao sair.
+          event.currentTarget.focus();
+          setOpen(!open);
+        }}
+      />
       {open && (
-        <div className="lists__popup" onClick={() => setOpen(false)}>
+        <div
+          className="lists__popup"
+          onMouseDown={(event) => event.preventDefault()}
+          onClick={() => {
+            // O botão escolhido vai sumir: o foco volta ao "⋯" (um formulário que abra o pega depois).
+            ref.current?.querySelector('button')?.focus();
+            setOpen(false);
+          }}
+        >
           {children}
         </div>
       )}
