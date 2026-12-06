@@ -1,3 +1,4 @@
 <resources>
-    <color name="lar_primary">#6B4226</color>
+    <color name="lar_primary_container">#845433</color>
+    <color name="lar_background">#FBF8F3</color>
 </resources>
