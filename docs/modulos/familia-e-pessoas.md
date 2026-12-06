@@ -83,7 +83,7 @@ Ter num lugar só as pessoas da família, as que moram na casa e as de fora, e d
 
 ### Web — Família
 
-- Duas colunas: tabela de pessoas à esquerda (Nome, Parentesco, Idade, Acesso, Responsáveis) e detalhe da pessoa selecionada à direita.
+- Duas colunas: tabela de pessoas à esquerda (Nome, Parentesco, Idade, Papel — "Acesso" para quem não é admin —, Responsáveis) e detalhe da pessoa selecionada à direita.
 - Admin tem ainda as abas "Acesso" (usuários e papéis) e "Celulares" (todos os celulares da casa, com último acesso).
 
 ### App — Quem está usando? (pareamento)
