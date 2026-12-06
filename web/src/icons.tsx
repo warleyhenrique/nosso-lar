@@ -11,6 +11,8 @@ const SYMBOLS = {
   family: 'group',
   reminder: 'notifications',
   shopping: 'shopping_cart',
+  cart: 'shopping_cart',
+  list: 'list',
   pill: 'medication',
   gift: 'redeem',
   suitcase: 'luggage',
@@ -55,7 +57,7 @@ export type IconSize = 14 | 16 | 18 | 20 | 22 | 24 | 32 | 48;
 export function Icon({ name, size = 20, filled = false }: { name: IconName; size?: IconSize; filled?: boolean }) {
   return (
     <span
-      className={`material-symbols-outlined icon-${size}${filled ? ' icon-fill' : ''}`}
+      className={`lar-icon material-symbols-outlined icon-${size}${filled ? ' icon-fill' : ''}`}
       data-icon={SYMBOLS[name]}
       aria-hidden="true"
     />
