@@ -2,7 +2,7 @@ import type { FormEvent, ReactNode } from 'react';
 import { useEffect, useState } from 'react';
 import { changePassword, login } from './api';
 import type { Me } from './api';
-import { LarButton, LarTextField, Notice } from './components';
+import { LarButton, LarCard, LarCheckbox, LarTextField, Notice } from './components';
 import { LISTS_PATH, ListsScreen } from './lists';
 import { BrandMark } from './icons';
 import { PrintList } from './list-print';
@@ -10,25 +10,34 @@ import { errorMessage, MISMATCH, OFFLINE } from './messages';
 import { PeopleSection } from './people';
 import { Shell } from './shell';
 
-/** Moldura das telas de entrada: a casa de um lado, o formulário do outro (quadro "Entrar"). */
-function Frame({ homeName, children }: { homeName: string; children: ReactNode }) {
+/** Moldura das telas de entrada: um cartão no meio, com a marca e o nome da casa (quadro "Entrar"). */
+export function Frame({ homeName, children }: { homeName: string; children: ReactNode }) {
   return (
-    <div className="entry">
-      <aside className="entry__brand">
-        <span className="entry__signature">
-          <BrandMark size={44} />
-          Nosso Lar
-        </span>
-        <div>
-          <p className="entry__headline">A casa toda num lugar só.</p>
-          <p>Documentos, agenda, listas e a saúde da família, guardados no servidor de casa.</p>
-        </div>
-        <p className="entry__home">{homeName}</p>
-      </aside>
-      <main className="entry__main">{children}</main>
+    <div className="grid min-h-screen place-items-center bg-background p-6 text-on-surface">
+      <main className="flex w-full max-w-md flex-col gap-6">
+        <LarCard padding="lg">
+          <div className="flex flex-col gap-6">
+            <header className="flex items-center gap-3">
+              <BrandMark />
+              <div className="flex min-w-0 flex-1 flex-col">
+                <span className="font-display text-title-md text-on-surface">Nosso Lar</span>
+                <span className="truncate text-body-sm text-on-surface-variant">{homeName || 'Servidor da casa'}</span>
+              </div>
+            </header>
+            {children}
+          </div>
+        </LarCard>
+        <p className="m-0 text-center text-body-sm text-on-surface-variant">
+          Acesso exclusivo da família, guardado no servidor de casa.
+        </p>
+      </main>
     </div>
   );
 }
+
+const TITLE = 'm-0 font-display text-headline-md text-on-surface';
+const FORM = 'flex flex-col gap-4';
+const SUPPORT = 'm-0 text-body-sm text-on-surface-variant';
 
 export function LoginScreen({
   homeName,
@@ -64,9 +73,9 @@ export function LoginScreen({
 
   return (
     <Frame homeName={homeName}>
-      <h1>Quem está entrando?</h1>
+      <h1 className={TITLE}>Quem está entrando?</h1>
       {notice && !error && <Notice kind="info">{notice}</Notice>}
-      <form onSubmit={submit}>
+      <form onSubmit={submit} className={FORM}>
         <LarTextField
           label="Login"
           name="login"
@@ -78,17 +87,16 @@ export function LoginScreen({
           autoFocus
         />
         <LarTextField label="Senha" name="password" type="password" autoComplete="current-password" required />
-        <label className="entry__remember">
-          <input type="checkbox" name="remember" />
-          Lembrar neste computador por 30 dias
-        </label>
+        <LarCheckbox name="remember" label="Lembrar neste computador por 30 dias" />
         {error && <Notice kind="error">{error}</Notice>}
         <LarButton type="submit" disabled={busy}>
           Entrar
         </LarButton>
       </form>
-      <p className="entry__support">Esqueceu a senha? Peça a quem administra a casa.</p>
-      <p className="entry__support">Sem marcar a caixa, a sessão fecha depois de 15 minutos parada.</p>
+      <div className="flex flex-col gap-1">
+        <p className={SUPPORT}>Esqueceu a senha? Peça a quem administra a casa.</p>
+        <p className={SUPPORT}>Sem marcar a caixa, a sessão fecha depois de 15 minutos parada.</p>
+      </div>
     </Frame>
   );
 }
@@ -132,12 +140,12 @@ export function ChangePasswordScreen({
 
   return (
     <Frame homeName={homeName}>
-      <h1>Crie sua senha</h1>
-      <p>
+      <h1 className={TITLE}>Crie sua senha</h1>
+      <p className="m-0 text-body-md text-on-surface-variant">
         {me.name}, a senha que você recebeu vale só para entrar a primeira vez. Escolha uma sua, com pelo menos 10
         caracteres.
       </p>
-      <form onSubmit={submit}>
+      <form onSubmit={submit} className={FORM}>
         {/* Ajuda o gerenciador de senhas do navegador a guardar no login certo. */}
         <input type="text" name="username" autoComplete="username" value={me.login} readOnly hidden />
         <LarTextField label="Nova senha" name="password" type="password" autoComplete="new-password" required />
@@ -211,8 +219,14 @@ export function HomeScreen({
     <Shell
       me={me}
       items={[
+        { label: 'Hoje', icon: 'today' },
+        { label: 'Agenda', icon: 'agenda' },
         { to: LISTS_PATH, label: 'Listas', icon: 'lists', current: !family },
-        { to: DEVICES_PATH, label: 'Família', icon: 'family', current: family, group: 'Casa' },
+        { label: 'Tarefas', icon: 'tasks' },
+        { to: DEVICES_PATH, label: 'Família', icon: 'family', current: family },
+        { label: 'Documentos', icon: 'document' },
+        { label: 'Saúde', icon: 'health' },
+        { label: 'Mais', icon: 'more' },
       ]}
       onNavigate={navigate}
       onLogout={onLogout}

@@ -15,8 +15,17 @@ import {
 } from './api';
 import { AccessActions, ROLES } from './access';
 import type { ApiError, Group, GroupCreate, Me, Person, PersonCreate, PersonFields, User } from './api';
-import { ConfirmDialog, LarButton, LarCard, LarChip, LarSelect, LarTextField, Notice, PersonAvatar } from './components';
-import { PageHeader } from './shell';
+import {
+  ConfirmDialog,
+  LarButton,
+  LarCard,
+  LarChip,
+  LarSelect,
+  LarTextField,
+  Notice,
+  PageHeader,
+  PersonAvatar,
+} from './components';
 import { ageOn, yearsOn } from './dates';
 import { DevicesScreen } from './devices';
 import { Icon } from './icons';
@@ -197,7 +206,7 @@ export function PeopleSection({
   return (
     <section className="people">
       <PageHeader
-        overline="Pessoas, papéis e responsáveis"
+        description="Pessoas, papéis e responsáveis."
         title="Família"
         actions={
           data && (

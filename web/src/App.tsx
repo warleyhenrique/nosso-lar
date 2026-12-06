@@ -3,7 +3,7 @@ import { ACTIVITY_KEY, getHello, getSession, IDLE_MS, lastCall, logout } from '.
 import type { Me } from './api';
 import { LarButton, Notice } from './components';
 import { EXPIRED, OFFLINE } from './messages';
-import { ChangePasswordScreen, HomeScreen, LoginScreen } from './screens';
+import { ChangePasswordScreen, Frame, HomeScreen, LoginScreen } from './screens';
 
 type State =
   | { screen: 'loading' }
@@ -97,11 +97,11 @@ export function App() {
       return null;
     case 'offline':
       return (
-        <main className="home">
-          <h1>Nosso Lar</h1>
+        <Frame homeName={homeName}>
+          <h1 className="m-0 font-display text-headline-md text-on-surface">Sem conexão com a casa</h1>
           <Notice kind="error">{OFFLINE}</Notice>
           <LarButton onClick={() => void load()}>Tentar de novo</LarButton>
-        </main>
+        </Frame>
       );
     case 'login':
       return (

@@ -24,6 +24,7 @@ import {
   LarSelect,
   LarTextField,
   Notice,
+  PageHeader,
   Snackbar,
 } from './components';
 import { Icon } from './icons';
@@ -38,7 +39,6 @@ import {
 } from './list-rules';
 import { errorMessage, OFFLINE } from './messages';
 import { Avatar, shownName } from './people';
-import { PageHeader } from './shell';
 
 export const LISTS_PATH = '/listas';
 export const UNDO_MS = 4_000;
@@ -502,7 +502,7 @@ export function ListsScreen({ onExpired }: { onExpired: () => void }) {
 
   return (
     <>
-      <PageHeader overline="Compras e listas" title="Listas" />
+      <PageHeader title="Listas" description="Compras e listas da casa." />
       {error && <Notice kind="error">{error}</Notice>}
       <div className="lists">
         <LarCard className="lists__menu">

@@ -64,18 +64,14 @@ export function Icon({ name, size = 20, filled = false }: { name: IconName; size
   );
 }
 
-/** O símbolo da casa com a luz acesa. A cor das paredes vem do texto em volta. */
-export function BrandMark({ size = 40 }: { size?: number }) {
+/** A placa da marca: a casinha (`cottage`) em branco sobre `primary-container` (tokens.md, Marca). */
+export function BrandMark({ size = 40 }: { size?: 40 | 48 }) {
   return (
-    <svg width={size} height={size} viewBox="0 0 48 48" fill="none" aria-hidden="true" focusable="false">
-      <path d="M8 23.5L24 10l16 13.5" stroke="currentColor" strokeWidth={4.2} strokeLinecap="round" strokeLinejoin="round" />
-      <path
-        d="M13 21v14.5a3.5 3.5 0 0 0 3.5 3.5h15a3.5 3.5 0 0 0 3.5-3.5V21"
-        stroke="currentColor"
-        strokeWidth={4.2}
-        strokeLinecap="round"
-      />
-      <circle className="lar-brand-light" cx="24" cy="29" r="5" />
-    </svg>
+    <span
+      className={`grid shrink-0 place-items-center rounded-lg bg-primary-container text-on-primary-container ${size === 48 ? 'size-12' : 'size-10'}`}
+      aria-hidden="true"
+    >
+      <Icon name="brand" size={size === 48 ? 32 : 24} filled />
+    </span>
   );
 }
