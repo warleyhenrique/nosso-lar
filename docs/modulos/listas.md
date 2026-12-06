@@ -46,13 +46,13 @@ Lista não é tarefa (ADR 0011): o que tem responsável e prazo é tarefa (`tare
 - Só em listas de compras. Cada lista tem os seus.
 - Um item vira favorito pela estrela (na web) ou pelo toque longo (no app), e o mesmo gesto tira.
 - Depois de marcado 3 vezes num celular, o app sugere: "Leite já foi 3 vezes. Pôr em sempre compramos?". Só vira com o sim. A pergunta é feita só na terceira marcação: com "Agora não", não volta. Cada celular conta as próprias marcações, sem sincronizar; a web não sugere.
-- Ao marcar um item, soma 1 no uso do favorito de mesmo texto (quem soma é a casa, ADR 0038). Marcar o que já estava marcado não soma; desmarcar não diminui.
+- Ao marcar um item, soma 1 no uso do favorito de mesmo texto (quem soma é a casa, ADR 0038). Marcar o que já estava marcado não soma; desmarcar não diminui; um item que já chega marcado à casa conta como uma marcação.
 - A seção "Sempre compramos" mostra os favoritos sem item aberto de mesmo texto (o que já foi pego volta a aparecer), por uso. Um toque põe na lista com a quantidade salva. Na web, cada um também pode ser removido ali.
 
 ### Pedido de criança (F4, regra pronta desde a F1)
 
 - A criança adiciona item em lista de compras; ele aparece com "pedido por Clara" e o avatar dela.
-- Ela edita (só o texto e a quantidade) e apaga só os próprios pedidos, mesmo os já pegos; não marca nem mexe nos itens dos outros (ADR 0007, P9).
+- Ela edita (só o texto e a quantidade) e apaga só os próprios pedidos, mesmo os já pegos; não marca nem mexe nos itens dos outros (ADR 0007, P9). O pedido entra no fim da lista.
 - Ela pode tocar num favorito, e isso vira um pedido; não cria nem tira favorito.
 - Adultos tratam o pedido como item comum.
 - Se a pessoa que pediu for apagada, o item fica, sem o "pedido por".

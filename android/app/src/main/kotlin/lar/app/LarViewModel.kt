@@ -302,7 +302,12 @@ class LarViewModel(
                 }
             }
         }
-        viewModelScope.launch { Syncer.revoked.collect { flow.start() } }
+        viewModelScope.launch {
+            Syncer.revoked.collect {
+                toSuggest.value = null
+                flow.start()
+            }
+        }
         viewModelScope.launch {
             flow.screen.collect { if (it is Screen.Disconnected) SyncScheduler.cancel(getApplication()) }
         }

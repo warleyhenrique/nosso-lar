@@ -40,8 +40,8 @@ const create = async (url: string, payload: object, headers = ana) => {
 const get = async (url: string, headers = ana) => (await call('GET', url, headers)).json() as Json[];
 
 /** A criança não entra na web: é um celular pareado antes de o papel virar criança. */
-const childPhone = async () => {
-  const userId = await addUser(database.db, 'clara');
+const childPhone = async (login = 'clara') => {
+  const userId = await addUser(database.db, login);
   const phone = await house.phone(userId);
   await database.db.query(`update "user" set role = 'child' where id = $1`, [userId]);
   return phone;
@@ -210,6 +210,34 @@ describe('pedido de criança', () => {
     expect(await requestedBy(yogurt)).toBeNull();
     await adult.pull();
     expect(adult.rows.get(yogurt)!.values.requested_by_person_id).toBeNull();
+  });
+});
+
+describe('o que mais vale para o pedido', () => {
+  it('já pego por um adulto, continua dela para editar e apagar; o de outra criança, não', async () => {
+    const { market } = await sample();
+    const child = await childPhone();
+    const other = await childPhone('davi');
+    const yogurt = child.client.create({ list_id: market.id, text: 'iogurte' }, 'list_item');
+    await child.client.sync();
+    await call('PATCH', `/lists/${market.id}/items/${yogurt}`, ana, { checked: true });
+
+    await other.client.pull();
+    other.client.change(yogurt, { text: 'suco' }, 'list_item');
+    other.client.remove(yogurt, 'list_item');
+    expect(await reasons(other)).toEqual(['forbidden', 'forbidden']);
+
+    child.client.change(yogurt, { quantity: '2' }, 'list_item');
+    child.client.remove(yogurt, 'list_item');
+    expect(await reasons(child)).toEqual([undefined, undefined]);
+  });
+
+  it('entra no fim, mesmo que o celular mande outra ordem', async () => {
+    const { market, milk } = await sample();
+    const child = await childPhone();
+    const yogurt = child.client.create({ list_id: market.id, text: 'iogurte', position: -5 }, 'list_item');
+    await child.client.sync();
+    expect(child.client.rows.get(yogurt)!.values.position).toBeGreaterThan(milk.position as number);
   });
 });
 

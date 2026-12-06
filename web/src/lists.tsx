@@ -28,7 +28,7 @@ import {
   sumQuantity,
 } from './list-rules';
 import { errorMessage, OFFLINE } from './messages';
-import { Avatar } from './people';
+import { Avatar, shownName } from './people';
 
 export const LISTS_PATH = '/listas';
 export const UNDO_MS = 4_000;
@@ -46,8 +46,6 @@ type Icon = keyof typeof ICONS;
 type Duplicate = { item: ListItem; quantity: string };
 
 export const printPath = (listId: string) => `/listas/${listId}/imprimir`;
-
-export const shownName = (person: Person) => person.nickname || person.name.split(/\s+/)[0]!;
 
 /** Web "Listas": as listas à esquerda, os itens da escolhida ao centro e "Sempre compramos" à direita. */
 export function ListsScreen({ onExpired }: { onExpired: () => void }) {

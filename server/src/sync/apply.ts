@@ -517,6 +517,11 @@ export async function applyChange(
   const checked = await spec.check(client, entityId, values);
   if (checked === 'deleted') return rejected('deleted');
   if (!checked) return rejected('invalid');
+  // A ordem é dos adultos: o pedido entra no fim, venha o que vier.
+  if (!row && entity === 'list_item' && writer.role === 'child' && values.position !== undefined) {
+    delete values.position;
+    adjusted.push('position');
+  }
   // Depois do `check`: o padrão da ordem olha a lista.
   if (!row) await spec.defaults(client, values, writer);
   // Os nomes das colunas vêm sempre desta lista, nunca do que o cliente mandou.
