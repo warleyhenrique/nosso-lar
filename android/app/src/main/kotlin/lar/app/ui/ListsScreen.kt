@@ -9,12 +9,9 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.rememberScrollState
@@ -30,10 +27,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
@@ -47,7 +41,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -103,46 +96,6 @@ private val ICONS =
 
 private fun emoji(icon: String?) = (ICONS[icon] ?: ICONS.getValue("list")).first
 
-/** As abas do app. Hoje e Agenda entram nas fatias delas. */
-@Composable
-fun MainScreen(
-    state: HomeState,
-    refreshing: Boolean,
-    model: LarViewModel,
-    leaveButton: @Composable () -> Unit,
-) {
-    var tab by rememberSaveable { mutableStateOf("lists") }
-    // Guarda o que estava aberto em cada aba ao trocar.
-    val tabs = rememberSaveableStateHolder()
-    Surface(Modifier.fillMaxSize()) {
-        Column {
-            Box(Modifier.weight(1f).consumeWindowInsets(WindowInsets.navigationBars)) {
-                tabs.SaveableStateProvider(tab) {
-                    if (tab == "lists") {
-                        ListsScreen(state, refreshing, model)
-                    } else {
-                        HomeScreen(state, refreshing, model, leaveButton)
-                    }
-                }
-            }
-            NavigationBar {
-                NavigationBarItem(
-                    selected = tab == "lists",
-                    onClick = { tab = "lists" },
-                    icon = { Text("🛒") },
-                    label = { Text("Listas") },
-                )
-                NavigationBarItem(
-                    selected = tab == "more",
-                    onClick = { tab = "more" },
-                    icon = { Text("☰") },
-                    label = { Text("Mais") },
-                )
-            }
-        }
-    }
-}
-
 /** O que a tela sabe da lista aberta e de quem usa o celular. */
 private data class Opened(
     val id: String,
@@ -157,12 +110,54 @@ private data class Duplicate(
     val quantity: String,
 )
 
-@OptIn(ExperimentalMaterial3Api::class)
+/** O que a tela de Listas pede a quem a usa. Assim ela se desenha num teste, sem o `LarViewModel`. */
+internal class ListActions(
+    val refresh: () -> Unit,
+    val dismissNotice: () -> Unit,
+    val openList: (String) -> Unit,
+    val save: (String?, Map<String, JsonElement>, String) -> Unit,
+    val delete: (String, String) -> Unit,
+    val mark: (LocalRow, Boolean) -> Unit,
+    val addFavorite: (LocalRow) -> Unit,
+    val dismissSuggestion: () -> Unit,
+    val clearChecked: (List<String>) -> Unit,
+    val undoClear: () -> Unit,
+)
+
 @Composable
-private fun ListsScreen(
+internal fun ListsScreen(
     state: HomeState,
     refreshing: Boolean,
     model: LarViewModel,
+) {
+    val hidden by model.clearing.hidden.collectAsStateWithLifecycle()
+    val suggested by model.suggested.collectAsStateWithLifecycle()
+    val actions =
+        remember(model) {
+            ListActions(
+                refresh = model::refresh,
+                dismissNotice = model::dismissNotice,
+                openList = model::openList,
+                save = model::save,
+                delete = model::delete,
+                mark = model::mark,
+                addFavorite = model::addFavorite,
+                dismissSuggestion = model::dismissSuggestion,
+                clearChecked = model.clearing::clear,
+                undoClear = model.clearing::undo,
+            )
+        }
+    ListsContent(state, refreshing, hidden, suggested, actions)
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun ListsContent(
+    state: HomeState,
+    refreshing: Boolean,
+    hidden: Set<String>,
+    suggested: LocalRow?,
+    actions: ListActions,
 ) {
     var showArchived by rememberSaveable { mutableStateOf(false) }
     var showChecked by rememberSaveable { mutableStateOf(false) }
@@ -171,15 +166,13 @@ private fun ListsScreen(
     val lists = orderLists(state.lists)
     val active = lists.filterNot { it.archived() }
     val selected = lists.find { it.id == state.lastList } ?: active.firstOrNull()
-    val hidden by model.clearing.hidden.collectAsStateWithLifecycle()
-    val suggested by model.suggested.collectAsStateWithLifecycle()
     // A criança não mexe nas listas: só pede itens.
     val child = isChild(state.role)
     val myPersonId = state.users.find { it.id == state.userId }?.text("person_id")
 
     PullToRefreshBox(
         isRefreshing = refreshing,
-        onRefresh = model::refresh,
+        onRefresh = actions.refresh,
         modifier = Modifier.safeDrawingPadding().fillMaxSize(),
     ) {
         Column(
@@ -193,7 +186,7 @@ private fun ListsScreen(
             }
             state.notice?.let { notice ->
                 Banner(notice)
-                TextButton(onClick = model::dismissNotice) { Text("Entendi") }
+                TextButton(onClick = actions.dismissNotice) { Text("Entendi") }
             }
             Row(
                 Modifier.horizontalScroll(rememberScrollState()),
@@ -203,7 +196,7 @@ private fun ListsScreen(
                 lists.filter { showArchived || !it.archived() }.forEach { list ->
                     FilterChip(
                         selected = list.id == selected?.id,
-                        onClick = { model.openList(list.id) },
+                        onClick = { actions.openList(list.id) },
                         label = { Text("${emoji(list.text("icon"))} ${list.text("name").orEmpty()}") },
                     )
                 }
@@ -220,13 +213,13 @@ private fun ListsScreen(
                 val favorites = state.favorites.filter { shopping && it.text("list_id") == selected.id }
                 val opened = Opened(selected.id, shopping, favorites, myPersonId)
                 key(selected.id) {
-                    Items(state, model, opened, items, showChecked) { showChecked = !showChecked }
+                    Items(state, actions, opened, items, showChecked) { showChecked = !showChecked }
                 }
             }
             if (hidden.isNotEmpty()) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text("Pegos apagados.")
-                    TextButton(onClick = model.clearing::undo) { Text("Desfazer") }
+                    TextButton(onClick = actions.undoClear) { Text("Desfazer") }
                 }
             }
         }
@@ -235,16 +228,16 @@ private fun ListsScreen(
     suggested?.let { item ->
         val name = item.text("text").orEmpty()
         AlertDialog(
-            onDismissRequest = model::dismissSuggestion,
+            onDismissRequest = actions.dismissSuggestion,
             title = { Text("$name já foi 3 vezes") },
             text = { Text("Pôr em sempre compramos?") },
             confirmButton = {
                 TextButton(onClick = {
-                    model.addFavorite(item)
-                    model.dismissSuggestion()
+                    actions.addFavorite(item)
+                    actions.dismissSuggestion()
                 }) { Text("Sim") }
             },
-            dismissButton = { TextButton(onClick = model::dismissSuggestion) { Text("Agora não") } },
+            dismissButton = { TextButton(onClick = actions.dismissSuggestion) { Text("Agora não") } },
         )
     }
 
@@ -254,7 +247,7 @@ private fun ListsScreen(
         if (id.isNotEmpty() && list == null) {
             LaunchedEffect(id) { editingList = null }
         } else {
-            ListEditor(list, lists, model) { editingList = null }
+            ListEditor(list, lists, actions) { editingList = null }
         }
     }
 }
@@ -262,7 +255,7 @@ private fun ListsScreen(
 @Composable
 private fun Items(
     state: HomeState,
-    model: LarViewModel,
+    actions: ListActions,
     opened: Opened,
     items: List<LocalRow>,
     showChecked: Boolean,
@@ -288,7 +281,7 @@ private fun Items(
                 "position" to JsonPrimitive(nextPosition(items)),
             )
         if (!amount.isNullOrBlank()) fields["quantity"] = JsonPrimitive(amount.trim())
-        model.save(null, fields, LIST_ITEM)
+        actions.save(null, fields, LIST_ITEM)
     }
 
     fun add() {
@@ -333,14 +326,14 @@ private fun Items(
         val from = open.indexOfFirst { it.id == id }
         val to = (from + steps).coerceIn(0, open.lastIndex)
         if (from >= 0 && to != from) {
-            model.save(id, mapOf("position" to JsonPrimitive(positionAt(open, id, to))), LIST_ITEM)
+            actions.save(id, mapOf("position" to JsonPrimitive(positionAt(open, id, to))), LIST_ITEM)
         }
     }
     open.forEach { item ->
         key(item.id) {
             // A ordem é dos adultos.
             val drag: ((Int) -> Unit)? = if (child) null else { steps -> move(item.id, steps) }
-            ItemRow(state, model, opened, item, { editing = item }, drag)
+            ItemRow(state, actions, opened, item, { editing = item }, drag)
         }
     }
     val missing = missingFavorites(opened.favorites, items)
@@ -363,12 +356,12 @@ private fun Items(
                 Text("${if (showChecked) "▾" else "▸"} Pegos (${checked.size})")
             }
             if (!child) {
-                TextButton(onClick = { model.clearing.clear(checked.map { it.id }) }) { Text("Limpar pegos") }
+                TextButton(onClick = { actions.clearChecked(checked.map { it.id }) }) { Text("Limpar pegos") }
             }
         }
         if (showChecked) {
             checked.forEach { item ->
-                key(item.id) { ItemRow(state, model, opened, item, { editing = item }, null) }
+                key(item.id) { ItemRow(state, actions, opened, item, { editing = item }, null) }
             }
         }
     }
@@ -378,7 +371,7 @@ private fun Items(
         val canSum = canEditItem(found.item, state.role, opened.myPersonId)
         val sum = {
             val total = sumQuantity(found.item.text("quantity"), found.quantity)
-            model.save(found.item.id, mapOf("quantity" to JsonPrimitive(total)), LIST_ITEM)
+            actions.save(found.item.id, mapOf("quantity" to JsonPrimitive(total)), LIST_ITEM)
             duplicate = null
             text = ""
             quantity = ""
@@ -399,7 +392,7 @@ private fun Items(
             },
         )
     }
-    editing?.let { item -> ItemEditor(item, model) { editing = null } }
+    editing?.let { item -> ItemEditor(item, actions) { editing = null } }
 }
 
 /** `move` nulo: sem alça de arrastar (os pegos têm a ordem da marcação). */
@@ -407,7 +400,7 @@ private fun Items(
 @Composable
 private fun ItemRow(
     state: HomeState,
-    model: LarViewModel,
+    actions: ListActions,
     opened: Opened,
     item: LocalRow,
     edit: () -> Unit,
@@ -427,7 +420,7 @@ private fun ItemRow(
     val toggle = {
         if (!child) {
             haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-            model.mark(item, opened.shopping)
+            actions.mark(item, opened.shopping)
         }
     }
     val by =
@@ -500,7 +493,7 @@ private fun ItemRow(
                     },
                     onClick = {
                         menu = false
-                        if (favorite == null) model.addFavorite(item) else model.delete(LIST_FAVORITE, favorite.id)
+                        if (favorite == null) actions.addFavorite(item) else actions.delete(LIST_FAVORITE, favorite.id)
                     },
                 )
             }
@@ -508,7 +501,7 @@ private fun ItemRow(
                 text = { Text("Apagar") },
                 onClick = {
                     menu = false
-                    model.delete(LIST_ITEM, item.id)
+                    actions.delete(LIST_ITEM, item.id)
                 },
             )
         }
@@ -518,7 +511,7 @@ private fun ItemRow(
 @Composable
 private fun ItemEditor(
     item: LocalRow,
-    model: LarViewModel,
+    actions: ListActions,
     close: () -> Unit,
 ) {
     var text by remember(item.id) { mutableStateOf(item.text("text").orEmpty()) }
@@ -548,7 +541,7 @@ private fun ItemEditor(
                         fields["quantity"] =
                             if (quantity.isBlank()) JsonNull else JsonPrimitive(quantity.trim())
                     }
-                    if (fields.isNotEmpty()) model.save(item.id, fields, LIST_ITEM)
+                    if (fields.isNotEmpty()) actions.save(item.id, fields, LIST_ITEM)
                     close()
                 },
             ) { Text("Salvar") }
@@ -561,7 +554,7 @@ private fun ItemEditor(
 private fun ListEditor(
     list: LocalRow?,
     lists: List<LocalRow>,
-    model: LarViewModel,
+    actions: ListActions,
     close: () -> Unit,
 ) {
     val active = lists.filterNot { it.archived() }
@@ -579,7 +572,7 @@ private fun ListEditor(
             text = { Text("Os itens dela são apagados junto.") },
             confirmButton = {
                 TextButton(onClick = {
-                    model.delete(LIST, list.id)
+                    actions.delete(LIST, list.id)
                     close()
                 }) { Text("Apagar") }
             },
@@ -595,8 +588,8 @@ private fun ListEditor(
         if (list == null || index < 0 || other == null) return
         // Empate (duas criadas sem rede): passa para o outro lado da vizinha.
         val target = if (other.position() == list.position()) other.position() + step * 0.5 else other.position()
-        model.save(list.id, mapOf("position" to JsonPrimitive(target)), LIST)
-        model.save(other.id, mapOf("position" to JsonPrimitive(list.position())), LIST)
+        actions.save(list.id, mapOf("position" to JsonPrimitive(target)), LIST)
+        actions.save(other.id, mapOf("position" to JsonPrimitive(list.position())), LIST)
         close()
     }
 
@@ -631,7 +624,7 @@ private fun ListEditor(
                         if (list.archived()) "Desarquivar" else "Arquivar",
                         Modifier
                             .clickable {
-                                model.save(list.id, mapOf("archived" to JsonPrimitive(!list.archived())), LIST)
+                                actions.save(list.id, mapOf("archived" to JsonPrimitive(!list.archived())), LIST)
                                 close()
                             }.padding(vertical = 12.dp),
                     )
@@ -656,7 +649,7 @@ private fun ListEditor(
                         fields["position"] = JsonPrimitive(nextPosition(lists))
                         fields["archived"] = JsonPrimitive(false)
                     }
-                    if (fields.isNotEmpty()) model.save(list?.id, fields, LIST)
+                    if (fields.isNotEmpty()) actions.save(list?.id, fields, LIST)
                     close()
                 },
             ) { Text("Salvar") }
