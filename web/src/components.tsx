@@ -1,4 +1,4 @@
-import type { ButtonHTMLAttributes, HTMLAttributes, InputHTMLAttributes, ReactNode } from 'react';
+import type { ButtonHTMLAttributes, HTMLAttributes, InputHTMLAttributes, ReactNode, SelectHTMLAttributes } from 'react';
 import { useEffect, useId, useRef, useState } from 'react';
 import { Icon } from './icons';
 import type { IconName } from './icons';
@@ -54,6 +54,23 @@ export function LarTextField({ label, type = 'text', ...props }: FieldProps) {
           </button>
         )}
       </div>
+    </div>
+  );
+}
+
+/** Lista de escolha com o rótulo em cima, como o campo de texto. */
+export function LarSelect({
+  label,
+  children,
+  ...props
+}: SelectHTMLAttributes<HTMLSelectElement> & { label: string; children: ReactNode }) {
+  const id = useId();
+  return (
+    <div className="lar-field">
+      <label htmlFor={id}>{label}</label>
+      <select {...props} id={id} className="lar-select">
+        {children}
+      </select>
     </div>
   );
 }
