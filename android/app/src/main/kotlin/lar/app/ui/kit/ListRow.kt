@@ -30,7 +30,7 @@ fun ListRow(
 ) {
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
     Row(
-        modifier.fillMaxWidth().heightIn(min = 56.dp).padding(horizontal = LarTheme.spacing.xs),
+        modifier.fillMaxWidth().heightIn(min = 56.dp).padding(start = LarTheme.spacing.xs, end = 12.dp),
         horizontalArrangement = Arrangement.spacedBy(LarTheme.spacing.xs),
         verticalAlignment = Alignment.CenterVertically,
     ) {
