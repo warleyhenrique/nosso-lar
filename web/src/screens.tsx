@@ -157,6 +157,15 @@ const PRINT_PATH = /^\/listas\/([0-9a-fA-F-]+)\/imprimir$/;
 const TABS = ['Pessoas', 'Acesso', 'Celulares'] as const;
 type Tab = (typeof TABS)[number];
 
+// O início ainda não tem tela própria (o Hoje é a F1.7): quem chega vai para Listas.
+// Feito na leitura do endereço, e não num efeito, para não desfazer um clique que chegue antes dele.
+function currentPath(): string {
+  const path = window.location.pathname;
+  if (path === LISTS_PATH || path === DEVICES_PATH || PRINT_PATH.test(path)) return path;
+  window.history.replaceState(null, '', LISTS_PATH);
+  return LISTS_PATH;
+}
+
 export function HomeScreen({
   me,
   error,
@@ -171,9 +180,9 @@ export function HomeScreen({
   onSelfChanged: () => void;
 }) {
   const [tab, setTab] = useState<Tab>('Pessoas');
-  const [path, setPath] = useState(window.location.pathname);
+  const [path, setPath] = useState(currentPath);
   useEffect(() => {
-    const back = () => setPath(window.location.pathname);
+    const back = () => setPath(currentPath());
     window.addEventListener('popstate', back);
     return () => window.removeEventListener('popstate', back);
   }, []);
@@ -185,13 +194,6 @@ export function HomeScreen({
 
   const printing = PRINT_PATH.exec(path)?.[1];
   const family = path === DEVICES_PATH;
-
-  // O início ainda não tem tela própria (o Hoje é a F1.7): quem chega vai para Listas.
-  useEffect(() => {
-    if (printing || family || path === LISTS_PATH) return;
-    window.history.replaceState(null, '', LISTS_PATH);
-    setPath(LISTS_PATH);
-  }, [path, printing, family]);
 
   // Sem o menu: só o que vai para o papel.
   if (printing) return <PrintList listId={printing} onExpired={onExpired} />;
