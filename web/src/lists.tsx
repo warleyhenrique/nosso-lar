@@ -1,4 +1,4 @@
-import type { DragEvent, FormEvent, KeyboardEvent } from 'react';
+import type { DragEvent, FormEvent, KeyboardEvent, ReactNode } from 'react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   createFavorite,
@@ -16,7 +16,8 @@ import {
   updateList,
 } from './api';
 import type { ApiError, List, ListCreate, ListFavorite, ListFields, ListItem, Person } from './api';
-import { ConfirmDialog, LarButton, LarTextField, Notice } from './components';
+import { ConfirmDialog, IconButton, LarButton, LarCard, LarTextField, Notice, Snackbar } from './components';
+import { Icon } from './icons';
 import {
   favoriteOf,
   findOpenDuplicate,
@@ -41,13 +42,15 @@ const ICONS = {
   home: ['🏠', 'Casa'],
   list: ['📝', 'Lista'],
 } as const;
-type Icon = keyof typeof ICONS;
+type ListIcon = keyof typeof ICONS;
 
 type Duplicate = { item: ListItem; quantity: string };
+/** A última estrela tocada, para o "Desfazer". */
+type Starred = { n: number; listId: string; text: string; added: boolean };
 
 export const printPath = (listId: string) => `/listas/${listId}/imprimir`;
 
-/** Web "Listas": as listas à esquerda, os itens da escolhida ao centro e "Sempre compramos" à direita. */
+/** Web "Listas": as listas à esquerda; os itens da escolhida e, abaixo, "Sempre compramos". */
 export function ListsScreen({ onExpired }: { onExpired: () => void }) {
   const [lists, setLists] = useState<List[] | null>(null);
   const [selectedId, setSelectedId] = useState('');
@@ -67,6 +70,10 @@ export function ListsScreen({ onExpired }: { onExpired: () => void }) {
   /** Passados os 4 s: escondidos até a casa apagar, já sem "Desfazer". */
   const [deleting, setDeleting] = useState<ListItem[]>([]);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const [starred, setStarred] = useState<Starred | null>(null);
+  const stars = useRef(0);
+  /** Favorito tirado pela estrela: só é apagado quando o aviso fecha, para o "Desfazer" não zerar o uso. */
+  const [removal, setRemoval] = useState<{ listId: string; id: string } | null>(null);
 
   const selected = lists?.find((list) => list.id === selectedId);
 
@@ -197,7 +204,8 @@ export function ListsScreen({ onExpired }: { onExpired: () => void }) {
 
   const shopping = selected?.kind === 'shopping';
   // Só com os itens na tela: sem eles, o que já está aberto apareceria como faltando.
-  const missing = shopping && items ? missingFavorites(favorites, visible) : [];
+  const kept = favorites.filter((favorite) => favorite.id !== removal?.id);
+  const missing = shopping && items ? missingFavorites(kept, visible) : [];
 
   const addFavorite = ({ text, quantity }: ListFavorite) =>
     run(() => createItem(selectedId, { text, ...(quantity && { quantity }) }));
@@ -208,17 +216,45 @@ export function ListsScreen({ onExpired }: { onExpired: () => void }) {
     return problem && ['invalid', 'invalid_request', 'deleted', 'not_found'].includes(problem.error) ? null : problem;
   };
 
-  const star = (item: ListItem) => {
-    const favorite = favoriteOf(favorites, item.text);
+  /** Fecha o aviso da estrela e apaga o favorito que esperava por ele. */
+  async function settle() {
+    setStarred(null);
+    if (!removal) return;
+    await run(() => quietly(deleteFavorite(removal.listId, removal.id)));
+    setRemoval((current) => (current === removal ? null : current));
+  }
+
+  const starOf = (text: string) => favoriteOf(kept, text);
+
+  async function star(item: ListItem) {
+    const listId = selectedId;
+    const favorite = starOf(item.text);
     const { text, quantity } = item;
-    return run(() =>
-      quietly(
-        favorite
-          ? deleteFavorite(selectedId, favorite.id)
-          : createFavorite(selectedId, { text, ...(quantity && { quantity }) }),
-      ),
-    );
-  };
+    // Sem nada esperando, o aviso aparece na hora.
+    if (removal) await settle();
+    else setStarred(null);
+    const notice = { n: ++stars.current, listId, text, added: !favorite };
+    if (favorite) {
+      setRemoval({ listId, id: favorite.id });
+      setStarred(notice);
+      return;
+    }
+    // Se outro já tinha posto, não há o que avisar nem desfazer.
+    let created = false;
+    await run(async () => {
+      const problem = await createFavorite(listId, { text, ...(quantity && { quantity }) });
+      created = !problem;
+      return quietly(Promise.resolve(problem));
+    });
+    if (created && wanted.current === listId) setStarred(notice);
+  }
+
+  async function unstar({ listId, text, added }: Starred) {
+    setStarred(null);
+    if (!added) return setRemoval(null);
+    const favorite = favoriteOf(favorites, text);
+    if (favorite) await run(() => quietly(deleteFavorite(listId, favorite.id)));
+  }
 
   const mark = (item: ListItem) => run(() => updateItem(selectedId, item.id, { checked: !item.checked }));
 
@@ -251,6 +287,7 @@ export function ListsScreen({ onExpired }: { onExpired: () => void }) {
   };
 
   function clearChecked() {
+    void settle();
     const pending = [...clearing, ...checked];
     setClearing(pending);
     clearTimeout(timer.current);
@@ -300,7 +337,7 @@ export function ListsScreen({ onExpired }: { onExpired: () => void }) {
     event.preventDefault();
     const data = new FormData(event.currentTarget);
     const name = String(data.get('name')).trim();
-    const icon = String(data.get('icon')) as Icon;
+    const icon = String(data.get('icon')) as ListIcon;
     try {
       const result =
         form === 'new'
@@ -316,7 +353,7 @@ export function ListsScreen({ onExpired }: { onExpired: () => void }) {
   }
 
   /** `opened` é a lista como estava ao abrir o formulário: só o que a pessoa mudou vai. */
-  async function changedList(opened: List, name: string, icon: Icon) {
+  async function changedList(opened: List, name: string, icon: ListIcon) {
     const fields = { ...(name !== opened.name && { name }), ...(icon !== opened.icon && { icon }) };
     return Object.keys(fields).length ? updateList(opened.id, fields) : null;
   }
@@ -343,84 +380,95 @@ export function ListsScreen({ onExpired }: { onExpired: () => void }) {
 
   const choose = (list: List) => (
     <li key={list.id}>
-      <button type="button" aria-current={list.id === selectedId} onClick={() => setSelectedId(list.id)}>
-        <span aria-hidden="true">{ICONS[list.icon as Icon]?.[0] ?? ICONS.list[0]}</span> {list.name}
+      <button
+        type="button"
+        aria-current={list.id === selectedId}
+        onClick={() => {
+          void settle();
+          setSelectedId(list.id);
+        }}
+      >
+        <span aria-hidden="true">{ICONS[list.icon as ListIcon]?.[0] ?? ICONS.list[0]}</span> {list.name}
       </button>
     </li>
   );
 
-  const requester = (item: ListItem) => {
-    const person = item.requested_by_person_id ? people.get(item.requested_by_person_id) : undefined;
+  const requester = (item: ListItem) =>
+    item.requested_by_person_id ? people.get(item.requested_by_person_id) : undefined;
+
+  const row = (item: ListItem, index: number) => {
+    const person = requester(item);
+    const favorite = starOf(item.text);
+    const support = [
+      item.quantity,
+      item.checked_by && names.get(item.checked_by),
+      person && `pedido por ${shownName(person)}`,
+    ].filter(Boolean);
     return (
-      person && (
-        <span className="lists__muted lists__request">
-          <Avatar person={person} />
-          pedido por {shownName(person)}
-        </span>
-      )
+      <li
+        key={item.id}
+        data-id={item.id}
+        data-checked={item.checked || undefined}
+        draggable={!item.checked && editing !== item.id}
+        onDragStart={() => setDragged(item.id)}
+        onDragOver={(event) => !item.checked && event.preventDefault()}
+        onDrop={(event) => !item.checked && drop(event, index)}
+      >
+        {editing === item.id ? (
+          <form className="lists__edit" onSubmit={(event) => void saveItem(event, item)}>
+            <input name="text" aria-label="Item" defaultValue={item.text} maxLength={120} autoFocus />
+            <input name="quantity" aria-label="Quantidade do item" defaultValue={item.quantity} maxLength={40} />
+            <LarButton type="submit">Salvar</LarButton>
+            <LarButton variant="ghost" onClick={() => setEditing('')}>
+              Cancelar
+            </LarButton>
+          </form>
+        ) : (
+          <>
+            <button
+              type="button"
+              role="checkbox"
+              aria-checked={item.checked}
+              className="lists__mark"
+              onClick={() => void mark(item)}
+            >
+              <span className="lists__box" aria-hidden="true">
+                <Icon name="done" size={16} />
+              </span>
+              <span className="lists__middle">
+                <span className="lists__text">{item.text}</span>
+                {support.length > 0 && <span className="lists__muted">{support.join(' · ')}</span>}
+              </span>
+              {person && <Avatar person={person} />}
+            </button>
+            {shopping && (
+              <IconButton
+                icon="star"
+                filled={!!favorite}
+                className="lists__star"
+                label={
+                  favorite ? `Tirar ${item.text} de sempre compramos` : `Pôr ${item.text} em sempre compramos`
+                }
+                onClick={() => void star(item)}
+              />
+            )}
+            <IconButton
+              icon="edit"
+              className="lists__quiet"
+              label={`Editar ${item.text}`}
+              onClick={() => setEditing(item.id)}
+            />
+            <IconButton
+              icon="close"
+              className="lists__quiet"
+              label={`Apagar ${item.text}`}
+              onClick={() => void run(() => deleteItem(selectedId, item.id))}
+            />
+          </>
+        )}
+      </li>
     );
   };
-
-  const row = (item: ListItem, index: number) => (
-    <li
-      key={item.id}
-      data-id={item.id}
-      data-checked={item.checked || undefined}
-      draggable={!item.checked && editing !== item.id}
-      onDragStart={() => setDragged(item.id)}
-      onDragOver={(event) => !item.checked && event.preventDefault()}
-      onDrop={(event) => !item.checked && drop(event, index)}
-    >
-      {editing === item.id ? (
-        <form className="lists__edit" onSubmit={(event) => void saveItem(event, item)}>
-          <input name="text" aria-label="Item" defaultValue={item.text} maxLength={120} autoFocus />
-          <input name="quantity" aria-label="Quantidade do item" defaultValue={item.quantity} maxLength={40} />
-          <LarButton type="submit">Salvar</LarButton>
-          <LarButton variant="ghost" onClick={() => setEditing('')}>
-            Cancelar
-          </LarButton>
-        </form>
-      ) : (
-        <>
-          <button
-            type="button"
-            role="checkbox"
-            aria-checked={item.checked}
-            className="lists__mark"
-            onClick={() => void mark(item)}
-          >
-            <span aria-hidden="true">{item.checked ? '☑' : '☐'}</span>
-            <span className="lists__text">{item.text}</span>
-            {item.quantity && <span className="lists__muted">{item.quantity}</span>}
-            {item.checked_by && names.get(item.checked_by) && (
-              <span className="lists__muted">{names.get(item.checked_by)}</span>
-            )}
-            {requester(item)}
-          </button>
-          {shopping && (
-            <button type="button" className="lists__action" onClick={() => void star(item)}>
-              <span aria-hidden="true">{favoriteOf(favorites, item.text) ? '★' : '☆'}</span>
-              <span className="lists__hidden">
-                {favoriteOf(favorites, item.text)
-                  ? `Tirar ${item.text} de sempre compramos`
-                  : `Pôr ${item.text} em sempre compramos`}
-              </span>
-            </button>
-          )}
-          <button type="button" className="lists__action" onClick={() => setEditing(item.id)}>
-            Editar<span className="lists__hidden"> {item.text}</span>
-          </button>
-          <button
-            type="button"
-            className="lists__action"
-            onClick={() => void run(() => deleteItem(selectedId, item.id))}
-          >
-            Apagar<span className="lists__hidden"> {item.text}</span>
-          </button>
-        </>
-      )}
-    </li>
-  );
 
   if (!lists) return error ? <Notice kind="error">{error}</Notice> : null;
   const active = lists.filter((list) => !list.archived);
@@ -430,8 +478,8 @@ export function ListsScreen({ onExpired }: { onExpired: () => void }) {
     <>
       <PageHeader overline="Compras e listas" title="Listas" />
       {error && <Notice kind="error">{error}</Notice>}
-      <div className="family lists">
-        <aside className="lists__menu">
+      <div className="lists">
+        <LarCard className="lists__menu">
           <ul>{active.map(choose)}</ul>
           {archived.length > 0 && (
             <details>
@@ -439,77 +487,91 @@ export function ListsScreen({ onExpired }: { onExpired: () => void }) {
               <ul>{archived.map(choose)}</ul>
             </details>
           )}
-          <LarButton variant="ghost" onClick={() => setForm('new')}>
+          <LarButton variant="secondary" icon="add" onClick={() => setForm('new')}>
             Nova lista
           </LarButton>
-        </aside>
-        <section className="family__list">
+        </LarCard>
+        <div className="lists__main">
           {form && (
-            <form key={form === 'new' ? 'new' : form.id} onSubmit={(event) => void saveList(event)}>
-              <LarTextField
-                label="Nome da lista"
-                name="name"
-                defaultValue={form === 'new' ? '' : form.name}
-                maxLength={60}
-                required
-                autoFocus
-              />
-              <label>
-                Ícone{' '}
-                <select name="icon" defaultValue={form === 'new' ? 'list' : form.icon}>
-                  {Object.entries(ICONS).map(([value, [emoji, label]]) => (
-                    <option key={value} value={value}>
-                      {emoji} {label}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              {form === 'new' && (
+            <LarCard>
+              <form key={form === 'new' ? 'new' : form.id} onSubmit={(event) => void saveList(event)}>
+                <LarTextField
+                  label="Nome da lista"
+                  name="name"
+                  defaultValue={form === 'new' ? '' : form.name}
+                  maxLength={60}
+                  required
+                  autoFocus
+                />
                 <label>
-                  Tipo{' '}
-                  <select name="kind" defaultValue="shopping">
-                    <option value="shopping">Compras</option>
-                    <option value="other">Outra</option>
+                  Ícone{' '}
+                  <select name="icon" defaultValue={form === 'new' ? 'list' : form.icon}>
+                    {Object.entries(ICONS).map(([value, [emoji, label]]) => (
+                      <option key={value} value={value}>
+                        {emoji} {label}
+                      </option>
+                    ))}
                   </select>
                 </label>
-              )}
-              <div className="family__chips">
-                <LarButton type="submit">Salvar lista</LarButton>
-                <LarButton variant="ghost" onClick={() => setForm(null)}>
-                  Cancelar
-                </LarButton>
-              </div>
-            </form>
+                {form === 'new' && (
+                  <label>
+                    Tipo{' '}
+                    <select name="kind" defaultValue="shopping">
+                      <option value="shopping">Compras</option>
+                      <option value="other">Outra</option>
+                    </select>
+                  </label>
+                )}
+                <div className="lists__row">
+                  <LarButton type="submit">Salvar lista</LarButton>
+                  <LarButton variant="ghost" onClick={() => setForm(null)}>
+                    Cancelar
+                  </LarButton>
+                </div>
+              </form>
+            </LarCard>
           )}
           {selected && (
-            <>
-              <div className="family__chips">
-                <h2>{selected.name}</h2>
-                <a className="lists__print" href={printPath(selected.id)} target="_blank" rel="noreferrer">
+            <LarCard className="lists__card">
+              <div className="lists__head">
+                <div>
+                  <h2>{selected.name}</h2>
+                  {items && visible.length > 0 && (
+                    <p className="lists__muted">
+                      {open.length} para pegar, {checked.length} {checked.length === 1 ? 'pego' : 'pegos'}
+                    </p>
+                  )}
+                </div>
+                <a
+                  className="lar-button lar-button--neutral"
+                  href={printPath(selected.id)}
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  <Icon name="print" size={18} />
                   Imprimir
                 </a>
-                <LarButton variant="ghost" onClick={() => setForm(selected)}>
-                  Editar lista
-                </LarButton>
-                {!selected.archived && (
-                  <>
-                    <LarButton variant="ghost" onClick={() => void moveList(selected, -1)}>
-                      Subir
-                    </LarButton>
-                    <LarButton variant="ghost" onClick={() => void moveList(selected, 1)}>
-                      Descer
-                    </LarButton>
-                  </>
-                )}
-                <LarButton
-                  variant="ghost"
-                  onClick={() => void changeList(selected.id, { archived: !selected.archived })}
-                >
-                  {selected.archived ? 'Desarquivar' : 'Arquivar'}
-                </LarButton>
-                <LarButton variant="ghost" onClick={() => setRemoving(selected)}>
-                  Apagar lista
-                </LarButton>
+                <Menu key={selected.id} label="Mais opções">
+                  <button type="button" onClick={() => setForm(selected)}>
+                    Editar lista
+                  </button>
+                  {!selected.archived && (
+                    <>
+                      <button type="button" onClick={() => void moveList(selected, -1)}>
+                        Subir
+                      </button>
+                      <button type="button" onClick={() => void moveList(selected, 1)}>
+                        Descer
+                      </button>
+                    </>
+                  )}
+                  <button type="button" onClick={() => void changeList(selected.id, { archived: !selected.archived })}>
+                    {selected.archived ? 'Desarquivar' : 'Arquivar'}
+                  </button>
+                  <button type="button" className="lists__danger" onClick={() => setRemoving(selected)}>
+                    Apagar lista
+                  </button>
+                </Menu>
               </div>
               <form className="lists__add" onSubmit={(event) => void add(event)} onChange={() => setDuplicate(null)}>
                 <input name="text" aria-label="Adicionar à lista" placeholder="Adicionar à lista" maxLength={120} />
@@ -517,15 +579,21 @@ export function ListsScreen({ onExpired }: { onExpired: () => void }) {
                 <LarButton type="submit">Adicionar</LarButton>
               </form>
               {duplicate && (
-                <div className="lar-notice lar-notice--info" role="status">
+                <Notice
+                  kind="info"
+                  action={
+                    <>
+                      <LarButton variant="ghost" onClick={() => void sum(duplicate)}>
+                        Somar a quantidade
+                      </LarButton>
+                      <LarButton variant="ghost" onClick={() => setDuplicate(null)}>
+                        Deixar como está
+                      </LarButton>
+                    </>
+                  }
+                >
                   {duplicate.item.text} já está na lista.
-                  <LarButton variant="ghost" onClick={() => void sum(duplicate)}>
-                    Somar a quantidade
-                  </LarButton>
-                  <LarButton variant="ghost" onClick={() => setDuplicate(null)}>
-                    Deixar como está
-                  </LarButton>
-                </div>
+                </Notice>
               )}
               {items && !visible.length && <p>Lista vazia. O que está faltando em casa?</p>}
               {open.length > 0 && (
@@ -536,8 +604,8 @@ export function ListsScreen({ onExpired }: { onExpired: () => void }) {
               {checked.length > 0 && (
                 <>
                   {!open.length && <p>Pegou tudo.</p>}
-                  <div className="family__chips">
-                    <h2>Pegos</h2>
+                  <div className="lists__row">
+                    <h3 className="lists__section">Pegos</h3>
                     <LarButton variant="ghost" onClick={clearChecked}>
                       Limpar pegos
                     </LarButton>
@@ -547,41 +615,47 @@ export function ListsScreen({ onExpired }: { onExpired: () => void }) {
                   </ul>
                 </>
               )}
-              {clearing.length > 0 && (
-                <div className="lar-notice lar-notice--info" role="status">
-                  Pegos apagados.
-                  <LarButton variant="ghost" onClick={undo}>
-                    Desfazer
-                  </LarButton>
-                </div>
-              )}
-            </>
+            </LarCard>
           )}
-        </section>
-        {missing.length > 0 && (
-          <aside className="lists__favorites" aria-labelledby="favorites-title">
-            <h2 id="favorites-title">Sempre compramos</h2>
-            <ul>
-              {missing.map((favorite) => (
-                <li key={favorite.id}>
-                  <button type="button" className="family__chip" onClick={() => void addFavorite(favorite)}>
-                    + {favorite.text}
-                    {favorite.quantity && <span className="lists__muted"> {favorite.quantity}</span>}
-                  </button>
-                  <button
-                    type="button"
-                    className="lists__action"
-                    onClick={() => void run(() => quietly(deleteFavorite(selectedId, favorite.id)))}
-                  >
-                    <span aria-hidden="true">×</span>
-                    <span className="lists__hidden">Remover {favorite.text} dos favoritos</span>
-                  </button>
-                </li>
-              ))}
-            </ul>
-          </aside>
-        )}
+          {shopping && items && kept.length > 0 && (
+            <aside className="lar-card lists__favorites" aria-labelledby="favorites-title">
+              <h2 id="favorites-title">Sempre compramos</h2>
+              {missing.length === 0 ? (
+                <p className="lists__muted">Tudo o que vocês sempre compram já está na lista.</p>
+              ) : (
+                <ul>
+                  {missing.map((favorite) => (
+                    <li key={favorite.id}>
+                      <button type="button" className="lists__chip" onClick={() => void addFavorite(favorite)}>
+                        + {favorite.text}
+                        {favorite.quantity && <span className="lists__muted"> {favorite.quantity}</span>}
+                      </button>
+                      <IconButton
+                        icon="close"
+                        label={`Remover ${favorite.text} dos favoritos`}
+                        onClick={() => void run(() => quietly(deleteFavorite(selectedId, favorite.id)))}
+                      />
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </aside>
+          )}
+        </div>
       </div>
+      {clearing.length > 0 ? (
+        <Snackbar message="Pegos apagados." action="Desfazer" onAction={undo} onClose={() => {}} />
+      ) : (
+        starred && (
+          <Snackbar
+            key={starred.n}
+            message={`${starred.text} ${starred.added ? 'entrou em' : 'saiu de'} sempre compramos.`}
+            action="Desfazer"
+            onAction={() => void unstar(starred)}
+            onClose={() => void settle()}
+          />
+        )
+      )}
       {removing && (
         <ConfirmDialog
           title={`Apagar a lista ${removing.name}?`}
@@ -593,5 +667,47 @@ export function ListsScreen({ onExpired }: { onExpired: () => void }) {
         </ConfirmDialog>
       )}
     </>
+  );
+}
+
+/** Botão "⋯" com as ações menos usadas. Fecha ao escolher, ao sair do foco e no Esc. */
+function Menu({ label, children }: { label: string; children: ReactNode }) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  return (
+    <div
+      ref={ref}
+      className="lists__more"
+      onBlur={(event) => !event.currentTarget.contains(event.relatedTarget) && setOpen(false)}
+      onKeyDown={(event) => {
+        if (event.key !== 'Escape' || !open) return;
+        setOpen(false);
+        ref.current?.querySelector('button')?.focus();
+      }}
+    >
+      <IconButton
+        icon="options"
+        label={label}
+        aria-expanded={open}
+        onClick={(event) => {
+          // Safari não dá foco ao botão no clique, e sem foco o menu não fecharia ao sair.
+          event.currentTarget.focus();
+          setOpen(!open);
+        }}
+      />
+      {open && (
+        <div
+          className="lists__popup"
+          onMouseDown={(event) => event.preventDefault()}
+          onClick={() => {
+            // O botão escolhido vai sumir: o foco volta ao "⋯" (um formulário que abra o pega depois).
+            ref.current?.querySelector('button')?.focus();
+            setOpen(false);
+          }}
+        >
+          {children}
+        </div>
+      )}
+    </div>
   );
 }
