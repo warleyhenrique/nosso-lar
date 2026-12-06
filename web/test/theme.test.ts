@@ -90,3 +90,12 @@ describe('nada fora do sistema', () => {
     }
   });
 });
+
+describe('arquivo do tema', () => {
+  it('todo comentário fecha (um aberto apaga o resto do CSS sem erro)', () => {
+    expect(css.split('/*').length).toBe(css.split('*/').length);
+  });
+  it('não sobrou CSS antigo', () => {
+    expect(css).not.toMatch(/tokens\.css|app\.css/);
+  });
+});

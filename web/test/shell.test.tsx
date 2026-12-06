@@ -53,4 +53,27 @@ describe('barra lateral', () => {
     fireEvent.click(screen.getByRole('link', { name: 'Família' }));
     expect(onNavigate).toHaveBeenCalledWith('/familia/celulares');
   });
+
+  it('em janela estreita o menu abre e fecha pelo botão e pelo Esc', () => {
+    render(
+      <Shell me={me} items={items} onNavigate={() => {}} onLogout={() => {}}>
+        <p>conteúdo</p>
+      </Shell>,
+    );
+    const button = screen.getByRole('button', { name: 'Abrir menu' });
+    expect(button.getAttribute('aria-expanded')).toBe('false');
+    fireEvent.click(button);
+    expect(button.getAttribute('aria-expanded')).toBe('true');
+    fireEvent.keyDown(button, { key: 'Escape' });
+    expect(button.getAttribute('aria-expanded')).toBe('false');
+  });
+
+  it('mostra o papel de quem está usando', () => {
+    render(
+      <Shell me={me} items={items} onNavigate={() => {}} onLogout={() => {}}>
+        <p>conteúdo</p>
+      </Shell>,
+    );
+    expect(screen.getByText('Admin')).toBeTruthy();
+  });
 });

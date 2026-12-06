@@ -1,7 +1,8 @@
 import type { MouseEvent, ReactNode } from 'react';
-import { useSyncExternalStore } from 'react';
+import { useState, useSyncExternalStore } from 'react';
 import { houseAnswered, onHouseAnswered } from './api';
 import type { Me } from './api';
+import { ROLES } from './access';
 import { Badge, IconButton, PersonAvatar } from './components';
 import { BrandMark, Icon } from './icons';
 import type { IconName } from './icons';
@@ -32,18 +33,42 @@ export function Shell({
   children: ReactNode;
 }) {
   const connected = useSyncExternalStore(onHouseAnswered, houseAnswered);
+  /** Só em janela estreita (menos de 900 px): a barra vira gaveta. */
+  const [drawer, setDrawer] = useState(false);
 
   function go(event: MouseEvent, to: string) {
     // Com Ctrl, Shift ou o botão do meio, o navegador abre em outra aba como sempre.
     if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey) return;
     event.preventDefault();
+    setDrawer(false);
     onNavigate(to);
   }
 
   return (
-    <div className="flex min-h-screen bg-background text-on-surface">
+    <div
+      className="flex min-h-screen bg-background text-on-surface max-[899px]:flex-col"
+      onKeyDown={(event) => event.key === 'Escape' && setDrawer(false)}
+    >
+      <header className="flex items-center gap-3 border-b border-outline-variant/60 bg-surface-container-low px-4 py-2 min-[900px]:hidden">
+        <IconButton
+          icon="menu"
+          label="Abrir menu"
+          aria-expanded={drawer}
+          aria-controls="menu-principal"
+          onClick={() => setDrawer(!drawer)}
+        />
+        <span className="font-display text-title-md text-on-surface">Nosso Lar</span>
+      </header>
+      {drawer && (
+        <div className="fixed inset-0 z-20 bg-scrim/40 min-[900px]:hidden" aria-hidden="true" onClick={() => setDrawer(false)} />
+      )}
       <nav
-        className="sticky top-0 flex h-screen w-64 shrink-0 flex-col gap-6 border-r border-outline-variant/60 bg-surface-container-low p-6"
+        id="menu-principal"
+        className={cx(
+          'flex w-64 shrink-0 flex-col gap-6 border-r border-outline-variant/60 bg-surface-container-low p-6 min-[900px]:sticky min-[900px]:top-0 min-[900px]:h-screen',
+          'max-[899px]:fixed max-[899px]:inset-y-0 max-[899px]:left-0 max-[899px]:z-30 max-[899px]:shadow-dialog',
+          !drawer && 'max-[899px]:invisible',
+        )}
         aria-label="Principal"
       >
         <div className="flex items-center gap-3">
@@ -82,7 +107,10 @@ export function Shell({
         <div className="flex items-center gap-3 border-t border-outline-variant/60 pt-4">
           <PersonAvatar name={me.name} color={me.color} size={32} decorative />
           <div className="flex min-w-0 flex-1 flex-col">
-            <strong className="truncate text-label-lg text-on-surface">{me.name}</strong>
+            <span className="flex items-center gap-2">
+              <strong className="truncate text-label-lg text-on-surface">{me.name}</strong>
+              {me.role && <Badge tone="role">{ROLES[me.role]}</Badge>}
+            </span>
             <span
               role="status"
               className={cx(
@@ -97,7 +125,7 @@ export function Shell({
           <IconButton icon="logout" label="Sair" tooltip="top" onClick={onLogout} />
         </div>
       </nav>
-      <main className="min-w-0 flex-1 px-10 py-8">
+      <main className="min-w-0 flex-1 px-10 py-8 max-[899px]:px-4">
         <div className="mx-auto flex max-w-[1180px] flex-col gap-6">{children}</div>
       </main>
     </div>

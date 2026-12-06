@@ -48,6 +48,7 @@ const SYMBOLS = {
   phone: 'smartphone',
   tasks: 'task_alt',
   brand: 'cottage',
+  menu: 'menu',
 } as const;
 
 export type IconName = keyof typeof SYMBOLS;
@@ -57,7 +58,7 @@ export type IconSize = 14 | 16 | 18 | 20 | 22 | 24 | 32 | 48;
 export function Icon({ name, size = 20, filled = false }: { name: IconName; size?: IconSize; filled?: boolean }) {
   return (
     <span
-      className={`lar-icon material-symbols-outlined icon-${size}${filled ? ' icon-fill' : ''}`}
+      className={`material-symbols-outlined shrink-0 icon-${size}${filled ? ' icon-fill' : ''}`}
       data-icon={SYMBOLS[name]}
       aria-hidden="true"
     />
