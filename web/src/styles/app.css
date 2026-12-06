@@ -759,8 +759,8 @@ h2 {
   flex: none;
   align-items: center;
   justify-content: center;
-  width: 40px;
-  height: 40px;
+  width: 44px;
+  height: 44px;
   padding: 0;
   border: 0;
   border-radius: var(--lar-radius-pill);
@@ -769,7 +769,8 @@ h2 {
   cursor: pointer;
 }
 
-.lar-icon-button:hover:enabled {
+.lar-icon-button:hover:enabled,
+a.lar-icon-button:hover {
   background: var(--lar-surface-variant);
 }
 
@@ -1441,4 +1442,11 @@ input[type='range'] {
 .people__phones .lar-button--ghost,
 .lists__done .lar-button--ghost {
   margin-right: calc(-1 * var(--lar-space-3));
+}
+
+/* Estado de toque: todo botão responde ao clique (Apple HIG, Buttons). */
+.lar-button:active:enabled,
+.lar-icon-button:active:enabled,
+a.lar-icon-button:active {
+  filter: brightness(0.92);
 }

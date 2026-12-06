@@ -6,6 +6,17 @@ Fonte: quadros "Guia · componentes" (app) e "Guia web: componentes" (links em `
 
 ## Do app e da web
 
+### Orientações da Apple que valem para tudo
+
+Do Human Interface Guidelines (Buttons, Toolbars, Text fields, Lists and tables), aplicadas à web e ao app:
+
+- Todo alvo de toque ou clique tem pelo menos 44 px (o ícone sozinho também: `IconButton` tem 44 px).
+- No alto de uma tela ou cartão, as ações são símbolos simples com dica; o que sobra vai no menu "Mais opções". Mesmo tamanho e mesma altura para todos.
+- Um botão destacado por tela (no máximo dois). Para destacar a escolha, muda o estilo, nunca o tamanho.
+- Todo botão tem estado de pressionado. O que apaga é vermelho, e nunca o principal.
+- Campos: rótulo sempre visível, mesma largura e espaço entre campos empilhados.
+- Linhas de lista: texto curto, grupos separados por cabeçalho e espaço, e a linha escolhida fica marcada de forma fixa.
+
 ### Botões — `LarButton`
 
 | Variante | Fundo | Texto | Uso |
