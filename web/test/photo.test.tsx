@@ -77,10 +77,11 @@ describe('foto de perfil', () => {
   it('aparece no avatar, e a que não carrega vira a inicial', async () => {
     render(<PeopleSection me={me} onExpired={() => {}} />);
     await screen.findByRole('button', { name: 'Davi' });
-    const image = document.querySelector('.lar-avatar img')!;
+    const image = document.querySelector('img')!;
+    const avatar = image.parentElement!;
     expect(image.getAttribute('src')).toBe(`/api/v1/blobs/${old}`);
     fireEvent.error(image);
-    expect(document.querySelector('.lar-avatar')!.textContent).toBe('D');
+    expect(avatar.textContent).toBe('D');
   });
 
   it('envia os bytes e depois dá o hash à pessoa', async () => {

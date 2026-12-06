@@ -1,9 +1,10 @@
 /* O tema do Nosso Lar (ADR 0039, docs/design/tokens.md). Tailwind v4 compilado no build.
    Só existe o que está em tokens.md: a paleta padrão do Tailwind é apagada, então uma cor fora do sistema nem compila.
-   Durante a migração, o CSS antigo (tokens.css e app.css) fica numa camada abaixo das utilidades. */
+   Durante a migração, o CSS antigo (tokens.css e app.css) fica numa camada entre a base e as utilidades: o que ele define ainda vale sobre a base. */
 @layer theme, base, legacy, components, utilities;
 
 @import 'tailwindcss/theme.css' layer(theme);
+@import 'tailwindcss/preflight.css' layer(base);
 @import 'tailwindcss/utilities.css' layer(utilities);
 @import './tokens.css' layer(legacy);
 @import './app.css' layer(legacy);
