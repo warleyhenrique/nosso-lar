@@ -20,7 +20,7 @@ describe('componentes da base', () => {
   it('o aviso passageiro some em 4 s, mesmo que a tela redesenhe', () => {
     vi.useFakeTimers();
     const onClose = vi.fn();
-    const bar = () => <Snackbar message="Item marcado como pego." action="Desfazer" onClose={() => onClose()} />;
+    const bar = () => <Snackbar message="Item marcado como pego." onClose={() => onClose()} />;
     const { rerender } = render(bar());
     act(() => void vi.advanceTimersByTime(3000));
     rerender(bar());

@@ -199,11 +199,15 @@ export function AccessActions({
         </ConfirmDialog>
       )}
       {password && (
-        <Notice kind="info">
-          Senha temporária de {name}: <strong>{password}</strong>. Anote agora: ela não aparece de novo.{' '}
-          <LarButton variant="ghost" onClick={() => setPassword('')}>
-            Já anotei
-          </LarButton>
+        <Notice
+          kind="info"
+          action={
+            <LarButton variant="ghost" onClick={() => setPassword('')}>
+              Já anotei
+            </LarButton>
+          }
+        >
+          Senha temporária de {name}: <strong>{password}</strong>. Anote agora: ela não aparece de novo.
         </Notice>
       )}
     </>

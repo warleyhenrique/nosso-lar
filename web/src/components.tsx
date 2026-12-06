@@ -86,13 +86,12 @@ export function Snackbar({
   onClose,
 }: {
   message: string;
-  action?: string;
-  onAction?: () => void;
   onClose: () => void;
-}) {
+} & ({ action: string; onAction: () => void } | { action?: never; onAction?: never })) {
   const close = useRef(onClose);
   close.current = onClose;
   // Reinicia só quando a mensagem muda, não a cada desenho de quem usa.
+  // Duas ações com a mesma frase: quem usa dá uma `key` por ação, para os 4 s recomeçarem.
   useEffect(() => {
     const timer = setTimeout(() => close.current(), 4000);
     return () => clearTimeout(timer);
