@@ -1,0 +1,57 @@
+import type { HTMLAttributes, KeyboardEvent, ReactNode, TdHTMLAttributes, ThHTMLAttributes } from 'react';
+import { cx, FOCUS } from './cx';
+
+/** Tabela de dados: cabeçalho `label-md`, linhas de 56 px. Use `<Th>`, `<Td>` e `<TableRow>`. */
+export function Table({ label, head, children }: { label: string; head: ReactNode; children: ReactNode }) {
+  return (
+    <div className="overflow-x-auto">
+      <table aria-label={label} className="w-full border-collapse text-body-md text-on-surface">
+        <thead>
+          <tr className="border-b border-outline-variant">{head}</tr>
+        </thead>
+        <tbody>{children}</tbody>
+      </table>
+    </div>
+  );
+}
+
+export function Th({ className, ...props }: ThHTMLAttributes<HTMLTableCellElement>) {
+  return <th scope="col" className={cx('px-4 py-3 text-left text-label-md text-on-surface-variant', className)} {...props} />;
+}
+
+export function Td({ className, ...props }: TdHTMLAttributes<HTMLTableCellElement>) {
+  return <td className={cx('h-14 px-4 align-middle', className)} {...props} />;
+}
+
+/** Linha que se escolhe com o mouse ou o teclado (Enter e espaço). A escolhida tem fundo suave e uma barra à esquerda. */
+export function TableRow({
+  selected = false,
+  onSelect,
+  className,
+  children,
+  ...props
+}: HTMLAttributes<HTMLTableRowElement> & { selected?: boolean; onSelect?: () => void }) {
+  const press = (event: KeyboardEvent<HTMLTableRowElement>) => {
+    if (event.target === event.currentTarget && (event.key === 'Enter' || event.key === ' ')) {
+      event.preventDefault();
+      onSelect?.();
+    }
+  };
+  return (
+    <tr
+      aria-current={selected || undefined}
+      tabIndex={onSelect ? 0 : undefined}
+      onClick={onSelect}
+      onKeyDown={onSelect ? press : undefined}
+      className={cx(
+        'border-b border-outline-variant/60 last:border-b-0 aria-[current=true]:bg-surface-container aria-[current=true]:shadow-[inset_3px_0_0_0_var(--primary)]',
+        onSelect && 'cursor-pointer hover:bg-surface-container',
+        FOCUS,
+        className,
+      )}
+      {...props}
+    >
+      {children}
+    </tr>
+  );
+}
