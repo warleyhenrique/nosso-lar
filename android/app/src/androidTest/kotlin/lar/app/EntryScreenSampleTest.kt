@@ -8,7 +8,10 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
@@ -36,7 +39,10 @@ class EntryScreenSampleTest {
     val compose = createComposeRule()
 
     private val unlocked = mutableListOf<String>()
-    private val actions = EntryActions(unlock = { unlocked += it }, askBiometric = {}, leave = {}, reconnect = {})
+    private var leaves = 0
+    private var reconnects = 0
+    private val actions =
+        EntryActions(unlock = { unlocked += it }, askBiometric = {}, leave = { leaves++ }, reconnect = { reconnects++ })
 
     private fun show(content: @Composable () -> Unit) {
         compose.setContent { LarTheme { content() } }
@@ -102,6 +108,9 @@ class EntryScreenSampleTest {
         compose.onNodeWithText("Esqueci o PIN").performClick()
         compose.onNodeWithText("Sair deste celular?").assertExists()
         png("entrar-sair.png", compose.onNode(isDialog()))
+        compose.runOnIdle { assertEquals(0, leaves) }
+        compose.onNode(hasText("Sair deste celular") and hasClickAction() and hasAnyAncestor(isDialog())).performClick()
+        compose.runOnIdle { assertEquals(1, leaves) }
     }
 
     @Test
@@ -109,5 +118,7 @@ class EntryScreenSampleTest {
         show { DisconnectedContent(Screen.Disconnected("Este celular foi desconectado da casa."), actions) }
         compose.onNodeWithText("Conectar de novo").assertExists()
         png("desconectado.png")
+        compose.onNodeWithText("Conectar de novo").performClick()
+        compose.runOnIdle { assertEquals(1, reconnects) }
     }
 }

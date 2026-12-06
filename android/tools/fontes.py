@@ -37,7 +37,7 @@ ICONES = "material-symbols-outlined-latin-fill-normal.woff2"
 # Símbolos que só o app usa (a web não tem).
 SO_APP = {"drag_indicator"}
 # Símbolos que também vão preenchidos (FILL 1).
-CHEIOS = {"star", "check_box"}
+CHEIOS = {"star", "check_box", "cottage"}
 
 PACOTES = {
     "nunito": "@fontsource/nunito",

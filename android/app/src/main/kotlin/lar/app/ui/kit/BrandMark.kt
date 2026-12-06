@@ -20,6 +20,6 @@ fun BrandMark(modifier: Modifier = Modifier) {
         color = MaterialTheme.colorScheme.primaryContainer,
         contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
     ) {
-        Box(contentAlignment = Alignment.Center) { LarIcon(R.drawable.ms_cottage, null) }
+        Box(contentAlignment = Alignment.Center) { LarIcon(R.drawable.ms_cottage_fill, null) }
     }
 }
