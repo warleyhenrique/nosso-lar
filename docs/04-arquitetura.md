@@ -112,7 +112,7 @@ server/src/
 
 | Camada | Escolha |
 |---|---|
-| Interface | Jetpack Compose, Material 3 com os tokens de `design/` |
+| Interface | Jetpack Compose, Material 3 com os tokens de `design/` (`ui/theme/`). Fontes em `res/font` e ícones Material Symbols como vetores gerados da mesma fonte (`android/tools/fontes.py`); nada baixado em execução |
 | Estado | ViewModel + StateFlow, uma tela por rota de navegação |
 | Banco | Room sobre SQLCipher. Chave no Android Keystore |
 | Sync | WorkManager: periódico (15 min, com rede), ao abrir o app, ao receber push e depois de cada gravação local (com atraso curto) |

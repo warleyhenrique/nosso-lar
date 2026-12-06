@@ -6,3 +6,4 @@
 *.pdf binary
 # A lista precisa ficar byte a byte como veio (SHA-256 no NOTICE.md).
 server/src/auth/common-passwords.txt -text
+*.ttf binary

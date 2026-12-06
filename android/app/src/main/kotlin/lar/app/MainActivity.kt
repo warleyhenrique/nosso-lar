@@ -14,7 +14,7 @@ import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import lar.app.flow.Screen
 import lar.app.ui.LarScreen
-import lar.app.ui.LarTheme
+import lar.app.ui.theme.LarTheme
 
 class MainActivity : FragmentActivity() {
     private val model: LarViewModel by viewModels()

@@ -1,17 +1,17 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Provisório até chegar o SVG do quadro "Guia · fundamentos". -->
+<!-- A casa (`cottage`) em branco, 60 dp no meio dos 108: dentro da zona segura de 66 dp. Mesmo desenho de ms_cottage.xml. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <path
-        android:pathData="M32,52 L54,33 L76,52 M37,49 L37,74 L71,74 L71,49"
-        android:strokeColor="#F6F1E9"
-        android:strokeLineCap="round"
-        android:strokeLineJoin="round"
-        android:strokeWidth="5" />
-    <path
-        android:fillColor="#E9A23B"
-        android:pathData="M47,55 h14 v14 h-14 z" />
+    <group
+        android:scaleX="0.0625"
+        android:scaleY="0.0625"
+        android:translateX="24"
+        android:translateY="24">
+        <path
+            android:fillColor="#FFFFFF"
+            android:pathData="M160 840V465L88 520L40 456L160 364V240H240V303L480 120L920 456L872 519L800 465V840ZM240 760H440V600H520V760H720V404L480 221L240 404ZM160 200Q160 150 195 115Q230 80 280 80Q297 80 308 68Q320 57 320 40H400Q400 90 365 125Q330 160 280 160Q263 160 252 172Q240 183 240 200ZM240 760H440H520H720H480H240Z" />
+    </group>
 </vector>

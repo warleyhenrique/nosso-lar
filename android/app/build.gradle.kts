@@ -62,6 +62,15 @@ ktlint {
     }
 }
 
+// Os testes do tema leem as tabelas de docs/design/tokens.md e conferem os recursos.
+tasks.withType<Test>().configureEach {
+    val tokens = rootProject.projectDir.resolve("../docs/design/tokens.md")
+    systemProperty("lar.tokens", tokens.path)
+    inputs.file(tokens)
+    inputs.dir("src/main/res")
+    inputs.dir("src/main/assets")
+}
+
 dependencies {
     implementation(project(":api-client"))
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.11.0")
@@ -93,4 +102,8 @@ dependencies {
     androidTestImplementation(kotlin("test"))
     androidTestImplementation("androidx.test:runner:1.7.0")
     androidTestImplementation("androidx.test.ext:junit:1.3.0")
+    // Desenhar o tema num aparelho de verdade e guardar o PNG (mesmo grupo e BOM do Compose).
+    androidTestImplementation(platform("androidx.compose:compose-bom:2026.12.00"))
+    androidTestImplementation("androidx.compose.ui:ui-test-junit4")
+    debugImplementation("androidx.compose.ui:ui-test-manifest")
 }

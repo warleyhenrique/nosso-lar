@@ -113,6 +113,14 @@ jobs:
           arch: x86_64
           working-directory: android
           script: gradle :app:connectedDebugAndroidTest --no-daemon
+      # O PNG do tema desenhado no emulador, para o Warley conferir.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: tema-png
+          path: android/app/build/outputs/**/tema.png
+          retention-days: 14
+          if-no-files-found: warn
       # O Gradle só diz que um teste falhou: isto mostra qual e por quê.
       - name: Testes que falharam
         if: failure()
