@@ -4,7 +4,7 @@ import type { IconName } from '../icons';
 import { LarButton } from './button';
 import { cx } from './cx';
 
-const PADDING = { md: 'p-5', lg: 'p-6' } as const;
+const PADDING = { none: '', md: 'p-5', lg: 'p-6' } as const;
 
 type CardProps = HTMLAttributes<HTMLElement> & {
   as?: 'section' | 'article' | 'div' | 'aside';

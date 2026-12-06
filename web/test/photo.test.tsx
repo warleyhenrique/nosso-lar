@@ -51,7 +51,7 @@ afterEach(() => {
 const press = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
 const edit = async () => {
   render(<PeopleSection me={me} onExpired={() => {}} />);
-  press((await screen.findByRole('button', { name: 'Davi' })).textContent!);
+  fireEvent.click(await screen.findByRole('row', { name: /Davi/ }));
   press('Editar pessoa');
 };
 const choose = async (type = 'image/jpeg') => {
@@ -76,7 +76,7 @@ describe('recorte', () => {
 describe('foto de perfil', () => {
   it('aparece no avatar, e a que não carrega vira a inicial', async () => {
     render(<PeopleSection me={me} onExpired={() => {}} />);
-    await screen.findByRole('button', { name: 'Davi' });
+    await screen.findByRole('row', { name: /Davi/ });
     const image = document.querySelector('img')!;
     const avatar = image.parentElement!;
     expect(image.getAttribute('src')).toBe(`/api/v1/blobs/${old}`);
