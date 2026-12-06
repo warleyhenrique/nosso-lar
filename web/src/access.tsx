@@ -1,8 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { createUser, listPeople, listUsers, resetUserPassword, updateUser } from './api';
 import type { ApiError, Me, Person, User } from './api';
-import { LarButton, LarTextField, Notice } from './components';
-import { ConfirmDialog } from './devices';
+import { ConfirmDialog, LarButton, LarTextField, Notice } from './components';
 import { errorMessage, NEEDS_HOME, OFFLINE } from './messages';
 
 export const ROLES = { admin: 'Admin', member: 'Membro', child: 'Criança' } as const;
@@ -200,11 +199,15 @@ export function AccessActions({
         </ConfirmDialog>
       )}
       {password && (
-        <Notice kind="info">
-          Senha temporária de {name}: <strong>{password}</strong>. Anote agora: ela não aparece de novo.{' '}
-          <LarButton variant="ghost" onClick={() => setPassword('')}>
-            Já anotei
-          </LarButton>
+        <Notice
+          kind="info"
+          action={
+            <LarButton variant="ghost" onClick={() => setPassword('')}>
+              Já anotei
+            </LarButton>
+          }
+        >
+          Senha temporária de {name}: <strong>{password}</strong>. Anote agora: ela não aparece de novo.
         </Notice>
       )}
     </>

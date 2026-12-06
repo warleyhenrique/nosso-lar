@@ -32,7 +32,7 @@ Cada tela tem link direto em `telas.md`, no formato `<quadro>#artboard-<Nome>`.
 
 - **Os números deste diretório mandam.** Se um quadro e um arquivo daqui discordarem, vale o arquivo, e o quadro é corrigido depois.
 - **As telas são referência, não pixel a pixel.** Os textos com colchetes (`[Filho 1]`, `[Cônjuge]`) são lugares para nomes. Nos testes e no seed, use a família de exemplo (`../familia-de-exemplo.md`).
-- **Ícones:** os do quadro são de referência. No Android, Material Symbols Rounded, peso 400, preenchimento 0. Na web, a mesma família como fonte variável.
+- **Ícones:** os SVGs do quadro, iguais no app e na web (`tokens.md`, Ícones).
 - **Fontes:** Nunito e Figtree, do Google Fonts, empacotadas no app e servidas pela própria API na web (nada carregado de fora, por causa da CSP de `../06-seguranca.md`).
 - **Modo escuro** desde a F1, seguindo o sistema, com opção em Ajustes (Claro, Escuro, Seguir o celular).
 - **Textos da interface em pt-BR**, no tom de `telas.md`. Código em inglês (`../../CLAUDE.md`).

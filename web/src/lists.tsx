@@ -16,8 +16,7 @@ import {
   updateList,
 } from './api';
 import type { ApiError, List, ListCreate, ListFavorite, ListFields, ListItem, Person } from './api';
-import { LarButton, LarTextField, Notice } from './components';
-import { ConfirmDialog } from './devices';
+import { ConfirmDialog, LarButton, LarTextField, Notice } from './components';
 import {
   favoriteOf,
   findOpenDuplicate,
