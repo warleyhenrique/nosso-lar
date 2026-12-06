@@ -563,13 +563,16 @@ export function ListsScreen({ onExpired }: { onExpired: () => void }) {
                   )}
                 </div>
                 <a
-                  className="lar-button lar-button--neutral"
+                  className="lar-icon-button"
                   href={printPath(selected.id)}
                   target="_blank"
                   rel="noreferrer"
+                  aria-label="Imprimir"
                 >
-                  <Icon name="print" size={18} />
-                  Imprimir
+                  <Icon name="print" />
+                  <span className="lar-tooltip" aria-hidden="true">
+                    Imprimir
+                  </span>
                 </a>
                 <Menu key={selected.id} label="Mais opções">
                   <button type="button" onClick={() => setForm(selected)}>

@@ -537,8 +537,8 @@ h2 {
   min-width: 0;
   min-height: 44px;
   padding: 0 14px;
-  border: 1.5px solid var(--lar-outline-strong);
-  border-radius: var(--lar-radius-md);
+  border: 1.5px solid var(--lar-outline);
+  border-radius: var(--lar-radius-sm);
   background: var(--lar-surface);
   color: var(--lar-on-background);
 }
@@ -641,13 +641,10 @@ h2 {
   text-transform: uppercase;
 }
 
-.lists__done .lists__row {
-  justify-content: space-between;
-}
-
-.lists__done .lar-button {
-  min-height: 36px;
-  align-self: center;
+.lists__done {
+  display: flex;
+  flex-direction: column;
+  gap: var(--lar-space-3);
 }
 
 .lists__muted {
@@ -759,8 +756,8 @@ h2 {
   flex: none;
   align-items: center;
   justify-content: center;
-  width: 40px;
-  height: 40px;
+  width: 44px;
+  height: 44px;
   padding: 0;
   border: 0;
   border-radius: var(--lar-radius-pill);
@@ -769,7 +766,8 @@ h2 {
   cursor: pointer;
 }
 
-.lar-icon-button:hover:enabled {
+.lar-icon-button:hover:enabled,
+a.lar-icon-button:hover {
   background: var(--lar-surface-variant);
 }
 
@@ -1432,13 +1430,18 @@ input[type='range'] {
 
 /* Ações de texto dentro de linhas: mesma altura da linha e alinhadas à borda do cartão. */
 .people__rows .lar-button--ghost,
-.people__phones .lar-button--ghost,
-.lists__done .lar-button--ghost {
+.people__phones .lar-button--ghost {
   min-height: 36px;
 }
 
 .people__rows dd .lar-button--ghost,
-.people__phones .lar-button--ghost,
-.lists__done .lar-button--ghost {
+.people__phones .lar-button--ghost {
   margin-right: calc(-1 * var(--lar-space-3));
+}
+
+/* Estado de toque: todo botão responde ao clique (Apple HIG, Buttons). */
+.lar-button:active:enabled,
+.lar-icon-button:active:enabled,
+a.lar-icon-button:active {
+  filter: brightness(0.92);
 }
