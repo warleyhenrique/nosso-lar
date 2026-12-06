@@ -1,11 +1,7 @@
 package lar.app.ui
 
-import androidx.compose.foundation.Image
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -13,12 +9,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -34,19 +27,18 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import lar.app.HomeState
 import lar.app.LarViewModel
+import lar.app.R
 import lar.app.flow.Screen
 import lar.app.security.PinPolicy
-import lar.app.ui.theme.LarTheme
+import lar.app.ui.kit.ConfirmDialog
+import lar.app.ui.kit.LarButton
+import lar.app.ui.kit.LarButtonVariant
 
 @Composable
 fun LarScreen(
@@ -215,7 +207,12 @@ private fun Locked(
 @Composable
 private fun LeaveButton(model: LarViewModel) {
     var leaving by remember { mutableStateOf(false) }
-    TextButton(onClick = { leaving = true }) { Text("Sair deste celular") }
+    LarButton(
+        "Sair deste celular",
+        { leaving = true },
+        variant = LarButtonVariant.Ghost,
+        icon = R.drawable.ms_logout,
+    )
     if (leaving) LeaveDialog(model) { leaving = false }
 }
 
@@ -224,17 +221,15 @@ private fun LeaveDialog(
     model: LarViewModel,
     onDismiss: () -> Unit,
 ) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("Sair deste celular?") },
-        text = { Text("Os dados da casa saem deste celular. Para voltar, conecte de novo com sua senha.") },
-        confirmButton = {
-            TextButton(onClick = {
-                onDismiss()
-                model.leave()
-            }) { Text("Sair deste celular", color = MaterialTheme.colorScheme.error) }
+    ConfirmDialog(
+        title = "Sair deste celular?",
+        text = "Os dados da casa saem deste celular. Para voltar, conecte de novo com sua senha.",
+        action = "Sair deste celular",
+        onConfirm = {
+            onDismiss()
+            model.leave()
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancelar") } },
+        onDismiss = onDismiss,
     )
 }
 
@@ -289,32 +284,6 @@ private fun PinField(
         KeyboardType.NumberPassword,
         secret = true,
     )
-}
-
-@Composable
-internal fun Avatar(
-    color: String?,
-    letter: String,
-    photo: String? = null,
-    size: Dp = 64.dp,
-) {
-    val person = LarTheme.colors.person(color)
-    Box(
-        Modifier
-            .size(size)
-            .border(size / 32, person.ring, CircleShape)
-            .padding(size / 16)
-            .background(person.background, CircleShape),
-        contentAlignment = Alignment.Center,
-    ) {
-        val image = photoImage(photo)
-        if (image == null) {
-            Text(letter, color = person.initial, fontSize = (size.value * 3 / 8).sp)
-        } else {
-            val shape = Modifier.fillMaxSize().clip(CircleShape)
-            Image(image, null, shape, contentScale = ContentScale.Crop)
-        }
-    }
 }
 
 internal fun roleName(role: String) =

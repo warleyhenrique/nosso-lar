@@ -18,6 +18,8 @@ fun LarTextField(
     modifier: Modifier = Modifier,
     keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
     keyboardActions: KeyboardActions = KeyboardActions.Default,
+    singleLine: Boolean = true,
+    minLines: Int = 1,
 ) {
     val scheme = MaterialTheme.colorScheme
     OutlinedTextField(
@@ -25,7 +27,8 @@ fun LarTextField(
         onValueChange = onValueChange,
         modifier = modifier,
         label = { Text(label) },
-        singleLine = true,
+        singleLine = singleLine,
+        minLines = minLines,
         keyboardOptions = keyboardOptions,
         keyboardActions = keyboardActions,
         shape = MaterialTheme.shapes.large,
