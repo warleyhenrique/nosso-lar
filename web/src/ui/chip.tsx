@@ -151,6 +151,7 @@ export function Segmented<T extends string>({
           aria-pressed={option.value === value}
           onClick={() => onChange(option.value)}
           className={cx(
+            HIT,
             'min-h-9 cursor-pointer rounded-full px-4 text-label-lg text-on-surface-variant transition-colors duration-state-change ease-state-change aria-pressed:bg-surface-bright aria-pressed:text-primary aria-pressed:shadow-sm',
             FOCUS,
           )}

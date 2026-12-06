@@ -18,6 +18,8 @@ type IconButtonProps = Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'children' 
   /** Botão que liga e desliga (estrela, filtro). */
   pressed?: boolean;
   tone?: keyof typeof TONES;
+  /** Onde a dica abre. Em cima, para o botão que fica no pé da página. */
+  tooltip?: 'bottom' | 'top';
 };
 
 /** 36 px à vista e 44 px de área de toque. A dica aparece com o mouse e com o foco do teclado. */
@@ -27,6 +29,7 @@ export function IconButton({
   filled,
   pressed,
   tone = 'default',
+  tooltip = 'bottom',
   type = 'button',
   className,
   ...props
@@ -38,8 +41,7 @@ export function IconButton({
         'group',
         HIT,
         'inline-flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-full transition-colors duration-state-change ease-state-change disabled:cursor-default disabled:opacity-50 enabled:active:brightness-90',
-        TONES[tone],
-        pressed && 'text-primary',
+        pressed && tone === 'default' ? 'text-primary hover:enabled:bg-surface-container' : TONES[tone],
         FOCUS,
         className,
       )}
@@ -48,12 +50,18 @@ export function IconButton({
       {...props}
     >
       <Icon name={icon} size={24} filled={filled} />
-      <span
-        className="pointer-events-none absolute top-full right-0 z-10 mt-1 hidden rounded-sm bg-inverse-surface px-2 py-1 text-body-sm whitespace-nowrap text-inverse-on-surface group-hover:block group-focus-visible:block"
-        aria-hidden="true"
-      >
-        {label}
-      </span>
+      {/* Com o menu do botão aberto, a dica ficaria por cima dele. */}
+      {props['aria-expanded'] !== true && props['aria-expanded'] !== 'true' && (
+        <span
+          className={cx(
+            'pointer-events-none absolute right-0 z-10 hidden rounded-sm bg-inverse-surface px-2 py-1 text-body-sm whitespace-nowrap text-inverse-on-surface group-hover:block group-focus-visible:block',
+            tooltip === 'top' ? 'bottom-full mb-1' : 'top-full mt-1',
+          )}
+          aria-hidden="true"
+        >
+          {label}
+        </span>
+      )}
     </button>
   );
 }

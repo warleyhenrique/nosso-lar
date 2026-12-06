@@ -79,7 +79,7 @@ export function PageHeader({
     <header className="flex flex-col gap-2">
       {back && (
         <div>
-          <LarButton variant="ghost" size="sm" icon="back" onClick={back.onClick} className="-ml-3">
+          <LarButton variant="ghost" icon="back" onClick={back.onClick} className="-ml-3">
             {back.label}
           </LarButton>
         </div>

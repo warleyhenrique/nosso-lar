@@ -65,7 +65,7 @@ export function Shell({
               {connected ? 'Conectado à casa' : 'Sem conexão com a casa'}
             </span>
           </div>
-          <IconButton icon="logout" label="Sair" onClick={onLogout} />
+          <IconButton icon="logout" label="Sair" tooltip="top" onClick={onLogout} />
         </div>
       </nav>
       <main className="shell__main">

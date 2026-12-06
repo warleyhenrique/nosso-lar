@@ -2,7 +2,7 @@ import type { InputHTMLAttributes, ReactNode, SelectHTMLAttributes } from 'react
 import { useId, useState } from 'react';
 import { Icon } from '../icons';
 import type { IconName } from '../icons';
-import { cx, FOCUS } from './cx';
+import { cx, FOCUS, HIT } from './cx';
 import { PERSON_COLORS, personColor } from './person';
 
 const LABEL = 'text-label-lg text-on-surface';
@@ -43,6 +43,7 @@ export function LarTextField({ label, hint, error, icon, type = 'text', classNam
           <button
             type="button"
             className={cx(
+              HIT,
               'cursor-pointer rounded-full px-2 py-1 text-label-lg text-primary hover:bg-surface-container',
               FOCUS,
             )}
@@ -54,7 +55,12 @@ export function LarTextField({ label, hint, error, icon, type = 'text', classNam
         )}
       </div>
       {note && (
-        <p id={`${id}-note`} className={error ? 'text-body-sm text-error' : HINT}>
+        <p
+          id={`${id}-note`}
+          className={error ? 'flex items-center gap-1 text-body-sm text-error' : HINT}
+          role={error ? 'alert' : undefined}
+        >
+          {error && <Icon name="attention" size={16} />}
           {note}
         </p>
       )}
