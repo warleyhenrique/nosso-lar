@@ -1,4 +1,4 @@
-import type { ButtonHTMLAttributes } from 'react';
+import type { AnchorHTMLAttributes, ButtonHTMLAttributes } from 'react';
 import { Icon } from '../icons';
 import type { IconName } from '../icons';
 import { cx, FOCUS, HIT } from './cx';
@@ -63,5 +63,44 @@ export function IconButton({
         </span>
       )}
     </button>
+  );
+}
+
+/** O mesmo botão de ícone, mas que leva a outro endereço (Imprimir abre a página de impressão). */
+export function IconLink({
+  icon,
+  label,
+  tooltip = 'bottom',
+  className,
+  ...props
+}: Omit<AnchorHTMLAttributes<HTMLAnchorElement>, 'children' | 'aria-label' | 'title'> & {
+  icon: IconName;
+  label: string;
+  tooltip?: 'bottom' | 'top';
+}) {
+  return (
+    <a
+      className={cx(
+        'group',
+        HIT,
+        'inline-flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-full transition-colors duration-state-change ease-state-change enabled:active:brightness-90',
+        TONES.default,
+        FOCUS,
+        className,
+      )}
+      aria-label={label}
+      {...props}
+    >
+      <Icon name={icon} size={24} />
+      <span
+        className={cx(
+          'pointer-events-none absolute right-0 z-10 hidden rounded-sm bg-inverse-surface px-2 py-1 text-body-sm whitespace-nowrap text-inverse-on-surface group-hover:block group-focus-visible:block',
+          tooltip === 'top' ? 'bottom-full mb-1' : 'top-full mt-1',
+        )}
+        aria-hidden="true"
+      >
+        {label}
+      </span>
+    </a>
   );
 }
