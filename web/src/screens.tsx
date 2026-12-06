@@ -6,6 +6,7 @@ import type { Me } from './api';
 import { LarButton, LarTextField, Notice, Segmented } from './components';
 import { DevicesScreen } from './devices';
 import { LISTS_PATH, ListsScreen } from './lists';
+import { BrandMark } from './icons';
 import { PrintList } from './list-print';
 import { errorMessage, MISMATCH, OFFLINE } from './messages';
 import { PeopleSection } from './people';
@@ -16,7 +17,10 @@ function Frame({ homeName, children }: { homeName: string; children: ReactNode }
   return (
     <div className="entry">
       <aside className="entry__brand">
-        <span className="entry__signature">Nosso Lar</span>
+        <span className="entry__signature">
+          <BrandMark size={44} />
+          Nosso Lar
+        </span>
         <div>
           <p className="entry__headline">A casa toda num lugar só.</p>
           <p>Documentos, agenda, listas e a saúde da família, guardados no servidor de casa.</p>
@@ -214,7 +218,7 @@ export function HomeScreen({
       ) : (
         <>
           <PageHeader
-            overline="Casa"
+            overline="Pessoas, papéis e responsáveis"
             title="Família"
             actions={
               me.role === 'admin' && (
