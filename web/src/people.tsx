@@ -1,4 +1,4 @@
-import type { FormEvent } from 'react';
+import type { FormEvent, ReactNode } from 'react';
 import { useCallback, useEffect, useState } from 'react';
 import {
   createGroup,
@@ -16,6 +16,7 @@ import {
 import { AccessActions, ROLES } from './access';
 import type { ApiError, Group, GroupCreate, Me, Person, PersonCreate, PersonFields, User } from './api';
 import { ConfirmDialog, LarButton, LarCard, LarChip, LarTextField, Notice, PersonAvatar } from './components';
+import { PageHeader } from './shell';
 import { ageOn, yearsOn } from './dates';
 import { DevicesScreen } from './devices';
 import { errorMessage, OFFLINE } from './messages';
@@ -55,7 +56,7 @@ type Dialog =
   | { kind: 'group'; group: Group | null }
   | { kind: 'guardians'; person: Person };
 
-/** Família: pessoas à esquerda e a selecionada à direita. */
+/** Web "Família": a tabela de pessoas e, abaixo, o detalhe da selecionada (de início, quem está usando). */
 export function PeopleSection({
   me,
   onExpired,
@@ -68,8 +69,10 @@ export function PeopleSection({
   const [data, setData] = useState<Data | null>(null);
   const [error, setError] = useState('');
   const [editing, setEditing] = useState<Person | 'new' | null>(null);
-  const [selectedId, setSelectedId] = useState('');
+  const [chosenId, setSelectedId] = useState('');
   const [groupId, setGroupId] = useState('');
+  /** Por que "Apagar" não segue; aparece junto do botão, que fica longe do alto da página. */
+  const [refusal, setRefusal] = useState('');
   const [dialog, setDialog] = useState<Dialog | null>(null);
   const admin = me.role === 'admin';
 
@@ -116,7 +119,9 @@ export function PeopleSection({
   const people = data?.people ?? [];
   const group = data?.groups.find((item) => item.id === groupId);
   const shown = group ? people.filter((person) => group.member_person_ids?.includes(person.id)) : people;
-  const selected = people.find((person) => person.id === selectedId);
+  // Sem escolha (ou com a escolhida apagada), o detalhe é de quem está usando.
+  const selected =
+    people.find((person) => person.id === chosenId) ?? people.find((person) => person.id === me.person_id);
   // Ativo ou não: é o que a seção Acesso e a de Celulares mostram.
   const account = data?.users.find((user) => user.person_id === selected?.id);
 
@@ -128,6 +133,13 @@ export function PeopleSection({
       const found = people.find((item) => item.id === user?.person_id);
       return found ? [found] : [];
     });
+  /** O inverso: por quem essa pessoa responde. */
+  const wardsOf = (person: Person) => {
+    const user = userOf(person);
+    return user ? people.filter((item) => item.guardian_user_ids?.includes(user.id)) : [];
+  };
+  const names = (list: Person[]) => list.map(shownName).join(', ');
+  const ageOf = (person: Person) => (person.birth_date ? ageOn(person.birth_date, new Date()) : '');
   const needsGuardian = (person: Person) =>
     person.birth_date !== undefined && yearsOn(person.birth_date, new Date()) < 18 && !guardiansOf(person).length;
 
@@ -181,189 +193,219 @@ export function PeopleSection({
 
   return (
     <section className="people">
-      {/* O admin já vê o nome da parte no seletor do alto. */}
-      <h2 className={admin ? 'lar-visually-hidden' : undefined}>Pessoas</h2>
+      <PageHeader
+        overline="Pessoas, papéis e responsáveis"
+        title="Família"
+        actions={
+          data && (
+            <LarButton icon="add" onClick={() => setEditing('new')}>
+              Adicionar pessoa
+            </LarButton>
+          )
+        }
+      />
       {error && <Notice kind="error">{error}</Notice>}
       {error && !data && <LarButton onClick={() => void load()}>Tentar de novo</LarButton>}
       {data && (
-        <div className="family">
-          <div className="family__list">
-            <div className="family__chips" role="group" aria-label="Grupos">
-              {data.groups.map((item) => (
-                <button
-                  key={item.id}
-                  type="button"
-                  className="family__chip"
-                  aria-pressed={item.id === groupId}
-                  onClick={() => setGroupId(item.id === groupId ? '' : item.id)}
-                >
-                  {item.name}
-                </button>
-              ))}
-              {group && (
-                <LarButton variant="ghost" onClick={() => setDialog({ kind: 'group', group })}>
-                  Editar grupo
-                </LarButton>
-              )}
-              <LarButton variant="ghost" onClick={() => setDialog({ kind: 'group', group: null })}>
-                Novo grupo
-              </LarButton>
-            </div>
-            {people.length <= 1 && <p>{ONLY_YOU}</p>}
-            {shown.length > 0 && (
-              <div className="lar-table">
-                <table>
-                  <thead>
-                    <tr>
-                      <th>Nome</th>
-                      <th>Parentesco</th>
-                      <th>Idade</th>
-                      {/* O papel de cada um só chega ao admin. */}
-                      <th>{admin ? 'Papel' : 'Acesso'}</th>
-                      <th>Responsáveis</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {shown.map((person) => {
-                      const user = userOf(person);
-                      return (
-                        <tr key={person.id} aria-selected={person.id === selectedId}>
-                          <td>
-                            <Avatar person={person} size={32} />
-                            <LarButton
-                              variant="ghost"
-                              onClick={() => {
-                                setSelectedId(person.id);
-                                setEditing(null);
-                              }}
-                            >
-                              {shownName(person)}
-                            </LarButton>
-                            {person.id === me.person_id && <small>você</small>}
-                            {person.lives_here === false && <small>De fora da casa</small>}
-                          </td>
-                          <td>{person.kinship ?? '—'}</td>
-                          <td>{person.birth_date ? ageOn(person.birth_date, new Date()) : '—'}</td>
-                          <td>
-                            {user ? (
-                              <LarChip tone={user.role === 'admin' ? 'action' : 'info'}>
-                                {user.role ? ROLES[user.role] : 'Sim'}
-                              </LarChip>
-                            ) : (
-                              '—'
-                            )}
-                          </td>
-                          <td>{guardiansOf(person).map(shownName).join(', ') || '—'}</td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
-            )}
-            {!editing && (
-              <LarButton icon="add" onClick={() => setEditing('new')}>
-                Nova pessoa
+        <>
+          <div className="family__chips" role="group" aria-label="Grupos">
+            {data.groups.map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                className="family__chip"
+                aria-pressed={item.id === groupId}
+                onClick={() => setGroupId(item.id === groupId ? '' : item.id)}
+              >
+                {item.name}
+              </button>
+            ))}
+            {group && (
+              <LarButton variant="ghost" onClick={() => setDialog({ kind: 'group', group })}>
+                Editar grupo
               </LarButton>
             )}
+            <LarButton variant="ghost" onClick={() => setDialog({ kind: 'group', group: null })}>
+              Novo grupo
+            </LarButton>
           </div>
-          <div className="family__detail">
-            {editing ? (
-              <LarCard>
-                <PersonForm
-                  key={editing === 'new' ? 'new' : editing.id}
-                  person={editing === 'new' ? null : editing}
-                  onSave={save}
-                  onCancel={() => {
-                    setEditing(null);
-                    setError('');
-                  }}
-                />
-              </LarCard>
-            ) : (
-              selected && (
-                <LarCard className="people__detail" aria-label={`Pessoa: ${shownName(selected)}`}>
-                  <h2>
-                    <Avatar person={selected} size={64} />
-                    {selected.name}
-                  </h2>
-                  {needsGuardian(selected) && (
-                    <Notice kind="error">
-                      {shownName(selected)} ainda não tem responsável. Os avisos dela não chegam a ninguém.
-                    </Notice>
-                  )}
-                  <h3>Dados</h3>
-                  <p>
-                    Nascimento: {selected.birth_date?.split('-').reverse().join('/') ?? '—'}
-                    <br />
-                    Parentesco: {selected.kinship ?? '—'}
-                    <br />
-                    Telefone: {selected.phone ?? '—'}
-                    <br />
-                    {selected.lives_here === false ? 'De fora da casa' : 'Mora na casa'}
-                  </p>
-                  {selected.notes && <p>{selected.notes}</p>}
-                  <h3>Responsáveis</h3>
-                  <p>{guardiansOf(selected).map(shownName).join(', ') || 'Ninguém'}</p>
-                  {admin && (
-                    <LarButton variant="ghost" onClick={() => setDialog({ kind: 'guardians', person: selected })}>
-                      {needsGuardian(selected) ? 'Escolher' : 'Mudar responsáveis'}
-                    </LarButton>
-                  )}
-                  <h3>Grupos</h3>
-                  <p>
+          {people.length <= 1 && <p>{ONLY_YOU}</p>}
+          {shown.length > 0 && (
+            <div className="lar-table">
+              <table>
+                <caption className="lar-visually-hidden">Pessoas da família</caption>
+                <thead>
+                  <tr>
+                    <th>Pessoa</th>
+                    <th>Parentesco</th>
+                    {/* O papel de cada um só chega ao admin. */}
+                    <th>{admin ? 'Papel' : 'Acesso'}</th>
+                    <th>Responsável por</th>
+                    <th>Entra pelo</th>
+                    <th>Situação</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {shown.map((person) => {
+                    const user = userOf(person);
+                    const any = data.users.find((item) => item.person_id === person.id);
+                    const about = [
+                      person.id === me.person_id && 'você',
+                      ageOf(person),
+                      person.lives_here === false && 'de fora da casa',
+                    ].filter(Boolean);
+                    return (
+                      <tr
+                        key={person.id}
+                        aria-selected={person.id === selected?.id}
+                        onClick={() => {
+                          setSelectedId(person.id);
+                          setEditing(null);
+                          setRefusal('');
+                        }}
+                      >
+                        <td>
+                          <div className="people__who">
+                            <Avatar person={person} size={32} />
+                            <div>
+                              {/* O clique sobe para a linha; o botão é para o teclado. */}
+                              <button type="button">{shownName(person)}</button>
+                              {about.length > 0 && <small>{about.join(' · ')}</small>}
+                            </div>
+                          </div>
+                        </td>
+                        <td>{person.kinship ?? '—'}</td>
+                        <td>
+                          {/* Desativado continua com login e papel; quem diz isso é a Situação. */}
+                          {any ? (
+                            <LarChip tone={any.role === 'admin' ? 'action' : 'info'}>
+                              {any.role ? ROLES[any.role] : 'Com login'}
+                            </LarChip>
+                          ) : (
+                            <LarChip>Sem login</LarChip>
+                          )}
+                        </td>
+                        <td>{names(wardsOf(person)) || '—'}</td>
+                        {/* De fora não aparece em "Quem está usando?": entra só pelo site. */}
+                        <td>{!user ? '—' : person.lives_here === false ? 'web' : 'celular e web'}</td>
+                        <td>
+                          <LarChip tone={user ? 'success' : 'info'}>
+                            {user ? 'ativo' : any ? 'desativado' : 'só cadastro'}
+                          </LarChip>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )}
+          {editing ? (
+            <LarCard className="people__detail">
+              <PersonForm
+                key={editing === 'new' ? 'new' : editing.id}
+                person={editing === 'new' ? null : editing}
+                onSave={save}
+                onCancel={() => {
+                  setEditing(null);
+                  setError('');
+                }}
+              />
+            </LarCard>
+          ) : (
+            selected && (
+              <LarCard className="people__detail" aria-label={`Pessoa: ${shownName(selected)}`}>
+                <div className="people__head">
+                  <Avatar person={selected} size={64} />
+                  <div>
+                    <h2>{selected.name}</h2>
+                    <small>
+                      {[
+                        account?.role && ROLES[account.role],
+                        selected.birth_date && `nascimento ${selected.birth_date.split('-').reverse().join('/')}`,
+                        selected.lives_here === false ? 'de fora da casa' : 'mora na casa',
+                      ]
+                        .filter(Boolean)
+                        .join(' · ')}
+                    </small>
+                  </div>
+                </div>
+                {needsGuardian(selected) && (
+                  <Notice kind="error">
+                    {shownName(selected)} ainda não tem responsável. Os avisos dela não chegam a ninguém.
+                  </Notice>
+                )}
+                <dl className="people__rows">
+                  <Row label="Cor">
+                    <span className={`people__dot people__dot--${(selected.color ?? 'person.5').replace('.', '-')}`} />
+                    {selected.color ? `Cor ${COLORS.indexOf(selected.color) + 1}` : '—'}
+                  </Row>
+                  <Row label="Telefone">{selected.phone ?? '—'}</Row>
+                  <Row label="Responsável por">{names(wardsOf(selected)) || '—'}</Row>
+                  <Row label="Responsáveis">
+                    {names(guardiansOf(selected)) || 'Ninguém'}
+                    {admin && (
+                      <LarButton variant="ghost" onClick={() => setDialog({ kind: 'guardians', person: selected })}>
+                        {needsGuardian(selected) ? 'Escolher' : 'Mudar'}
+                      </LarButton>
+                    )}
+                  </Row>
+                  <Row label="Grupos">
                     {data.groups
                       .filter((item) => item.member_person_ids?.includes(selected.id))
                       .map((item) => item.name)
                       .join(', ') || 'Nenhum'}
-                  </p>
+                  </Row>
                   {admin && (
-                    <>
-                      <h3>Acesso</h3>
-                      <p>
-                        {account
-                          ? `Login: ${account.login} · ${account.role ? ROLES[account.role] : ''}${account.active ? '' : ' · Desativado'}`
-                          : 'Sem acesso'}
-                      </p>
-                      <AccessActions
-                        key={selected.id}
-                        me={me}
-                        person={selected}
-                        user={account}
-                        onChanged={() => void load()}
-                        onSelfChanged={onSelfChanged}
-                        onExpired={onExpired}
-                      />
-                    </>
+                    <Row label="Login">
+                      {account ? `${account.login}${account.active ? '' : ' · desativado'}` : 'Sem acesso'}
+                    </Row>
                   )}
-                  {/* O membro já vê os próprios em "Seus celulares". */}
-                  {admin && account?.active && (
-                    <DevicesScreen key={account.id} me={me} userId={account.id} onExpired={onExpired} />
+                  {selected.notes && <Row label="Notas">{selected.notes}</Row>}
+                </dl>
+                {/* O admin vê os de todos; os outros, só os próprios. */}
+                {account?.active && (admin || account.id === me.user_id) && (
+                  <DevicesScreen
+                    key={account.id}
+                    userId={account.id}
+                    self={account.id === me.user_id}
+                    onExpired={onExpired}
+                  />
+                )}
+                {refusal && <Notice kind="error">{refusal}</Notice>}
+                <div className="people__actions">
+                  <LarButton variant="secondary" icon="edit" onClick={() => setEditing(selected)}>
+                    Editar pessoa
+                  </LarButton>
+                  {admin && (
+                    <AccessActions
+                      key={selected.id}
+                      me={me}
+                      person={selected}
+                      user={account}
+                      onChanged={() => void load()}
+                      onSelfChanged={onSelfChanged}
+                      onExpired={onExpired}
+                    />
                   )}
-                  <div className="people__actions">
-                    <LarButton variant="secondary" icon="edit" onClick={() => setEditing(selected)}>
-                      Editar
+                  {admin && (
+                    <LarButton
+                      variant="danger"
+                      onClick={() => {
+                        // A recusa aparece antes de pedir o nome.
+                        if (userOf(selected)) {
+                          setRefusal(`Desative o acesso de ${shownName(selected)} antes de apagar.`);
+                        } else setDialog({ kind: 'delete', person: selected });
+                      }}
+                    >
+                      Apagar
                     </LarButton>
-                    {admin && (
-                      <LarButton
-                        variant="danger"
-                        onClick={() => {
-                          setError('');
-                          // A recusa aparece antes de pedir o nome.
-                          if (userOf(selected)) {
-                            setError(`Desative o acesso de ${shownName(selected)} antes de apagar.`);
-                          } else setDialog({ kind: 'delete', person: selected });
-                        }}
-                      >
-                        Apagar
-                      </LarButton>
-                    )}
-                  </div>
-                </LarCard>
-              )
-            )}
-          </div>
-        </div>
+                  )}
+                </div>
+              </LarCard>
+            )
+          )}
+        </>
       )}
       {dialog?.kind === 'delete' && (
         <DeleteDialog
@@ -416,6 +458,15 @@ export function PeopleSection({
         />
       )}
     </section>
+  );
+}
+
+function Row({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div>
+      <dt>{label}</dt>
+      <dd>{children}</dd>
+    </div>
   );
 }
 

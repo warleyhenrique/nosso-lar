@@ -1,15 +1,8 @@
-import { useCallback, useEffect, useState } from 'react';
-import {
-  createUser,
-  listPeople,
-  listUsers,
-  resetUserPassword,
-  updateUser,
-  photoUrl,
-} from './api';
+import { useState } from 'react';
+import { createUser, resetUserPassword, updateUser } from './api';
 import type { ApiError, Me, Person, User } from './api';
-import { ConfirmDialog, LarButton, LarChip, LarTextField, Notice, PersonAvatar } from './components';
-import { errorMessage, NEEDS_HOME, OFFLINE } from './messages';
+import { ConfirmDialog, LarButton, LarTextField, Notice } from './components';
+import { errorMessage, NEEDS_HOME } from './messages';
 
 export const ROLES = { admin: 'Admin', member: 'Membro', child: 'Criança' } as const;
 
@@ -219,97 +212,5 @@ export function AccessActions({
         </Notice>
       )}
     </>
-  );
-}
-
-/** Família > Acesso: usuários e papéis (só o admin). */
-export function AccessScreen({ me, onSelfChanged, onExpired }: { me: Me } & Omit<Callbacks, 'onChanged'>) {
-  const [data, setData] = useState<{ people: Person[]; users: User[] } | null>(null);
-  const [error, setError] = useState('');
-
-  const load = useCallback(async () => {
-    try {
-      const [people, users] = await Promise.all([listPeople(), listUsers()]);
-      const problem = people.error ?? users.error;
-      if (problem) {
-        if (problem.error === 'unauthenticated' || problem.error === 'session_expired') onExpired();
-        else setError(errorMessage(problem));
-        return;
-      }
-      setData({ people: people.data!, users: users.data! });
-      setError('');
-    } catch {
-      setError(OFFLINE);
-    }
-  }, [onExpired]);
-
-  useEffect(() => {
-    void load();
-  }, [load]);
-
-  return (
-    <section className="access">
-      <h2 className="lar-visually-hidden">Acesso</h2>
-      {error && <Notice kind="error">{error}</Notice>}
-      {error && !data && <LarButton onClick={() => void load()}>Tentar de novo</LarButton>}
-      {data && (
-        <div className="lar-table">
-          <table>
-            <thead>
-              <tr>
-                <th>Pessoa</th>
-                <th>Login</th>
-                <th>Papel</th>
-                <th>Situação</th>
-                <th aria-label="Ações" />
-              </tr>
-            </thead>
-            <tbody>
-              {data.users.map((user) => {
-                // Pessoa apagada leva o acesso junto: não aparece.
-                const person = data.people.find((item) => item.id === user.person_id);
-                return (
-                  person && (
-                    <tr key={user.id}>
-                      <td>
-                        <PersonAvatar
-                          name={shown(person)}
-                          color={person.color}
-                          photo={person.photo_sha256 ? photoUrl(person.photo_sha256) : undefined}
-                          size={32}
-                          decorative
-                        />
-                        {shown(person)}
-                      </td>
-                      <td>{user.login}</td>
-                      <td>
-                        {user.role ? (
-                          <LarChip tone={user.role === 'admin' ? 'action' : 'info'}>{ROLES[user.role]}</LarChip>
-                        ) : (
-                          '—'
-                        )}
-                      </td>
-                      <td>
-                        <LarChip>{user.active ? 'Ativo' : 'Desativado'}</LarChip>
-                      </td>
-                      <td>
-                        <AccessActions
-                          me={me}
-                          person={person}
-                          user={user}
-                          onChanged={() => void load()}
-                          onSelfChanged={onSelfChanged}
-                          onExpired={onExpired}
-                        />
-                      </td>
-                    </tr>
-                  )
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
-      )}
-    </section>
   );
 }

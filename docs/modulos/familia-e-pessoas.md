@@ -30,7 +30,7 @@ Ter num lugar só as pessoas da família, as que moram na casa e as de fora, e d
 - As telas mostram o **apelido** quando existe; senão o primeiro nome.
 - A cor vem da paleta de pessoas (`../design/tokens.md`). Ao criar, o app sugere a primeira cor ainda não usada.
 - Foto (ADR 0037): tirada ou escolhida no celular, ou escolhida no computador. No computador, JPG ou PNG; no celular, qualquer foto que ele abra. Sai sempre em JPG. Recorta-se um quadrado do tamanho do lado menor, que se desliza pelo lado maior (sem zoom), e ela é reduzida a 512 px antes de subir. Na pessoa ficam os botões de escolher (no site, "Escolher foto"/"Trocar foto"; no app, "Usar a câmera"/"Escolher da galeria") e "Remover foto". Quem edita a pessoa troca a foto. Sem conexão, o app mostra a foto na hora e a envia no sync seguinte; o site precisa da casa.
-- Pessoa de fora (`lives_here = false`) aparece em Família numa seção "De fora da casa", com aniversário e documentos, e não aparece em "Quem está usando?".
+- Pessoa de fora (`lives_here = false`) aparece em Família numa seção "De fora da casa" (no app; na web, é marcada na tabela), com aniversário e documentos, e não aparece em "Quem está usando?".
 - Apagar uma pessoa: só admin, digitando o nome para confirmar. Apaga junto documentos, participações em eventos, tarefas e lembretes dela (`../06-seguranca.md`, Apagar de verdade). Não dá para apagar a pessoa de um usuário ativo: primeiro desative o usuário.
 
 ### Usuário
@@ -83,8 +83,11 @@ Ter num lugar só as pessoas da família, as que moram na casa e as de fora, e d
 
 ### Web — Família
 
-- Duas colunas: tabela de pessoas à esquerda (Nome, Parentesco, Idade, Papel — "Acesso" para quem não é admin —, Responsáveis) e detalhe da pessoa selecionada à direita.
-- Admin tem ainda as abas "Acesso" (usuários e papéis) e "Celulares" (todos os celulares da casa, com último acesso).
+- Uma página só, na ordem do quadro: cabeçalho com "Adicionar pessoa", chips de grupos, tabela e, abaixo, o detalhe da pessoa selecionada (de início, quem está usando).
+- Colunas: Pessoa (avatar, nome e, abaixo, "você", idade, "de fora da casa"), Parentesco, Papel ("Admin", "Membro" ou "Sem login"; para quem não é admin a coluna se chama "Acesso" e diz "Com login" ou "Sem login"), Responsável por, Entra pelo ("celular e web"; "web" para quem é de fora), Situação ("ativo", "desativado", "só cadastro"). A linha inteira é clicável.
+- Detalhe: no alto, nome, papel (admin), nascimento e se mora na casa; depois cor, login (admin), telefone, responsável por, responsáveis, grupos, notas, celulares (admin: os da pessoa; os outros: só os próprios) e "Editar pessoa". Só o admin dá, muda, desativa acesso, redefine senha e apaga.
+- O formulário de pessoa abre no lugar do detalhe.
+- O cartão "Quem vê o quê" do quadro, a linha "Saúde" e a linha "Web" ficam para quando existir o que mostram.
 
 ### App — Quem está usando? (pareamento)
 
@@ -96,7 +99,7 @@ Descrita em `../06-seguranca.md`. Mostra só pessoas que moram na casa e têm us
 |---|---|
 | Arquivo que não é JPG nem PNG | "Só dá para usar foto JPG ou PNG." |
 | A casa recusou a imagem | "Essa foto não ficou boa para o perfil. Escolha outra." |
-| Só o admin cadastrado | "Por enquanto só você. Cadastre quem mora com você e quem é de fora, para os aniversários e documentos." + "Nova pessoa" |
+| Só o admin cadastrado | "Por enquanto só você. Cadastre quem mora com você e quem é de fora, para os aniversários e documentos." + "Adicionar pessoa" (web) ou "Nova pessoa" (app) |
 | Criança sem responsável | Aviso de atenção na pessoa: "Clara ainda não tem responsável. Os avisos dela não chegam a ninguém." + "Escolher" |
 | Login já existe | No campo: "Esse login já é de outra pessoa." |
 | Tentar tirar o último admin | "A casa precisa de pelo menos um admin. Dê o papel a outra pessoa antes." |
@@ -110,7 +113,7 @@ Sobre a família de exemplo (`../familia-de-exemplo.md`).
 Os critérios 5 e 6 dependem de módulos que ainda não existem. Na F1.1 testa-se só o dado (a lista de responsáveis e os membros do grupo); o resto do 5 é testado na F1.5, o do 6 na F1.3 e o do 9 (documentos) na F1.6. As seções Documentos, Próximos eventos e Tarefas abertas da tela Pessoa aparecem com os módulos delas.
 
 1. **Dado** Ana (admin) no app offline, **quando** cadastra "Tio Paulo" como de fora da casa, **então** ele aparece na hora em "De fora da casa" e, depois do sync, aparece no celular do Bruno e na web.
-2. **Dado** Bruno (member), **quando** abre Família, **então** não vê "Acesso", "Redefinir senha" nem os celulares da Ana.
+2. **Dado** Bruno (member), **quando** abre Família, **então** não vê o login nem o papel de ninguém, "Redefinir senha" nem os celulares da Ana.
 3. **Dado** Ana, **quando** dá acesso a Helena com papel `member`, **então** recebe uma senha temporária e, no primeiro login, Helena precisa trocá-la.
 4. **Dado** Ana é a única admin, **quando** tenta mudar o próprio papel para `member`, **então** a API recusa e a tela explica.
 5. **Dado** Davi tem Ana e Bruno como responsáveis, **quando** Ana tira Bruno, **então** os lembretes novos de Davi passam a avisar só Ana.
