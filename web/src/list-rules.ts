@@ -1,6 +1,6 @@
 // Regras de docs/modulos/listas.md. As mesmas, com os mesmos exemplos de teste, em
 // server/src/modules/lists/text.ts e no app (lists/ListRules.kt).
-import type { ListItem } from './api';
+import type { ListFavorite, ListItem } from './api';
 
 export const textKey = (text: string): string =>
   text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().trim().replace(/\s+/g, ' ');
@@ -46,3 +46,16 @@ export function positionAt(open: readonly ListItem[], id: string, to: number): n
   if (before === undefined) return after === undefined ? 0 : after - 1;
   return after === undefined ? before + 1 : (before + after) / 2;
 }
+
+/** O favorito de mesmo texto, se houver. */
+export const favoriteOf = (favorites: readonly ListFavorite[], text: string): ListFavorite | undefined =>
+  favorites.find((favorite) => textKey(favorite.text) === textKey(text));
+
+/** "Sempre compramos": os favoritos que não estão abertos na lista, por uso. */
+export const missingFavorites = (favorites: readonly ListFavorite[], items: readonly ListItem[]): ListFavorite[] =>
+  favorites
+    .filter((favorite) => !findOpenDuplicate(items, favorite.text))
+    .sort(
+      (a, b) =>
+        b.use_count - a.use_count || textKey(a.text).localeCompare(textKey(b.text)) || a.id.localeCompare(b.id),
+    );

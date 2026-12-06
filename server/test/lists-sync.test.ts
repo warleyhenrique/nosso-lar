@@ -114,6 +114,73 @@ describe('listas no sync', () => {
     expect((await bruno.push())[0]).toMatchObject({ status: 'rejected', reason: 'invalid' });
   });
 
+  describe('uso do favorito (ADR 0038)', () => {
+    let favorite: string;
+    beforeEach(async () => {
+      favorite = ana.create({ list_id: market, text: 'Leite' }, 'list_favorite');
+      await ana.sync();
+      await bruno.sync();
+    });
+
+    const uses = async (client: SyncClient) => {
+      await client.pull();
+      return client.rows.get(favorite)!.values.use_count;
+    };
+
+    it('a casa soma ao marcar, e o uso chega pelo pull aos outros celulares', async () => {
+      mark(bruno, milk, true);
+      await bruno.sync();
+      expect(await uses(ana)).toBe(1);
+      expect(await uses(bruno)).toBe(1);
+    });
+
+    it('reenvio da mesma mudança não soma duas vezes', async () => {
+      mark(bruno, milk, true);
+      const changes = [...bruno.pending];
+      await bruno.send(changes);
+      await bruno.send(changes);
+      expect(await uses(ana)).toBe(1);
+    });
+
+    it('dois celulares marcam o mesmo item sem rede: soma uma vez', async () => {
+      mark(ana, milk, true);
+      mark(bruno, milk, true);
+      await ana.sync();
+      await bruno.sync();
+      expect(await uses(ana)).toBe(1);
+    });
+
+    it('desmarcar não diminui, e marcar de novo soma', async () => {
+      for (const checked of [true, false]) {
+        mark(bruno, milk, checked);
+        await bruno.sync();
+      }
+      expect(await uses(ana)).toBe(1);
+      mark(bruno, milk, true);
+      await bruno.sync();
+      expect(await uses(ana)).toBe(2);
+    });
+
+    it('marcar pela web soma igual, e vale o texto novo', async () => {
+      const response = await house.app.inject({
+        method: 'PATCH',
+        url: `/api/v1/lists/${market}/items/${bread}`,
+        headers: await house.web('ana'),
+        payload: { text: 'leite', checked: true },
+      });
+      expect(response.statusCode).toBe(200);
+      expect(await uses(ana)).toBe(1);
+    });
+
+    it('sem favorito de mesmo texto, marcar não cria nem soma', async () => {
+      mark(bruno, bread, true);
+      await bruno.sync();
+      expect(await uses(ana)).toBe(0);
+      const { rows } = await database.db.query('select 1 from list_favorite where list_id = $1', [market]);
+      expect(rows).toHaveLength(1);
+    });
+  });
+
   it('ninguém grava o uso do favorito nem o pedido', async () => {
     bruno.change(milk, { requested_by_person_id: milk }, 'list_item');
     bruno.create({ list_id: market, text: 'café', use_count: 9 }, 'list_favorite');

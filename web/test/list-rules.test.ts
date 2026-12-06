@@ -1,6 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import type { ListItem } from '../src/api';
-import { findOpenDuplicate, orderChecked, orderOpen, positionAt, sumQuantity, textKey } from '../src/list-rules';
+import type { ListFavorite, ListItem } from '../src/api';
+import {
+  findOpenDuplicate,
+  missingFavorites,
+  orderChecked,
+  orderOpen,
+  positionAt,
+  sumQuantity,
+  textKey,
+} from '../src/list-rules';
 
 const item = (id: string, fields: Partial<ListItem> = {}): ListItem => ({
   id,
@@ -51,5 +59,16 @@ describe('regras das listas', () => {
     expect(positionAt(open, 'c', 0)).toBe(-1);
     expect(positionAt(open, 'c', 1)).toBe(0.5);
     expect(positionAt(open, 'a', 2)).toBe(3);
+  });
+});
+
+describe('sempre compramos', () => {
+  const favorite = (text: string, uses = 0): ListFavorite => ({ id: text, list_id: 'mercado', text, use_count: uses });
+
+  // O mesmo exemplo do app (ListRulesTest).
+  it('mostra os que não estão abertos, por uso', () => {
+    const favorites = [favorite('leite', 9), favorite('pão', 5), favorite('ovos', 1), favorite('café', 3)];
+    const items = [item('1', { text: 'Leite' }), item('2', { text: 'pão' }), item('3', { text: 'café', checked: true })];
+    expect(missingFavorites(favorites, items).map((found) => found.text)).toEqual(['café', 'ovos']);
   });
 });

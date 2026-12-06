@@ -39,7 +39,7 @@ Objetivo: a família usa agenda, listas e tarefas no lugar do que usa hoje.
 | F1.1b | **Acesso.** Usuários e papéis, desativar, redefinir senha, celulares por pessoa | `modulos/familia-e-pessoas.md` | Critérios 2, 3, 4 e 7 passam | Pronta em 2026-12-05 |
 | F1.1c | **Foto.** Envio de arquivos e foto de perfil | `modulos/familia-e-pessoas.md` | Família de exemplo cadastrada pela interface, com foto | Pronta em 2026-12-05 |
 | F1.2a | **Listas.** Listas, itens, pegos, "Limpar pegos", sem conexão | `modulos/listas.md` | A família faz uma ida ao mercado só com o app, sem sinal no mercado; critérios 1, 2, 4 e 7 passam | Pronta em 2026-12-05 |
-| F1.2b | **Favoritos, pedidos e impressão.** "Sempre compramos" com o uso contado pela casa (ADR 0038), pedido de criança (regra), imprimir na web | `modulos/listas.md` | Critérios 3, 5 e 6 passam | Pendente |
+| F1.2b | **Favoritos, pedidos e impressão.** "Sempre compramos" com o uso contado pela casa (ADR 0038), pedido de criança (regra), imprimir na web | `modulos/listas.md` | Critérios 3, 5 e 6 passam | Pronta em 2026-12-05 |
 | F1.3 | **Tarefas.** Tarefas, repetição, grupos, conclusão, agrupamentos | `modulos/tarefas.md` | As tarefas que se repetem na casa estão no app e são marcadas por uma semana | Pendente |
 | F1.4 | **Agenda.** Eventos, repetição com exceções, etiquetas, aniversários, Semana na web | `modulos/agenda.md` | A agenda da semana da família está só no app | Pendente |
 | F1.5 | **Lembretes.** Alarmes locais, avisados, manuais, de evento e de tarefa, ações na notificação, Ajustes de notificação | `modulos/lembretes.md`, `07-lembretes.md` | Um lembrete com Ana e Bruno toca nos dois com os celulares em modo avião, e o "Feito" de um para o do outro com a VPN ligada | Pendente |

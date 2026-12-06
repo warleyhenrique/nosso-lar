@@ -55,6 +55,7 @@ Notas:
 
 - **Usuários**: o "—" vale para ver login e papel e para mudar qualquer coisa. Todos recebem quais pessoas têm acesso, para mostrar o nome dos responsáveis.
 - **O próprio acesso**: o admin não desativa a si mesmo nem redefine a própria senha por Família (403); pode passar o próprio papel para membro, se houver outro admin.
+- **Pedido**: item cujo `requested_by_person_id` é a pessoa da criança. Ela o cria sem marcar, e nele muda só o texto e a quantidade.
 - **Foto de perfil**: troca ou tira quem edita a pessoa; baixa quem vê a pessoa (a criança também); envia a imagem só admin e membro.
 - **Apagar uma pessoa** é só do admin, porque apaga junto tudo o que é dela (`06-seguranca.md`).
 - **Adultos veem os documentos de todos**, inclusive os do outro adulto. A restrição de documentos é só para a criança (ADR 0007).

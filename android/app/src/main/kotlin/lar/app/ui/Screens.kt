@@ -40,6 +40,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import lar.app.HomeState
@@ -305,19 +306,20 @@ internal fun Avatar(
     color: String?,
     letter: String,
     photo: String? = null,
+    size: Dp = 64.dp,
 ) {
     val (ring, container, initial) = personColors[color] ?: personColors.getValue("person.1")
     Box(
         Modifier
-            .size(64.dp)
-            .border(2.dp, ring, CircleShape)
-            .padding(4.dp)
+            .size(size)
+            .border(size / 32, ring, CircleShape)
+            .padding(size / 16)
             .background(container, CircleShape),
         contentAlignment = Alignment.Center,
     ) {
         val image = photoImage(photo)
         if (image == null) {
-            Text(letter, color = initial, fontSize = 24.sp)
+            Text(letter, color = initial, fontSize = (size.value * 3 / 8).sp)
         } else {
             val shape = Modifier.fillMaxSize().clip(CircleShape)
             Image(image, null, shape, contentScale = ContentScale.Crop)

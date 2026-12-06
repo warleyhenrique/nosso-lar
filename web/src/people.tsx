@@ -27,12 +27,12 @@ const TEXT_FIELDS = ['name', 'nickname', 'birth_date', 'kinship', 'phone', 'note
 const ONLY_YOU =
   'Por enquanto só você. Cadastre quem mora com você e quem é de fora, para os aniversários e documentos.';
 
-const shownName = (person: Person) => person.nickname || person.name.split(/\s+/)[0]!;
+export const shownName = (person: Person) => person.nickname || person.name.split(/\s+/)[0]!;
 
 /** A primeira cor que ninguém usa ainda (docs/modulos/familia-e-pessoas.md). */
 const freeColor = (used: (string | undefined)[]) => COLORS.find((color) => !used.includes(color)) ?? COLORS[0]!;
 
-function Avatar({ person }: { person: Person }) {
+export function Avatar({ person }: { person: Person }) {
   const color = (person.color ?? 'person.1').replace('.', '-');
   const photo = person.photo_sha256;
   // Foto que não carregou volta à inicial; uma foto nova tenta de novo.

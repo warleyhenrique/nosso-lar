@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { List, ListItem } from '../src/api';
+import type { List, ListFavorite, ListItem, Person } from '../src/api';
 import { ListsScreen, UNDO_MS } from '../src/lists';
 
 const market: List = {
@@ -21,7 +21,22 @@ const item = (n: number, text: string, fields: Partial<ListItem> = {}): ListItem
   ...fields,
 });
 
+const clara: Person = {
+  id: '019c0000-0000-7000-8000-00000000d201',
+  name: 'Clara Souza',
+  nickname: 'Clara',
+  lives_here: true,
+};
+const favorite = (n: number, text: string, fields: Partial<ListFavorite> = {}): ListFavorite => ({
+  id: `019c0000-0000-7000-8000-00000000d3${String(n).padStart(2, '0')}`,
+  list_id: market.id,
+  text,
+  use_count: 0,
+  ...fields,
+});
+
 let items: ListItem[];
+let favorites: ListFavorite[];
 let calls: Request[];
 
 beforeEach(() => {
@@ -29,12 +44,15 @@ beforeEach(() => {
   localStorage.clear();
   calls = [];
   items = [item(1, 'leite', { quantity: '2' }), item(2, 'pão')];
+  favorites = [];
   vi.stubGlobal('fetch', async (request: Request) => {
     calls.push(request.clone());
     if (request.method === 'DELETE') return new Response(null, { status: 204 });
     if (request.method !== 'GET') return Response.json(items[0], { status: request.method === 'POST' ? 201 : 200 });
     const path = new URL(request.url).pathname;
     if (path.endsWith('/lists')) return Response.json([market]);
+    if (path.endsWith('/people')) return Response.json([clara]);
+    if (path.endsWith('/favorites')) return Response.json(favorites);
     return Response.json(path.endsWith('/items') ? items : []);
   });
 });
@@ -116,5 +134,45 @@ describe('Listas', () => {
     fireEvent.keyDown(bread, { key: 'ArrowUp', altKey: true });
     await vi.waitFor(() => expect(sent('PATCH')).toHaveLength(1));
     expect(await sent('PATCH')[0]!.json()).toEqual({ position: 0 });
+  });
+
+  it('critério 3: "Sempre compramos" mostra ovos e café', async () => {
+    favorites = ['leite', 'pão', 'ovos', 'café'].map((text, n) => favorite(n, text, { use_count: 4 - n }));
+    await open();
+    const section = await screen.findByRole('complementary', { name: 'Sempre compramos' });
+    const shown = [...section.querySelectorAll('.family__chip')].map((chip) => chip.textContent);
+    expect(shown).toEqual(['+ ovos', '+ café']);
+  });
+
+  it('um toque põe o favorito na lista com a quantidade salva', async () => {
+    favorites = [favorite(1, 'ovos', { quantity: '12' })];
+    await open();
+    fireEvent.click(await screen.findByRole('button', { name: /^\+ ovos/ }));
+    await vi.waitFor(() => expect(sent('POST')).toHaveLength(1));
+    expect(await sent('POST')[0]!.json()).toEqual({ text: 'ovos', quantity: '12' });
+  });
+
+  it('sem favoritos, a seção não aparece', async () => {
+    await open();
+    await screen.findByRole('checkbox', { name: /leite/ });
+    expect(screen.queryByText('Sempre compramos')).toBeNull();
+  });
+
+  it('a estrela põe e tira de sempre compramos', async () => {
+    favorites = [favorite(1, 'Pão')];
+    await open();
+    press('Pôr leite em sempre compramos');
+    await vi.waitFor(() => expect(sent('POST')).toHaveLength(1));
+    expect(sent('POST')[0]!.url).toContain('/favorites');
+    expect(await sent('POST')[0]!.json()).toEqual({ text: 'leite', quantity: '2' });
+    press('Tirar pão de sempre compramos');
+    await vi.waitFor(() => expect(sent('DELETE')).toHaveLength(1));
+    expect(sent('DELETE')[0]!.url).toContain(favorites[0]!.id);
+  });
+
+  it('mostra "pedido por Clara"', async () => {
+    items = [item(1, 'iogurte', { requested_by_person_id: clara.id })];
+    await open();
+    expect((await screen.findByRole('checkbox', { name: /iogurte/ })).textContent).toContain('pedido por Clara');
   });
 });

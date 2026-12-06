@@ -15,6 +15,8 @@ export type ListFields = components['schemas']['LarListFields'];
 export type ListItem = components['schemas']['ListItem'];
 export type ListItemCreate = components['schemas']['ListItemCreate'];
 export type ListItemFields = components['schemas']['ListItemFields'];
+export type ListFavorite = components['schemas']['ListFavorite'];
+export type ListFavoriteCreate = components['schemas']['ListFavoriteCreate'];
 export type Group = components['schemas']['Group'];
 export type GroupCreate = components['schemas']['GroupCreate'];
 export type GroupFields = components['schemas']['GroupFields'];
@@ -189,6 +191,26 @@ export async function updateItem(listId: string, id: string, body: ListItemField
 export async function deleteItem(listId: string, id: string): Promise<ApiError | null> {
   const { response, error } = await client().DELETE('/lists/{list_id}/items/{item_id}', {
     params: { path: { list_id: listId, item_id: id } },
+  });
+  return response.ok ? null : failure(error).error;
+}
+
+export async function listFavorites(listId: string): Promise<Result<ListFavorite[]>> {
+  const { data, error } = await client().GET('/lists/{list_id}/favorites', { params: { path: { list_id: listId } } });
+  return data ? { data } : failure(error);
+}
+
+export async function createFavorite(listId: string, body: ListFavoriteCreate): Promise<ApiError | null> {
+  const { response, error } = await client().POST('/lists/{list_id}/favorites', {
+    params: { path: { list_id: listId } },
+    body,
+  });
+  return response.ok ? null : failure(error).error;
+}
+
+export async function deleteFavorite(listId: string, id: string): Promise<ApiError | null> {
+  const { response, error } = await client().DELETE('/lists/{list_id}/favorites/{favorite_id}', {
+    params: { path: { list_id: listId, favorite_id: id } },
   });
   return response.ok ? null : failure(error).error;
 }

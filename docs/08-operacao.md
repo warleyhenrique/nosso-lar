@@ -433,6 +433,33 @@ Instalar o APK do CI por cima do atual, nos dois celulares.
 
 Resultados: em 05/12/2026, o Warley informou que está tudo certo.
 
+## Teste da F1.2b
+
+**Antes de instalar o APK**, atualizar o servidor para a branch da fatia (dentro do tmux, se estiver pela VPN). Sem isso, a casa não soma o uso dos favoritos.
+
+```
+cd /opt/lar && git fetch && git checkout f1-2b-favoritos-pedidos-imprimir && git pull
+cd infra && docker compose exec backup /backup.sh
+docker compose build && docker compose up -d --wait
+```
+
+Sem migração. Depois do merge: `git checkout main && git pull` e o mesmo `build` e `up`.
+
+Depois, instalar o APK do CI por cima do atual.
+
+| # | Fazer | Esperado |
+|---|---|---|
+| 1 | Na web, na "Mercado", pôr leite, pão, ovos e café com a estrela e depois apagar ovos e café da lista (critério 3) | "Sempre compramos" mostra ovos e café |
+| 2 | Tocar em "ovos" em "Sempre compramos", na web e no app | Entra na lista com a quantidade salva |
+| 3 | No app, sem rede, marcar e desmarcar o mesmo item (que não é favorito) até a terceira marcação | "… já foi 3 vezes. Pôr em sempre compramos?"; com "Agora não", não pergunta de novo |
+| 4 | No app, toque longo num item | "Pôr em" ou "Tirar de sempre compramos" |
+| 5 | Voltar a rede | Os favoritos chegam à web; o mais pego vem primeiro |
+| 6 | Na web, "Imprimir" (critério 6) | Aba nova com a caixa de impressão; só os abertos, com caixas, em preto e branco, sem os botões na prévia |
+
+O pedido de criança (critério 5) só tem teste automatizado: o login de criança é da F4.
+
+Resultados: em 05/12/2026, o Warley informou que todos os testes da fatia deram certo. Ficou anotado que o favorito é difícil de achar e que o visual das telas ainda está fraco.
+
 ## Atualizar
 
 ### Servidor

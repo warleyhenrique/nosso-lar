@@ -50,8 +50,9 @@ Um termo, um significado. Se um termo mudar aqui, muda no código, nos testes, n
 | **Lista** | `list` | Coleção de itens para marcar: compras, farmácia, presentes, mala de viagem. Não guarda tarefas (ADR 0011). |
 | **Item** | `list_item` | Uma linha de uma lista, que se marca e desmarca. |
 | **Pego** | `checked` | Item já marcado na lista. Fica na seção "Pegos". |
-| **Pedido** | `requested_by` | Item de lista posto por uma criança. Aparece como "pedido por [nome]". |
+| **Pedido** | `requested_by_person_id` | Item de lista posto por uma criança. Aparece como "pedido por [nome]". |
 | **Favorito** | `favorite` | Item que volta sempre a uma lista ("sempre compramos"). Fica guardado na lista para ser readicionado com um toque. |
+| **Uso** | `use_count` | Quantas vezes um favorito foi pego. Só a casa conta. |
 | **Tarefa** | `task` | Algo a fazer, com responsável, prazo, etiqueta e repetição opcionais. Não mora dentro de lista. |
 | **Lembrete** | `reminder` | Aviso com data e hora, sobre uma pessoa, que toca no celular de cada avisado. Pode estar ligado a um evento, tarefa, documento ou remédio. |
 | **Sobre quem** | `subject_person` | A pessoa de quem o lembrete trata (o filho que toma o remédio). |

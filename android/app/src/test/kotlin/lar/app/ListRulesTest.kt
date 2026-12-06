@@ -8,16 +8,23 @@ import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonPrimitive
 import lar.app.lists.PendingClear
 import lar.app.lists.UNDO_MS
+import lar.app.lists.canEditItem
+import lar.app.lists.favoriteFields
 import lar.app.lists.findOpenDuplicate
+import lar.app.lists.missingFavorites
 import lar.app.lists.orderChecked
 import lar.app.lists.orderOpen
 import lar.app.lists.positionAt
+import lar.app.lists.requestedBy
+import lar.app.lists.shouldSuggestFavorite
 import lar.app.lists.sumQuantity
 import lar.app.lists.textKey
 import lar.app.sync.LocalRow
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 private fun item(
     id: String,
@@ -30,8 +37,58 @@ private fun item(
     return LocalRow(id, values)
 }
 
+private fun favorite(
+    text: String,
+    uses: Int = 0,
+) = LocalRow(text, mapOf("text" to JsonPrimitive(text), "use_count" to JsonPrimitive(uses)))
+
 @OptIn(ExperimentalCoroutinesApi::class)
 class ListRulesTest {
+    @Test
+    fun `criterio 3 - sempre compramos mostra os que nao estao abertos, por uso`() {
+        // O mesmo exemplo da web.
+        val favorites = listOf(favorite("leite", 9), favorite("pão", 5), favorite("ovos", 1), favorite("café", 3))
+        val items = listOf(item("Leite"), item("pão"), item("café", checkedAt = "x"))
+
+        assertEquals(listOf("café", "ovos"), missingFavorites(favorites, items).map { it.id })
+    }
+
+    @Test
+    fun `sugere favorito so na terceira marcacao e sem favorito`() {
+        val sizes = (1L..5L).filter { shouldSuggestFavorite(it, emptyList(), "leite") }
+
+        assertEquals(listOf(3L), sizes)
+        assertFalse(shouldSuggestFavorite(3, listOf(favorite("Leite")), "leite"))
+    }
+
+    @Test
+    fun `favorito criado de um item nao leva uso nem marca`() {
+        val values =
+            mapOf(
+                "list_id" to JsonPrimitive("mercado"),
+                "text" to JsonPrimitive("leite"),
+                "checked" to JsonPrimitive(true),
+                "use_count" to JsonPrimitive(7),
+            )
+
+        assertEquals(setOf("list_id", "text"), favoriteFields(LocalRow("a", values)).keys)
+    }
+
+    @Test
+    fun `crianca edita so os proprios pedidos`() {
+        val mine = LocalRow("a", mapOf("requested_by_person_id" to JsonPrimitive("clara")))
+        val other = item("leite")
+        val notSent = LocalRow("b", isNew = true)
+
+        assertTrue(canEditItem(mine, "child", "clara"))
+        assertFalse(canEditItem(other, "child", "clara"))
+        assertFalse(canEditItem(other, "child", null))
+        assertTrue(canEditItem(notSent, "child", "clara"))
+        assertEquals("clara", requestedBy(notSent, "child", "clara"))
+        assertNull(requestedBy(notSent, "member", "bruno"))
+        assertTrue(canEditItem(other, "member", "bruno"))
+    }
+
     @Test
     fun `compara sem acento, caixa e espacos`() {
         // Os mesmos exemplos do servidor e da web.
