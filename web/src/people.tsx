@@ -71,6 +71,8 @@ export function PeopleSection({
   const [editing, setEditing] = useState<Person | 'new' | null>(null);
   const [chosenId, setSelectedId] = useState('');
   const [groupId, setGroupId] = useState('');
+  /** Por que "Apagar" não segue; aparece junto do botão, que fica longe do alto da página. */
+  const [refusal, setRefusal] = useState('');
   const [dialog, setDialog] = useState<Dialog | null>(null);
   const admin = me.role === 'admin';
 
@@ -259,6 +261,7 @@ export function PeopleSection({
                         onClick={() => {
                           setSelectedId(person.id);
                           setEditing(null);
+                          setRefusal('');
                         }}
                       >
                         <td>
@@ -273,9 +276,10 @@ export function PeopleSection({
                         </td>
                         <td>{person.kinship ?? '—'}</td>
                         <td>
-                          {user ? (
-                            <LarChip tone={user.role === 'admin' ? 'action' : 'info'}>
-                              {user.role ? ROLES[user.role] : 'Com login'}
+                          {/* Desativado continua com login e papel; quem diz isso é a Situação. */}
+                          {any ? (
+                            <LarChip tone={any.role === 'admin' ? 'action' : 'info'}>
+                              {any.role ? ROLES[any.role] : 'Com login'}
                             </LarChip>
                           ) : (
                             <LarChip>Sem login</LarChip>
@@ -368,6 +372,7 @@ export function PeopleSection({
                     onExpired={onExpired}
                   />
                 )}
+                {refusal && <Notice kind="error">{refusal}</Notice>}
                 <div className="people__actions">
                   <LarButton variant="secondary" icon="edit" onClick={() => setEditing(selected)}>
                     Editar pessoa
@@ -387,10 +392,9 @@ export function PeopleSection({
                     <LarButton
                       variant="danger"
                       onClick={() => {
-                        setError('');
                         // A recusa aparece antes de pedir o nome.
                         if (userOf(selected)) {
-                          setError(`Desative o acesso de ${shownName(selected)} antes de apagar.`);
+                          setRefusal(`Desative o acesso de ${shownName(selected)} antes de apagar.`);
                         } else setDialog({ kind: 'delete', person: selected });
                       }}
                     >

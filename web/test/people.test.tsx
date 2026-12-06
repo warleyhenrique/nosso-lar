@@ -257,15 +257,50 @@ describe('Família > Acesso', () => {
     expect(screen.queryByRole('button', { name: 'Redefinir senha' })).toBeNull();
   });
 
-  it('critério 2: membro não vê Acesso nem os celulares de outro', async () => {
-    home(() => Response.json({}));
-    await open('member');
-    press('Bruno');
+  it('critério 2: Bruno (membro) não vê login, papel, acesso nem celulares da Ana', async () => {
+    // Como a API responde a quem não é admin: sem login e sem papel.
+    answer = (request) => {
+      const path = new URL(request.url).pathname;
+      if (path.endsWith('/users'))
+        return Response.json([anaUser, brunoUser].map(({ id, person_id, active }) => ({ id, person_id, active })));
+      if (path.endsWith('/devices')) return Response.json([{ user_id: anaUser.id, name: 'Celular da Ana' }]);
+      return Response.json(path.endsWith('/groups') ? [] : [ana, brunoPerson, clara]);
+    };
+    render(
+      <PeopleSection
+        me={{ ...me, role: 'member', user_id: brunoUser.id, person_id: brunoPerson.id }}
+        onExpired={onExpired}
+      />,
+    );
+    await screen.findByText('filha');
+    press('Ana');
+    expect(row(/Ana/)).toContain('Com login');
+    expect(screen.getByRole('columnheader', { name: 'Acesso' })).toBeTruthy();
+    expect(screen.queryByText('Admin')).toBeNull();
     expect(screen.queryByText('Login', { selector: 'dt' })).toBeNull();
     expect(screen.queryByText('Redefinir senha')).toBeNull();
     expect(screen.queryByText('Celulares')).toBeNull();
-    expect(screen.getByRole('columnheader', { name: 'Acesso' })).toBeTruthy();
-    expect(screen.queryByRole('columnheader', { name: 'Papel' })).toBeNull();
+    expect(screen.queryByText('Celular da Ana')).toBeNull();
+  });
+
+  it('desativado, pessoa de fora e responsável por, na tabela', async () => {
+    answer = (request) => {
+      const path = new URL(request.url).pathname;
+      if (path.endsWith('/users'))
+        return Response.json([anaUser, { ...brunoUser, active: false }]);
+      if (path.endsWith('/devices') || path.endsWith('/groups')) return Response.json([]);
+      return Response.json([
+        { ...ana, lives_here: false },
+        brunoPerson,
+        { ...clara, guardian_user_ids: [anaUser.id] },
+      ]);
+    };
+    await open();
+    expect(row(/Bruno/)).toContain('Membro');
+    expect(row(/Bruno/)).toContain('desativado');
+    expect(row(/Ana/)).toContain('Clara');
+    expect(row(/Ana/)).toContain('web');
+    expect(row(/Ana/)).not.toContain('celular e web');
   });
 
   it('o admin vê o login, o acesso e os celulares do outro', async () => {

@@ -1352,11 +1352,11 @@ input[type='range'] {
   border-radius: 12px;
 }
 
-.people__dot--person-1 { background: #c9821f; }
-.people__dot--person-2 { background: #3f78a6; }
-.people__dot--person-3 { background: #5e8a3a; }
-.people__dot--person-4 { background: #b0476c; }
-.people__dot--person-5 { background: #8b8178; }
+.people__dot--person-1 { background: var(--lar-person-1); }
+.people__dot--person-2 { background: var(--lar-person-2); }
+.people__dot--person-3 { background: var(--lar-person-3); }
+.people__dot--person-4 { background: var(--lar-person-4); }
+.people__dot--person-5 { background: var(--lar-person-5); }
 
 .people__phones {
   margin: 0;
