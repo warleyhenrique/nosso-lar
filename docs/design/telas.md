@@ -31,7 +31,7 @@ Quando a tela do Stitch for implementada, estas frases e escolhas **não** passa
 - "Rede local" e `http://nossolar.local`: o servidor é alcançado por HTTPS na rede de casa ou pela VPN (`../04-arquitetura.md`).
 - Dica "Apelido: usado para entrar": quem entra usa o **usuário** (`../06-seguranca.md`).
 - Valores preenchidos em Entrar (usuário e nome da casa): o campo começa vazio.
-- Título "Bem-vindo de volta": fica "Quem está entrando?" até a spec mudar.
+- Título "Bem-vindo de volta": fica o título atual da tela, "Quem está entrando?" (`web/src/screens.tsx`).
 
 ## App Android (390 × 844)
 

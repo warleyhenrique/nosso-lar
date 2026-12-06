@@ -22,6 +22,7 @@ O Stitch entrega HTML com o Tailwind pelo CDN, fontes do Google Fonts e ícones 
 - **Cores das pessoas.** Continuam cinco (`person.1` a `person.5`, contrato inalterado), agora em pastel com a inicial escura: `person.1` manteiga/ocre, `person.2` céu/rio, `person.3` sálvia/pinheiro, `person.4` lavanda/ameixa, `person.5` pêssego/damasco. O "Cinza" vira "Pêssego".
 - **Telas de fases futuras** (Hoje, Agenda, Tarefas, Ajustes, Documentos, Saúde) ficam guardadas como referência e aparecem na navegação como "em breve", sem link e sem foco. Nada de fase futura é construído antes da sua fatia.
 - **Modo escuro:** os tokens escuros ficam definidos, mas a interface só liga o escuro na F1.8.
+- **Marca e nomes técnicos (atualiza o ADR 0032).** O nome "Nosso Lar" e o prefixo `Lar` nos componentes (`LarButton`...) continuam. Mudam: as variáveis `--lar-*` da web saem e entram as do Tailwind (`--color-<papel>`); a marca passa a ser o símbolo `cottage` em branco sobre `primary-container` (favicon, `BrandMark` e ícone do app), no lugar da casa com a luz âmbar. `LarTheme` fica como nome do tema do Compose.
 - **Android:** o app adota os mesmos tokens (papéis do Material 3 com os mesmos valores) nas fatias A1 a A5.
 
 ## Consequências

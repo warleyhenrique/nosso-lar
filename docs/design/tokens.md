@@ -39,7 +39,7 @@ Nomes: o da esquerda é o papel do Material 3 (o mesmo no Stitch). Na web é a v
 | `secondary-container` / `on-secondary-container` | `#FBEBCB` / `#5E3706` | `#5E3905` / `#FBEBCB` | Botão secundário, chip de destaque |
 | `tertiary` / `on-tertiary` | `#4E6A45` / `#FFFDF9` | `#B4CFA9` / `#1E3317` | Realce verde calmo |
 | `tertiary-container` / `on-tertiary-container` | `#E2EDD6` / `#22381C` | `#324B29` / `#E2EDD6` | Chip verde |
-| `accent` | `#E9A23B` | `#E9A23B` | A luz âmbar: estrela cheia, "Tomei", ponto de atenção. Nunca texto sobre fundo claro |
+| `accent` | `#E9A23B` | `#E9A23B` | A luz âmbar: "Tomei", ponto de atenção, brilho da marca. Nunca texto nem ícone sozinho sobre fundo claro (2,1:1) |
 
 ### Estados
 
@@ -77,11 +77,13 @@ Cada pessoa escolhe uma cor no perfil. O avatar tem fundo pastel, **inicial escu
 | `person.4` | Rosa | `pastel-lavender` | `on-pastel-lavender` | `member-plum` `#9B5B72` |
 | `person.5` | Pêssego | `pastel-peach` | `on-pastel-peach` | `member-apricot` `#D98A4E` |
 
+O anel é **decorativo**: quem identifica a pessoa é a inicial (ou o nome) sobre o pastel, com mais de 8:1. Por isso o anel de `member-apricot` e `member-ochre` (abaixo de 3:1) é aceito.
+
 `member-pine` (`#6B4226`) existe no pacote mas não é uma cor de pessoa: é a cor da marca. Mais de 5 pessoas: as cores repetem em ordem. O campo `person.color` guarda o nome do token, não o valor.
 
 ### Modo escuro
 
-Os valores escuros estão nas tabelas acima. **A interface só liga o escuro na F1.8.** Até lá, as variáveis existem e um teste confere o contraste dos dois modos. A página de impressão é sempre preta sobre branco.
+Os valores escuros estão nas tabelas acima. **A interface só liga o escuro na F1.8.** Hoje o pacote define só os papéis de base, marca, `error` e pastéis; os valores escuros de `success`, `warning`, `accent` e `on-error*` ficam **indefinidos até a F1.8**, quando também entra o teste de contraste do escuro. Um teste de `web/test` confere desde já o contraste do claro. A página de impressão é sempre preta sobre branco.
 
 ## Letras
 
@@ -136,8 +138,9 @@ Grade de 4 px. Valores do pacote: `gutter-xs` 4, `gutter-sm` 8, `gutter-md` 16, 
 ## Acessibilidade
 
 - **Alvo de toque ou clique de 44 px** (o ícone sozinho também). Só o botão de texto dentro de uma linha pode ter 36 px. No app, 48 px.
-- Contraste: texto 4,5:1; bordas, ícones e foco 3:1. Os pares da tabela de pessoas e de pastéis já cumprem, e um teste confere (`web/test`).
+- Contraste: texto 4,5:1; bordas, ícones e foco 3:1. Os textos escuros sobre pastel (pessoas e etiquetas) passam de 8:1, e a borda `outline` sobre `surface-bright` dá cerca de 3,8:1. O anel de pessoa e o `accent` são decorativos e não carregam informação sozinhos. Um teste em `web/test` confere os pares do claro.
 - Foco do teclado sempre visível: `ring-2 ring-primary ring-offset-2`. Mesmo com contraste forçado do Windows, o contorno aparece.
+- A estrela de favorito cheia usa `secondary` (6:1 sobre o cartão), não `accent`.
 - Informação nunca só por cor. Ícone sempre com rótulo ou dica (`aria-label` na web).
 - A família inteira usa: letra a partir de 14 px, e 16 px no texto corrido.
 

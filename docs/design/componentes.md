@@ -44,7 +44,7 @@ Do Human Interface Guidelines (Buttons, Toolbars, Text fields, Lists and tables)
 
 ### Botão de ícone — `IconButton`
 
-Props: `icon`, `label` (vira `aria-label` e dica), `filled`, `pressed`, `tone` (`default`, `accent` para a estrela, `danger`). A dica aparece com mouse e com foco do teclado. No app, `IconButton` com `contentDescription`.
+Props: `icon`, `label` (vira `aria-label` e dica), `filled`, `pressed`, `tone` (`default`, `highlight` para a estrela cheia, na cor `secondary`, e `danger`). A dica aparece com mouse e com foco do teclado. No app, `IconButton` com `contentDescription`.
 
 ### Chip de ação e filtro — `ChipButton`, `FilterChips`
 
