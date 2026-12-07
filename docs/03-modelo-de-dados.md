@@ -35,7 +35,7 @@ Entidades, campos e relações. Nomes de tabela e coluna em inglês, como no glo
 | Editável | quase todas | Conflito por campo |
 | Só acréscimo | `dose`, `task_completion`, `reminder_ack`, `measurement`, `access_log` | Nunca editado; só criado (e apagado por quem pode) |
 | Só servidor | `change_log`, `web_session`, `device_token`, `blob` | Não vai para o celular |
-| Calculado | aniversário, ocorrências de repetição, aviso de validade | Não é gravado; calculado no cliente e na API (as ocorrências de tarefa, só no cliente) |
+| Calculado | aniversário, ocorrências de repetição, aviso de validade | Não é gravado; calculado no cliente e na API (as ocorrências de repetição e os aniversários, só no cliente) |
 
 ## Diagrama (fase 0 e 1)
 
@@ -128,9 +128,9 @@ No celular, cada attachment tem ainda um estado local, que não sincroniza: `not
 
 ### `tag`
 
-`name` (único, minúsculas), `color`, `builtin`. Carga inicial: "escola", "saúde", "casa", "trabalho". "saúde" e "escola" não se apagam.
+`name` (1 a 30 caracteres, minúsculas, único sem acento nem caixa), `color`, `builtin` (só a casa grava; as criadas pela família vão com `false`). Carga inicial: "escola", "saúde", "casa", "trabalho". "saúde" e "escola" não se apagam nem se renomeiam. Apagar uma etiqueta a tira de `task.tag_ids` e `event.tag_ids`.
 
-`color` é o nome de um token pastel (`design/tokens.md`): escola `pastel-peach`, saúde `pastel-lavender`, casa `pastel-sage`, trabalho `pastel-sky`. A F1.3 traz a entidade e as quatro de fábrica, só para ler e escolher; criar, mudar e apagar etiqueta vem na F1.4.
+`color` é o nome de um token pastel (`design/tokens.md`): escola `pastel-peach`, saúde `pastel-lavender`, casa `pastel-sage`, trabalho `pastel-sky`. A F1.3 trouxe a entidade e as quatro de fábrica; criar, mudar e apagar etiqueta é da F1.4a.
 
 ### `event`
 
@@ -148,7 +148,13 @@ No celular, cada attachment tem ainda um estado local, que não sincroniza: `not
 | `tag_ids` | ids de etiqueta | não | |
 | `recurrence` | objeto | não | Ver abaixo |
 | `health_person_id` | id de pessoa | não | Preenchido = evento de saúde dessa pessoa; liga o mascaramento (`02-permissoes.md`). Fase 2 |
-| `source_kind`, `source_id` | texto, id | não | Quando o evento nasce de outro item (consulta, exame, vacina) |
+| `source_kind`, `source_id` | texto, id | não | Quando o evento nasce de outro item (consulta, exame, vacina). Fase 2 |
+
+- As colunas da fase 2 (`health_person_id`, `source_kind`, `source_id`) só são criadas na F2.
+- Início e fim vão juntos: com horário, `starts_at` e `ends_at` (fim depois do início) e as datas nulas; dia todo, o contrário (`end_date` não antes de `start_date`). Ao trocar `all_day`, a casa anula o outro par.
+- A base da repetição é `start_date`, ou a data de `starts_at` no fuso do evento. A cada data, vale a mesma hora local e a mesma duração.
+- Participante, grupo ou etiqueta que não existe sai da lista, e o resto é aceito. Apagar a única pessoa do evento apaga o evento.
+- Apagar o evento apaga as exceções dele.
 
 ### Repetição (`recurrence`)
 
@@ -173,9 +179,12 @@ Contas só com datas, iguais para tarefa e evento (F1.3b e F1.4):
 
 ### `event_exception`
 
-`event_id`, `occurrence_date` (a data original), `cancelled`, e os campos sobrepostos (`title`, `starts_at`, `ends_at`, `location`, `notes`) quando mudados "só nesta".
+`event_id`, `occurrence_date` (a data original), `cancelled`, e os campos sobrepostos (`title`, `starts_at`, `ends_at`, `start_date`, `end_date`, `location`, `notes`) quando mudados em "Só este". Sobreposição nula quer dizer "como na série".
 
-Mudar "esta e as próximas" encerra a série original no dia anterior (`until`) e cria um evento novo.
+- O evento precisa existir e ter repetição. `event_id` e `occurrence_date` não mudam.
+- Há no máximo uma exceção viva por evento e data; a segunda é recusada como `invalid`.
+
+"Este e os próximos" encerra a série original no dia anterior (`until`) e cria um evento novo (`modulos/agenda.md`).
 
 ### Aniversário
 

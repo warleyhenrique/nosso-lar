@@ -110,7 +110,7 @@ Descrita em `../06-seguranca.md`. Mostra só pessoas que moram na casa e têm us
 
 Sobre a família de exemplo (`../familia-de-exemplo.md`).
 
-Os critérios 5 e 6 dependem de módulos que ainda não existem. Na F1.1 testa-se só o dado (a lista de responsáveis e os membros do grupo); o resto do 5 é testado na F1.5, o do 6 na F1.3 e o do 9 (documentos) na F1.6. As seções Documentos, Próximos eventos e Tarefas abertas da tela Pessoa aparecem com os módulos delas.
+Os critérios 5 e 6 dependem de módulos que ainda não existem. Na F1.1 testa-se só o dado (a lista de responsáveis e os membros do grupo); o resto do 5 é testado na F1.5, o do 6 na F1.3 e o do 9 (documentos) na F1.6. As seções Documentos, Próximos eventos e Tarefas abertas da tela Pessoa aparecem com os módulos delas: Próximos eventos na F1.4b, Tarefas abertas na F1.7.
 
 1. **Dado** Ana (admin) no app offline, **quando** cadastra "Tio Paulo" como de fora da casa, **então** ele aparece na hora em "De fora da casa" e, depois do sync, aparece no celular do Bruno e na web.
 2. **Dado** Bruno (member), **quando** abre Família, **então** não vê o login nem o papel de ninguém, "Redefinir senha" nem os celulares da Ana.
