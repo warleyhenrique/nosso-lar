@@ -11,8 +11,10 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -516,7 +518,7 @@ private fun Items(
             val time = item.time?.let(::clock) ?: "Dia todo"
             ListRow(
                 title = item.instance.title,
-                modifier = Modifier.clickable(role = Role.Button) { open(item) },
+                modifier = Modifier.clickable(role = Role.Button) { open(item) }.padding(start = LarTheme.spacing.sm),
                 support = (listOf(time) + tags).joinToString(" · "),
                 leading = { Dots(state, listOf(item)) },
                 extra = { item.event.rejection?.let { Rejection(it) } },
@@ -557,7 +559,7 @@ private fun MonthGrid(
     select: (LocalDate) -> Unit,
 ) {
     LarCard {
-        Row(Modifier.fillMaxWidth()) {
+        Row(Modifier.fillMaxWidth().padding(top = LarTheme.spacing.sm, bottom = LarTheme.spacing.xs)) {
             WEEK_HEAD.forEach {
                 Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
                     Text(it, style = MaterialTheme.typography.labelSmall)
@@ -599,6 +601,7 @@ private fun MonthGrid(
                 }
             }
         }
+        Spacer(Modifier.height(LarTheme.spacing.sm))
     }
 }
 
