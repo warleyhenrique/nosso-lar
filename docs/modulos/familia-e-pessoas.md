@@ -79,7 +79,7 @@ Ter num lugar só as pessoas da família, as que moram na casa e as de fora, e d
 
 - Cabeçalho com avatar grande, nome, apelido e idade.
 - Seções: Dados (nascimento, parentesco, telefone com botão de ligar), Responsáveis, Grupos, Documentos (atalho para os documentos dela), Próximos eventos (3), Tarefas abertas (3), Acesso (só admin: login, papel, celulares, redefinir senha, desativar).
-- Próximos eventos: até 3, de agora em diante e até um ano à frente. Entram os eventos em que a pessoa é participante (os da família toda, não) e o aniversário dela; o que já terminou não entra. Cada linha diz o título, o dia e a hora ("qua, 16/06 · 17:00" ou "qua, 16/06 · Dia todo"). Sem nenhum: "Nada marcado." No app, tocar abre a Agenda no Dia daquela data.
+- Próximos eventos: até 3, de agora em diante e até um ano à frente. Entram os eventos em que a pessoa é participante (os da família toda, não) e o aniversário dela; o que já terminou não entra. Cada linha diz o título, o dia e a hora ("qua, 16/06 · 17:00" ou "qua, 16/06 · Dia todo"). Sem nenhum: "Nada marcado." No app, tocar abre a Agenda no Dia daquela data, sem filtro (o filtro poderia esconder o que foi tocado).
 - Editar abre o formulário com os mesmos campos.
 
 ### Web — Família

@@ -23,6 +23,7 @@ import androidx.test.platform.io.PlatformTestStorageRegistry
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import lar.app.agenda.AgendaFilter
 import lar.app.people.idList
 import lar.app.sync.EVENT
 import lar.app.sync.LocalRow
@@ -35,6 +36,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import java.time.Instant
 import java.time.ZoneId
+import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 /** Quinta, 10/06/2027, 12:00 na casa. */
@@ -215,6 +217,42 @@ class AgendaScreenSampleTest {
         compose.onNodeWithText("Julho de 2027").assertExists()
         compose.onNodeWithContentDescription("quarta, 21/07, 2 eventos").performScrollTo().performClick()
         png("agenda-aniversario-mes.png")
+    }
+
+    /** Vindo de Pessoa: abre o Dia pedido e tira o filtro, que podia esconder o que foi tocado. */
+    @Test
+    fun saltoParaODia() {
+        var filter: AgendaFilter? = null
+        var jumped = false
+        val actions =
+            AgendaActions(
+                refresh = {},
+                dismissNotice = {},
+                saveEvents = {},
+                filter = { filter = it },
+                saveTag = { _, _, _ -> },
+                deleteTag = { _, _ -> },
+            )
+        compose.setContent {
+            LarTheme {
+                AgendaContent(
+                    family,
+                    false,
+                    NOW,
+                    ZoneId.of("America/Sao_Paulo"),
+                    actions,
+                    jumpTo = "2027-06-12",
+                    jumped = { jumped = true },
+                )
+            }
+        }
+        compose.onNodeWithText("Jantar na avó").assertIsDisplayed()
+        // A natação é de quarta: na Semana apareceria, no Dia 12 não.
+        compose.onNodeWithText("Natação da Clara").assertDoesNotExist()
+        compose.runOnIdle {
+            assertEquals(AgendaFilter(), filter)
+            assertTrue(jumped)
+        }
     }
 
     @Test
