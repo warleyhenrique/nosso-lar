@@ -15,6 +15,8 @@ import {
 import type { ListKind } from '../permissions/lists.js';
 import { canCreateOrEditPerson, canDeletePerson, canEditGuardians, PERSON_FIELDS } from '../permissions/people.js';
 import type { PersonField } from '../permissions/people.js';
+import { ACK_FIELDS, canSeeReminder, canWriteReminder, REMINDER_FIELDS } from '../permissions/reminders.js';
+import type { Audienced } from '../permissions/reminders.js';
 import { canWriteTags, FIXED_TAGS, TAG_FIELDS } from '../permissions/tags.js';
 import {
   canManageTasks,
@@ -69,10 +71,15 @@ export type EntityName =
   | 'task'
   | 'task_completion'
   | 'event'
-  | 'event_exception';
+  | 'event_exception'
+  | 'reminder'
+  | 'reminder_ack';
 
-/** Quem pode ver o que mudou, para o push. Uma lista são os adultos mais esses usuários criança. */
-export type Audience = 'all' | 'adults' | string[];
+/**
+ * Quem pode ver o que mudou, para o push. Uma lista são os adultos mais esses usuários criança;
+ * `only`, só esses usuários.
+ */
+export type Audience = 'all' | 'adults' | string[] | { only: string[] };
 
 export interface EntityChange {
   entity: EntityName;
@@ -125,7 +132,13 @@ interface Spec {
    */
   prune(client: pg.PoolClient, values: Values, writer: Writer, now: Date, entityId: string): Promise<string[]>;
   /** Regras que dependem do banco. `false` recusa como `invalid`; `deleted`, como apagado. */
-  check(client: pg.PoolClient, entityId: string, values: Values, now: Date): Promise<boolean | 'deleted'>;
+  check(
+    client: pg.PoolClient,
+    entityId: string,
+    values: Values,
+    now: Date,
+    writer: Writer,
+  ): Promise<boolean | 'deleted'>;
   /** Colunas calculadas, que não sincronizam. */
   derived?(values: Values): Record<string, string>;
   canBeDeleted(client: pg.PoolClient, entityId: string, now: Date): Promise<boolean>;
@@ -214,6 +227,7 @@ const SPECS: Record<EntityName, Spec> = {
         [entityId],
       );
       for (const { id } of tasks.rows) await erase(client, writer, 'task', id, now);
+      await forgetInReminders(client, writer, entityId, now);
       // Sai dos eventos. O que era só dela é apagado: sem ninguém, viraria da família toda.
       const events = await client.query<{ id: string; alone: boolean }>(
         `select id, cardinality(participant_ids) = 1 as alone from event
@@ -544,6 +558,7 @@ const SPECS: Record<EntityName, Spec> = {
         [entityId],
       );
       for (const { id } of rows) await erase(client, writer, 'task_completion', id, now);
+      await eraseRemindersOf(client, writer, entityId, now);
     },
   },
   task_completion: {
@@ -720,6 +735,7 @@ const SPECS: Record<EntityName, Spec> = {
         [entityId],
       );
       for (const { id } of rows) await erase(client, writer, 'event_exception', id, now);
+      await eraseRemindersOf(client, writer, entityId, now);
     },
   },
   event_exception: {
@@ -786,7 +802,234 @@ const SPECS: Record<EntityName, Spec> = {
       location = null, notes = null`,
     afterDelete: async () => {},
   },
+  reminder: {
+    table: 'reminder',
+    fields: REMINDER_FIELDS,
+    // Quem decide é o `authorize`: depende de quem criou e de quem é avisado.
+    canWrite: () => true,
+    canDelete: (writer) => writer.role !== 'child',
+    authorize: async (client, writer, entityId, { exists, values }) => {
+      const row = exists ? await reminderOf(client, entityId) : undefined;
+      return canWriteReminder(writer, {
+        exists,
+        visible: row !== undefined && canSeeReminder(writer.userId, row),
+        recipients: values.recipient_user_ids as string[] | undefined,
+      });
+    },
+    required: ['recipient_user_ids', 'origin', 'timezone', 'active'],
+    creation: ['recipient_user_ids', 'origin'],
+    defaults: async (_client, values) => {
+      values.timezone ??= HOME_TIMEZONE;
+      values.active ??= true;
+    },
+    prune: async (client, values) => {
+      const adjusted: string[] = [];
+      const set = (field: string, value: Value) => {
+        values[field] = value;
+        adjusted.push(field);
+      };
+      // Uma vez ou repetido: o que chega anula o outro.
+      if (typeof values.fires_at === 'string') {
+        for (const field of ['time_of_day', 'start_date', 'recurrence']) set(field, null);
+      } else if (values.recurrence) {
+        set('fires_at', null);
+      }
+      const rule = values.recurrence as Recurrence | null | undefined;
+      if (rule) {
+        const kept = canonical(rule);
+        if (!isDeepStrictEqual(kept, rule)) set('recurrence', kept);
+      }
+      // O avisado que não existe mais sai da lista.
+      const ids = values.recipient_user_ids as string[] | undefined;
+      if (ids) {
+        const { rows } = await client.query<{ id: string }>(
+          `select u.id from "user" u join person p on p.id = u.person_id
+           where u.id = any($1::uuid[]) and p.deleted_at is null`,
+          [ids],
+        );
+        const alive = new Set(rows.map((row) => row.id));
+        const kept = [...new Set(ids.map((id) => id.toLowerCase()))].filter((id) => alive.has(id));
+        if (kept.join() !== ids.join()) set('recipient_user_ids', kept);
+      }
+      if (typeof values.subject_person_id === 'string') {
+        const gone = await client.query('select 1 from person where id = $1 and deleted_at is not null', [
+          values.subject_person_id,
+        ]);
+        if (gone.rowCount) set('subject_person_id', null);
+      }
+      return adjusted;
+    },
+    // As regras valem para a linha como vai ficar.
+    check: async (client, entityId, values, _now, writer) => {
+      const { rows } = await client.query<ReminderShape>(
+        `select title, origin, linked_kind, linked_id, recipient_user_ids, fires_at, time_of_day::text as time_of_day,
+           start_date::text as start_date, recurrence, lead_minutes, timezone from reminder where id = $1`,
+        [entityId],
+      );
+      const row = rows[0];
+      const after = <K extends keyof ReminderShape>(field: K) =>
+        (values[field] === undefined ? (row?.[field] ?? null) : values[field]) as ReminderShape[K] | null;
+      // De onde o lembrete vem não muda.
+      if (row) {
+        for (const field of ['origin', 'linked_kind', 'linked_id'] as const) {
+          const sent = values[field];
+          if (sent !== undefined && String(sent).toLowerCase() !== String(row[field])) return false;
+        }
+      }
+      const recipients = after('recipient_user_ids') ?? [];
+      if (!recipients.length) return false;
+      if (!validZone(after('timezone') ?? HOME_TIMEZONE)) return false;
+      if (typeof values.subject_person_id === 'string') {
+        const subject = await client.query('select 1 from person where id = $1', [values.subject_person_id]);
+        if (!subject.rowCount) return false;
+      }
+      const origin = after('origin');
+      const once = after('fires_at') !== null;
+      const rule = after('recurrence');
+      const parts = [after('time_of_day'), after('start_date'), rule];
+      if (origin === 'manual') {
+        if (!after('title') || after('linked_kind') || after('linked_id') || after('lead_minutes') !== null) return false;
+        if (once ? parts.some((part) => part !== null) : parts.some((part) => part === null)) return false;
+        if (rule && !validRule(rule, String(after('start_date')))) return false;
+      } else {
+        if (after('title') !== null || once || parts.some((part) => part !== null)) return false;
+        if (after('linked_kind') !== origin || !after('linked_id') || after('lead_minutes') === null) return false;
+      }
+      if (!row && origin !== 'manual') {
+        const item = await client.query<{ deleted_at: Date | null }>(
+          // `origin` aqui só pode ser um destes dois (contrato e teste acima).
+          `select deleted_at from ${origin === 'event' ? 'event' : 'task'} where id = $1`,
+          [after('linked_id')],
+        );
+        if (!item.rows[0]) return false;
+        if (item.rows[0].deleted_at) return 'deleted';
+        const clash = await client.query(
+          'select 1 from reminder where linked_id = $1 and created_by = $2 and deleted_at is null',
+          [after('linked_id'), writer.userId],
+        );
+        if (clash.rowCount) return false;
+      }
+      // Só quem entra é conferido: quem já era continua, mesmo desativado.
+      const kept = new Set(row?.recipient_user_ids);
+      const added = recipients.filter((id) => !kept.has(id));
+      if (!added.length) return true;
+      const users = await client.query<{ id: string; role: Me['role'] }>(
+        'select id, role from "user" where id = any($1::uuid[]) and active',
+        [added],
+      );
+      if (users.rowCount !== added.length) return false;
+      if (origin !== 'task') return true;
+      // Só é avisado quem pode ver o item. Evento, todos veem na F1.
+      const assignee = (await assigneeOf(client, after('linked_id')!))!;
+      for (const user of users.rows) {
+        if (!canSeeTask(user, assignee, await mineOf(client, user.id))) return false;
+      }
+      return true;
+    },
+    canBeDeleted: async () => true,
+    // A origem fica na marca: não é conteúdo.
+    blank: `title = null, subject_person_id = null, recipient_user_ids = '{}', linked_kind = null, linked_id = null,
+      fires_at = null, time_of_day = null, start_date = null, recurrence = null, lead_minutes = null, active = false`,
+    afterDelete: async (client, writer, entityId, now) => {
+      const { rows } = await client.query<{ id: string }>(
+        'select id from reminder_ack where reminder_id = $1 and deleted_at is null order by id',
+        [entityId],
+      );
+      for (const { id } of rows) await erase(client, writer, 'reminder_ack', id, now);
+    },
+  },
+  reminder_ack: {
+    table: 'reminder_ack',
+    fields: ACK_FIELDS,
+    canWrite: () => true,
+    // Só acréscimo: sai junto com o lembrete.
+    canDelete: () => false,
+    authorize: async (client, writer, _entityId, { values }) => {
+      const reminder = await reminderOf(client, values.reminder_id as string | undefined);
+      // Sem lembrete vivo, quem recusa é o `check`.
+      return !reminder || reminder.deleted_at !== null || canSeeReminder(writer.userId, reminder);
+    },
+    required: ['reminder_id', 'occurrence_at', 'action'],
+    creation: ['reminder_id', 'occurrence_at', 'action'],
+    defaults: async () => {},
+    // Quem marcou e quando é a casa que diz.
+    prune: async (_client, values, writer, now) => {
+      values.user_id = writer.userId;
+      values.at = now.toISOString();
+      return ['user_id', 'at'];
+    },
+    check: async (client, entityId, values) => {
+      if ((await client.query('select 1 from reminder_ack where id = $1', [entityId])).rowCount) return false;
+      const reminder = await reminderOf(client, values.reminder_id as string);
+      if (!reminder) return false;
+      return reminder.deleted_at ? 'deleted' : true;
+    },
+    canBeDeleted: async () => false,
+    // O lembrete e a ocorrência ficam na marca.
+    blank: `user_id = null, action = null, at = null`,
+    afterDelete: async () => {},
+  },
 };
+
+interface ReminderShape {
+  title: string | null;
+  origin: 'manual' | 'event' | 'task';
+  linked_kind: string | null;
+  linked_id: string | null;
+  recipient_user_ids: string[];
+  fires_at: Date | null;
+  time_of_day: string | null;
+  start_date: string | null;
+  recurrence: Recurrence | null;
+  lead_minutes: number | null;
+  timezone: string;
+}
+
+async function reminderOf(client: pg.PoolClient, id: string | undefined) {
+  if (!id) return undefined;
+  const { rows } = await client.query<Audienced & { deleted_at: Date | null }>(
+    'select created_by, recipient_user_ids, deleted_at from reminder where id = $1',
+    [id],
+  );
+  return rows[0];
+}
+
+/** Os avisos de um evento ou tarefa apagados vão junto. */
+async function eraseRemindersOf(client: pg.PoolClient, writer: Writer, itemId: string, now: Date): Promise<void> {
+  const { rows } = await client.query<{ id: string }>(
+    'select id from reminder where linked_id = $1 and deleted_at is null order by id',
+    [itemId],
+  );
+  for (const { id } of rows) await erase(client, writer, 'reminder', id, now);
+}
+
+/** Pessoa apagada: os lembretes sobre ela somem, e ela sai dos avisados dos outros. */
+async function forgetInReminders(client: pg.PoolClient, writer: Writer, personId: string, now: Date): Promise<void> {
+  const about = await client.query<{ id: string }>(
+    'select id from reminder where subject_person_id = $1 and deleted_at is null order by id',
+    [personId],
+  );
+  for (const { id } of about.rows) await erase(client, writer, 'reminder', id, now);
+  const { rows } = await client.query<{ id: string; user_id: string; alone: boolean }>(
+    `select r.id, u.id as user_id, cardinality(r.recipient_user_ids) = 1 as alone from reminder r
+     join "user" u on u.id = any(r.recipient_user_ids)
+     where u.person_id = $1 and r.deleted_at is null order by r.id`,
+    [personId],
+  );
+  for (const { id, user_id: userId, alone } of rows) {
+    if (alone) await erase(client, writer, 'reminder', id, now);
+    else await removeFrom(client, writer, 'reminder', 'recipient_user_ids', id, userId, now);
+  }
+}
+
+/** Mudaram os avisados: as marcas antigas voltam ao registro (docs/05-sync.md). */
+async function grantAcks(client: pg.PoolClient, writer: Writer, reminderId: string, now: Date): Promise<void> {
+  const { rows } = await client.query<{ id: string }>(
+    'select id from reminder_ack where reminder_id = $1 and deleted_at is null order by id',
+    [reminderId],
+  );
+  for (const { id } of rows) await record(client, writer, 'reminder_ack', id, 'grant', [], now);
+}
 
 const HOME_TIMEZONE = 'America/Sao_Paulo';
 
@@ -854,13 +1097,13 @@ async function keepAlive(
   if (kept.join() !== ids.join()) set(field, kept);
 }
 
-type ListField = 'tag_ids' | 'group_ids' | 'participant_ids';
+type ListField = 'tag_ids' | 'group_ids' | 'participant_ids' | 'recipient_user_ids';
 
 /** Tira um id de uma lista numa linha, registrando a mudança para chegar aos celulares. */
 async function removeFrom(
   client: pg.PoolClient,
   writer: Writer,
-  entity: 'task' | 'event',
+  entity: 'task' | 'event' | 'reminder',
   field: ListField,
   rowId: string,
   gone: string,
@@ -978,8 +1221,22 @@ async function erase(client: pg.PoolClient, writer: Writer, entity: EntityName, 
   await spec.afterDelete(client, writer, entityId, now);
 }
 
-/** Lista que não é de compras não chega a criança. */
+/** Lista que não é de compras não chega a criança. Lembrete, só a quem o vê. */
 async function audienceOf(client: pg.PoolClient, entity: EntityName, entityId: string): Promise<Audience> {
+  if (entity === 'reminder') {
+    const reminder = (await reminderOf(client, entityId))!;
+    const creator = reminder.created_by ? [reminder.created_by] : [];
+    return { only: [...new Set([...creator, ...reminder.recipient_user_ids])] };
+  }
+  if (entity === 'reminder_ack') {
+    const { rows } = await client.query<{ reminder_id: string; user_id: string; action: string }>(
+      'select reminder_id, user_id, action from reminder_ack where id = $1',
+      [entityId],
+    );
+    // Dispensar é pessoal: acorda só os outros celulares de quem dispensou.
+    if (rows[0]!.action === 'dismissed') return { only: [rows[0]!.user_id] };
+    return audienceOf(client, 'reminder', rows[0]!.reminder_id);
+  }
   if (['person', 'group', 'tag', 'event', 'event_exception'].includes(entity)) return 'all';
   if (entity === 'task') return childrenOf(client, entityId);
   if (entity === 'task_completion') {
@@ -1072,7 +1329,8 @@ export async function applyChange(
        union all select 1 from list_item where id = $1 union all select 1 from list_favorite where id = $1
        union all select 1 from tag where id = $1 union all select 1 from task where id = $1
        union all select 1 from task_completion where id = $1 union all select 1 from event where id = $1
-       union all select 1 from event_exception where id = $1`,
+       union all select 1 from event_exception where id = $1 union all select 1 from reminder where id = $1
+       union all select 1 from reminder_ack where id = $1`,
       [entityId],
     );
     if (taken.rowCount) return rejected('invalid');
@@ -1102,7 +1360,7 @@ export async function applyChange(
   // O Postgres não guarda o caractere nulo: seria um erro 500 que trava a fila do celular.
   if (Object.values(values).some((value) => String(value).includes('\0'))) return rejected('invalid');
   const adjusted = await spec.prune(client, values, writer, now, entityId);
-  const checked = await spec.check(client, entityId, values, now);
+  const checked = await spec.check(client, entityId, values, now, writer);
   if (checked === 'deleted') return rejected('deleted');
   if (!checked) return rejected('invalid');
   // A ordem é dos adultos: o pedido entra no fim, venha o que vier.
@@ -1130,6 +1388,7 @@ export async function applyChange(
 
   // Quem via antes também é avisado, para o celular dele perder a tarefa.
   const sawBefore = entity === 'task' && row ? await childrenOf(client, entityId) : [];
+  const toldBefore = entity === 'reminder' && row ? (await reminderOf(client, entityId))!.recipient_user_ids : [];
 
   const seq = await record(client, writer, entity, entityId, 'upsert', changed, now);
   const versions = Object.fromEntries(changed.map((field) => [field, seq]));
@@ -1164,9 +1423,13 @@ export async function applyChange(
   if (entity === 'group' && values.member_person_ids !== undefined) {
     await grantGroupTasks(client, writer, entityId, now);
   }
+  if (entity === 'reminder' && row && values.recipient_user_ids !== undefined) {
+    await grantAcks(client, writer, entityId, now);
+  }
   const removedBlobs = values.photo_sha256 === undefined ? [] : await release(client, photo);
   let audience = await audienceOf(client, entity, entityId);
   if (Array.isArray(audience)) audience = [...new Set([...sawBefore, ...audience])];
+  else if (typeof audience === 'object') audience = { only: [...new Set([...toldBefore, ...audience.only])] };
   return { status: 'accepted', versions: sent, conflicts, removedBlobs, audience };
 }
 

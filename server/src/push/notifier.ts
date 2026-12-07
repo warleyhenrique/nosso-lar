@@ -42,13 +42,17 @@ export class Notifier {
   }
 
   /** Houve gravação. Chame depois do commit, com o celular que a fez, se foi um. */
-  changed(exceptDevice: string | null, audience: Audience = 'all'): void {
+  changed(exceptDevice: string | null, ...audiences: Audience[]): void {
     this.track(async () => {
-      // Só quem pode ver o que mudou é avisado.
+      // Só quem pode ver o que mudou é avisado. Várias mudanças somam quem vê cada uma.
+      const all = !audiences.length || audiences.includes('all');
+      const adults = audiences.some((one) => one === 'adults' || Array.isArray(one));
+      const children = audiences.flatMap((one) => (Array.isArray(one) ? one : []));
+      const only = audiences.flatMap((one) => (typeof one === 'object' && !Array.isArray(one) ? one.only : []));
       const { rows } = await this.db.query<{ id: string }>(
         `select d.id ${ACTIVE} and d.id is distinct from $1
-           and ($2 or u.role <> 'child' or u.id = any($3::uuid[]))`,
-        [exceptDevice, audience === 'all', Array.isArray(audience) ? audience : []],
+           and ($2 or ($3 and (u.role <> 'child' or u.id = any($4::uuid[]))) or u.id = any($5::uuid[]))`,
+        [exceptDevice, all, adults, children, only],
       );
       for (const row of rows) this.wake(row.id);
     });

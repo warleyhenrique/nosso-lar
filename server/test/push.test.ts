@@ -5,6 +5,7 @@ import { migrate } from '../src/db/migrate.js';
 import { parsePushEndpoint } from '../src/push/endpoint.js';
 import { encrypt } from '../src/push/webpush.js';
 import { createTestDb } from './helpers/db.js';
+import { addUser } from './helpers/family.js';
 import { csrf, openHouse } from './helpers/house.js';
 
 const ORIGIN = 'https://push.casa.example.test';
@@ -336,5 +337,53 @@ describe('falhas', () => {
     expect(house.log.text).toContain('push falhou');
     expect(house.log.text).not.toContain('upana');
     expect((await devices(ana.auth))[0]!.push).toBe(true);
+  });
+});
+
+describe('lembretes: só quem vê é acordado', () => {
+  const AT = '2027-06-11T19:30:00.000Z';
+  const quiet = async () => {
+    await settle();
+    await new Promise((resolve) => setTimeout(resolve, WINDOW));
+    await settle();
+    sent.length = 0;
+  };
+
+  async function threePhones() {
+    const ana = await phone(house.ana, 'upana');
+    const bruno = await phone(house.bruno, 'upbruno');
+    await phone(await addUser(database.db, 'helena', { role: 'member' }), 'uphelena');
+    const id = ana.client.create(
+      { title: 'Levar touca', origin: 'manual', recipient_user_ids: [house.ana, house.bruno], fires_at: AT },
+      'reminder',
+    );
+    await quiet();
+    await ana.client.sync();
+    await settle();
+    return { ana, bruno, id };
+  }
+
+  it('criar acorda os avisados; o "Feito" acorda o outro, não quem marcou', async () => {
+    const { ana, id } = await threePhones();
+    expect(topics()).toEqual(['upbruno']);
+    await quiet();
+    ana.client.create({ reminder_id: id, occurrence_at: AT, action: 'done' }, 'reminder_ack');
+    await ana.client.sync();
+    await settle();
+    expect(topics()).toEqual(['upbruno']);
+  });
+
+  it('"Dispensar" não acorda mais ninguém, e quem sai dos avisados é acordado', async () => {
+    const { ana, bruno, id } = await threePhones();
+    await bruno.client.sync();
+    await quiet();
+    bruno.client.create({ reminder_id: id, occurrence_at: AT, action: 'dismissed' }, 'reminder_ack');
+    await bruno.client.sync();
+    await settle();
+    expect(topics()).toEqual([]);
+    ana.client.change(id, { recipient_user_ids: [house.ana] }, 'reminder');
+    await ana.client.sync();
+    await settle();
+    expect(topics()).toEqual(['upbruno']);
   });
 });

@@ -6,7 +6,7 @@ info:
     Toda chamada que muda dados leva o cabeçalho `X-Requested-With: lar`; sem ele a resposta é
     403 `csrf`. Com a senha temporária ainda não trocada, as rotas que não são de sessão nem de
     troca de senha respondem 403 `password_change_required`.
-  version: 0.11.0
+  version: 0.12.0
 servers:
   - url: /api/v1
 tags:
@@ -28,6 +28,8 @@ tags:
     description: Tarefas e etiquetas (docs/modulos/tarefas.md).
   - name: agenda
     description: Eventos e exceções (docs/modulos/agenda.md).
+  - name: reminders
+    description: Lembretes (docs/modulos/lembretes.md).
   - name: users
     description: Quem entra no sistema.
   - name: blobs
@@ -1248,6 +1250,167 @@ paths:
       responses:
         '204':
           description: Apagado.
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+  /reminders:
+    get:
+      tags: [reminders]
+      operationId: listReminders
+      summary: Lembretes que quem pede criou ou em que é avisado
+      security:
+        - webSession: []
+        - deviceToken: []
+      responses:
+        '200':
+          description: Os não apagados.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Reminder'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+    post:
+      tags: [reminders]
+      operationId: createReminder
+      summary: Criar um lembrete pela web
+      security:
+        - webSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReminderCreate'
+      responses:
+        '201':
+          description: Criado.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Reminder'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+  /reminders/{reminder_id}:
+    patch:
+      tags: [reminders]
+      operationId: updateReminder
+      summary: Mudar um lembrete
+      security:
+        - webSession: []
+      parameters:
+        - name: reminder_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReminderFields'
+      responses:
+        '200':
+          description: Gravado. Só os campos enviados mudam.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Reminder'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+    delete:
+      tags: [reminders]
+      operationId: deleteReminder
+      summary: Apagar um lembrete
+      security:
+        - webSession: []
+      parameters:
+        - name: reminder_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '204':
+          description: Apagado.
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+  /reminder-acks:
+    get:
+      tags: [reminders]
+      operationId: listReminderAcks
+      summary: Marcas dos lembretes que quem pede vê; Dispensar, só as próprias
+      security:
+        - webSession: []
+        - deviceToken: []
+      responses:
+        '200':
+          description: As não apagadas, pela ocorrência.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ReminderAck'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+    post:
+      tags: [reminders]
+      operationId: createReminderAck
+      summary: Marcar Feito ou Dispensar pela web
+      security:
+        - webSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReminderAckFields'
+      responses:
+        '201':
+          description: Criado.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReminderAck'
         '400':
           $ref: '#/components/responses/Error'
         '401':
@@ -2798,6 +2961,232 @@ components:
           nullable: true
           minLength: 1
           maxLength: 4000
+    Reminder:
+      type: object
+      additionalProperties: false
+      required: [id, recipient_user_ids, origin, timezone, active]
+      properties:
+        id:
+          type: string
+          format: uuid
+        title:
+          type: string
+          minLength: 1
+          maxLength: 120
+          pattern: '^\S(.*\S)?$'
+        subject_person_id:
+          type: string
+          format: uuid
+        recipient_user_ids:
+          type: array
+          minItems: 1
+          maxItems: 20
+          uniqueItems: true
+          items:
+            type: string
+            format: uuid
+        origin:
+          type: string
+          enum: [manual, event, task]
+        linked_kind:
+          type: string
+          enum: [event, task]
+        linked_id:
+          type: string
+          format: uuid
+        fires_at:
+          type: string
+          format: date-time
+        time_of_day:
+          type: string
+          pattern: '^([01][0-9]|2[0-3]):[0-5][0-9]$'
+        start_date:
+          type: string
+          format: date
+          pattern: '^[12]'
+        recurrence:
+          type: object
+          additionalProperties: false
+          required: [freq, interval]
+          properties: *recurrence_properties
+        lead_minutes:
+          type: integer
+          minimum: -1440
+          maximum: 10080
+        timezone:
+          type: string
+          minLength: 1
+          maxLength: 64
+        active:
+          type: boolean
+    ReminderFields:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      description: >-
+        Campos que se podem gravar. Ausente não muda; `null` apaga o valor. `origin`, `linked_kind`
+        e `linked_id` não mudam depois de criado.
+      properties:
+        title:
+          type: string
+          nullable: true
+          minLength: 1
+          maxLength: 120
+          pattern: '^\S(.*\S)?$'
+        subject_person_id:
+          type: string
+          nullable: true
+          format: uuid
+        recipient_user_ids:
+          type: array
+          minItems: 1
+          maxItems: 20
+          uniqueItems: true
+          items:
+            type: string
+            format: uuid
+        origin:
+          type: string
+          enum: [manual, event, task]
+        linked_kind:
+          type: string
+          nullable: true
+          enum: [event, task, null]
+        linked_id:
+          type: string
+          nullable: true
+          format: uuid
+        fires_at:
+          type: string
+          nullable: true
+          format: date-time
+        time_of_day:
+          type: string
+          nullable: true
+          pattern: '^([01][0-9]|2[0-3]):[0-5][0-9]$'
+        start_date:
+          type: string
+          nullable: true
+          format: date
+          pattern: '^[12]'
+        recurrence:
+          type: object
+          nullable: true
+          additionalProperties: false
+          required: [freq, interval]
+          properties: *recurrence_properties
+        lead_minutes:
+          type: integer
+          nullable: true
+          minimum: -1440
+          maximum: 10080
+        timezone:
+          type: string
+          minLength: 1
+          maxLength: 64
+        active:
+          type: boolean
+    ReminderCreate:
+      type: object
+      additionalProperties: false
+      required: [recipient_user_ids, origin]
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 120
+          pattern: '^\S(.*\S)?$'
+        subject_person_id:
+          type: string
+          format: uuid
+        recipient_user_ids:
+          type: array
+          minItems: 1
+          maxItems: 20
+          uniqueItems: true
+          items:
+            type: string
+            format: uuid
+        origin:
+          type: string
+          enum: [manual, event, task]
+        linked_kind:
+          type: string
+          enum: [event, task]
+        linked_id:
+          type: string
+          format: uuid
+        fires_at:
+          type: string
+          format: date-time
+        time_of_day:
+          type: string
+          pattern: '^([01][0-9]|2[0-3]):[0-5][0-9]$'
+        start_date:
+          type: string
+          format: date
+          pattern: '^[12]'
+        recurrence:
+          type: object
+          additionalProperties: false
+          required: [freq, interval]
+          properties: *recurrence_properties
+        lead_minutes:
+          type: integer
+          minimum: -1440
+          maximum: 10080
+        timezone:
+          type: string
+          minLength: 1
+          maxLength: 64
+        active:
+          type: boolean
+    ReminderAck:
+      type: object
+      additionalProperties: false
+      required: [id, reminder_id, occurrence_at, action]
+      properties:
+        id:
+          type: string
+          format: uuid
+        reminder_id:
+          type: string
+          format: uuid
+        occurrence_at:
+          type: string
+          format: date-time
+        action:
+          type: string
+          enum: [done, dismissed]
+        user_id:
+          type: string
+          format: uuid
+        at:
+          type: string
+          format: date-time
+    ReminderAckFields:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      description: Só se cria. `user_id` e `at` o celular manda com o valor local; a casa grava os dela.
+      properties:
+        reminder_id:
+          type: string
+          format: uuid
+        occurrence_at:
+          type: string
+          format: date-time
+        action:
+          type: string
+          enum: [done, dismissed]
+        user_id:
+          type: string
+          nullable: true
+          format: uuid
+        at:
+          type: string
+          nullable: true
+          format: date-time
     User:
       type: object
       additionalProperties: false
@@ -2873,7 +3262,7 @@ components:
       description: Para cada campo, o número do registro de mudanças que o gravou por último.
     SyncEntity:
       type: string
-      enum: [person, group, user, list, list_item, list_favorite, tag, task, task_completion, event, event_exception]
+      enum: [person, group, user, list, list_item, list_favorite, tag, task, task_completion, event, event_exception, reminder, reminder_ack]
     SyncPushRequest:
       type: object
       additionalProperties: false
