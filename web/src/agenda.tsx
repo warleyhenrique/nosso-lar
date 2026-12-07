@@ -426,7 +426,7 @@ export function AgendaScreen({
       {!filtered && nothing && (
         <p className="m-0 p-4 text-body-md text-on-surface-variant">Semana livre por enquanto.</p>
       )}
-      <table aria-label="Semana" className="w-full min-w-208 table-fixed border-collapse">
+      <table aria-label="Semana" className="w-full min-w-224 table-fixed border-collapse">
         <thead>
           <tr>
             <th scope="col" className="w-28">
