@@ -13,8 +13,11 @@ import lar.app.tasks.doneFields
 import lar.app.tasks.doneTasks
 import lar.app.tasks.draftFields
 import lar.app.tasks.homeNow
+import lar.app.tasks.orderTasks
 import lar.app.tasks.overdue
+import lar.app.tasks.pack
 import lar.app.tasks.sections
+import lar.app.tasks.unpackDraft
 import lar.app.tasks.withTag
 import java.time.Instant
 import java.time.LocalDate
@@ -174,6 +177,23 @@ class TaskRulesTest {
             mapOf("title" to JsonPrimitive("Levar o lixo"), "assignee_person_id" to JsonPrimitive("p-bruno")),
             draftFields(null, draft),
         )
+    }
+
+    @Test
+    fun `na ordem por titulo o acento nao vai para o fim`() {
+        val list = listOf(task("Zerar a caixa"), task("Água nas plantas"), task("Banho no cachorro"))
+        assertEquals(
+            listOf("Água nas plantas", "Banho no cachorro", "Zerar a caixa"),
+            orderTasks(list).map { it.id },
+        )
+    }
+
+    @Test
+    fun `o rascunho guardado volta igual`() {
+        val full =
+            TaskDraft("x", "a, b\nc", null, "g-filhos", LocalDate.of(2027, 6, 11), LocalTime.of(9, 5), listOf("t-casa"))
+        assertEquals(full, unpackDraft(full.pack()))
+        assertEquals(TaskDraft(), unpackDraft(TaskDraft().pack()))
     }
 
     @Test

@@ -9,6 +9,7 @@ import lar.app.people.ids
 import lar.app.people.livesHere
 import lar.app.people.shownName
 import lar.app.sync.LocalRow
+import java.text.Collator
 import java.time.DayOfWeek
 import java.time.Instant
 import java.time.LocalDate
@@ -16,11 +17,14 @@ import java.time.LocalDateTime
 import java.time.LocalTime
 import java.time.ZoneId
 import java.time.temporal.TemporalAdjusters
+import java.util.Locale
 
 // Regras de docs/modulos/tarefas.md. A tela só desenha o que sai daqui.
 
 /** "Hoje" é o dia na casa, e não o do fuso do celular. */
 val HOME_ZONE: ZoneId = ZoneId.of("America/Sao_Paulo")
+
+private val PORTUGUESE = Locale.forLanguageTag("pt-BR")
 
 /** Por quantos dias a feita fica em "Feitas" antes de só aparecer no filtro. */
 private const val DONE_DAYS = 7L
@@ -58,7 +62,8 @@ fun orderTasks(tasks: List<LocalRow>): List<LocalRow> =
     tasks.sortedWith(
         compareBy<LocalRow, LocalDate?>(nullsLast()) { it.dueDate() }
             .thenBy(nullsLast()) { it.dueTime() }
-            .thenBy { it.text("title").orEmpty().lowercase() }
+            // Com a ordem do português, "Água" não vai para o fim.
+            .thenBy(Collator.getInstance(PORTUGUESE)) { it.text("title").orEmpty().lowercase() }
             .thenBy { it.id },
     )
 
@@ -235,6 +240,31 @@ fun draftOf(task: LocalRow): TaskDraft =
         time = task.dueTime(),
         tagIds = task.ids("tag_ids"),
     )
+
+/** Para guardar o rascunho quando a tela é recriada: tudo em texto, e vazio é sem valor. */
+fun TaskDraft.pack(): ArrayList<String> =
+    arrayListOf(
+        title,
+        notes,
+        personId.orEmpty(),
+        groupId.orEmpty(),
+        date?.toString().orEmpty(),
+        time?.toString().orEmpty(),
+        tagIds.joinToString(","),
+    )
+
+fun unpackDraft(packed: List<String>): TaskDraft {
+    val (title, notes, person, group, date) = packed
+    return TaskDraft(
+        title = title,
+        notes = notes,
+        personId = person.ifEmpty { null },
+        groupId = group.ifEmpty { null },
+        date = date.ifEmpty { null }?.let(LocalDate::parse),
+        time = packed[5].ifEmpty { null }?.let(LocalTime::parse),
+        tagIds = packed[6].split(",").filter { it.isNotEmpty() },
+    )
+}
 
 /**
  * Só o que a pessoa mudou em relação a `before`, para não passar por cima do que outro mudou em

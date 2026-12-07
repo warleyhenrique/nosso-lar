@@ -1,6 +1,7 @@
 package lar.app.ui
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -30,6 +31,7 @@ import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -71,7 +73,9 @@ import lar.app.tasks.dueDate
 import lar.app.tasks.dueTime
 import lar.app.tasks.homeNow
 import lar.app.tasks.overdue
+import lar.app.tasks.pack
 import lar.app.tasks.sections
+import lar.app.tasks.unpackDraft
 import lar.app.tasks.withTag
 import lar.app.ui.kit.Badge
 import lar.app.ui.kit.ConfirmDialog
@@ -146,6 +150,15 @@ internal fun TasksContent(
     var editing by rememberSaveable { mutableStateOf<String?>(null) }
     var opened by rememberSaveable { mutableStateOf<String?>(null) }
     val child = isChild(state.role)
+    // Fica aqui para não se perder quando o formulário toma o lugar da lista.
+    val view =
+        TaskView(
+            grouping = rememberSaveable { mutableStateOf(Grouping.Person) },
+            tag = rememberSaveable { mutableStateOf<String?>(null) },
+            onlyDone = rememberSaveable { mutableStateOf(false) },
+            showDone = rememberSaveable { mutableStateOf(false) },
+            scroll = rememberScrollState(),
+        )
 
     val id = editing
     if (id != null) {
@@ -160,7 +173,7 @@ internal fun TasksContent(
         return
     }
 
-    TaskList(state, refreshing, now, actions, open = { opened = it }) { editing = "" }
+    TaskList(state, view, refreshing, now, actions, open = { opened = it }) { editing = "" }
 
     val shown = state.tasks.find { it.id == opened }
     if (shown != null) {
@@ -183,26 +196,36 @@ internal fun TasksContent(
     }
 }
 
+/** Como a lista está sendo vista. */
+private class TaskView(
+    val grouping: MutableState<Grouping>,
+    val tag: MutableState<String?>,
+    val onlyDone: MutableState<Boolean>,
+    val showDone: MutableState<Boolean>,
+    val scroll: ScrollState,
+)
+
 @Composable
 private fun TaskList(
     state: HomeState,
+    view: TaskView,
     refreshing: Boolean,
     now: Instant,
     actions: TaskActions,
     open: (String) -> Unit,
     create: () -> Unit,
 ) {
-    var grouping by rememberSaveable { mutableStateOf(Grouping.Person) }
-    var tag by rememberSaveable { mutableStateOf<String?>(null) }
-    var onlyDone by rememberSaveable { mutableStateOf(false) }
-    var showDone by rememberSaveable { mutableStateOf(false) }
+    var grouping by view.grouping
+    var tag by view.tag
+    var onlyDone by view.onlyDone
+    var showDone by view.showDone
     val child = isChild(state.role)
     val filtered = withTag(state.tasks, tag)
     val waiting = filtered.filterNot { it.done() }
 
     Refreshable(refreshing, actions.refresh) {
         Column(
-            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(LarTheme.spacing.md),
+            Modifier.fillMaxSize().verticalScroll(view.scroll).padding(LarTheme.spacing.md),
             verticalArrangement = Arrangement.spacedBy(LarTheme.spacing.md),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -519,7 +542,9 @@ private fun TaskForm(
     close: () -> Unit,
 ) {
     // Como a tarefa estava ao abrir: só o que a pessoa mudar é gravado.
-    val before = remember(task?.id) { task?.let(::draftOf) }
+    // Guardado junto com os campos: refeito depois de um sync, o que a pessoa não mexeu contaria.
+    val packed = rememberSaveable { task?.let { draftOf(it).pack() } }
+    val before = packed?.let(::unpackDraft)
     val start = before ?: TaskDraft()
     var title by rememberSaveable { mutableStateOf(start.title) }
     var notes by rememberSaveable { mutableStateOf(start.notes) }
