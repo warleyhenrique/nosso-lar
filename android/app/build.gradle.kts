@@ -67,6 +67,10 @@ tasks.withType<Test>().configureEach {
     val tokens = rootProject.projectDir.resolve("../docs/design/tokens.md")
     systemProperty("lar.tokens", tokens.path)
     inputs.file(tokens)
+    // Os casos de repetição são os mesmos da web.
+    val recurrence = rootProject.projectDir.resolve("../contract/fixtures/recurrence.json")
+    systemProperty("lar.recurrence", recurrence.path)
+    inputs.file(recurrence)
     inputs.dir("src/main/res")
     inputs.dir("src/main/assets")
 }

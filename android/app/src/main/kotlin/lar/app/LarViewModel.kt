@@ -53,6 +53,7 @@ import lar.app.push.PushSetup
 import lar.app.push.pushHint
 import lar.app.security.KeystorePinHasher
 import lar.app.security.LockTimer
+import lar.app.sync.DELETE
 import lar.app.sync.LIST_FAVORITE
 import lar.app.sync.LIST_ITEM
 import lar.app.sync.LocalRow
@@ -61,8 +62,12 @@ import lar.app.sync.SyncEngine
 import lar.app.sync.SyncScheduler
 import lar.app.sync.Syncer
 import lar.app.sync.TASK
+import lar.app.sync.TASK_COMPLETION
 import lar.app.sync.appVersion
+import lar.app.tasks.completionFields
 import lar.app.tasks.doneFields
+import lar.app.tasks.dueDate
+import lar.app.tasks.recurrence
 import lar.app.ui.AccessApi
 import java.time.Instant
 
@@ -91,6 +96,7 @@ data class HomeState(
     val favorites: List<LocalRow> = emptyList(),
     val tags: List<LocalRow> = emptyList(),
     val tasks: List<LocalRow> = emptyList(),
+    val completions: List<LocalRow> = emptyList(),
 )
 
 private fun watchHome(database: LarDatabase): Flow<HomeState> {
@@ -127,14 +133,17 @@ private fun watchHome(database: LarDatabase): Flow<HomeState> {
         combine(
             dao.watchTags(),
             dao.watchTasks(),
+            dao.watchCompletions(),
             dao.watchDeleting(),
-        ) { tags, tasks, deleting ->
+        ) { tags, tasks, completions, deleting ->
             // Apagar a pessoa apaga as tarefas dela: já somem junto.
             val kept =
                 tasks
                     .map { it.toLocal() }
                     .filterNot { it.id in deleting || it.text("assignee_person_id") in deleting }
-            tags.map { it.toLocal() } to kept
+            // A conclusão que está para ser apagada já não conta.
+            val marked = completions.map { it.toLocal() }.filterNot { it.id in deleting }
+            Triple(tags.map { it.toLocal() }, kept, marked)
         }
     return combine(
         family,
@@ -142,7 +151,7 @@ private fun watchHome(database: LarDatabase): Flow<HomeState> {
         chores,
         dao.watchPendingCount(),
         dao.watchMeta(),
-    ) { (people, groups, users), (lists, items, favorites), (tags, tasks), pending, rows ->
+    ) { (people, groups, users), (lists, items, favorites), (tags, tasks, completions), pending, rows ->
         val meta = rows.associate { it.key to it.value }
         val failed = MetaKeys.FAILED in meta
         HomeState(
@@ -163,6 +172,7 @@ private fun watchHome(database: LarDatabase): Flow<HomeState> {
             favorites = favorites,
             tags = tags,
             tasks = tasks,
+            completions = completions,
         )
     }
 }
@@ -304,7 +314,42 @@ class LarViewModel(
     fun markTask(
         task: LocalRow,
         done: Boolean,
-    ) = save(task.id, doneFields(done, home.value?.userId, Instant.now()), TASK)
+    ) {
+        // Com repetição, o que se marca é a ocorrência. Desmarcar é em `unmark`.
+        if (task.recurrence() == null) {
+            save(task.id, doneFields(done, home.value?.userId, Instant.now()), TASK)
+        } else if (done) {
+            complete(task, skipped = false)
+        }
+    }
+
+    fun skipTask(task: LocalRow) = complete(task, skipped = true)
+
+    fun unmark(completion: LocalRow) = delete(TASK_COMPLETION, completion.id)
+
+    /** `task` vem com o prazo na ocorrência aberta. */
+    private fun complete(
+        task: LocalRow,
+        skipped: Boolean,
+    ) {
+        val database = store.current() ?: return
+        val date = task.dueDate() ?: return
+        val userId = home.value?.userId
+        change { engine ->
+            val rows = RoomSyncStore(database)
+            rows.transaction {
+                // Dois toques antes de a tela mudar marcam uma vez só.
+                val taken =
+                    database.sync().completionsOf(task.id).any { mark ->
+                        mark.occurrenceDate == date.toString() && rows.pendingFor(mark.id).none { it.op == DELETE }
+                    }
+                if (!taken) {
+                    val fields = completionFields(task.id, date, skipped, userId, Instant.now())
+                    engine.write(null, fields, TASK_COMPLETION)
+                }
+            }
+        }
+    }
 
     fun addFavorite(item: LocalRow) = save(null, favoriteFields(item), LIST_FAVORITE)
 

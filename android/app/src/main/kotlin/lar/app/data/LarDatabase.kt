@@ -132,6 +132,23 @@ data class TaskEntity(
     @ColumnInfo(name = "tag_ids") val tagIds: String,
     @ColumnInfo(name = "done_at") val doneAt: String?,
     @ColumnInfo(name = "done_by") val doneBy: String?,
+    /** A regra de repetição, em JSON. */
+    val recurrence: String?,
+    val versions: String,
+    val confirmed: String,
+    @ColumnInfo(name = "is_new") val isNew: Boolean,
+    val rejection: String?,
+)
+
+/** Uma ocorrência marcada ou pulada. */
+@Entity(tableName = "task_completion", indices = [Index(value = ["task_id"])])
+data class TaskCompletionEntity(
+    @PrimaryKey val id: String,
+    @ColumnInfo(name = "task_id") val taskId: String,
+    @ColumnInfo(name = "occurrence_date") val occurrenceDate: String,
+    val skipped: Boolean,
+    @ColumnInfo(name = "done_at") val doneAt: String?,
+    @ColumnInfo(name = "done_by") val doneBy: String?,
     val versions: String,
     val confirmed: String,
     @ColumnInfo(name = "is_new") val isNew: Boolean,
@@ -273,6 +290,21 @@ interface SyncDao {
     @Query("SELECT * FROM task")
     fun watchTasks(): Flow<List<TaskEntity>>
 
+    @Query("SELECT * FROM task_completion WHERE id = :id")
+    fun completion(id: String): TaskCompletionEntity?
+
+    @Query("SELECT * FROM task_completion WHERE task_id = :taskId")
+    fun completionsOf(taskId: String): List<TaskCompletionEntity>
+
+    @Upsert
+    fun save(completion: TaskCompletionEntity)
+
+    @Query("DELETE FROM task_completion WHERE id = :id")
+    fun deleteCompletion(id: String)
+
+    @Query("SELECT * FROM task_completion")
+    fun watchCompletions(): Flow<List<TaskCompletionEntity>>
+
     @Query("SELECT * FROM app_user WHERE id = :id")
     fun user(id: String): UserEntity?
 
@@ -354,6 +386,24 @@ class TasksMigration : AutoMigrationSpec {
     }
 }
 
+/**
+ * O app anterior anotava a versão da repetição sem guardá-la, e pulou as conclusões. Tira a
+ * versão e pede a casa toda de novo.
+ */
+class RecurrenceMigration : AutoMigrationSpec {
+    override fun onPostMigrate(db: SupportSQLiteDatabase) {
+        val rows = mutableListOf<Pair<String, String>>()
+        db.query("SELECT id, versions FROM task").use {
+            while (it.moveToNext()) rows.add(it.getString(0) to it.getString(1))
+        }
+        rows.forEach { (id, versions) ->
+            val values = arrayOf<Any>(withoutRecurrenceVersion(versions), id)
+            db.execSQL("UPDATE task SET versions = ? WHERE id = ?", values)
+        }
+        db.execSQL("DELETE FROM local_meta WHERE `key` = ?", arrayOf<Any>(MetaKeys.CURSOR))
+    }
+}
+
 @Database(
     entities = [
         LocalMeta::class,
@@ -367,14 +417,16 @@ class TasksMigration : AutoMigrationSpec {
         ListMarkCount::class,
         TagEntity::class,
         TaskEntity::class,
+        TaskCompletionEntity::class,
     ],
-    version = 6,
+    version = 7,
     autoMigrations = [
         AutoMigration(from = 1, to = 2),
         AutoMigration(from = 2, to = 3),
         AutoMigration(from = 3, to = 4, spec = PhotoMigration::class),
         AutoMigration(from = 4, to = 5, spec = ListsMigration::class),
         AutoMigration(from = 5, to = 6, spec = TasksMigration::class),
+        AutoMigration(from = 6, to = 7, spec = RecurrenceMigration::class),
     ],
 )
 abstract class LarDatabase : RoomDatabase() {

@@ -1,0 +1,131 @@
+{
+  "_about": "Casos de repetição iguais para o app e a web (docs/03-modelo-de-dados.md). 10/06/2027 é quinta. `ends`: não há mais datas depois das listadas.",
+  "occurrences": [
+    {
+      "name": "toda quinta",
+      "rule": { "freq": "weekly", "interval": 1, "byweekday": ["th"] },
+      "base": "2027-06-10",
+      "dates": ["2027-06-10", "2027-06-17", "2027-06-24"]
+    },
+    {
+      "name": "a cada 3 dias",
+      "rule": { "freq": "daily", "interval": 3 },
+      "base": "2027-06-10",
+      "dates": ["2027-06-10", "2027-06-13", "2027-06-16"]
+    },
+    {
+      "name": "segunda a sexta",
+      "rule": { "freq": "weekly", "interval": 1, "byweekday": ["mo", "tu", "we", "th", "fr"] },
+      "base": "2027-06-10",
+      "dates": ["2027-06-10", "2027-06-11", "2027-06-14", "2027-06-15", "2027-06-16"]
+    },
+    {
+      "name": "a cada 2 semanas, contadas da segunda da semana da base",
+      "rule": { "freq": "weekly", "interval": 2, "byweekday": ["mo", "fr"] },
+      "base": "2027-06-09",
+      "dates": ["2027-06-11", "2027-06-21", "2027-06-25", "2027-07-05"]
+    },
+    {
+      "name": "a base fora da regra não é ocorrência",
+      "rule": { "freq": "weekly", "interval": 1, "byweekday": ["mo"] },
+      "base": "2027-06-10",
+      "dates": ["2027-06-14", "2027-06-21"]
+    },
+    {
+      "name": "semanal sem dias vale o dia da base",
+      "rule": { "freq": "weekly", "interval": 1 },
+      "base": "2027-06-10",
+      "dates": ["2027-06-10", "2027-06-17"]
+    },
+    {
+      "name": "dia 31 cai no último dia, sem arrastar",
+      "rule": { "freq": "monthly", "interval": 1 },
+      "base": "2027-01-31",
+      "dates": ["2027-01-31", "2027-02-28", "2027-03-31", "2027-04-30", "2027-05-31"]
+    },
+    {
+      "name": "a cada 2 meses, virando o ano",
+      "rule": { "freq": "monthly", "interval": 2 },
+      "base": "2027-12-15",
+      "dates": ["2027-12-15", "2028-02-15", "2028-04-15"]
+    },
+    {
+      "name": "29/02 cai em 28/02 fora do ano bissexto",
+      "rule": { "freq": "yearly", "interval": 1 },
+      "base": "2028-02-29",
+      "dates": ["2028-02-29", "2029-02-28", "2030-02-28", "2031-02-28", "2032-02-29"]
+    },
+    {
+      "name": "a data final conta",
+      "rule": { "freq": "daily", "interval": 1, "until": "2027-06-12" },
+      "base": "2027-06-10",
+      "dates": ["2027-06-10", "2027-06-11", "2027-06-12"],
+      "ends": true
+    },
+    {
+      "name": "as vezes contam da primeira ocorrência",
+      "rule": { "freq": "weekly", "interval": 1, "byweekday": ["mo"], "count": 3 },
+      "base": "2027-06-10",
+      "dates": ["2027-06-14", "2027-06-21", "2027-06-28"],
+      "ends": true
+    }
+  ],
+  "jumps": [
+    {
+      "name": "salta para hoje",
+      "rule": { "freq": "weekly", "interval": 1, "byweekday": ["th"] },
+      "from": "2027-06-03",
+      "today": "2027-06-10",
+      "date": "2027-06-10"
+    },
+    {
+      "name": "salta para a próxima da regra nova",
+      "rule": { "freq": "weekly", "interval": 1, "byweekday": ["mo"] },
+      "from": "2027-06-10",
+      "today": "2027-06-10",
+      "date": "2027-06-14"
+    },
+    {
+      "name": "prazo no futuro fica",
+      "rule": { "freq": "daily", "interval": 1 },
+      "from": "2027-06-20",
+      "today": "2027-06-10",
+      "date": "2027-06-20"
+    },
+    {
+      "name": "a cada 2 semanas mantém a contagem do prazo",
+      "rule": { "freq": "weekly", "interval": 2 },
+      "from": "2027-05-27",
+      "today": "2027-06-01",
+      "date": "2027-06-10"
+    },
+    {
+      "name": "mensal mantém o dia do mês",
+      "rule": { "freq": "monthly", "interval": 1 },
+      "from": "2027-01-31",
+      "today": "2027-02-10",
+      "date": "2027-03-31"
+    },
+    {
+      "name": "anual mantém o 29/02",
+      "rule": { "freq": "yearly", "interval": 1 },
+      "from": "2028-02-29",
+      "today": "2028-03-01",
+      "date": "2032-02-29"
+    },
+    {
+      "name": "com número de vezes, a contagem recomeça",
+      "rule": { "freq": "daily", "interval": 1, "count": 2 },
+      "from": "2027-06-01",
+      "today": "2027-06-10",
+      "date": "2027-06-10"
+    },
+    {
+      "name": "data final passada não tem para onde saltar",
+      "rule": { "freq": "daily", "interval": 1, "until": "2027-06-05" },
+      "from": "2027-06-01",
+      "today": "2027-06-10",
+      "date": null
+    }
+  ]
+}
