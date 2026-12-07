@@ -9,11 +9,15 @@ import { GROUP_FIELDS } from '../permissions/groups.js';
 import { canSeeList, FAVORITE_FIELDS, ITEM_FIELDS, LIST_FIELDS } from '../permissions/lists.js';
 import type { ListKind } from '../permissions/lists.js';
 import { visiblePersonFields } from '../permissions/people.js';
+import { TAG_FIELDS } from '../permissions/tags.js';
+import { canSeeTask, TASK_FIELDS } from '../permissions/tasks.js';
+import type { Assignee } from '../permissions/tasks.js';
 import { visibleUserFields } from '../permissions/users.js';
 import { applyChange, lockSync } from './apply.js';
 import type { EntityChange } from './apply.js';
 import { SYNC_SELECT } from './read.js';
 import type { SyncRow } from './read.js';
+import { mineOf } from './tasks.js';
 
 type PushRequest = components['schemas']['SyncPushRequest'];
 type Change = components['schemas']['SyncChangeOut'];
@@ -61,11 +65,13 @@ export async function syncRoutes(app: FastifyInstance, { db, now, contract }: Op
         list_favorite: request.compileValidationSchema(
           requestSchema(contract, '/lists/{list_id}/favorites/{favorite_id}', 'patch'),
         ),
+        task: request.compileValidationSchema(requestSchema(contract, '/tasks/{task_id}', 'patch')),
       };
 
       let wrote = false;
       // Basta uma mudança que todos veem para acordar todos.
       let forAll = false;
+      const children = new Set<string>();
       const removed: string[] = [];
       const apply = (change: Change) =>
         transaction(db, async (client): Promise<Result> => {
@@ -83,8 +89,9 @@ export async function syncRoutes(app: FastifyInstance, { db, now, contract }: Op
               : { change_id: id, status: 'rejected', reason: 'invalid' };
           }
           const { entity } = change;
-          // A cópia de usuário é só para ler: quem muda usuário é a rota própria.
-          if (entity === 'user') return { change_id: id, status: 'rejected', reason: 'forbidden' };
+          // A cópia de usuário é só para ler: quem muda usuário é a rota própria. Etiqueta também,
+          // até a F1.4.
+          if (entity === 'user' || entity === 'tag') return { change_id: id, status: 'rejected', reason: 'forbidden' };
           const fieldsOk =
             change.op === 'delete'
               ? Object.keys(change.fields).length === 0
@@ -121,6 +128,7 @@ export async function syncRoutes(app: FastifyInstance, { db, now, contract }: Op
           );
           wrote = true;
           forAll ||= outcome.audience === 'all';
+          if (Array.isArray(outcome.audience)) for (const child of outcome.audience) children.add(child);
           removed.push(...outcome.removedBlobs);
           return result;
         });
@@ -131,7 +139,7 @@ export async function syncRoutes(app: FastifyInstance, { db, now, contract }: Op
       } finally {
         // Depois dos commits, para o pull de quem acordar já enxergar tudo, mesmo que o lote falhe
         // no meio. Reenvio não avisa de novo.
-        if (wrote) app.notifier?.changed(deviceId, forAll ? 'all' : 'adults');
+        if (wrote) app.notifier?.changed(deviceId, forAll ? 'all' : [...children]);
         // Também depois dos commits. O que sobrar, a limpeza de hora em hora tira.
         await discardFiles(db, app.files, removed, request.log);
       }
@@ -167,6 +175,8 @@ export async function syncRoutes(app: FastifyInstance, { db, now, contract }: Op
         list: LIST_FIELDS as readonly string[],
         list_item: ITEM_FIELDS as readonly string[],
         list_favorite: FAVORITE_FIELDS as readonly string[],
+        tag: TAG_FIELDS as readonly string[],
+        task: TASK_FIELDS as readonly string[],
       };
 
       // Um a mais só para saber se há outra página.
@@ -174,8 +184,9 @@ export async function syncRoutes(app: FastifyInstance, { db, now, contract }: Op
         seq: string;
         entity: keyof typeof SYNC_SELECT;
         entity_id: string;
+        op: string;
         fields: string[];
-      }>('select seq, entity, entity_id, fields from change_log where seq > $1 order by seq limit $2', [
+      }>('select seq, entity, entity_id, op, fields from change_log where seq > $1 order by seq limit $2', [
         after,
         limit + 1,
       ]);
@@ -188,6 +199,7 @@ export async function syncRoutes(app: FastifyInstance, { db, now, contract }: Op
         for (const row of rows) byId.set(`${entity}:${row.id}`, row);
       }
 
+      const mine = me.role === 'child' ? await mineOf(db, me.user_id) : null;
       const changes = entries.flatMap((entry): Incoming[] => {
         const row = byId.get(`${entry.entity}:${entry.entity_id}`)!;
         const base = { seq: Number(entry.seq), entity: entry.entity, entity_id: row.id };
@@ -195,13 +207,26 @@ export async function syncRoutes(app: FastifyInstance, { db, now, contract }: Op
         const { kind, list_kind: listKind } = row as SyncRow & { kind?: ListKind; list_kind?: ListKind };
         const ofList = entry.entity === 'list' ? kind : listKind;
         if (ofList && !canSeeList(me, ofList)) return [];
+        // `grant` só existe para o celular de criança.
+        if (entry.op === 'grant' && !mine) return [];
+        let entryFields = entry.fields;
+        // A marca de exclusão de tarefa vai sempre: a criança pode ter visto a tarefa antes, e a
+        // marca não leva conteúdo.
+        if (entry.entity === 'task' && mine && !row.deleted_at) {
+          const moved = entry.op === 'grant' || entry.fields.some((field) => field.startsWith('assignee_'));
+          if (!canSeeTask(me, row as SyncRow & Assignee, mine)) {
+            return moved ? [{ ...base, op: 'revoke', fields: {}, versions: {} }] : [];
+          }
+          // A tarefa que passa a ser dela chega inteira.
+          if (moved) entryFields = TASK_FIELDS.filter((field) => row.versions[field] !== undefined);
+        }
         if (row.deleted_at) {
           const deletedAt = row.deleted_at.toISOString();
           return [{ ...base, op: 'delete', fields: {}, versions: {}, deleted_at: deletedAt }];
         }
         const seen = (field: string) => visible[entry.entity].includes(field);
         // De usuário, o campo escondido vai como `null`: quem deixou de ser admin apaga a cópia.
-        const names = entry.entity === 'user' ? entry.fields : entry.fields.filter(seen);
+        const names = entry.entity === 'user' ? entryFields : entryFields.filter(seen);
         if (!names.length) return [];
         const source = row as unknown as Record<string, unknown>;
         const fields = Object.fromEntries(names.map((field) => [field, seen(field) ? source[field] : null]));

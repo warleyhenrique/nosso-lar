@@ -2,6 +2,8 @@ import type { components } from '@lar/contract/types';
 import type { GroupField } from '../permissions/groups.js';
 import type { FAVORITE_FIELDS, ITEM_FIELDS, LIST_FIELDS } from '../permissions/lists.js';
 import type { PersonField } from '../permissions/people.js';
+import type { TagField } from '../permissions/tags.js';
+import type { TaskField } from '../permissions/tasks.js';
 import type { UserField } from '../permissions/users.js';
 
 export interface SyncRow {
@@ -52,7 +54,14 @@ export const ITEM_COLUMNS = `id, list_id, text, quantity, checked, checked_by,
 export const FAVORITE_COLUMNS = `id, list_id, text, quantity, use_count, versions, deleted_at,
   ${listKind('list_favorite')}`;
 
+export const TAG_COLUMNS = 'id, name, color, builtin, versions, deleted_at';
+export const TASK_COLUMNS = `id, title, notes, assignee_person_id, assignee_group_id, due_date::text as due_date,
+  to_char(due_time, 'HH24:MI') as due_time, tag_ids,
+  to_char(done_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') as done_at, done_by, versions, deleted_at`;
+
 export const SYNC_SELECT = {
+  tag: `select ${TAG_COLUMNS} from tag`,
+  task: `select ${TASK_COLUMNS} from task`,
   list: `select ${LIST_COLUMNS} from list`,
   list_item: `select ${ITEM_COLUMNS} from list_item`,
   list_favorite: `select ${FAVORITE_COLUMNS} from list_favorite`,
@@ -83,6 +92,11 @@ export const toItem = (row: SyncRow, visible: readonly (typeof ITEM_FIELDS)[numb
 
 export const toFavorite = (row: SyncRow, visible: readonly (typeof FAVORITE_FIELDS)[number][]) =>
   pick<components['schemas']['ListFavorite']>(row, visible);
+
+export const toTag = (row: SyncRow, visible: readonly TagField[]) => pick<components['schemas']['Tag']>(row, visible);
+
+export const toTask = (row: SyncRow, visible: readonly TaskField[]) =>
+  pick<components['schemas']['Task']>(row, visible);
 
 export const toUser = (row: UserCopyRow, visible: readonly UserField[]) =>
   pick<components['schemas']['User']>(row, visible);

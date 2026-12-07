@@ -1,5 +1,6 @@
 import type { FastifyBaseLogger } from 'fastify';
 import type { Db } from '../db/pool.js';
+import type { Audience } from '../sync/apply.js';
 import { topicOf } from './endpoint.js';
 import { encrypt } from './webpush.js';
 
@@ -41,12 +42,13 @@ export class Notifier {
   }
 
   /** Houve gravação. Chame depois do commit, com o celular que a fez, se foi um. */
-  changed(exceptDevice: string | null, audience: 'all' | 'adults' = 'all'): void {
+  changed(exceptDevice: string | null, audience: Audience = 'all'): void {
     this.track(async () => {
       // Só quem pode ver o que mudou é avisado.
       const { rows } = await this.db.query<{ id: string }>(
-        `select d.id ${ACTIVE} and d.id is distinct from $1 and ($2 or u.role <> 'child')`,
-        [exceptDevice, audience === 'all'],
+        `select d.id ${ACTIVE} and d.id is distinct from $1
+           and ($2 or u.role <> 'child' or u.id = any($3::uuid[]))`,
+        [exceptDevice, audience === 'all', Array.isArray(audience) ? audience : []],
       );
       for (const row of rows) this.wake(row.id);
     });

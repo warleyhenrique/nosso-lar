@@ -1,0 +1,129 @@
+import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
+import { requestSchema, responseSchema } from '../../contract.js';
+import type { Contract } from '../../contract.js';
+import { transaction } from '../../db/pool.js';
+import type { Db } from '../../db/pool.js';
+import { uuidv7 } from '../../db/uuid.js';
+import { TAG_FIELDS } from '../../permissions/tags.js';
+import { canManageTasks, canSeeTask, TASK_FIELDS } from '../../permissions/tasks.js';
+import type { Assignee } from '../../permissions/tasks.js';
+import { applyChange } from '../../sync/apply.js';
+import type { EntityChange } from '../../sync/apply.js';
+import { TAG_COLUMNS, TASK_COLUMNS, toTag, toTask } from '../../sync/read.js';
+import type { SyncRow } from '../../sync/read.js';
+import { mineOf } from '../../sync/tasks.js';
+
+interface Options {
+  db: Db;
+  now: () => Date;
+  contract: Contract;
+}
+
+type Params = { task_id: string };
+type Fields = EntityChange['fields'];
+
+const UUID = '^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$';
+const STATUS = { invalid: 400, forbidden: 403, deleted: 409 } as const;
+const params = { type: 'object', required: ['task_id'], properties: { task_id: { type: 'string', pattern: UUID } } };
+
+/** Rotas da web. Gravam pela mesma função do envio, para a mudança chegar aos celulares. */
+export async function taskRoutes(app: FastifyInstance, { db, now, contract }: Options) {
+  const notFound = (reply: FastifyReply) => reply.code(404).send({ error: 'not_found' });
+
+  const write = async (request: FastifyRequest, change: EntityChange) => {
+    const { user_id: userId, role } = request.session!.me;
+    const writer = { userId, role, deviceId: null };
+    const result = await transaction(db, (client) => applyChange(client, writer, change, now()));
+    if (result.status === 'accepted') app.notifier?.changed(null, result.audience);
+    return result;
+  };
+
+  const read = async (id: string) => {
+    const { rows } = await db.query<SyncRow>(`select ${TASK_COLUMNS} from task where id = $1`, [id]);
+    return toTask(rows[0]!, TASK_FIELDS);
+  };
+
+  /** A tarefa, se existe e quem pede pode vê-la (apagada também, para a resposta ser `deleted`). */
+  const known = async (request: FastifyRequest, id: string) => {
+    const { me } = request.session!;
+    const { rows } = await db.query<Assignee>('select assignee_person_id, assignee_group_id from task where id = $1', [
+      id,
+    ]);
+    const task = rows[0];
+    if (!task) return false;
+    // O que não se pode ver responde como o que não existe (docs/02-permissoes.md).
+    return me.role !== 'child' || canSeeTask(me, task, await mineOf(db, me.user_id));
+  };
+
+  app.get(
+    '/tags',
+    { schema: { response: { 200: responseSchema(contract, '/tags', 'get') } }, preHandler: app.requireActor() },
+    async () => {
+      const { rows } = await db.query<SyncRow>(
+        `select ${TAG_COLUMNS} from tag where deleted_at is null order by name, id`,
+      );
+      return rows.map((row) => toTag(row, TAG_FIELDS));
+    },
+  );
+
+  app.get(
+    '/tasks',
+    { schema: { response: { 200: responseSchema(contract, '/tasks', 'get') } }, preHandler: app.requireActor() },
+    async (request) => {
+      const { me } = request.actor!;
+      const mine = me.role === 'child' ? await mineOf(db, me.user_id) : null;
+      const { rows } = await db.query<SyncRow & Assignee>(
+        `select ${TASK_COLUMNS} from task where deleted_at is null
+         order by task.due_date nulls last, task.due_time nulls last, lower(title), id`,
+      );
+      return rows.filter((row) => !mine || canSeeTask(me, row, mine)).map((row) => toTask(row, TASK_FIELDS));
+    },
+  );
+
+  app.post<{ Body: Fields }>(
+    '/tasks',
+    { schema: { body: requestSchema(contract, '/tasks', 'post') }, preHandler: app.requireSession() },
+    async (request, reply) => {
+      const id = uuidv7();
+      const result = await write(request, { entity: 'task', entityId: id, op: 'upsert', fields: request.body });
+      if (result.status === 'rejected') return reply.code(STATUS[result.reason]).send({ error: result.reason });
+      return reply.code(201).send(await read(id));
+    },
+  );
+
+  app.patch<{ Params: Params; Body: Fields }>(
+    '/tasks/:task_id',
+    {
+      schema: { params, body: requestSchema(contract, '/tasks/{task_id}', 'patch') },
+      preHandler: app.requireSession(),
+      attachValidation: true,
+    },
+    async (request, reply) => {
+      if (request.validationError) {
+        return request.validationError.validationContext === 'params'
+          ? notFound(reply)
+          : reply.code(400).send({ error: 'invalid_request' });
+      }
+      const id = request.params.task_id;
+      // Sem este teste, o PATCH de um id desconhecido criaria a tarefa.
+      if (!(await known(request, id))) return notFound(reply);
+      const result = await write(request, { entity: 'task', entityId: id, op: 'upsert', fields: request.body });
+      if (result.status === 'rejected') return reply.code(STATUS[result.reason]).send({ error: result.reason });
+      return read(id);
+    },
+  );
+
+  app.delete<{ Params: Params }>(
+    '/tasks/:task_id',
+    { schema: { params }, preHandler: app.requireSession(), attachValidation: true },
+    async (request, reply) => {
+      if (request.validationError) return notFound(reply);
+      const id = request.params.task_id;
+      if (!(await known(request, id))) return notFound(reply);
+      if (!canManageTasks(request.session!.me)) return reply.code(403).send({ error: 'forbidden' });
+      const result = await write(request, { entity: 'task', entityId: id, op: 'delete', fields: {} });
+      if (result.status === 'rejected') return reply.code(STATUS[result.reason]).send({ error: result.reason });
+      return reply.code(204).send();
+    },
+  );
+}

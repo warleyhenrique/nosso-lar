@@ -1,3 +1,4 @@
+import { readFile } from 'node:fs/promises';
 import { hashPassword } from '../../src/auth/password.js';
 import { transaction } from '../../src/db/pool.js';
 import type { Db } from '../../src/db/pool.js';
@@ -35,3 +36,14 @@ export async function addUser(
   await transaction(db, (client) => recordUser(client, userId, new Date()));
   return userId;
 }
+
+/** As etiquetas de fábrica, que o `truncate` da casa de teste leva. Roda o mesmo SQL da migração. */
+export async function seedTags(db: Db): Promise<void> {
+  const sql = await readFile(new URL('../../src/db/migrations/0008_tasks.sql', import.meta.url), 'utf8');
+  await db.query(sql.slice(sql.indexOf('-- As etiquetas de fábrica')));
+}
+
+export const TAGS = {
+  school: '019c0000-0000-7000-8000-00000000e001',
+  home: '019c0000-0000-7000-8000-00000000e003',
+} as const;

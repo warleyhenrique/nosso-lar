@@ -13,7 +13,9 @@ import {
 import type { ListKind } from '../permissions/lists.js';
 import { canCreateOrEditPerson, canDeletePerson, canEditGuardians, PERSON_FIELDS } from '../permissions/people.js';
 import type { PersonField } from '../permissions/people.js';
+import { canManageTasks, canMarkTask, canSeeTask, TASK_FIELDS } from '../permissions/tasks.js';
 import { USER_FIELDS } from '../permissions/users.js';
+import { assigneeOf, childrenOf, homeDate, mineOf } from './tasks.js';
 
 // Número qualquer, diferente do usado nas migrações.
 const SYNC_LOCK = 727_002;
@@ -38,10 +40,10 @@ type Value = string | number | boolean | string[] | null;
 type Values = Record<string, Value | undefined>;
 
 /** O que se grava por sync ou pela web. Usuário não está aqui: só muda por rota própria. */
-export type EntityName = 'person' | 'group' | 'list' | 'list_item' | 'list_favorite';
+export type EntityName = 'person' | 'group' | 'list' | 'list_item' | 'list_favorite' | 'task';
 
-/** Quem pode ver o que mudou, para o push. */
-export type Audience = 'all' | 'adults';
+/** Quem pode ver o que mudou, para o push. Uma lista são os adultos mais esses usuários criança. */
+export type Audience = 'all' | 'adults' | string[];
 
 export interface EntityChange {
   entity: EntityName;
@@ -92,9 +94,9 @@ interface Spec {
    * Tira o que deixou de existir enquanto a mudança esperava, ou troca o que só a casa grava.
    * Devolve os campos ajustados.
    */
-  prune(client: pg.PoolClient, values: Values, writer: Writer, now: Date): Promise<string[]>;
+  prune(client: pg.PoolClient, values: Values, writer: Writer, now: Date, entityId: string): Promise<string[]>;
   /** Regras que dependem do banco. `false` recusa como `invalid`; `deleted`, como apagado. */
-  check(client: pg.PoolClient, entityId: string, values: Values): Promise<boolean | 'deleted'>;
+  check(client: pg.PoolClient, entityId: string, values: Values, now: Date): Promise<boolean | 'deleted'>;
   /** Colunas calculadas, que não sincronizam. */
   derived?(values: Values): Record<string, string>;
   canBeDeleted(client: pg.PoolClient, entityId: string): Promise<boolean>;
@@ -177,6 +179,12 @@ const SPECS: Record<EntityName, Spec> = {
           [id, entityId, seq, now],
         );
       }
+      // As tarefas dela vão junto (docs/modulos/familia-e-pessoas.md).
+      const tasks = await client.query<{ id: string }>(
+        'select id from task where assignee_person_id = $1 and deleted_at is null order by id',
+        [entityId],
+      );
+      for (const { id } of tasks.rows) await erase(client, writer, 'task', id, now);
       // Os pedidos dela ficam, sem o "pedido por" (docs/modulos/listas.md).
       const requests = await client.query<{ id: string }>(
         'select id from list_item where requested_by_person_id = $1 and deleted_at is null order by id',
@@ -221,7 +229,22 @@ const SPECS: Record<EntityName, Spec> = {
     },
     canBeDeleted: async () => true,
     blank: `name = '', color = null, member_person_ids = '{}'`,
-    afterDelete: async () => {},
+    // As tarefas do grupo ficam, sem dono.
+    afterDelete: async (client, writer, entityId, now) => {
+      const { rows } = await client.query<{ id: string }>(
+        'select id from task where assignee_group_id = $1 and deleted_at is null order by id',
+        [entityId],
+      );
+      for (const { id } of rows) {
+        const seq = await record(client, writer, 'task', id, 'upsert', ['assignee_group_id'], now);
+        await client.query(
+          `update task set assignee_group_id = null,
+             versions = versions || jsonb_build_object('assignee_group_id', $2::bigint), updated_at = $3
+           where id = $1`,
+          [id, seq, now],
+        );
+      }
+    },
   },
   list: {
     table: 'list',
@@ -356,7 +379,120 @@ const SPECS: Record<EntityName, Spec> = {
     blank: `text = '', text_key = '', quantity = null, use_count = 0`,
     afterDelete: async () => {},
   },
+  task: {
+    table: 'task',
+    fields: TASK_FIELDS,
+    // Quem decide é o `authorize`: a criança marca as que vê.
+    canWrite: () => true,
+    canDelete: canManageTasks,
+    authorize: async (client, writer, entityId, { exists, values }) => {
+      if (writer.role !== 'child') return true;
+      if (!exists) return false;
+      const { rows } = await client.query<{ done: boolean; mine: boolean | null }>(
+        'select done_at is not null as done, done_by = $2 as mine from task where id = $1',
+        [entityId, writer.userId],
+      );
+      const assignee = (await assigneeOf(client, entityId))!;
+      const visible = canSeeTask(writer, assignee, await mineOf(client, writer.userId!));
+      return canMarkTask({ visible, done: rows[0]!.done, doneByMe: rows[0]!.mine === true }, values);
+    },
+    required: ['title', 'tag_ids'],
+    creation: ['title'],
+    defaults: async (_client, values) => {
+      values.tag_ids ??= [];
+    },
+    prune: async (client, values, writer, now, entityId) => {
+      const adjusted: string[] = [];
+      const set = (field: string, value: Value) => {
+        values[field] = value;
+        adjusted.push(field);
+      };
+      // Quem faz é um só. O que chegou sozinho anula o outro.
+      const { assignee_person_id: person, assignee_group_id: group } = values;
+      if (person !== undefined && group === undefined) set('assignee_group_id', null);
+      if (group !== undefined && person === undefined) set('assignee_person_id', null);
+      // Quem foi apagado enquanto a mudança esperava deixa a tarefa sem dono.
+      for (const [field, table] of [
+        ['assignee_person_id', 'person'],
+        ['assignee_group_id', '"group"'],
+      ] as const) {
+        if (typeof values[field] !== 'string') continue;
+        const gone = await client.query(`select 1 from ${table} where id = $1 and deleted_at is not null`, [
+          values[field],
+        ]);
+        if (gone.rowCount) set(field, null);
+      }
+      if (values.due_date === null) set('due_time', null);
+      const tags = values.tag_ids as string[] | undefined;
+      if (tags?.length) {
+        const { rows } = await client.query<{ id: string }>(
+          'select id from tag where id = any($1::uuid[]) and deleted_at is null',
+          [tags],
+        );
+        const alive = new Set(rows.map((row) => row.id));
+        const kept = tags.filter((id) => alive.has(id.toLowerCase()));
+        if (kept.length !== tags.length) set('tag_ids', kept);
+      }
+      // Quem marcou e quando é a casa que diz. Marcar o que já está feito não troca quem fez.
+      if (values.done_at !== undefined) {
+        const { rows } = await client.query<{ done_at: Date | null; done_by: string | null }>(
+          'select done_at, done_by from task where id = $1',
+          [entityId],
+        );
+        const before = rows[0]?.done_at ? rows[0] : null;
+        const mark = values.done_at !== null;
+        set('done_at', mark ? (before?.done_at ?? now).toISOString() : null);
+        set('done_by', mark ? (before ? before.done_by : writer.userId) : null);
+      }
+      return adjusted;
+    },
+    // As regras valem para a linha como vai ficar, não só para o que chegou.
+    check: async (client, entityId, values, now) => {
+      const { rows } = await client.query<{
+        assignee_person_id: string | null;
+        assignee_group_id: string | null;
+        due_date: string | null;
+        due_time: string | null;
+        done_at: Date | null;
+      }>(
+        `select assignee_person_id, assignee_group_id, due_date::text as due_date, due_time::text as due_time,
+           done_at from task where id = $1`,
+        [entityId],
+      );
+      const row = rows[0];
+      const after = (field: 'assignee_person_id' | 'assignee_group_id' | 'due_date' | 'due_time') =>
+        values[field] === undefined ? (row?.[field] ?? null) : values[field];
+      if (after('assignee_person_id') && after('assignee_group_id')) return false;
+      if (after('due_time') && !after('due_date')) return false;
+      // Desmarcar só no mesmo dia.
+      if (values.done_at === null && row?.done_at && homeDate(row.done_at) !== homeDate(now)) return false;
+      for (const [id, table] of [
+        [values.assignee_person_id, 'person'],
+        [values.assignee_group_id, '"group"'],
+      ] as const) {
+        if (typeof id !== 'string') continue;
+        if (!(await client.query(`select 1 from ${table} where id = $1`, [id])).rowCount) return false;
+      }
+      return true;
+    },
+    canBeDeleted: async () => true,
+    blank: `title = '', notes = null, assignee_person_id = null, assignee_group_id = null, due_date = null,
+      due_time = null, tag_ids = '{}', done_at = null, done_by = null`,
+    afterDelete: async () => {},
+  },
 };
+
+/**
+ * Mudou quem é de um grupo: as tarefas dele voltam ao registro, para o celular de criança as
+ * receber inteiras ou apagar (docs/05-sync.md).
+ */
+async function grantGroupTasks(client: pg.PoolClient, writer: Writer, groupId: string, now: Date): Promise<void> {
+  const { rows } = await client.query<{ id: string }>(
+    'select id from task where assignee_group_id = $1 and deleted_at is null order by id',
+    [groupId],
+  );
+  for (const { id } of rows) await record(client, writer, 'task', id, 'grant', [], now);
+}
 
 /** O item e o favorito não mudam de lista, e não entram numa lista apagada. */
 async function checkInList(
@@ -407,6 +543,7 @@ async function erase(client: pg.PoolClient, writer: Writer, entity: EntityName, 
 /** Lista que não é de compras não chega a criança. */
 async function audienceOf(client: pg.PoolClient, entity: EntityName, entityId: string): Promise<Audience> {
   if (entity === 'person' || entity === 'group') return 'all';
+  if (entity === 'task') return childrenOf(client, entityId);
   const list = entity === 'list' ? '$1' : `(select list_id from ${entity} where id = $1)`;
   const { rows } = await client.query<{ kind: ListKind }>(`select kind from list where id = ${list}`, [entityId]);
   return rows[0]?.kind === 'other' ? 'adults' : 'all';
@@ -427,7 +564,7 @@ async function record(
   writer: Pick<Writer, 'userId' | 'deviceId'>,
   entity: EntityName | 'user',
   entityId: string,
-  op: 'upsert' | 'delete',
+  op: 'upsert' | 'delete' | 'grant',
   fields: string[],
   now: Date,
 ): Promise<number> {
@@ -485,7 +622,8 @@ export async function applyChange(
     const taken = await client.query(
       `select 1 from person where id = $1 union all select 1 from "group" where id = $1
        union all select 1 from "user" where id = $1 union all select 1 from list where id = $1
-       union all select 1 from list_item where id = $1 union all select 1 from list_favorite where id = $1`,
+       union all select 1 from list_item where id = $1 union all select 1 from list_favorite where id = $1
+       union all select 1 from tag where id = $1 union all select 1 from task where id = $1`,
       [entityId],
     );
     if (taken.rowCount) return rejected('invalid');
@@ -511,10 +649,11 @@ export async function applyChange(
   if (values.checked === undefined && (values.checked_by !== undefined || values.checked_at !== undefined)) {
     return rejected('invalid');
   }
+  if (values.done_at === undefined && values.done_by !== undefined) return rejected('invalid');
   // O Postgres não guarda o caractere nulo: seria um erro 500 que trava a fila do celular.
   if (Object.values(values).some((value) => String(value).includes('\0'))) return rejected('invalid');
-  const adjusted = await spec.prune(client, values, writer, now);
-  const checked = await spec.check(client, entityId, values);
+  const adjusted = await spec.prune(client, values, writer, now, entityId);
+  const checked = await spec.check(client, entityId, values, now);
   if (checked === 'deleted') return rejected('deleted');
   if (!checked) return rejected('invalid');
   // A ordem é dos adultos: o pedido entra no fim, venha o que vier.
@@ -539,6 +678,9 @@ export async function applyChange(
       ? (await client.query<{ checked: boolean }>('select checked from list_item where id = $1', [entityId])).rows[0]!
           .checked
       : false;
+
+  // Quem via antes também é avisado, para o celular dele perder a tarefa.
+  const sawBefore = entity === 'task' && row ? await childrenOf(client, entityId) : [];
 
   const seq = await record(client, writer, entity, entityId, 'upsert', changed, now);
   const versions = Object.fromEntries(changed.map((field) => [field, seq]));
@@ -567,8 +709,12 @@ export async function applyChange(
   const sent = Object.fromEntries(
     Object.entries(versions).filter(([field]) => field in fields && !adjusted.includes(field)),
   );
+  if (entity === 'group' && values.member_person_ids !== undefined) {
+    await grantGroupTasks(client, writer, entityId, now);
+  }
   const removedBlobs = values.photo_sha256 === undefined ? [] : await release(client, photo);
-  const audience = await audienceOf(client, entity, entityId);
+  let audience = await audienceOf(client, entity, entityId);
+  if (Array.isArray(audience)) audience = [...new Set([...sawBefore, ...audience])];
   return { status: 'accepted', versions: sent, conflicts, removedBlobs, audience };
 }
 
