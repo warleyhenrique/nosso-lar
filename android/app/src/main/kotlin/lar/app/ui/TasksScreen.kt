@@ -543,8 +543,9 @@ private fun TaskForm(
 ) {
     // Como a tarefa estava ao abrir: só o que a pessoa mudar é gravado.
     // Guardado junto com os campos: refeito depois de um sync, o que a pessoa não mexeu contaria.
-    val packed = rememberSaveable { task?.let { draftOf(it).pack() } }
-    val before = packed?.let(::unpackDraft)
+    // Lista vazia: tarefa nova, porque o que se guarda não pode ser nulo.
+    val packed = rememberSaveable { task?.let { draftOf(it).pack() } ?: ArrayList() }
+    val before = if (packed.isEmpty()) null else unpackDraft(packed)
     val start = before ?: TaskDraft()
     var title by rememberSaveable { mutableStateOf(start.title) }
     var notes by rememberSaveable { mutableStateOf(start.notes) }
