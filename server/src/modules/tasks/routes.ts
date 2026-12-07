@@ -5,11 +5,18 @@ import { transaction } from '../../db/pool.js';
 import type { Db } from '../../db/pool.js';
 import { uuidv7 } from '../../db/uuid.js';
 import { TAG_FIELDS } from '../../permissions/tags.js';
-import { canManageTasks, canSeeTask, TASK_FIELDS } from '../../permissions/tasks.js';
+import { canManageTasks, canSeeTask, COMPLETION_FIELDS, TASK_FIELDS } from '../../permissions/tasks.js';
 import type { Assignee } from '../../permissions/tasks.js';
 import { applyChange } from '../../sync/apply.js';
 import type { EntityChange } from '../../sync/apply.js';
-import { TAG_COLUMNS, TASK_COLUMNS, toTag, toTask } from '../../sync/read.js';
+import {
+  COMPLETION_COLUMNS,
+  TAG_COLUMNS,
+  TASK_COLUMNS,
+  toCompletion,
+  toTag,
+  toTask,
+} from '../../sync/read.js';
 import type { SyncRow } from '../../sync/read.js';
 import { mineOf } from '../../sync/tasks.js';
 
@@ -77,6 +84,62 @@ export async function taskRoutes(app: FastifyInstance, { db, now, contract }: Op
          order by task.due_date nulls last, task.due_time nulls last, lower(title), id`,
       );
       return rows.filter((row) => !mine || canSeeTask(me, row, mine)).map((row) => toTask(row, TASK_FIELDS));
+    },
+  );
+
+  app.get(
+    '/task-completions',
+    {
+      schema: { response: { 200: responseSchema(contract, '/task-completions', 'get') } },
+      preHandler: app.requireActor(),
+    },
+    async (request) => {
+      const { me } = request.actor!;
+      const mine = me.role === 'child' ? await mineOf(db, me.user_id) : null;
+      const { rows } = await db.query<SyncRow & Assignee>(
+        `select ${COMPLETION_COLUMNS} from task_completion where deleted_at is null
+         order by task_completion.occurrence_date, id`,
+      );
+      return rows
+        .filter((row) => !mine || canSeeTask(me, row, mine))
+        .map((row) => toCompletion(row, COMPLETION_FIELDS));
+    },
+  );
+
+  app.post<{ Body: Fields }>(
+    '/task-completions',
+    { schema: { body: requestSchema(contract, '/task-completions', 'post') }, preHandler: app.requireSession() },
+    async (request, reply) => {
+      const id = uuidv7();
+      const change = { entity: 'task_completion', entityId: id, op: 'upsert', fields: request.body } as const;
+      const result = await write(request, change);
+      if (result.status === 'rejected') return reply.code(STATUS[result.reason]).send({ error: result.reason });
+      const { rows } = await db.query<SyncRow>(`select ${COMPLETION_COLUMNS} from task_completion where id = $1`, [id]);
+      return reply.code(201).send(toCompletion(rows[0]!, COMPLETION_FIELDS));
+    },
+  );
+
+  app.delete<{ Params: { completion_id: string } }>(
+    '/task-completions/:completion_id',
+    {
+      schema: {
+        params: {
+          type: 'object',
+          required: ['completion_id'],
+          properties: { completion_id: { type: 'string', pattern: UUID } },
+        },
+      },
+      preHandler: app.requireSession(),
+      attachValidation: true,
+    },
+    async (request, reply) => {
+      if (request.validationError) return notFound(reply);
+      const id = request.params.completion_id;
+      // A criança não entra na web: quem chega aqui vê todas.
+      if (!(await db.query('select 1 from task_completion where id = $1', [id])).rowCount) return notFound(reply);
+      const result = await write(request, { entity: 'task_completion', entityId: id, op: 'delete', fields: {} });
+      if (result.status === 'rejected') return reply.code(STATUS[result.reason]).send({ error: result.reason });
+      return reply.code(204).send();
     },
   );
 

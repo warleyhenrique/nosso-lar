@@ -13,7 +13,14 @@ import {
 import type { ListKind } from '../permissions/lists.js';
 import { canCreateOrEditPerson, canDeletePerson, canEditGuardians, PERSON_FIELDS } from '../permissions/people.js';
 import type { PersonField } from '../permissions/people.js';
-import { canManageTasks, canMarkTask, canSeeTask, TASK_FIELDS } from '../permissions/tasks.js';
+import {
+  canManageTasks,
+  canMarkTask,
+  canSeeTask,
+  canWriteCompletion,
+  COMPLETION_FIELDS,
+  TASK_FIELDS,
+} from '../permissions/tasks.js';
 import { USER_FIELDS } from '../permissions/users.js';
 import { assigneeOf, childrenOf, homeDate, mineOf } from './tasks.js';
 
@@ -36,11 +43,21 @@ export interface Writer {
   deviceId: string | null;
 }
 
-type Value = string | number | boolean | string[] | null;
+/** A regra de repetição (docs/03-modelo-de-dados.md). */
+export interface Recurrence {
+  freq: 'daily' | 'weekly' | 'monthly' | 'yearly';
+  interval: number;
+  byweekday?: string[];
+  until?: string | null;
+  count?: number | null;
+}
+
+type Value = string | number | boolean | string[] | Recurrence | null;
 type Values = Record<string, Value | undefined>;
 
 /** O que se grava por sync ou pela web. Usuário não está aqui: só muda por rota própria. */
-export type EntityName = 'person' | 'group' | 'list' | 'list_item' | 'list_favorite' | 'task';
+export type EntityName =
+  'person' | 'group' | 'list' | 'list_item' | 'list_favorite' | 'task' | 'task_completion';
 
 /** Quem pode ver o que mudou, para o push. Uma lista são os adultos mais esses usuários criança. */
 export type Audience = 'all' | 'adults' | string[];
@@ -99,7 +116,7 @@ interface Spec {
   check(client: pg.PoolClient, entityId: string, values: Values, now: Date): Promise<boolean | 'deleted'>;
   /** Colunas calculadas, que não sincronizam. */
   derived?(values: Values): Record<string, string>;
-  canBeDeleted(client: pg.PoolClient, entityId: string): Promise<boolean>;
+  canBeDeleted(client: pg.PoolClient, entityId: string, now: Date): Promise<boolean>;
   /** O `set` que apaga o conteúdo de verdade e deixa só a marca (ADR 0028). */
   blank: string;
   afterDelete(client: pg.PoolClient, writer: Writer, entityId: string, now: Date): Promise<void>;
@@ -243,6 +260,7 @@ const SPECS: Record<EntityName, Spec> = {
            where id = $1`,
           [id, seq, now],
         );
+        await grantCompletions(client, writer, id, now);
       }
     },
   },
@@ -422,7 +440,12 @@ const SPECS: Record<EntityName, Spec> = {
         ]);
         if (gone.rowCount) set(field, null);
       }
-      if (values.due_date === null) set('due_time', null);
+      if (values.due_date === null) {
+        set('due_time', null);
+        set('recurrence', null);
+      }
+      const rule = values.recurrence as Recurrence | null | undefined;
+      if (rule) values.recurrence = canonical(rule);
       const tags = values.tag_ids as string[] | undefined;
       if (tags?.length) {
         const { rows } = await client.query<{ id: string }>(
@@ -445,6 +468,14 @@ const SPECS: Record<EntityName, Spec> = {
         set('done_at', mark ? (before?.done_at ?? now).toISOString() : null);
         set('done_by', mark ? (before ? before.done_by : writer.userId) : null);
       }
+      // Pôr repetição numa tarefa feita a reabre: cada ocorrência é marcada à parte.
+      if (values.recurrence && typeof values.done_at !== 'string') {
+        const { rowCount } = await client.query('select 1 from task where id = $1 and done_at is not null', [entityId]);
+        if (rowCount) {
+          set('done_at', null);
+          set('done_by', null);
+        }
+      }
       return adjusted;
     },
     // As regras valem para a linha como vai ficar, não só para o que chegou.
@@ -455,9 +486,10 @@ const SPECS: Record<EntityName, Spec> = {
         due_date: string | null;
         due_time: string | null;
         done_at: Date | null;
+        recurrence: Recurrence | null;
       }>(
         `select assignee_person_id, assignee_group_id, due_date::text as due_date, due_time::text as due_time,
-           done_at from task where id = $1`,
+           done_at, recurrence from task where id = $1`,
         [entityId],
       );
       const row = rows[0];
@@ -465,8 +497,16 @@ const SPECS: Record<EntityName, Spec> = {
         values[field] === undefined ? (row?.[field] ?? null) : values[field];
       if (after('assignee_person_id') && after('assignee_group_id')) return false;
       if (after('due_time') && !after('due_date')) return false;
-      // Desmarcar só no mesmo dia.
-      if (values.done_at === null && row?.done_at && homeDate(row.done_at) !== homeDate(now)) return false;
+      const rule = (values.recurrence === undefined ? row?.recurrence : values.recurrence) as Recurrence | null;
+      // Tarefa com repetição não é marcada nela mesma, só por ocorrência.
+      if (rule && typeof values.done_at === 'string') return false;
+      if (rule && (values.recurrence !== undefined || values.due_date !== undefined)) {
+        const due = after('due_date') as string | null;
+        if (!due || !validRule(rule, due)) return false;
+      }
+      // Desmarcar só no mesmo dia. Pôr repetição reabre em qualquer dia.
+      const unmarks = values.done_at === null && !values.recurrence;
+      if (unmarks && row?.done_at && homeDate(row.done_at) !== homeDate(now)) return false;
       for (const [id, table] of [
         [values.assignee_person_id, 'person'],
         [values.assignee_group_id, '"group"'],
@@ -478,10 +518,98 @@ const SPECS: Record<EntityName, Spec> = {
     },
     canBeDeleted: async () => true,
     blank: `title = '', notes = null, assignee_person_id = null, assignee_group_id = null, due_date = null,
-      due_time = null, tag_ids = '{}', done_at = null, done_by = null`,
+      due_time = null, tag_ids = '{}', done_at = null, done_by = null, recurrence = null`,
+    // As conclusões vão junto, cada uma com a própria marca.
+    afterDelete: async (client, writer, entityId, now) => {
+      const { rows } = await client.query<{ id: string }>(
+        'select id from task_completion where task_id = $1 and deleted_at is null order by id',
+        [entityId],
+      );
+      for (const { id } of rows) await erase(client, writer, 'task_completion', id, now);
+    },
+  },
+  task_completion: {
+    table: 'task_completion',
+    fields: COMPLETION_FIELDS,
+    // Quem decide é o `authorize`.
+    canWrite: () => true,
+    canDelete: () => true,
+    authorize: async (client, writer, entityId, { op, exists, values }) => {
+      if (writer.role !== 'child') return true;
+      const { rows } = exists
+        ? await client.query<{ task_id: string; mine: boolean | null }>(
+            'select task_id, done_by = $2 as mine from task_completion where id = $1',
+            [entityId, writer.userId],
+          )
+        : await client.query<{ task_id: string; mine: boolean | null }>(
+            'select id as task_id, false as mine from task where id = $1 and deleted_at is null',
+            [values.task_id ?? null],
+          );
+      // Sem tarefa viva, quem recusa é o `check`.
+      if (!rows[0]) return true;
+      const assignee = (await assigneeOf(client, rows[0].task_id))!;
+      const visible = canSeeTask(writer, assignee, await mineOf(client, writer.userId!));
+      const target = { visible, doneByMe: rows[0].mine === true };
+      return canWriteCompletion(writer, target, { op, skipped: values.skipped });
+    },
+    required: ['task_id', 'occurrence_date', 'skipped'],
+    creation: ['task_id', 'occurrence_date'],
+    defaults: async (_client, values) => {
+      values.skipped ??= false;
+    },
+    // Quem marcou e quando é a casa que diz.
+    prune: async (_client, values, writer, now) => {
+      values.done_by = writer.userId;
+      values.done_at = now.toISOString();
+      return ['done_by', 'done_at'];
+    },
+    // Só se cria, e uma por tarefa e data: quem chega depois é recusado.
+    check: async (client, entityId, values) => {
+      if ((await client.query('select 1 from task_completion where id = $1', [entityId])).rowCount) return false;
+      const { rows } = await client.query<{ deleted_at: Date | null; recurrence: Recurrence | null }>(
+        'select deleted_at, recurrence from task where id = $1',
+        [values.task_id],
+      );
+      const task = rows[0];
+      if (!task) return false;
+      if (task.deleted_at) return 'deleted';
+      if (!task.recurrence) return false;
+      const clash = await client.query(
+        'select 1 from task_completion where task_id = $1 and occurrence_date = $2 and deleted_at is null',
+        [values.task_id, values.occurrence_date],
+      );
+      return !clash.rowCount;
+    },
+    // Desmarcar só no mesmo dia.
+    canBeDeleted: async (client, entityId, now) => {
+      const { rows } = await client.query<{ done_at: Date }>('select done_at from task_completion where id = $1', [
+        entityId,
+      ]);
+      return homeDate(rows[0]!.done_at) === homeDate(now);
+    },
+    // A tarefa e a data ficam na marca.
+    blank: `skipped = false, done_at = null, done_by = null`,
     afterDelete: async () => {},
   },
 };
+
+const WEEKDAYS = ['mo', 'tu', 'we', 'th', 'fr', 'sa', 'su'];
+
+/** A regra como a casa guarda: sem chaves vazias, e os dias na ordem da semana. */
+function canonical({ freq, interval, byweekday, until, count }: Recurrence): Recurrence {
+  return {
+    freq,
+    interval,
+    ...(byweekday?.length && { byweekday: WEEKDAYS.filter((day) => byweekday.includes(day)) }),
+    ...(until && { until }),
+    ...(count && { count }),
+  };
+}
+
+const validRule = (rule: Recurrence, due: string): boolean =>
+  (!rule.byweekday?.length || rule.freq === 'weekly') &&
+  !(rule.until && rule.count) &&
+  (!rule.until || rule.until >= due);
 
 /**
  * Mudou quem é de um grupo: as tarefas dele voltam ao registro, para o celular de criança as
@@ -492,7 +620,19 @@ async function grantGroupTasks(client: pg.PoolClient, writer: Writer, groupId: s
     'select id from task where assignee_group_id = $1 and deleted_at is null order by id',
     [groupId],
   );
-  for (const { id } of rows) await record(client, writer, 'task', id, 'grant', [], now);
+  for (const { id } of rows) {
+    await record(client, writer, 'task', id, 'grant', [], now);
+    await grantCompletions(client, writer, id, now);
+  }
+}
+
+/** Mudou quem vê a tarefa: as conclusões antigas voltam ao registro (docs/05-sync.md). */
+async function grantCompletions(client: pg.PoolClient, writer: Writer, taskId: string, now: Date): Promise<void> {
+  const { rows } = await client.query<{ id: string }>(
+    'select id from task_completion where task_id = $1 and deleted_at is null order by id',
+    [taskId],
+  );
+  for (const { id } of rows) await record(client, writer, 'task_completion', id, 'grant', [], now);
 }
 
 /** O item e o favorito não mudam de lista, e não entram numa lista apagada. */
@@ -545,6 +685,12 @@ async function erase(client: pg.PoolClient, writer: Writer, entity: EntityName, 
 async function audienceOf(client: pg.PoolClient, entity: EntityName, entityId: string): Promise<Audience> {
   if (entity === 'person' || entity === 'group') return 'all';
   if (entity === 'task') return childrenOf(client, entityId);
+  if (entity === 'task_completion') {
+    const { rows } = await client.query<{ task_id: string }>('select task_id from task_completion where id = $1', [
+      entityId,
+    ]);
+    return childrenOf(client, rows[0]!.task_id);
+  }
   const list = entity === 'list' ? '$1' : `(select list_id from ${entity} where id = $1)`;
   const { rows } = await client.query<{ kind: ListKind }>(`select kind from list where id = ${list}`, [entityId]);
   return rows[0]?.kind === 'other' ? 'adults' : 'all';
@@ -627,7 +773,8 @@ export async function applyChange(
       `select 1 from person where id = $1 union all select 1 from "group" where id = $1
        union all select 1 from "user" where id = $1 union all select 1 from list where id = $1
        union all select 1 from list_item where id = $1 union all select 1 from list_favorite where id = $1
-       union all select 1 from tag where id = $1 union all select 1 from task where id = $1`,
+       union all select 1 from tag where id = $1 union all select 1 from task where id = $1
+       union all select 1 from task_completion where id = $1`,
       [entityId],
     );
     if (taken.rowCount) return rejected('invalid');
@@ -639,7 +786,7 @@ export async function applyChange(
   }
 
   if (op === 'delete') {
-    if (!row || !(await spec.canBeDeleted(client, entityId))) return rejected('invalid');
+    if (!row || !(await spec.canBeDeleted(client, entityId, now))) return rejected('invalid');
     const audience = await audienceOf(client, entity, entityId);
     await erase(client, writer, entity, entityId, now);
     return { status: 'accepted', versions: {}, conflicts: [], removedBlobs: await release(client, photo), audience };
@@ -713,6 +860,9 @@ export async function applyChange(
   const sent = Object.fromEntries(
     Object.entries(versions).filter(([field]) => field in fields && !adjusted.includes(field)),
   );
+  if (entity === 'task' && row && (values.assignee_person_id !== undefined || values.assignee_group_id !== undefined)) {
+    await grantCompletions(client, writer, entityId, now);
+  }
   if (entity === 'group' && values.member_person_ids !== undefined) {
     await grantGroupTasks(client, writer, entityId, now);
   }
