@@ -1,8 +1,8 @@
 // A regra de repetição de docs/03-modelo-de-dados.md, a mesma do app (Recurrence.kt). Contas só com
 // datas `AAAA-MM-DD`, em UTC. Os casos que testam os dois: contract/fixtures/recurrence.json.
-import type { Task } from './api';
+import type { Event, EventException, Recurrence } from './api';
 
-export type Recurrence = NonNullable<Task['recurrence']>;
+export type { Recurrence };
 export type Freq = Recurrence['freq'];
 export type Weekday = NonNullable<Recurrence['byweekday']>[number];
 
@@ -96,4 +96,160 @@ export function jumpDate(rule: Recurrence, from: string, today: string): string 
   const sameDay = rule.freq === 'monthly' || rule.freq === 'yearly';
   const unbounded = { ...rule, count: undefined };
   return first(unbounded, from, (date) => date >= today && (!sameDay || date.slice(8) === from.slice(8)));
+}
+
+// Eventos (docs/modulos/agenda.md): o instante de cada ocorrência, as exceções e a divisão da série.
+
+const formats = new Map<string, Intl.DateTimeFormat>();
+
+/** A data e a hora do relógio no fuso, como se fossem UTC. */
+function wallMillis(millis: number, zone: string): number {
+  let format = formats.get(zone);
+  if (!format) {
+    format = new Intl.DateTimeFormat('en-US', {
+      timeZone: zone,
+      hourCycle: 'h23',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+      second: '2-digit',
+    });
+    formats.set(zone, format);
+  }
+  const part = Object.fromEntries(format.formatToParts(millis).map((entry) => [entry.type, Number(entry.value)]));
+  return Date.UTC(part.year!, part.month! - 1, part.day!, part.hour!, part.minute!, part.second!);
+}
+
+/** A data (`AAAA-MM-DD`) e a hora (`HH:MM`) de um instante no fuso. */
+export function wallOf(instant: string, zone: string): { date: string; time: string } {
+  const text = new Date(wallMillis(Date.parse(instant), zone)).toISOString();
+  return { date: text.slice(0, 10), time: text.slice(11, 16) };
+}
+
+/**
+ * O instante em que o relógio do fuso marca a data e a hora. Na hora que não existe, anda para a
+ * frente; na que acontece duas vezes, vale a primeira (como o `ZonedDateTime` do app).
+ */
+export function instantOf(date: string, time: string, zone: string): string {
+  const wall = Date.parse(`${date}T${time}:00Z`);
+  const offset = (millis: number) => wallMillis(millis, zone) - millis;
+  const before = offset(wall - 86_400_000);
+  const early = wall - before;
+  const late = wall - offset(wall + 86_400_000);
+  const millis = wallMillis(early, zone) !== wall && wallMillis(late, zone) === wall ? late : early;
+  return new Date(millis).toISOString();
+}
+
+/** Uma ocorrência como ela acontece. `start` e `end` são instantes, ou datas quando é o dia todo. */
+export type Instance = {
+  eventId: string;
+  /** A data original na série. */
+  date: string;
+  allDay: boolean;
+  start: string;
+  end: string;
+  title: string;
+  location?: string;
+  notes?: string;
+  exceptionId?: string;
+};
+
+/** A data, no fuso do evento, em que a série (ou o evento) começa. */
+export const baseDate = (event: Event): string =>
+  event.all_day ? event.start_date! : wallOf(event.starts_at!, event.timezone).date;
+
+const daysBetween = (from: string, to: string) => (utc(to).getTime() - utc(from).getTime()) / 86_400_000;
+
+/** A ocorrência de uma data, como a série a daria, sem exceção. */
+export function seriesInstance(event: Event, date: string): Instance {
+  const shared = {
+    eventId: event.id,
+    date,
+    allDay: event.all_day,
+    title: event.title,
+    location: event.location,
+    notes: event.notes,
+  };
+  if (event.all_day) {
+    return { ...shared, start: date, end: addDays(date, daysBetween(event.start_date!, event.end_date!)) };
+  }
+  const start = instantOf(date, wallOf(event.starts_at!, event.timezone).time, event.timezone);
+  const length = Date.parse(event.ends_at!) - Date.parse(event.starts_at!);
+  return { ...shared, start, end: new Date(Date.parse(start) + length).toISOString() };
+}
+
+function override(instance: Instance, exception: EventException): Instance {
+  const [start, end] = instance.allDay
+    ? [exception.start_date, exception.end_date]
+    : [exception.starts_at, exception.ends_at];
+  return {
+    ...instance,
+    exceptionId: exception.id,
+    title: exception.title ?? instance.title,
+    location: exception.location ?? instance.location,
+    notes: exception.notes ?? instance.notes,
+    ...(start && end && { start, end }),
+  };
+}
+
+/** Os dias, no fuso do evento, em que a ocorrência começa e termina. */
+function spanOf(instance: Instance, zone: string): [string, string] {
+  if (instance.allDay) return [instance.start, instance.end];
+  // Terminar à meia-noite não ocupa o dia seguinte.
+  const last = new Date(Math.max(Date.parse(instance.end) - 1, Date.parse(instance.start))).toISOString();
+  return [wallOf(instance.start, zone).date, wallOf(last, zone).date];
+}
+
+/** As ocorrências que tocam o intervalo (datas inclusivas, no fuso do evento), pelo início. */
+export function expand(event: Event, exceptions: EventException[], from: string, to: string): Instance[] {
+  const base = baseDate(event);
+  const mine = new Map(
+    exceptions.filter((one) => one.event_id === event.id).map((one) => [one.occurrence_date, one]),
+  );
+  const dates: string[] = [];
+  if (event.recurrence) {
+    // Uma exceção pode trazer para dentro do intervalo uma data que vem depois dele.
+    const last = [...mine.keys()].reduce((a, b) => (a > b ? a : b), to);
+    for (const date of occurrences(event.recurrence, base)) {
+      if (date > last) break;
+      dates.push(date);
+    }
+  } else {
+    dates.push(base);
+  }
+  return dates
+    .flatMap((date): Instance[] => {
+      const exception = event.recurrence ? mine.get(date) : undefined;
+      if (exception?.cancelled) return [];
+      const instance = seriesInstance(event, date);
+      const shown = exception ? override(instance, exception) : instance;
+      const [first, final] = spanOf(shown, event.timezone);
+      return first <= to && final >= from ? [shown] : [];
+    })
+    .sort((a, b) => (a.start < b.start ? -1 : a.start > b.start ? 1 : 0));
+}
+
+/**
+ * "Este e os próximos": a regra encurtada e a da série nova. `'all'` na primeira ocorrência; `null`
+ * quando a data é o fim de um mês curto, em que a série nova perderia o dia 31 (ou o 29/02).
+ */
+export function splitRule(
+  rule: Recurrence,
+  base: string,
+  date: string,
+): { before: Recurrence; after: Recurrence } | 'all' | null {
+  let earlier = 0;
+  for (const one of occurrences(rule, base)) {
+    if (one >= date) break;
+    earlier++;
+  }
+  if (!earlier) return 'all';
+  const sameDay = rule.freq === 'monthly' || rule.freq === 'yearly';
+  if (sameDay && date.slice(8) !== base.slice(8)) return null;
+  return {
+    before: canonical({ ...rule, count: undefined, until: addDays(date, -1) }),
+    after: canonical({ ...rule, count: rule.count ? rule.count - earlier : undefined }),
+  };
 }

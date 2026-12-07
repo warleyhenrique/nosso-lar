@@ -49,8 +49,8 @@ Valem para eventos e tarefas. Admin e membro criam, renomeiam, mudam a cor e apa
 - Dia 31 em mês curto cai no último dia do mês.
 - Ocorrências são calculadas só no cliente (web e app, com os casos comuns de `contract/fixtures/recurrence.json`), nunca gravadas uma a uma. A casa só valida a regra.
 - Editar uma ocorrência pergunta: **Só este**, **Este e os próximos**, **Todos**.
-  - **Só este:** grava uma exceção para a data. Muda título, horário (no dia todo, as datas), local e notas, ou cancela. Participantes, grupos e etiquetas só mudam nas outras duas opções.
-  - **Este e os próximos:** encerra a série no dia anterior (`until`) e cria um evento novo a partir desta data. Se a série tinha número de vezes, a nova recebe as vezes que faltam. As exceções desta data em diante passam para a série nova. Na primeira ocorrência, vale como "Todos".
+  - **Só este:** grava uma exceção para a data. Muda título, horário (no dia todo, as datas), local e notas, ou cancela. Participantes, grupos, etiquetas, repetição e a troca entre dia todo e com horário só nas outras duas opções. Apagar o local ou as notas "só neste" não existe: o vazio volta ao da série.
+  - **Este e os próximos:** encerra a série no dia anterior (`until`) e cria um evento novo a partir desta data. Se a série tinha número de vezes, a nova recebe as vezes que faltam. As exceções desta data em diante passam para a série nova (se a pessoa mudou a data, elas se perdem, porque as datas deixam de bater). Na primeira ocorrência, vale como "Todos". Numa repetição mensal ou anual, não se divide no fim de um mês curto (a série nova perderia o dia 31 ou o 29/02): a tela diz isso.
   - **Todos:** muda a série. Exceções já gravadas continuam.
 - Apagar uma ocorrência pergunta o mesmo. "Só este" grava uma exceção cancelada.
 - Há no máximo uma exceção por evento e data. Se dois celulares sem rede mudarem a mesma data, vale a primeira que chegar à casa; a outra é recusada, com aviso no celular.

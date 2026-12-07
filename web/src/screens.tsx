@@ -2,6 +2,7 @@ import type { FormEvent, ReactNode } from 'react';
 import { useEffect, useState } from 'react';
 import { changePassword, login } from './api';
 import type { Me } from './api';
+import { AGENDA_PATH, AgendaScreen } from './agenda';
 import { LarButton, LarCard, LarCheckbox, LarTextField, Notice } from './components';
 import { LISTS_PATH, ListsScreen } from './lists';
 import { BrandMark } from './icons';
@@ -170,7 +171,7 @@ const PRINT_PATH = /^\/listas\/([0-9a-fA-F-]+)\/imprimir$/;
 // Feito na leitura do endereço, e não num efeito, para não desfazer um clique que chegue antes dele.
 function currentPath(): string {
   const path = window.location.pathname;
-  if (path === LISTS_PATH || path === TASKS_PATH || path === DEVICES_PATH || PRINT_PATH.test(path)) return path;
+  if (path === AGENDA_PATH || path === LISTS_PATH || path === TASKS_PATH || path === DEVICES_PATH || PRINT_PATH.test(path)) return path;
   window.history.replaceState(null, '', LISTS_PATH);
   return LISTS_PATH;
 }
@@ -203,7 +204,8 @@ export function HomeScreen({
   const printing = PRINT_PATH.exec(path)?.[1];
   const family = path === DEVICES_PATH;
   const tasks = path === TASKS_PATH;
-  const title = family ? 'Família' : tasks ? 'Tarefas' : 'Listas';
+  const agenda = path === AGENDA_PATH;
+  const title = family ? 'Família' : tasks ? 'Tarefas' : agenda ? 'Agenda' : 'Listas';
 
   // A aba do navegador diz onde se está.
   useEffect(() => {
@@ -223,8 +225,8 @@ export function HomeScreen({
       me={me}
       items={[
         { label: 'Hoje', icon: 'today' },
-        { label: 'Agenda', icon: 'agenda' },
-        { to: LISTS_PATH, label: 'Listas', icon: 'lists', current: !family && !tasks },
+        { to: AGENDA_PATH, label: 'Agenda', icon: 'agenda', current: agenda },
+        { to: LISTS_PATH, label: 'Listas', icon: 'lists', current: !family && !tasks && !agenda },
         { to: TASKS_PATH, label: 'Tarefas', icon: 'tasks', current: tasks },
         { to: DEVICES_PATH, label: 'Família', icon: 'family', current: family },
         { label: 'Documentos', icon: 'document' },
@@ -239,6 +241,8 @@ export function HomeScreen({
         <PeopleSection me={me} onExpired={onExpired} onSelfChanged={onSelfChanged} />
       ) : tasks ? (
         <TasksScreen onExpired={onExpired} />
+      ) : agenda ? (
+        <AgendaScreen onExpired={onExpired} />
       ) : (
         <ListsScreen onExpired={onExpired} />
       )}

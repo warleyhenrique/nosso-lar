@@ -41,6 +41,7 @@ import { Icon } from './icons';
 import { errorMessage, OFFLINE } from './messages';
 import { Avatar, shownName } from './people';
 import { RepeatFields } from './repeat';
+import { TagsPanel } from './tags';
 import {
   allDoneToday,
   canUnmark,
@@ -100,6 +101,7 @@ export function TasksScreen({ onExpired }: { onExpired: () => void }) {
   /** A tarefa como estava ao abrir o formulário: só o que a pessoa mudar vai. */
   const [form, setForm] = useState<Task | 'new' | null>(null);
   const [removing, setRemoving] = useState<Task | null>(null);
+  const [editingTags, setEditingTags] = useState(false);
   const [saving, setSaving] = useState(false);
   const panelBox = useRef<HTMLDivElement>(null);
   /** Só a resposta do último pedido vale. */
@@ -478,7 +480,9 @@ export function TasksScreen({ onExpired }: { onExpired: () => void }) {
     </LarCard>
   );
 
-  const panel = form ? (
+  const panel = editingTags ? (
+    <TagsPanel tags={tags} onChanged={load} onClose={() => setEditingTags(false)} />
+  ) : form ? (
     <TaskForm
       key={form === 'new' ? 'new' : form.id}
       opened={form}
@@ -510,6 +514,11 @@ export function TasksScreen({ onExpired }: { onExpired: () => void }) {
               if (value === DONE) setOnlyDone(!onlyDone);
               else setTagId(value === tagId ? '' : value);
             }}
+            trailing={
+              <LarButton variant="ghost" onClick={() => setEditingTags(true)}>
+                Etiquetas
+              </LarButton>
+            }
           />
           <p className="m-0 text-body-sm text-on-surface-variant">
             {openSummary(current.filter((task) => !task.done_at).length)}
