@@ -1,9 +1,13 @@
 name: CI
 
+# Mudança só em documento não roda nada. O tokens.md fica de fora disso porque os testes do
+# tema do app o leem; um teste que passar a ler outro documento precisa entrar nesta lista.
 on:
   pull_request:
+    paths: ['**', '!docs/**', '!*.md', '!.claude/agents/**', 'docs/design/tokens.md']
   push:
     branches: [main]
+    paths: ['**', '!docs/**', '!*.md', '!.claude/agents/**', 'docs/design/tokens.md']
 
 permissions:
   contents: read
