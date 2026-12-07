@@ -1,5 +1,6 @@
 package lar.app
 
+import android.content.Intent
 import android.os.Bundle
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
@@ -13,6 +14,7 @@ import androidx.core.content.ContextCompat
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import lar.app.flow.Screen
+import lar.app.reminders.EXTRA_OPEN_REMINDERS
 import lar.app.ui.LarScreen
 import lar.app.ui.theme.LarTheme
 
@@ -21,6 +23,8 @@ class MainActivity : FragmentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // Só na abertura de verdade: ao recriar a tela, o pedido já foi atendido.
+        if (savedInstanceState == null) openFrom(intent)
         enableEdgeToEdge()
         val canUseBiometric =
             BiometricManager.from(this).canAuthenticate(BIOMETRIC_STRONG) == BiometricManager.BIOMETRIC_SUCCESS
@@ -34,6 +38,15 @@ class MainActivity : FragmentActivity() {
                 LarScreen(screen, busy, model, canUseBiometric, ::askBiometric, home, refreshing)
             }
         }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        openFrom(intent)
+    }
+
+    private fun openFrom(intent: Intent) {
+        if (intent.getBooleanExtra(EXTRA_OPEN_REMINDERS, false)) model.askReminders()
     }
 
     /** A digital só destrava a tela; cancelar volta para o PIN. */

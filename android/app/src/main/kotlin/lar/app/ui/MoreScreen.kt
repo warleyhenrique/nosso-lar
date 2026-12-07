@@ -1,0 +1,109 @@
+package lar.app.ui
+
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.unit.dp
+import lar.app.HomeState
+import lar.app.R
+import lar.app.lists.isChild
+import lar.app.ui.kit.LarButton
+import lar.app.ui.kit.LarButtonVariant
+import lar.app.ui.kit.LarCard
+import lar.app.ui.kit.LarCheckbox
+import lar.app.ui.kit.ListRow
+import lar.app.ui.theme.LarIcon
+import lar.app.ui.theme.LarTheme
+
+/** O menu "Mais": Família, Lembretes e Ajustes. */
+@Composable
+internal fun MoreContent(open: (String) -> Unit) {
+    Column(
+        Modifier.safeDrawingPadding().fillMaxSize().padding(LarTheme.spacing.md),
+        verticalArrangement = Arrangement.spacedBy(LarTheme.spacing.md),
+    ) {
+        Text("Mais", style = MaterialTheme.typography.headlineLarge)
+        LarCard {
+            Entry(R.drawable.ms_group, "Família") { open("family") }
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            Entry(R.drawable.ms_notifications, "Lembretes") { open("reminders") }
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            Entry(R.drawable.ms_settings, "Ajustes") { open("settings") }
+        }
+    }
+}
+
+@Composable
+private fun Entry(
+    symbol: Int,
+    name: String,
+    open: () -> Unit,
+) {
+    ListRow(
+        name,
+        Modifier.fillMaxWidth().clickable(onClick = open),
+        leading = {
+            LarIcon(symbol, null, Modifier.padding(LarTheme.spacing.sm).size(24.dp), MaterialTheme.colorScheme.primary)
+        },
+        trailing = {
+            LarIcon(R.drawable.ms_chevron_right, null, Modifier.size(24.dp), MaterialTheme.colorScheme.onSurfaceVariant)
+        },
+    )
+}
+
+/** Ajustes. Nesta fatia, o que é dos lembretes neste celular. */
+@Composable
+internal fun SettingsContent(
+    state: HomeState,
+    health: AlarmHealth,
+    birthdays: (Boolean) -> Unit,
+) {
+    val context = LocalContext.current
+    Column(
+        Modifier
+            .safeDrawingPadding()
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(LarTheme.spacing.md),
+        verticalArrangement = Arrangement.spacedBy(LarTheme.spacing.md),
+    ) {
+        Text("Ajustes", style = MaterialTheme.typography.headlineLarge)
+        Text("Lembretes", style = MaterialTheme.typography.titleMedium)
+        AlarmWarnings(health)
+        LarCard {
+            ListRow("Notificações", support = if (health.notifications) "Ligadas" else "Desligadas")
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            ListRow("Alarmes exatos", support = if (health.exact) "Liberados" else "Bloqueados")
+            if (!isChild(state.role)) {
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                ListRow(
+                    "Avisar aniversários",
+                    Modifier.toggleable(state.birthdaysOn, role = Role.Checkbox, onValueChange = birthdays),
+                    support = "1 dia antes, às 09:00, neste celular",
+                    trailing = { LarCheckbox(state.birthdaysOn, birthdays) },
+                )
+            }
+        }
+        LarButton(
+            "Notificações no Android",
+            { context.openNotificationSettings() },
+            variant = LarButtonVariant.Secondary,
+            icon = R.drawable.ms_settings,
+        )
+    }
+}

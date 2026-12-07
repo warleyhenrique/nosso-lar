@@ -37,6 +37,7 @@ import lar.app.data.Local
 import lar.app.data.LocalMeta
 import lar.app.data.MetaKeys
 import lar.app.data.RoomSyncStore
+import lar.app.data.reminderData
 import lar.app.data.toLocal
 import lar.app.files.PHOTO
 import lar.app.files.Photos
@@ -55,6 +56,10 @@ import lar.app.people.ids
 import lar.app.push.PushKeys
 import lar.app.push.PushSetup
 import lar.app.push.pushHint
+import lar.app.reminders.AlarmCenter
+import lar.app.reminders.Firing
+import lar.app.reminders.dismiss
+import lar.app.reminders.markDone
 import lar.app.security.KeystorePinHasher
 import lar.app.security.LockTimer
 import lar.app.sync.DELETE
@@ -74,6 +79,7 @@ import lar.app.tasks.dueDate
 import lar.app.tasks.recurrence
 import lar.app.ui.AccessApi
 import java.time.Instant
+import java.time.ZoneId
 
 /** Ao abrir o app, um pull se o último foi há mais disto. */
 private const val STALE_AFTER = 30_000L
@@ -105,6 +111,10 @@ data class HomeState(
     val exceptions: List<LocalRow> = emptyList(),
     /** O filtro da Agenda, guardado no celular. */
     val agendaFilter: AgendaFilter = AgendaFilter(),
+    val reminders: List<LocalRow> = emptyList(),
+    val acks: List<LocalRow> = emptyList(),
+    /** O aviso de aniversário deste celular. */
+    val birthdaysOn: Boolean = true,
 )
 
 private fun watchHome(database: LarDatabase): Flow<HomeState> {
@@ -197,10 +207,16 @@ private fun watchHome(database: LarDatabase): Flow<HomeState> {
                 tasks = tasks,
                 completions = completions,
                 agendaFilter = AgendaFilter(meta[MetaKeys.AGENDA_PERSON], meta[MetaKeys.AGENDA_TAG]),
+                birthdaysOn = meta[MetaKeys.BIRTHDAYS] != "0",
             )
         }
-    return combine(home, agenda) { state, (events, exceptions) ->
-        state.copy(events = events, exceptions = exceptions)
+    val warnings =
+        combine(dao.watchReminders(), dao.watchAcks(), dao.watchDeleting()) { reminders, acks, deleting ->
+            reminders.map { it.toLocal() }.filterNot { it.id in deleting } to
+                acks.map { it.toLocal() }.filterNot { it.id in deleting }
+        }
+    return combine(home, agenda, warnings) { state, (events, exceptions), (reminders, acks) ->
+        state.copy(events = events, exceptions = exceptions, reminders = reminders, acks = acks)
     }
 }
 
@@ -394,6 +410,44 @@ class LarViewModel(
             }
         }
     }
+
+    private val askedReminders = MutableStateFlow(false)
+
+    /** O toque numa notificação pede a tela de Lembretes. */
+    val openReminders = askedReminders.asStateFlow()
+
+    fun askReminders() {
+        askedReminders.value = true
+    }
+
+    fun remindersOpened() {
+        askedReminders.value = false
+    }
+
+    /** "Feito" pela tela: o mesmo da notificação. */
+    fun reminderDone(firing: Firing) {
+        val database = store.current() ?: return
+        val userId = home.value?.userId ?: return
+        change { engine ->
+            val data = database.sync().reminderData()
+            markDone(engine, data, firing.reminderId, firing.key, userId, Instant.now(), ZoneId.systemDefault())
+        }
+    }
+
+    fun reminderDismiss(firing: Firing) {
+        val userId = home.value?.userId ?: return
+        change { engine -> dismiss(engine, firing.reminderId, firing.key, userId, Instant.now()) }
+    }
+
+    fun birthdayWarnings(on: Boolean) {
+        val database = store.current() ?: return
+        viewModelScope.launch {
+            onDatabase { database.sync().put(LocalMeta(MetaKeys.BIRTHDAYS, if (on) "1" else "0")) }
+            refreshAlarms()
+        }
+    }
+
+    fun refreshAlarms() = AlarmCenter.soon(getApplication())
 
     fun addFavorite(item: LocalRow) = save(null, favoriteFields(item), LIST_FAVORITE)
 

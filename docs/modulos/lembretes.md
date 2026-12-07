@@ -36,6 +36,9 @@ Que o aviso toque no celular certo, na hora certa, mesmo sem internet. E que dê
 ### App — Lembretes
 
 - Seções Hoje, Amanhã, Próximos 7 dias. Cada linha: hora, título, sobre quem (avatar), avisados ("avisa você e Bruno"), ícone de origem.
+- "Depois" mostra o próximo toque dos manuais que só tocam passados os 7 dias, e "Pausados" os pausados, para nenhum sumir da tela.
+- Tocar numa linha abre o detalhe: "Feito" e "Dispensar" se já tocou, os avisados, pausar e apagar; o manual tem "Editar", e o de origem leva ao item.
+- O app pede a permissão de notificação ao abrir. O toque numa notificação abre Lembretes.
 - Filtro "Só os meus" (padrão) e "Todos que posso ver".
 - (+) "Novo lembrete".
 - Em Ajustes > Lembretes: estado dos canais de notificação do Android e da permissão de alarme exato, com o atalho para corrigir (`../07-lembretes.md`).
