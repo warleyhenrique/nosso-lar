@@ -267,7 +267,7 @@ Para tarefa com repetição (F1.3b): `task_id`, `occurrence_date`, `done_by`, `d
 - **Âncora:** o início da ocorrência do evento; no evento de dia todo, 00:00 da data no fuso dele; na tarefa, o prazo na hora dele, ou às 09:00 se não tiver hora. Toca em âncora menos `lead_minutes`. Evento de dia todo: no dia às 08:00 é `-480`, e 1 dia antes às 18:00 é `360`.
 - Antecedências válidas: evento com horário `0, 10, 30, 60, 1440, 2880`; de dia todo `-480, 360`; tarefa `0, 1440`. Se o evento passou de um tipo para o outro e o lembrete ficou com um valor do outro, os clientes usam: no de dia todo, menos de 1440 vira `-480` e o resto `360`; no com horário, `-480` vira `0` e `360` vira `1440`.
 - **Forma:** quem manda `fires_at` anula os três campos da repetição, e quem manda `recurrence` anula `fires_at`. A casa recusa a linha que não fecha.
-- **Um lembrete por item e por quem criou.** Cada adulto pode ter o seu aviso de um evento ou tarefa, porque só vê os que criou ou em que é avisado.
+- **Um lembrete por item e por quem criou.** Cada adulto pode ter o seu aviso de um evento ou tarefa, porque só vê os que criou ou em que é avisado. O `created_by` sai na resposta e no pull, só para leitura: é como o cliente acha o dele.
 - Avisado que não existe mais sai da lista; sem nenhum, a mudança é recusada. Avisado novo precisa ser usuário ativo e poder ver o item.
 - Apagar o evento, a tarefa ou a pessoa de "sobre quem" apaga o lembrete e as marcas dele. Apagar uma pessoa a tira também dos avisados, e o lembrete que fica sem avisado é apagado.
 - `followup_minutes` (reforço de dose) entra na F2.

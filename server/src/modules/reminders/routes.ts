@@ -126,7 +126,9 @@ export async function reminderRoutes(app: FastifyInstance, { db, now, contract }
     { schema: { body: requestSchema(contract, '/reminder-acks', 'post') }, preHandler: app.requireSession() },
     async (request, reply) => {
       const reminderId = request.body.reminder_id;
-      if (typeof reminderId === 'string' && !(await seen(request.session!.me.user_id, reminderId))) {
+      // `urn:uuid:...` passa no contrato e não no Postgres: o `applyChange` responde "inválido".
+      const asks = typeof reminderId === 'string' && !/^urn:/i.test(reminderId);
+      if (asks && !(await seen(request.session!.me.user_id, reminderId))) {
         return notFound(reply);
       }
       const id = uuidv7();

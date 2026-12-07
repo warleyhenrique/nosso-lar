@@ -189,6 +189,27 @@ describe('forma', () => {
     );
   });
 
+  it('instante que o banco recusaria é "inválido", não erro do servidor', async () => {
+    for (const when of ['0000-01-01T00:00:00Z', '2027-06-10T20:00:00+23:00']) {
+      expect((await call('POST', '/reminders', manual([house.ana], { fires_at: when }))).statusCode).toBe(400);
+      ana.create(manual([house.ana], { fires_at: when }), 'reminder');
+      expect(await reasons(ana)).toEqual(['invalid']);
+    }
+  });
+
+  it('marca com o id em formato urn é "inválido"', async () => {
+    const { id } = await create('/reminders', manual([house.ana]));
+    const mark = { reminder_id: `urn:uuid:${id}`, occurrence_at: AT, action: 'done' };
+    expect((await call('POST', '/reminder-acks', mark)).statusCode).toBe(400);
+  });
+
+  it('quem criou sai na resposta e no pull, para o cliente achar o lembrete dele', async () => {
+    const { id, created_by } = await create('/reminders', manual([house.ana, house.bruno]));
+    expect(created_by).toBe(house.ana);
+    await bruno.pull();
+    expect(bruno.rows.get(id)!.values.created_by).toBe(house.ana);
+  });
+
   it('o horário passado entra: quem criou sem rede sincroniza depois', async () => {
     ana.create(manual([house.ana], { fires_at: '2027-06-01T12:00:00.000Z' }), 'reminder');
     expect(await reasons(ana)).toEqual([undefined]);

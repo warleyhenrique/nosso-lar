@@ -76,7 +76,7 @@ export const EVENT_COLUMNS = `id, title, all_day, ${instant('starts_at')}, ${ins
 export const EXCEPTION_COLUMNS = `id, event_id, occurrence_date::text as occurrence_date, cancelled, title,
   ${instant('starts_at')}, ${instant('ends_at')}, ${dates}, location, notes, versions, deleted_at`;
 
-/** `created_by` só para decidir quem vê. Nunca sai na resposta. */
+/** `created_by` decide quem vê e sai na resposta: há um lembrete por item e por quem criou. */
 export const REMINDER_COLUMNS = `id, title, subject_person_id, recipient_user_ids, origin, linked_kind, linked_id,
   ${instant('fires_at')}, to_char(time_of_day, 'HH24:MI') as time_of_day, start_date::text as start_date, recurrence,
   lead_minutes, timezone, active, created_by, versions, deleted_at`;
@@ -141,7 +141,7 @@ export const toException = (row: SyncRow, visible: readonly ExceptionField[]) =>
   pick<components['schemas']['EventException']>(row, visible);
 
 export const toReminder = (row: SyncRow, visible: readonly ReminderField[]) =>
-  pick<components['schemas']['Reminder']>(row, visible);
+  pick<components['schemas']['Reminder']>(row, [...visible, 'created_by']);
 
 export const toAck = (row: SyncRow, visible: readonly AckField[]) =>
   pick<components['schemas']['ReminderAck']>(row, visible);
