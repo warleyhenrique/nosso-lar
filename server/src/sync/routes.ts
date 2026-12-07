@@ -263,6 +263,12 @@ export async function syncRoutes(app: FastifyInstance, { db, now, contract }: Op
         const source = row as unknown as Record<string, unknown>;
         const fields = Object.fromEntries(names.map((field) => [field, seen(field) ? source[field] : null]));
         const versions = Object.fromEntries(names.map((field) => [field, row.versions[field]!]));
+        // Quem criou o lembrete nunca muda; a versão 1 faz o celular guardar uma vez.
+        const creator = entry.entity === 'reminder' ? (row as SyncRow & Audienced).created_by : null;
+        if (creator) {
+          fields.created_by = creator;
+          versions.created_by = 1;
+        }
         return [{ ...base, op: 'upsert', fields, versions } as Incoming];
       });
 
