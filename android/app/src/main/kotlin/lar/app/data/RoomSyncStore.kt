@@ -232,6 +232,7 @@ fun ReminderEntity.toLocal(): LocalRow {
     leadMinutes?.let { values["lead_minutes"] = JsonPrimitive(it) }
     values.putText("timezone", timezone)
     values["active"] = JsonPrimitive(active)
+    values.putText("created_by", createdBy)
     return LocalRow(id, values, versionsOf(versions), parse(confirmed), isNew, rejection, REMINDER)
 }
 
@@ -261,6 +262,7 @@ private fun LocalRow.toReminder() =
         leadMinutes = (values["lead_minutes"] as? JsonPrimitive)?.longOrNull,
         timezone = text("timezone"),
         active = flag("active", true),
+        createdBy = text("created_by"),
         versions = versionsJson(versions),
         confirmed = JsonObject(confirmed).toString(),
         isNew = isNew,

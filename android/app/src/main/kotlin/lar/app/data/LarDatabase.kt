@@ -221,6 +221,8 @@ data class ReminderEntity(
     @ColumnInfo(name = "lead_minutes") val leadMinutes: Long?,
     val timezone: String?,
     val active: Boolean,
+    /** Vem da casa; nulo enquanto o lembrete criado aqui não voltou. */
+    @ColumnInfo(name = "created_by") val createdBy: String?,
     val versions: String,
     val confirmed: String,
     @ColumnInfo(name = "is_new") val isNew: Boolean,
