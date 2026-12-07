@@ -3005,10 +3005,7 @@ components:
           format: date
           pattern: '^[12]'
         recurrence:
-          type: object
-          additionalProperties: false
-          required: [freq, interval]
-          properties: *recurrence_properties
+          $ref: '#/components/schemas/Recurrence'
         lead_minutes:
           type: integer
           minimum: -1440
@@ -3051,7 +3048,7 @@ components:
         linked_kind:
           type: string
           nullable: true
-          enum: [event, task, null]
+          pattern: '^(event|task)$'
         linked_id:
           type: string
           nullable: true
@@ -3127,10 +3124,7 @@ components:
           format: date
           pattern: '^[12]'
         recurrence:
-          type: object
-          additionalProperties: false
-          required: [freq, interval]
-          properties: *recurrence_properties
+          $ref: '#/components/schemas/Recurrence'
         lead_minutes:
           type: integer
           minimum: -1440
