@@ -50,7 +50,7 @@ Saber o que precisa ser feito em casa, por quem e até quando, inclusive o que s
 ### Avisar
 
 - Da F1.5 em diante. Com prazo, a tarefa pode avisar: no prazo (na hora, ou às 09:00 se não tiver hora) ou 1 dia antes. Cria lembrete de origem `task` (`../07-lembretes.md`).
-- Avisados padrão: quem criou e o responsável (ou os usuários do grupo), se tiverem login. Responsável sem login (criança antes da F4): avisa os responsáveis dele.
+- Avisados padrão: quem criou e quem faz (ou os usuários do grupo), se tiverem login. Quem faz sem login (criança antes da F4): avisa os responsáveis por essa pessoa.
 
 ### Agrupar e filtrar
 

@@ -82,7 +82,7 @@ O envio vem antes para que o pull já traga o resultado do que o próprio celula
 - Guarda só os nomes dos campos mudados, nunca os valores (ADR 0028).
 - As gravações são feitas uma de cada vez, para a ordem do `seq` ser a ordem em que ficam visíveis. Sem isso, um pull poderia pular uma mudança.
 
-Num grupo, um membro que foi apagado enquanto a mudança esperava sai da lista e o resto é aceito; a resposta não traz a versão desse campo, para o valor da casa chegar pelo pull. O mesmo vale para `checked_by` e `checked_at`, que a casa preenche a partir de `checked`; para `done_by`, que ela preenche a partir de `done_at`; para o campo de quem faz que a casa anula quando chega só o outro; e para a etiqueta que não existe.
+Num grupo, um membro que foi apagado enquanto a mudança esperava sai da lista e o resto é aceito; a resposta não traz a versão desse campo, para o valor da casa chegar pelo pull. O mesmo vale para `checked_by` e `checked_at`, que a casa preenche a partir de `checked`; para `done_by`, que ela preenche a partir de `done_at`; para `done_at`, cuja hora é a da casa; para a hora, quando o prazo é anulado; para o campo de quem faz que a casa anula quando chega só o outro; e para a etiqueta que não existe.
 
 O pull filtra também linha a linha: entrada de um item que o usuário não pode ver não vai, e o cursor avança assim mesmo. Apagar uma lista apaga os itens e favoritos dela, cada um com a própria entrada.
 

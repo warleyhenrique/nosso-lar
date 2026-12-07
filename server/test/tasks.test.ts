@@ -163,7 +163,7 @@ describe('matriz de permissões', () => {
     expect((await columns(dog.id)).done_by).toBe(house.ana);
   });
 
-  it('a tarefa que a criança não vê responde como a que não existe', async () => {
+  it('a tarefa que a criança não vê não vem na lista', async () => {
     const child = await childPhone();
     const { trash } = await sample(child);
     expect((await get('/tasks', child.auth)).map((task) => task.id)).not.toContain(trash.id);
@@ -215,6 +215,16 @@ describe('regras da tarefa', () => {
   it('etiqueta que não existe sai, e o resto entra', async () => {
     const task = await create('/tasks', { title: 'x', tag_ids: [TAGS.home, '019c0000-0000-7000-8000-00000000ffff'] });
     expect(task.tag_ids).toEqual([TAGS.home]);
+  });
+
+  it('etiqueta repetida em maiúsculas entra uma vez só', async () => {
+    const task = await create('/tasks', { title: 'x', tag_ids: [TAGS.home, TAGS.home.toUpperCase()] });
+    expect(task.tag_ids).toEqual([TAGS.home]);
+  });
+
+  it('um id em formato `urn:uuid:` é recusado, sem erro 500', async () => {
+    const response = await call('POST', '/tasks', ana, { title: 'x', tag_ids: [`urn:uuid:${TAGS.home}`] });
+    expect(response.statusCode).toBe(400);
   });
 
   it('desmarcar só no mesmo dia, no fuso da casa', async () => {

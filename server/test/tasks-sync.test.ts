@@ -184,6 +184,33 @@ describe('o pull da criança', () => {
     expect(clara.client.rows.has(dog)).toBe(false);
   });
 
+  it('o grupo apagado tira a tarefa, e o que ela marcou sem rede é recusado', async () => {
+    const clara = await childClient();
+    const kids = ana.create({ name: 'filhos', member_person_ids: [clara.personId] }, 'group');
+    const dog = ana.create({ title: 'Dar comida ao cachorro', assignee_group_id: kids }, 'task');
+    await ana.sync();
+    await clara.client.pull();
+    expect(clara.client.rows.get(TAGS.school)!.values.name).toBe('escola');
+    expect(clara.client.rows.has(dog)).toBe(true);
+
+    ana.remove(kids, 'group');
+    await ana.sync();
+    mark(clara.client, dog, true);
+    expect(await reasons(clara.client)).toEqual(['forbidden']);
+    expect(clara.client.rows.has(dog)).toBe(false);
+  });
+
+  it('o adulto não recebe as entradas de `grant`', async () => {
+    const kids = ana.create({ name: 'filhos' }, 'group');
+    const dog = ana.create({ title: 'Dar comida ao cachorro', assignee_group_id: kids }, 'task');
+    await ana.sync();
+    await bruno.pull();
+    ana.change(kids, { member_person_ids: [] }, 'group');
+    await ana.sync();
+    const page = await bruno.page();
+    expect(page.changes.map((change) => change.entity_id)).not.toContain(dog);
+  });
+
   it('a tarefa apagada some, mesmo tendo mudado de dono antes de ela sincronizar', async () => {
     const clara = await childClient();
     ana.change(school, { assignee_person_id: clara.personId, assignee_group_id: null }, 'task');

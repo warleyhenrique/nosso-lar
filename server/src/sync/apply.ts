@@ -430,8 +430,9 @@ const SPECS: Record<EntityName, Spec> = {
           [tags],
         );
         const alive = new Set(rows.map((row) => row.id));
-        const kept = tags.filter((id) => alive.has(id.toLowerCase()));
-        if (kept.length !== tags.length) set('tag_ids', kept);
+        // Em minúsculas e sem repetir, como a casa guarda.
+        const kept = [...new Set(tags.map((id) => id.toLowerCase()))].filter((id) => alive.has(id));
+        if (kept.join() !== tags.join()) set('tag_ids', kept);
       }
       // Quem marcou e quando é a casa que diz. Marcar o que já está feito não troca quem fez.
       if (values.done_at !== undefined) {
@@ -602,6 +603,9 @@ export async function applyChange(
 ): Promise<ApplyResult> {
   await lockSync(client);
   const spec = SPECS[entity];
+  // O contrato aceita `urn:uuid:...` como UUID e o Postgres não: seria um erro 500.
+  const ids = Object.entries(fields).flatMap(([field, value]) => (/_ids?$/.test(field) ? [value].flat() : []));
+  if ([entityId, ...ids].some((id) => String(id).startsWith('urn:'))) return rejected('invalid');
   const allowed = op === 'delete' ? spec.canDelete(writer) : spec.canWrite(writer, fields);
   if (!allowed) return rejected('forbidden');
 

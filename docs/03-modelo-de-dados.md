@@ -224,7 +224,7 @@ No servidor há também `text_key`: o texto sem acento, caixa e espaços repetid
 - `due_time` só existe com `due_date`, e `recurrence` exige `due_date`. Anular o prazo anula a hora e a repetição.
 - `done_at`: o cliente manda um instante para marcar e `null` para desmarcar; a casa grava a hora dela e o usuário.
 - Etiqueta que não existe sai de `tag_ids`, e o resto é aceito.
-- Apagar uma pessoa apaga as tarefas dela (`modulos/familia-e-pessoas.md`). Apagar um grupo deixa as tarefas dele sem dono.
+- Apagar uma pessoa apaga as tarefas dela (`modulos/familia-e-pessoas.md`). Apagar um grupo deixa as tarefas dele sem dono. Se quem faz foi apagado enquanto a mudança esperava (mesmo numa tarefa criada sem rede), a mudança entra e a tarefa fica sem dono.
 - Limites de tela: título 120 caracteres, notas 4000.
 
 ### `task_completion` (só acréscimo)
