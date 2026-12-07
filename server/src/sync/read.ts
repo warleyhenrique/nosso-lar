@@ -3,7 +3,7 @@ import type { GroupField } from '../permissions/groups.js';
 import type { FAVORITE_FIELDS, ITEM_FIELDS, LIST_FIELDS } from '../permissions/lists.js';
 import type { PersonField } from '../permissions/people.js';
 import type { TagField } from '../permissions/tags.js';
-import type { TaskField } from '../permissions/tasks.js';
+import type { CompletionField, TaskField } from '../permissions/tasks.js';
 import type { UserField } from '../permissions/users.js';
 
 export interface SyncRow {
@@ -57,11 +57,18 @@ export const FAVORITE_COLUMNS = `id, list_id, text, quantity, use_count, version
 export const TAG_COLUMNS = 'id, name, color, builtin, versions, deleted_at';
 export const TASK_COLUMNS = `id, title, notes, assignee_person_id, assignee_group_id, due_date::text as due_date,
   to_char(due_time, 'HH24:MI') as due_time, tag_ids,
-  to_char(done_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') as done_at, done_by, versions, deleted_at`;
+  to_char(done_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') as done_at, done_by, recurrence, versions, deleted_at`;
+/** Quem faz a tarefa, só para decidir quem vê. Nunca sai na resposta. */
+const taskAssignee = (column: string) =>
+  `(select ${column} from task where task.id = task_completion.task_id) as ${column}`;
+export const COMPLETION_COLUMNS = `id, task_id, occurrence_date::text as occurrence_date, skipped,
+  to_char(done_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') as done_at, done_by, versions, deleted_at,
+  ${taskAssignee('assignee_person_id')}, ${taskAssignee('assignee_group_id')}`;
 
 export const SYNC_SELECT = {
   tag: `select ${TAG_COLUMNS} from tag`,
   task: `select ${TASK_COLUMNS} from task`,
+  task_completion: `select ${COMPLETION_COLUMNS} from task_completion`,
   list: `select ${LIST_COLUMNS} from list`,
   list_item: `select ${ITEM_COLUMNS} from list_item`,
   list_favorite: `select ${FAVORITE_COLUMNS} from list_favorite`,
@@ -97,6 +104,9 @@ export const toTag = (row: SyncRow, visible: readonly TagField[]) => pick<compon
 
 export const toTask = (row: SyncRow, visible: readonly TaskField[]) =>
   pick<components['schemas']['Task']>(row, visible);
+
+export const toCompletion = (row: SyncRow, visible: readonly CompletionField[]) =>
+  pick<components['schemas']['TaskCompletion']>(row, visible);
 
 export const toUser = (row: UserCopyRow, visible: readonly UserField[]) =>
   pick<components['schemas']['User']>(row, visible);

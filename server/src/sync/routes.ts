@@ -10,7 +10,7 @@ import { canSeeList, FAVORITE_FIELDS, ITEM_FIELDS, LIST_FIELDS } from '../permis
 import type { ListKind } from '../permissions/lists.js';
 import { visiblePersonFields } from '../permissions/people.js';
 import { TAG_FIELDS } from '../permissions/tags.js';
-import { canSeeTask, TASK_FIELDS } from '../permissions/tasks.js';
+import { canSeeTask, COMPLETION_FIELDS, TASK_FIELDS } from '../permissions/tasks.js';
 import type { Assignee } from '../permissions/tasks.js';
 import { visibleUserFields } from '../permissions/users.js';
 import { applyChange, lockSync } from './apply.js';
@@ -66,6 +66,7 @@ export async function syncRoutes(app: FastifyInstance, { db, now, contract }: Op
           requestSchema(contract, '/lists/{list_id}/favorites/{favorite_id}', 'patch'),
         ),
         task: request.compileValidationSchema(requestSchema(contract, '/tasks/{task_id}', 'patch')),
+        task_completion: request.compileValidationSchema(requestSchema(contract, '/task-completions', 'post')),
       };
 
       let wrote = false;
@@ -177,6 +178,7 @@ export async function syncRoutes(app: FastifyInstance, { db, now, contract }: Op
         list_favorite: FAVORITE_FIELDS as readonly string[],
         tag: TAG_FIELDS as readonly string[],
         task: TASK_FIELDS as readonly string[],
+        task_completion: COMPLETION_FIELDS as readonly string[],
       };
 
       // Um a mais só para saber se há outra página.
@@ -219,6 +221,12 @@ export async function syncRoutes(app: FastifyInstance, { db, now, contract }: Op
           }
           // A tarefa que passa a ser dela chega inteira.
           if (moved) entryFields = TASK_FIELDS.filter((field) => row.versions[field] !== undefined);
+        }
+        // A conclusão segue a tarefa: sem ver a tarefa, não recebe. Quem perde a tarefa apaga as
+        // conclusões junto; a marca de exclusão vai sempre.
+        if (entry.entity === 'task_completion' && mine && !row.deleted_at) {
+          if (!canSeeTask(me, row as SyncRow & Assignee, mine)) return [];
+          if (entry.op === 'grant') entryFields = COMPLETION_FIELDS.filter((field) => row.versions[field] !== undefined);
         }
         if (row.deleted_at) {
           const deletedAt = row.deleted_at.toISOString();

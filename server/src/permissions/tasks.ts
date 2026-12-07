@@ -1,7 +1,7 @@
 import type { Me } from '../auth/session.js';
 
 // Linha "Tarefas" de docs/02-permissoes.md. A criança vê só as dela, ou de um grupo dela,
-// marca como feita e desmarca o que ela mesma marcou.
+// marca como feita e desmarca o que ela mesma marcou. Pular ocorrência é de adulto.
 export const TASK_FIELDS = [
   'title',
   'notes',
@@ -12,6 +12,7 @@ export const TASK_FIELDS = [
   'tag_ids',
   'done_at',
   'done_by',
+  'recurrence',
 ] as const;
 export type TaskField = (typeof TASK_FIELDS)[number];
 
@@ -51,3 +52,22 @@ export function canMarkTask(target: MarkTarget, values: Partial<Record<TaskField
   if (!target.visible || !sent.every(([field]) => MARK_FIELDS.includes(field))) return false;
   return values.done_at !== null || !target.done || target.doneByMe;
 }
+
+export const COMPLETION_FIELDS = ['task_id', 'occurrence_date', 'skipped', 'done_at', 'done_by'] as const;
+export type CompletionField = (typeof COMPLETION_FIELDS)[number];
+
+export interface CompletionTarget {
+  /** A criança vê a tarefa. */
+  visible: boolean;
+  /** Quem marcou foi quem está gravando. */
+  doneByMe: boolean;
+}
+
+/** A criança marca ocorrência das tarefas que vê, sem pular, e desmarca só a que ela marcou. */
+export const canWriteCompletion = (
+  actor: Actor,
+  target: CompletionTarget,
+  change: { op: 'upsert' | 'delete'; skipped?: unknown },
+): boolean =>
+  actor.role !== 'child' ||
+  (target.visible && (change.op === 'delete' ? target.doneByMe : change.skipped !== true));

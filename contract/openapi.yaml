@@ -869,6 +869,81 @@ paths:
           $ref: '#/components/responses/Error'
         '409':
           $ref: '#/components/responses/Error'
+  /task-completions:
+    get:
+      tags: [tasks]
+      operationId: listTaskCompletions
+      summary: Conclusões das tarefas que quem pede pode ver
+      security:
+        - webSession: []
+        - deviceToken: []
+      responses:
+        '200':
+          description: As não apagadas, pela data da ocorrência.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/TaskCompletion'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+    post:
+      tags: [tasks]
+      operationId: createTaskCompletion
+      summary: Marcar ou pular uma ocorrência pela web
+      security:
+        - webSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TaskCompletionFields'
+      responses:
+        '201':
+          description: Criado.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TaskCompletion'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+  /task-completions/{completion_id}:
+    delete:
+      tags: [tasks]
+      operationId: deleteTaskCompletion
+      summary: Desmarcar uma ocorrência, só no mesmo dia
+      security:
+        - webSession: []
+      parameters:
+        - name: completion_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '204':
+          description: Apagada.
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
   /groups:
     get:
       tags: [groups]
@@ -1883,6 +1958,85 @@ components:
           description: Nome de um token pastel (docs/design/tokens.md).
         builtin:
           type: boolean
+    Recurrence:
+      type: object
+      additionalProperties: false
+      required: [freq, interval]
+      description: >-
+        Regra de repetição (docs/03-modelo-de-dados.md). `byweekday` só na semanal; `until` e `count`
+        não andam juntos.
+      properties: &recurrence_properties
+        freq:
+          type: string
+          enum: [daily, weekly, monthly, yearly]
+        interval:
+          type: integer
+          minimum: 1
+          maximum: 99
+        byweekday:
+          type: array
+          uniqueItems: true
+          maxItems: 7
+          items:
+            type: string
+            enum: [mo, tu, we, th, fr, sa, su]
+        until:
+          type: string
+          nullable: true
+          format: date
+          pattern: '^[12]'
+        count:
+          type: integer
+          nullable: true
+          minimum: 1
+          maximum: 999
+    TaskCompletion:
+      type: object
+      additionalProperties: false
+      required: [id, task_id, occurrence_date, skipped]
+      properties:
+        id:
+          type: string
+          format: uuid
+        task_id:
+          type: string
+          format: uuid
+        occurrence_date:
+          type: string
+          format: date
+        skipped:
+          type: boolean
+        done_at:
+          type: string
+          format: date-time
+        done_by:
+          type: string
+          format: uuid
+    TaskCompletionFields:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      description: >-
+        Só se cria: a tarefa e a data vão sempre. `done_at` e `done_by` o celular manda com o valor
+        local; a casa grava os dela.
+      properties:
+        task_id:
+          type: string
+          format: uuid
+        occurrence_date:
+          type: string
+          format: date
+          pattern: '^[12]'
+        skipped:
+          type: boolean
+        done_at:
+          type: string
+          nullable: true
+          format: date-time
+        done_by:
+          type: string
+          nullable: true
+          format: uuid
     Task:
       type: object
       additionalProperties: false
@@ -1921,6 +2075,8 @@ components:
         done_by:
           type: string
           format: uuid
+        recurrence:
+          $ref: '#/components/schemas/Recurrence'
     TaskFields:
       type: object
       additionalProperties: false
@@ -1972,6 +2128,12 @@ components:
           type: string
           nullable: true
           format: uuid
+        recurrence:
+          type: object
+          nullable: true
+          additionalProperties: false
+          required: [freq, interval]
+          properties: *recurrence_properties
     TaskCreate:
       type: object
       additionalProperties: false
@@ -2006,6 +2168,8 @@ components:
           items:
             type: string
             format: uuid
+        recurrence:
+          $ref: '#/components/schemas/Recurrence'
     User:
       type: object
       additionalProperties: false
@@ -2081,7 +2245,7 @@ components:
       description: Para cada campo, o número do registro de mudanças que o gravou por último.
     SyncEntity:
       type: string
-      enum: [person, group, user, list, list_item, list_favorite, tag, task]
+      enum: [person, group, user, list, list_item, list_favorite, tag, task, task_completion]
     SyncPushRequest:
       type: object
       additionalProperties: false
