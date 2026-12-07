@@ -85,6 +85,7 @@ Saber o que precisa ser feito em casa, por quem e até quando, inclusive o que s
 |---|---|
 | Nenhuma tarefa | "Nenhuma tarefa. Comece pelo que se repete: lixo, contas, mochila." + "Nova tarefa" |
 | Tudo feito hoje | "Tudo feito por hoje." |
+| Nenhuma aberta para mostrar | "Nenhuma tarefa aberta." (com filtro de etiqueta: "Nenhuma tarefa aberta com essa etiqueta.") |
 | Pessoa sem tarefas | "Nada com Bruno." (sem artigo: o cadastro não diz o gênero) |
 | Pessoa e grupo ao mesmo tempo | O seletor "Quem faz" aceita um só; trocar substitui |
 
