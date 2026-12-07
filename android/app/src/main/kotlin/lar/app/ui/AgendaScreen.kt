@@ -191,6 +191,8 @@ internal fun AgendaContent(
             view = AgendaView.Day
             opened = null
             party = null
+            // O filtro podia esconder justamente o que foi tocado.
+            actions.filter(AgendaFilter())
             scroll.scrollTo(0)
             jumped()
         }
