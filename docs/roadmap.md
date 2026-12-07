@@ -8,8 +8,8 @@ Decisão por trás: ADR 0030. Visão das fases em `00-visao.md`.
 
 - **Fatia:** um pedaço entregável, na ordem em que deve ser feito.
 - **Pronta quando:** o teste de aceite da fatia. Os critérios detalhados estão nas specs de módulo.
-- **Situação:** `Pendente`, `Em andamento` ou `Pronta em AAAA-MM-DD`.
-- Não começar uma fatia antes de a anterior estar pronta, a não ser que esta página diga que podem andar juntas.
+- **Situação:** `Pendente`, `Em andamento`, `Aguardando teste` (código pronto e conferido; falta o que só o Warley faz) ou `Pronta em AAAA-MM-DD`.
+- Não começar uma fatia antes de a anterior estar pronta, a não ser que esta página diga que podem andar juntas ou que o Warley libere. `Aguardando teste` não é pronta.
 
 ## F0 — Esqueleto
 
