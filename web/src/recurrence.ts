@@ -21,7 +21,7 @@ export function addDays(date: string, days: number): string {
 }
 
 /** 31/01 mais um mês é 28/02: o dia que o mês não tem vira o último dele. */
-function addMonths(date: string, months: number): string {
+export function addMonths(date: string, months: number): string {
   const day = utc(date);
   const wanted = day.getUTCDate();
   day.setUTCDate(1);

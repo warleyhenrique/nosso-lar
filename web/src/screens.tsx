@@ -190,14 +190,16 @@ export function HomeScreen({
   onSelfChanged: () => void;
 }) {
   const [path, setPath] = useState(currentPath);
+  /** A tarefa que a Agenda pediu para abrir em Tarefas. */
+  const [taskId, setTaskId] = useState('');
   useEffect(() => {
-    const back = () => setPath(currentPath());
+    const back = () => {
+      setTaskId('');
+      setPath(currentPath());
+    };
     window.addEventListener('popstate', back);
     return () => window.removeEventListener('popstate', back);
   }, []);
-
-  /** A tarefa que a Agenda pediu para abrir em Tarefas. */
-  const [taskId, setTaskId] = useState('');
 
   function navigate(to: string) {
     setTaskId('');

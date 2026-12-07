@@ -399,3 +399,35 @@ describe('grade Semana', () => {
     expect(read(grid(undefined, '2027-06-14', extra)).Ana).toEqual(['14 Assinar', '15 Reunião de pais']);
   });
 });
+
+describe('casos de borda', () => {
+  it('em 29/02 o ano à frente termina em 27/02', () => {
+    const leap = new Date('2028-02-29T15:00:00Z');
+    const born = (day: string) => upcoming([], [], { ...clara, birth_date: day }, leap, SP).map((one) => one.date);
+    expect(born('2017-02-27')).toEqual(['2029-02-27']);
+    expect(born('2017-02-28')).toEqual([]);
+  });
+
+  it('grade: vários dias, com hora antes de sem hora, grupo do evento sem linha e "Família toda" no filtro', () => {
+    const trip = { ...exam, id: 'viagem', title: 'Viagem', start_date: '2027-06-14', end_date: '2027-06-16' };
+    const untimed: Task = { id: 'b', title: 'A sem hora', assignee_person_id: 'ana', due_date: '2027-06-14' };
+    const timed: Task = { ...untimed, id: 'a', title: 'Z com hora', due_time: '08:00' };
+    const rows = weekGrid(
+      {
+        events: [{ ...trip, participant_ids: [], group_ids: ['filhos'] }],
+        exceptions: [],
+        people,
+        groups,
+        tasks: [untimed, timed],
+        completions: [],
+      },
+      '2027-06-14',
+      SP,
+      { personId: 'ana', tagId: '' },
+    );
+    expect(read(rows)).toEqual({
+      Ana: ['14 Z com hora', '14 A sem hora'],
+      'Família toda': ['14 Viagem', '15 Viagem', '16 Viagem'],
+    });
+  });
+});

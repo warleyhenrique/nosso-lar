@@ -13,6 +13,7 @@ import type {
 import { shownName } from './people';
 import {
   addDays,
+  addMonths,
   baseDate,
   birthdaysBetween,
   canonical,
@@ -129,7 +130,7 @@ export function upcoming(
   limit = 3,
 ): Upcoming[] {
   const today = wallOf(now.toISOString(), HOME_ZONE).date;
-  const last = addDays(`${Number(today.slice(0, 4)) + 1}${today.slice(4)}`, -1);
+  const last = addDays(addMonths(today, 12), -1);
   const found = events
     .filter((event) => event.participant_ids?.includes(person.id))
     .flatMap((event) =>

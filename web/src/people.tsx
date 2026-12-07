@@ -82,12 +82,23 @@ export function Avatar({ person, size }: { person: Person; size?: 32 | 64 }) {
   );
 }
 
+/** A agenda é um bloco secundário da tela: se falhar, o resto de Família continua. */
+async function readAgenda(): Promise<Data['agenda']> {
+  try {
+    const [events, exceptions] = await Promise.all([listEvents(), listEventExceptions()]);
+    if (events.error || exceptions.error) return null;
+    return { events: events.data!, exceptions: exceptions.data! };
+  } catch {
+    return null;
+  }
+}
+
 interface Data {
   people: Person[];
   groups: Group[];
   users: User[];
-  events: Event[];
-  exceptions: EventException[];
+  /** Nulo: a agenda não veio; só "Próximos eventos" some. */
+  agenda: { events: Event[]; exceptions: EventException[] } | null;
 }
 
 type Dialog =
@@ -125,22 +136,10 @@ export function PeopleSection({
 
   const load = useCallback(async () => {
     try {
-      const [people, groups, users, events, exceptions] = await Promise.all([
-        listPeople(),
-        listGroups(),
-        listUsers(),
-        listEvents(),
-        listEventExceptions(),
-      ]);
-      const problem = people.error ?? groups.error ?? users.error ?? events.error ?? exceptions.error;
+      const [people, groups, users, agenda] = await Promise.all([listPeople(), listGroups(), listUsers(), readAgenda()]);
+      const problem = people.error ?? groups.error ?? users.error;
       if (problem) return fail(problem);
-      setData({
-        people: people.data!,
-        groups: groups.data!,
-        users: users.data!,
-        events: events.data!,
-        exceptions: exceptions.data!,
-      });
+      setData({ people: people.data!, groups: groups.data!, users: users.data!, agenda });
       setError('');
     } catch {
       setError(OFFLINE);
@@ -196,7 +195,7 @@ export function PeopleSection({
 
   const nextOf = (person: Person) => {
     const zone = Intl.DateTimeFormat().resolvedOptions().timeZone || HOME_ZONE;
-    const found = upcoming(data!.events, data!.exceptions, person, new Date(), zone);
+    const found = upcoming(data!.agenda!.events, data!.agenda!.exceptions, person, new Date(), zone);
     if (!found.length) return 'Nada marcado.';
     return (
       <ul className="m-0 flex list-none flex-col gap-1 p-0" aria-label="Próximos eventos">
@@ -450,7 +449,7 @@ export function PeopleSection({
                         ]
                       : []),
                     ...(selected.notes ? [{ term: 'Notas', detail: selected.notes }] : []),
-                    { term: 'Próximos eventos', detail: nextOf(selected) },
+                    ...(data!.agenda ? [{ term: 'Próximos eventos', detail: nextOf(selected) }] : []),
                   ]}
                 />
                 {/* O admin vê os de todos; os outros, só os próprios. */}

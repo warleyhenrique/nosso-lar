@@ -64,7 +64,7 @@ import { Avatar, shownName } from './people';
 import { addDays, baseDate } from './recurrence';
 import { RepeatFields } from './repeat';
 import { TagsPanel } from './tags';
-import { dueText, homeToday, markedText, repeatDetail } from './task-rules';
+import { dueText, homeToday, markedText, repeatDetail, weekOccurrences } from './task-rules';
 import type { WeekTask } from './task-rules';
 import { cx, FOCUS } from './ui/cx';
 import { personColor } from './ui/person';
@@ -506,14 +506,16 @@ export function AgendaScreen({
   const taskDetail = (task: Task, date: string) => {
     const completion = completions.find((one) => one.task_id === task.id && one.occurrence_date === date);
     const mark = markOn({ task, completion });
-    const who =
-      person.get(task.assignee_person_id ?? '') ?? groups.find((group) => group.id === task.assignee_group_id);
+    // Pelo campo da tarefa: um grupo sem ninguém não traz a lista de membros.
+    const group = groups.find((one) => one.id === task.assignee_group_id);
+    const owner = person.get(task.assignee_person_id ?? '');
+    const who = group ? group.name : owner && shownName(owner);
     return (
       <LarCard as="article" padding="lg" className="flex flex-col gap-5" aria-label={`Tarefa: ${task.title}`}>
         <h2 className="m-0 font-display text-headline-sm wrap-anywhere text-on-surface">{task.title}</h2>
         <DescriptionList
           items={[
-            { term: 'Quem faz', detail: !who ? 'Sem dono' : 'member_person_ids' in who ? who.name : shownName(who) },
+            { term: 'Quem faz', detail: who || 'Sem dono' },
             { term: 'Prazo', detail: dueText(date, task.due_time, new Date()) },
             ...(task.recurrence
               ? [{ term: 'Repetição', detail: repeatDetail(task.recurrence, task.due_date) }]
@@ -601,7 +603,9 @@ export function AgendaScreen({
     }
     if (chosen?.kind === 'task') {
       const found = tasks.find((one) => one.id === chosen.taskId);
-      return found ? taskDetail(found, chosen.date) : null;
+      // Com outro prazo ou outra regra, o dia escolhido deixa de ser dela.
+      const still = found && weekOccurrences(found, completions, chosen.date, chosen.date).length > 0;
+      return still ? taskDetail(found, chosen.date) : null;
     }
     if (!open || !instance) return null;
     if (panel?.kind !== 'edit') return detail(open);

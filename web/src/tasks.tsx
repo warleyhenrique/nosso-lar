@@ -165,7 +165,8 @@ export function TasksScreen({ onExpired, taskId = '' }: { onExpired: () => void;
   // Em tela estreita o painel fica embaixo da tabela: sem rolar até ele, o clique parece não fazer nada.
   useEffect(() => {
     panelBox.current?.scrollIntoView?.({ block: 'nearest' });
-  }, [selectedId, form]);
+    // `!!data`: vindo da Agenda, a tarefa já está escolhida antes de a lista chegar.
+  }, [selectedId, form, !!data]);
 
   /** Grava, recarrega e diz se deu certo. */
   async function run(action: () => Promise<ApiError | null>, invalid?: string): Promise<boolean> {

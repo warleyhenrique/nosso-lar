@@ -106,6 +106,17 @@ describe('Família > Pessoas', () => {
     ]);
   });
 
+  it('se a agenda falhar, só "Próximos eventos" some', async () => {
+    const rest = answer;
+    answer = (request) =>
+      new URL(request.url).pathname.endsWith('/events')
+        ? Response.json({ error: 'internal', message: 'x' }, { status: 500 })
+        : rest(request);
+    await open();
+    expect(screen.queryByText('Próximos eventos')).toBeNull();
+    expect(screen.getAllByText('Parentesco').length).toBeGreaterThan(0);
+  });
+
   it('sem nada nem nascimento, "Nada marcado."', async () => {
     await open();
     pick('Ana');

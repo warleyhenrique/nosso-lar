@@ -107,7 +107,7 @@ Valem para eventos e tarefas. Admin e membro criam, renomeiam, mudam a cor e apa
 |---|---|
 | Dia sem eventos | "Nada marcado. Aproveite." + "Novo evento" |
 | Semana sem nada (eventos, aniversários e, na grade da web, tarefas) | "Semana livre por enquanto." |
-| Nenhum evento gravado e ninguém com nascimento | "Comece pelo que se repete: aulas, consultas, reuniões." + "Novo evento" |
+| Nenhum evento gravado e ninguém com nascimento (na grade da web, também nenhuma tarefa na semana) | "Comece pelo que se repete: aulas, consultas, reuniões." + "Novo evento" |
 | Filtro sem resultado | "Nada de escola nesta semana." (o nome do filtro, sem artigo; com pessoa e etiqueta, "Nada de Clara e escola nesta semana.") + "Tirar filtro" |
 | Fim antes do início | No campo: "O fim precisa ser depois do início." |
 | Editar evento de outro (criança, F4) | Botões de editar não aparecem; a API recusa com `403` |
