@@ -56,6 +56,10 @@ Saber o que precisa ser feito em casa, por quem e até quando, inclusive o que s
 
 - Agrupamentos: **Por pessoa** (padrão), **Por etiqueta**, **Por data** (Atrasadas, Hoje, Amanhã, Esta semana, Depois, Sem data).
 - Filtro de etiqueta, como na agenda. O app passa a filtrar tarefas por etiqueta (C7).
+- Por pessoa: quem mora aqui, depois quem é de fora (só com tarefa), depois os grupos e "Sem dono". Quem mora aqui aparece mesmo sem tarefa, menos para a criança e com filtro ligado.
+- Por data: "Esta semana" vai até domingo.
+- Por etiqueta: com duas etiquetas, a tarefa aparece nas duas; sem nenhuma, em "Sem etiqueta".
+- Dentro de cada bloco: pelo prazo (sem data por último), depois pelo título.
 
 ### Criança (F4)
 
@@ -80,7 +84,7 @@ Saber o que precisa ser feito em casa, por quem e até quando, inclusive o que s
 |---|---|
 | Nenhuma tarefa | "Nenhuma tarefa. Comece pelo que se repete: lixo, contas, mochila." + "Nova tarefa" |
 | Tudo feito hoje | "Tudo feito por hoje." |
-| Pessoa sem tarefas | "Nada com o Bruno." |
+| Pessoa sem tarefas | "Nada com Bruno." (sem artigo: o cadastro não diz o gênero) |
 | Pessoa e grupo ao mesmo tempo | O seletor "Quem faz" aceita um só; trocar substitui |
 
 ## Critérios de aceite

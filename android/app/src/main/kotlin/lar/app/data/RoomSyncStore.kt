@@ -21,6 +21,8 @@ import lar.app.sync.LocalRow
 import lar.app.sync.PERSON
 import lar.app.sync.PendingMutation
 import lar.app.sync.SyncStore
+import lar.app.sync.TAG
+import lar.app.sync.TASK
 import lar.app.sync.USER
 import java.util.concurrent.Callable
 
@@ -134,6 +136,58 @@ fun ListFavoriteEntity.toLocal(): LocalRow {
     return LocalRow(id, values, versionsOf(versions), parse(confirmed), isNew, rejection, LIST_FAVORITE)
 }
 
+fun TagEntity.toLocal(): LocalRow {
+    val values = mutableMapOf<String, JsonElement>()
+    values.putText("name", name)
+    values.putText("color", color)
+    values["builtin"] = JsonPrimitive(builtin)
+    return LocalRow(id, values, versionsOf(versions), parse(confirmed), isNew, rejection, TAG)
+}
+
+fun TaskEntity.toLocal(): LocalRow {
+    val values = mutableMapOf<String, JsonElement>()
+    values.putText("title", title)
+    values.putText("notes", notes)
+    values.putText("assignee_person_id", assigneePersonId)
+    values.putText("assignee_group_id", assigneeGroupId)
+    values.putText("due_date", dueDate)
+    values.putText("due_time", dueTime)
+    values.putList("tag_ids", tagIds)
+    values.putText("done_at", doneAt)
+    values.putText("done_by", doneBy)
+    return LocalRow(id, values, versionsOf(versions), parse(confirmed), isNew, rejection, TASK)
+}
+
+private fun LocalRow.toTag() =
+    TagEntity(
+        id = id,
+        name = text("name").orEmpty(),
+        color = text("color"),
+        builtin = flag("builtin", true),
+        versions = versionsJson(versions),
+        confirmed = JsonObject(confirmed).toString(),
+        isNew = isNew,
+        rejection = rejection,
+    )
+
+private fun LocalRow.toTask() =
+    TaskEntity(
+        id = id,
+        title = text("title").orEmpty(),
+        notes = text("notes"),
+        assigneePersonId = text("assignee_person_id"),
+        assigneeGroupId = text("assignee_group_id"),
+        dueDate = text("due_date"),
+        dueTime = text("due_time"),
+        tagIds = listJson("tag_ids"),
+        doneAt = text("done_at"),
+        doneBy = text("done_by"),
+        versions = versionsJson(versions),
+        confirmed = JsonObject(confirmed).toString(),
+        isNew = isNew,
+        rejection = rejection,
+    )
+
 private fun LocalRow.toList() =
     ListEntity(
         id = id,
@@ -245,6 +299,8 @@ class RoomSyncStore(
             LIST -> dao.list(id)?.toLocal()
             LIST_ITEM -> dao.item(id)?.toLocal()
             LIST_FAVORITE -> dao.favorite(id)?.toLocal()
+            TAG -> dao.tag(id)?.toLocal()
+            TASK -> dao.task(id)?.toLocal()
             else -> error("entidade desconhecida: $entity")
         }
 
@@ -256,6 +312,8 @@ class RoomSyncStore(
             LIST -> dao.save(row.toList())
             LIST_ITEM -> dao.save(row.toItem())
             LIST_FAVORITE -> dao.save(row.toFavorite())
+            TAG -> dao.save(row.toTag())
+            TASK -> dao.save(row.toTask())
             else -> error("entidade desconhecida: ${row.entity}")
         }
 
@@ -271,6 +329,8 @@ class RoomSyncStore(
             LIST -> dao.deleteList(id)
             LIST_ITEM -> dao.deleteItem(id)
             LIST_FAVORITE -> dao.deleteFavorite(id)
+            TAG -> dao.deleteTag(id)
+            TASK -> dao.deleteTask(id)
             else -> error("entidade desconhecida: $entity")
         }
     }

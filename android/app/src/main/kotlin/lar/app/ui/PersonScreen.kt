@@ -216,7 +216,7 @@ private fun DeleteDialog(
         dismiss = { LarButton("Cancelar", onCancel, variant = LarButtonVariant.Ghost) },
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(LarTheme.spacing.sm)) {
-            Text("Some do servidor e dos celulares. Não dá para desfazer.")
+            Text("Some do servidor e dos celulares, com as tarefas dessa pessoa. Não dá para desfazer.")
             Input("Digite $name para confirmar", typed, 120) { typed = it }
         }
     }
