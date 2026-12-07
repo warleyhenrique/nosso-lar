@@ -10,6 +10,7 @@ import lar.app.sync.EVENT_EXCEPTION
 import lar.app.sync.LocalRow
 import lar.app.sync.SyncEngine
 import lar.app.sync.SyncStore
+import lar.app.tasks.Freq
 import lar.app.tasks.Recurrence
 import lar.app.tasks.Split
 import lar.app.tasks.occurrences
@@ -477,18 +478,60 @@ data class Operation(
 
 private fun createException(fields: Map<String, JsonElement>) = Operation(EVENT_EXCEPTION, null, fields)
 
-/** A série inteira, com a base mudada o tanto que a pessoa mudou nesta ocorrência. */
+/** Mudando o dia de uma ocorrência, o dia da semana marcado para ela muda junto. */
+private fun movedDays(
+    rule: Recurrence,
+    from: LocalDate,
+    to: LocalDate,
+): Recurrence =
+    if (rule.freq == Freq.Weekly && from.dayOfWeek in rule.byweekday) {
+        rule.copy(byweekday = rule.byweekday - from.dayOfWeek + to.dayOfWeek)
+    } else {
+        rule
+    }
+
+/**
+ * A série, com a base mudada o tanto que a pessoa mudou a ocorrência `date`. `base` é onde a série
+ * começa: o início dela em "Todos", a própria ocorrência em "Este e os próximos".
+ */
 private fun seriesFields(
     event: Event,
     before: EventDraft,
     after: EventDraft,
     base: LocalDate,
+    date: LocalDate,
 ): Map<String, JsonElement> {
-    val fields = changedFields(before, after, event.zone)
+    val fields = changedFields(before, after, event.zone).toMutableMap()
     if (!timeChanged(before, after)) return fields
-    val start = base.plusDays(ChronoUnit.DAYS.between(before.startDate, after.startDate))
+    val delta = ChronoUnit.DAYS.between(before.startDate, after.startDate)
+    var start = base.plusDays(delta)
+    val rule = event.recurrence
+    val marked = rule != null && rule.freq == Freq.Weekly && rule.byweekday.isNotEmpty()
+    if (rule != null && marked && delta != 0L && before.repeat == after.repeat) {
+        val moved = movedDays(rule, date, date.plusDays(delta))
+        fields["recurrence"] = moved.toJson()
+        val from = if (start < base) start else base
+        start = occurrences(moved, from).firstOrNull() ?: start
+    }
     val end = start.plusDays(ChronoUnit.DAYS.between(after.startDate, after.endDate))
     return fields + times(after.copy(startDate = start, endDate = end), event.zone)
+}
+
+/** A regra da série nova em "Este e os próximos", ou nulo se ela deixou de repetir. */
+private fun nextRule(
+    split: Split.Two,
+    before: EventDraft,
+    after: EventDraft,
+    date: LocalDate,
+): Recurrence? {
+    val chosen = after.repeat ?: return null
+    if (chosen == before.repeat) {
+        val delta = ChronoUnit.DAYS.between(before.startDate, after.startDate)
+        return movedDays(split.after, date, date.plusDays(delta))
+    }
+    // Quem não mexeu no número de vezes fica só com as que faltam.
+    val untouched = chosen.count != null && chosen.count == before.repeat?.count
+    return if (untouched) chosen.copy(count = split.after.count) else chosen
 }
 
 private fun EventException.fields(): Map<String, JsonElement> {
@@ -520,24 +563,25 @@ fun savePlan(
     val current = mine.find { it.date == date }
 
     if (scope == Scope.This) {
-        // Só o que difere da série fica na exceção; o resto continua acompanhando a série.
+        // Entra na exceção só o que a pessoa mudou; o que voltou a ser como na série é limpo.
         val series = draftOf(event, seriesInstance(event, date))
+        val fields = mutableMapOf<String, JsonElement>("cancelled" to JsonPrimitive(false))
 
-        fun differs(
+        fun keep(
+            field: String,
             next: String,
             usual: String,
-        ) = text(next.trim().takeIf { it != usual }?.ifEmpty { null })
-
-        val moved = if (timeChanged(series, after)) times(after, event.zone) else emptyMap()
-        val pair = if (after.allDay) listOf("start_date", "end_date") else listOf("starts_at", "ends_at")
-        val fields =
-            mutableMapOf<String, JsonElement>(
-                "cancelled" to JsonPrimitive(false),
-                "title" to differs(after.title, series.title),
-                "location" to differs(after.location, series.location),
-                "notes" to differs(after.notes, series.notes),
-            )
-        pair.forEach { fields[it] = moved[it] ?: JsonNull }
+        ) {
+            if (field in changes) fields[field] = text(next.trim().takeIf { it != usual }?.ifEmpty { null })
+        }
+        keep("title", after.title, series.title)
+        keep("location", after.location, series.location)
+        keep("notes", after.notes, series.notes)
+        if (timeChanged(before, after)) {
+            val moved = if (timeChanged(series, after)) times(after, event.zone) else emptyMap()
+            val pair = if (after.allDay) listOf("start_date", "end_date") else listOf("starts_at", "ends_at")
+            pair.forEach { fields[it] = moved[it] ?: JsonNull }
+        }
         if (current != null) return listOf(Operation(EVENT_EXCEPTION, current.id, fields))
         val created =
             mapOf(
@@ -549,28 +593,36 @@ fun savePlan(
 
     val split = splitRule(rule, event.baseDate, date)
     if (scope == Scope.All || split !is Split.Two) {
-        return listOf(Operation(EVENT, event.id, seriesFields(event, before, after, event.baseDate)))
+        return listOf(Operation(EVENT, event.id, seriesFields(event, before, after, event.baseDate, date)))
     }
 
-    val shifted = seriesFields(event, before, after, date)
-    val here = draftOf(event, seriesInstance(event, date))
-    val series =
-        createFields(
-            here.copy(
-                title = event.title,
-                location = event.location.orEmpty(),
-                notes = event.notes.orEmpty(),
-                repeat = split.after,
-            ),
-        ) + times(here, event.zone) + mapOf("timezone" to JsonPrimitive(event.zone.id))
-    // Os pares de início e fim do outro tipo não vão, e o que ficou vazio também não.
-    val allDay = (shifted["all_day"] ?: series["all_day"]) == JsonPrimitive(true)
-    val gone = if (allDay) listOf("starts_at", "ends_at") else listOf("start_date", "end_date")
-    val created = (series + shifted).filter { (field, value) -> value != JsonNull && field !in gone }
+    val shifted = seriesFields(event, before, after, date, date)
+    val next = nextRule(split, before, after, date)
+    val created =
+        if (next == null) {
+            // Deixou de repetir: vira um evento só, como está na tela.
+            createFields(after)
+        } else {
+            val here = draftOf(event, seriesInstance(event, date))
+            val series =
+                createFields(
+                    here.copy(
+                        title = event.title,
+                        location = event.location.orEmpty(),
+                        notes = event.notes.orEmpty(),
+                        repeat = next,
+                    ),
+                ) + times(here, event.zone) + mapOf("timezone" to JsonPrimitive(event.zone.id))
+            // Os pares de início e fim do outro tipo não vão, e o que ficou vazio também não.
+            val allDay = (shifted["all_day"] ?: series["all_day"]) == JsonPrimitive(true)
+            val gone = if (allDay) listOf("starts_at", "ends_at") else listOf("start_date", "end_date")
+            (series + shifted + ("recurrence" to next.toJson()))
+                .filter { (field, value) -> value != JsonNull && field !in gone }
+        }
 
     val later = mine.filter { it.date >= date }
-    // Mudando a data, as datas das exceções deixam de bater.
-    val kept = if (before.startDate == after.startDate) later else emptyList()
+    // Mudando a data, as datas das exceções deixam de bater; sem repetir, não há exceção.
+    val kept = if (next != null && before.startDate == after.startDate) later else emptyList()
     val moved =
         kept.mapNotNull { exception ->
             var fields = exception.fields()

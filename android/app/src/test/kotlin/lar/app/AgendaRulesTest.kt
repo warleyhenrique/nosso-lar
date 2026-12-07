@@ -134,6 +134,48 @@ class AgendaRulesTest {
     }
 
     @Test
+    fun `mudar o dia da quarta leva o dia da semana junto`() {
+        val day = date("2027-06-16")
+        val before = draftOf(swim, instanceOf(swim, emptyList(), day))
+        val after = before.moveStart(date = date("2027-06-17"))
+
+        val created = savePlan(swim, emptyList(), day, before, after, Scope.Following).first().fields!!
+
+        assertEquals(JsonPrimitive("2027-06-17T20:00:00.000Z"), created["starts_at"])
+        assertEquals(
+            """{"freq":"weekly","interval":1,"byweekday":["th","fr"],"until":"2027-12-18"}""",
+            created.getValue("recurrence").toString(),
+        )
+    }
+
+    @Test
+    fun `deixar de repetir daqui em diante nao leva excecoes`() {
+        val day = date("2027-06-18")
+        val later = EventException("x", swim.id, date("2027-06-23"), cancelled = true)
+        val before = draftOf(swim, instanceOf(swim, listOf(later), day))
+
+        val plan = savePlan(swim, listOf(later), day, before, before.copy(repeat = null), Scope.Following)
+
+        assertEquals(listOf(null, "x", swim.id), plan.map { it.id })
+        assertNull(plan.first().fields!!["recurrence"])
+    }
+
+    @Test
+    fun `com numero de vezes, mudar os dias fica com as que faltam`() {
+        val counted = swim.copy(recurrence = swim.recurrence!!.copy(until = null, count = 10))
+        val day = date("2027-06-16")
+        val before = draftOf(counted, instanceOf(counted, emptyList(), day))
+        val after = before.copy(repeat = before.repeat!!.copy(byweekday = setOf(DayOfWeek.WEDNESDAY)))
+
+        val created = savePlan(counted, emptyList(), day, before, after, Scope.Following).first().fields!!
+
+        assertEquals(
+            """{"freq":"weekly","interval":1,"byweekday":["we"],"count":8}""",
+            created.getValue("recurrence").toString(),
+        )
+    }
+
+    @Test
     fun `so este guarda apenas o que difere da serie`() {
         val day = date("2027-06-11")
         val before = draftOf(swim, instanceOf(swim, emptyList(), day))

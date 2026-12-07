@@ -9,6 +9,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
@@ -141,8 +142,13 @@ class AgendaScreenSampleTest {
         }
     }
 
-    private fun png(name: String) {
-        val bitmap = compose.onRoot().captureToImage().asAndroidBitmap()
+    /** Com um diálogo aberto há duas raízes: a imagem é a do diálogo. */
+    private fun png(
+        name: String,
+        dialog: Boolean = false,
+    ) {
+        val node = if (dialog) compose.onNode(isDialog()) else compose.onRoot()
+        val bitmap = node.captureToImage().asAndroidBitmap()
         val storage = PlatformTestStorageRegistry.getInstance()
         assertTrue(storage.openOutputFile(name).use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) })
     }
@@ -166,11 +172,11 @@ class AgendaScreenSampleTest {
         show(family)
         compose.onAllNodesWithText("Natação da Clara").onFirst().performClick()
         compose.onNodeWithText("Quem: Clara").assertIsDisplayed()
-        png("agenda-detalhe.png")
+        png("agenda-detalhe.png", dialog = true)
         compose.onNodeWithText("Apagar").performScrollTo().performClick()
         compose.onNodeWithText("Apagar quais?").assertIsDisplayed()
         compose.onNodeWithText("Só este").assertIsDisplayed()
-        png("agenda-quais.png")
+        png("agenda-quais.png", dialog = true)
     }
 
     @Test

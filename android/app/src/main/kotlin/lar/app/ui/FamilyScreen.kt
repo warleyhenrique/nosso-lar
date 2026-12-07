@@ -304,8 +304,8 @@ private fun PeopleList(
             val (home, away) = inGroup(state.people, group).partition(::livesHere)
             if (home.isNotEmpty()) People("Moram aqui", home, state, today, open)
             if (away.isNotEmpty()) People("De fora da casa", away, state, today, open)
-            state.lastOk?.let { Muted("Sincronizado às ${clockTime(it)}") }
-            state.pushHint?.let { Muted(it) }
+            state.lastOk?.let { Hint("Sincronizado às ${clockTime(it)}") }
+            state.pushHint?.let { Hint(it) }
             leaveButton()
         }
     }
@@ -352,7 +352,7 @@ private fun People(
 }
 
 @Composable
-private fun Muted(text: String) {
+private fun Hint(text: String) {
     Text(
         text,
         style = MaterialTheme.typography.bodySmall,
