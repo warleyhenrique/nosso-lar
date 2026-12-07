@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from 'node:util';
 import type pg from 'pg';
 import type { Me } from '../auth/session.js';
 import { textKey } from '../modules/lists/text.js';
@@ -445,7 +446,11 @@ const SPECS: Record<EntityName, Spec> = {
         set('recurrence', null);
       }
       const rule = values.recurrence as Recurrence | null | undefined;
-      if (rule) values.recurrence = canonical(rule);
+      if (rule) {
+        const kept = canonical(rule);
+        // Ajustada, o celular troca a dele pela da casa no pull.
+        if (!isDeepStrictEqual(kept, rule)) set('recurrence', kept);
+      }
       const tags = values.tag_ids as string[] | undefined;
       if (tags?.length) {
         const { rows } = await client.query<{ id: string }>(

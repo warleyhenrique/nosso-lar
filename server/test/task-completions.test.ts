@@ -106,7 +106,7 @@ describe('regra de repetição', () => {
     const task = await create('/tasks', { title: 'x', due_date: '2027-06-10' });
     await call('PATCH', `/tasks/${task.id}`, { done_at: '2027-06-10T09:00:00.000Z' });
     await tomorrow();
-    const response = await call('PATCH', `/tasks/${task.id}`, { due_date: '2027-06-11', recurrence: DAILY, done_at: null });
+    const response = await call('PATCH', `/tasks/${task.id}`, { due_date: '2027-06-11', recurrence: DAILY });
     expect(response.statusCode, response.body).toBe(200);
     expect(response.json()).not.toHaveProperty('done_at');
     expect(response.json()).not.toHaveProperty('done_by');
@@ -271,6 +271,23 @@ describe('matriz de permissões: conclusões', () => {
     await call('PATCH', `/tasks/${task.id}`, { assignee_person_id: child.personId });
     await child.client.sync();
     expect(child.client.rows.get(done.id)!.values).toMatchObject({ occurrence_date: '2027-06-10', task_id: task.id });
+  });
+
+  it('criança: perde a tarefa e deixa de receber; a marca de exclusão da conclusão chega', async () => {
+    const child = await childPhone();
+    const task = await trash({ assignee_person_id: child.personId });
+    const first = await create('/task-completions', { task_id: task.id, occurrence_date: '2027-06-10' });
+    await child.client.sync();
+    expect(child.client.rows.has(first.id)).toBe(true);
+    await call('DELETE', `/task-completions/${first.id}`);
+    await child.client.sync();
+    expect(child.client.rows.has(first.id)).toBe(false);
+
+    await call('PATCH', `/tasks/${task.id}`, { assignee_person_id: null, assignee_group_id: null });
+    const later = await create('/task-completions', { task_id: task.id, occurrence_date: '2027-06-17' });
+    await child.client.sync();
+    expect(child.client.rows.has(task.id)).toBe(false);
+    expect(child.client.rows.has(later.id)).toBe(false);
   });
 
   it('criança: ao entrar no grupo da tarefa, recebe as conclusões antigas', async () => {
