@@ -88,7 +88,7 @@ Saber o que precisa ser feito em casa, por quem e até quando, inclusive o que s
 
 - Tarefas: tabela agrupada com as mesmas colunas e o detalhe ao lado. As etiquetas ficam embaixo do título, e o grupo aparece com um ícone de família. O detalhe só mostra; para mudar há "Editar". A exceção é "Pular esta", que fica nele também na web.
 - Subtítulo: "Combinados e rotinas da casa, com quem faz e prazo."
-- Semana: tarefas aparecem no dia do prazo, na linha de quem faz; as sem ninguém em "Sem dono". A Semana é da F1.4. Arrastar para outro dia ou pessoa fica para depois (`../roadmap.md`).
+- Semana (grade da Agenda, `agenda.md`): tarefas aparecem no dia do prazo, na linha de quem faz (pessoa ou grupo); as sem ninguém em "Sem dono". A com repetição mostra cada ocorrência da semana, feita, pulada ou aberta. Arrastar para outro dia ou pessoa fica para depois (`../roadmap.md`).
 
 ## Estados vazios e de erro
 

@@ -50,7 +50,7 @@ Números inventados.
 | Prova de matemática | 17/06/2027, dia todo | — | Clara | escola |
 | Pediatra do Davi | 18/06/2027, 09:30 | — | Davi | saúde (F2) |
 | Consulta da Ana | 22/06/2027, 14:00 | — | Ana | saúde (F2, mascarado para Bruno) |
-| Aniversário da Clara | 21/07 | calculado | Clara | — |
+| Aniversário de Clara · 10 anos | 21/07 | calculado | Clara | — |
 
 ## Listas
 
@@ -85,4 +85,4 @@ Números inventados.
 
 ## Só nos testes
 
-Alguns critérios de aceite pedem o que a família não tem: o "Tio Paulo" (de fora da casa) e um acesso para a Vó Helena. Os testes criam os dois; eles não fazem parte do cadastro.
+Alguns critérios de aceite pedem o que a família não tem: o "Tio Paulo" (de fora da casa) e um acesso para a Vó Helena. Os testes criam os dois; eles não fazem parte do cadastro. Para o aniversário de quem nasceu em 29/02, os testes dão ao Tio Paulo o nascimento 29/02/2016.
