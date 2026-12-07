@@ -79,9 +79,11 @@ Círculo de 32, 40 ou 56 px (e 96 no perfil), fundo pastel da pessoa, inicial es
 - `ListRow` (item da lista de compras): 56 px, caixa de marcar, texto (riscado e apagado quando pego), quantidade e "pedido por" em `body-sm`, estrela e botões de editar e apagar à direita (aparecem no mouse e no foco).
 - `ListPickerItem` (a escolha da lista): placa de ícone, nome, "6 faltando" e, escolhido, fundo `primary-container` suave e barra de 3 px `primary`.
 
-### Tabela — `Table`, `TableRow`, `DescriptionList`
+### Tabela — `Table`, `TableGroup`, `TableRow`, `DescriptionList`
 
 - `Table`: cabeçalho `label-md` em `on-surface-variant`, linhas de 56 px, separadas por `outline-variant`. `TableRow` com `selected` e `onSelect`: linha inteira clicável e acessível pelo teclado (`role="row"` com o nome da pessoa).
+- `TableGroup`: um bloco da `Table` com `grouped`, com o nome numa linha própria em `label-lg` (os blocos das Tarefas).
+- `TagChip`: a etiqueta de uma tarefa, um `LarChip` na cor pastel que a casa manda.
 - `DescriptionList`: pares termo e detalhe (Parentesco, Cor, Como entra), 14/20.
 
 ### Avisos — `Notice`, `Snackbar`, `EmptyState`, `ConfirmDialog`
@@ -95,7 +97,7 @@ Círculo de 32, 40 ou 56 px (e 96 no perfil), fundo pastel da pessoa, inicial es
 
 - `Shell` (web): barra lateral de 256 px, marca no alto, itens, e no pé o avatar com nome, papel e "Sair", mais o estado da conexão ("Conectado à casa", `role="status"`). Conteúdo ao lado, 1180 px no máximo.
 - `NavItem`: ícone e rótulo, 44 px, canto `md`. Atual: `primary` com `on-primary`. `soon`: texto apagado e `Badge` "em breve", `aria-disabled`, sem link e sem foco.
-- Itens da barra, em ordem: Hoje, Agenda, Listas, Tarefas, Família, Documentos, Saúde, Mais. Só Listas e Família têm tela por enquanto.
+- Itens da barra, em ordem: Hoje, Agenda, Listas, Tarefas, Família, Documentos, Saúde, Mais. Só Listas, Tarefas e Família têm tela por enquanto.
 - `PageHeader`: título `headline-lg`, uma frase de apoio, "Voltar para ..." quando for subpágina, e ações à direita.
 - App: `BottomBar` com os mesmos itens principais e `AddSheet` (folha que sobe) para adicionar.
 

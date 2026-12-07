@@ -30,6 +30,20 @@ export function LarChip({ tone = 'info', icon, children }: { tone?: ChipTone; ic
   );
 }
 
+/** A cor da etiqueta vem da casa como nome de um token pastel. */
+const TAG_COLORS: Record<string, ChipTone> = {
+  'pastel-sky': 'info',
+  'pastel-butter': 'lists',
+  'pastel-peach': 'documents',
+  'pastel-lavender': 'health',
+  'pastel-sage': 'family',
+};
+
+/** Etiqueta de uma tarefa, na cor dela. Cor desconhecida cai no azul. */
+export function TagChip({ color, children }: { color: string; children: ReactNode }) {
+  return <LarChip tone={TAG_COLORS[color]}>{children}</LarChip>;
+}
+
 const BADGE_TONES = {
   neutral: 'bg-surface-container text-on-surface-variant',
   primary: 'bg-primary-container text-on-primary-container',

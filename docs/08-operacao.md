@@ -472,7 +472,7 @@ docker compose build && docker compose up -d --wait
 
 Há migração (`0008_tasks.sql`): o backup vem antes. Depois do merge: `git checkout main && git pull` e o mesmo `build` e `up`.
 
-Depois, instalar o APK do CI por cima do atual. A tela de Tarefas da web ainda não existe: os testes são só no app.
+Depois, instalar o APK do CI por cima do atual. Os testes do app vêm primeiro; os da web, na tabela seguinte.
 
 | # | Fazer | Esperado |
 |---|---|---|
@@ -489,6 +489,28 @@ Depois, instalar o APK do CI por cima do atual. A tela de Tarefas da web ainda n
 A regra da criança (critério 8) só tem teste automatizado: o login de criança é da F4.
 
 Resultados: em 06/12/2026, o Warley informou que os testes da parte do app deram certo. Antes disso, o servidor tinha sido voltado para a `main` antes do merge: com o banco já migrado, o sync do celular dava erro e o app mostrava falta de conexão. Só volte o servidor para a `main` depois de os PRs da fatia serem mesclados.
+
+### Web
+
+A parte da web não tem migração. Para testar antes do merge, pôr o servidor na branch dela (dentro do tmux, se estiver pela VPN):
+
+```
+cd /opt/lar && git fetch && git checkout f1-3a-tarefas-web && git pull
+cd infra && docker compose build && docker compose up -d --wait
+```
+
+Depois do merge: `git checkout main && git pull` e o mesmo `build` e `up`.
+
+| # | Fazer | Esperado |
+|---|---|---|
+| W1 | Abrir Tarefas no menu da web | As tarefas da casa, ou "Nenhuma tarefa" com "Nova tarefa" |
+| W2 | Criar uma para o Bruno e puxar a tela do celular dele para baixo | A tarefa chega ao celular |
+| W3 | Criar "Assinar a agenda escolar" e "Arrumar a mochila" com a etiqueta escola; escolher "Por etiqueta" (critério 6) | O bloco "escola" tem as duas |
+| W4 | Criar uma para o grupo "filhos" e marcar na web (critério 3, sem repetição) | Feita, com "feito por" quem marcou, na web e nos celulares |
+| W5 | Um celular sem rede marca uma tarefa; na web, mudar o título dela; voltar a rede, puxar no outro celular e voltar à aba da web (critério 7) | Nos três: feita e com o título novo |
+| W6 | Desmarcar na web uma feita hoje | Volta a aberta, também nos celulares |
+| W7 | Criar uma com prazo de ontem | "Atrasada: ontem", em vermelho e com ícone |
+| W8 | Apagar na web | Pede confirmação e some dos três |
 
 ## Atualizar
 

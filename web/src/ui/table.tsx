@@ -1,17 +1,44 @@
 import type { HTMLAttributes, KeyboardEvent, ReactNode, TdHTMLAttributes, ThHTMLAttributes } from 'react';
 import { cx, FOCUS } from './cx';
 
-/** Tabela de dados: cabeçalho `label-md`, linhas de 56 px. Use `<Th>`, `<Td>` e `<TableRow>`. */
-export function Table({ label, head, children }: { label: string; head: ReactNode; children: ReactNode }) {
+/**
+ * Tabela de dados: cabeçalho `label-md`, linhas de 56 px. Use `<Th>`, `<Td>` e `<TableRow>`.
+ * `grouped`: os filhos são `<TableGroup>`, cada um com o seu corpo.
+ */
+export function Table({
+  label,
+  head,
+  grouped = false,
+  children,
+}: {
+  label: string;
+  head: ReactNode;
+  grouped?: boolean;
+  children: ReactNode;
+}) {
   return (
     <div className="overflow-x-auto">
       <table aria-label={label} className="w-full border-collapse text-body-md text-on-surface">
         <thead>
           <tr className="border-b border-outline-variant">{head}</tr>
         </thead>
-        <tbody>{children}</tbody>
+        {grouped ? children : <tbody>{children}</tbody>}
       </table>
     </div>
+  );
+}
+
+/** Um bloco da tabela agrupada, com o nome numa linha própria. */
+export function TableGroup({ title, columns, children }: { title: ReactNode; columns: number; children: ReactNode }) {
+  return (
+    <tbody>
+      <tr className="border-b border-outline-variant/60">
+        <th scope="rowgroup" colSpan={columns} className="px-4 pt-5 pb-2 text-left text-label-lg text-on-surface">
+          {title}
+        </th>
+      </tr>
+      {children}
+    </tbody>
   );
 }
 

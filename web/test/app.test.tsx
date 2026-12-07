@@ -250,6 +250,17 @@ describe('barra lateral', () => {
     expect(screen.getByRole('heading', { name: 'Família' })).toBeTruthy();
   });
 
+  it('Tarefas tem tela e endereço próprios', async () => {
+    for (const path of ['tasks', 'tags', 'people', 'groups', 'users']) routes[`GET /api/v1/${path}`] = json([]);
+    render(<App />);
+    await screen.findByRole('heading', { name: 'Listas' });
+    fireEvent.click(screen.getByRole('link', { name: 'Tarefas' }));
+    expect(await screen.findByRole('heading', { name: 'Tarefas' })).toBeTruthy();
+    expect(window.location.pathname).toBe('/tarefas');
+    expect(document.title).toBe('Tarefas · Nosso Lar');
+    expect(screen.getByRole('link', { name: 'Listas' }).getAttribute('aria-current')).toBeNull();
+  });
+
   it('avisa quando a casa para de responder', async () => {
     render(<App />);
     await screen.findByText('Conectado à casa');
