@@ -127,13 +127,16 @@ class AgendaScreenSampleTest {
     @get:Rule
     val compose = createComposeRule()
 
-    private fun show(state: HomeState) {
+    private fun show(
+        state: HomeState,
+        now: Instant = NOW,
+    ) {
         compose.setContent {
             LarTheme {
                 Surface(Modifier.fillMaxSize()) {
                     Column {
                         Box(Modifier.weight(1f)) {
-                            AgendaContent(state, false, NOW, ZoneId.of("America/Sao_Paulo"), nothing)
+                            AgendaContent(state, false, now, ZoneId.of("America/Sao_Paulo"), nothing)
                         }
                         AppBottomBar("agenda") {}
                     }
@@ -186,6 +189,32 @@ class AgendaScreenSampleTest {
         compose.onNodeWithText("Título").assertExists()
         compose.onNodeWithText("Ninguém marcado é a família toda.").assertExists()
         png("agenda-novo.png")
+    }
+
+    /** Segunda, 19/07/2027: o aniversário da Clara cai na quarta, junto com a natação. */
+    @Test
+    fun aniversario() {
+        val born =
+            family.people.map {
+                if (it.id ==
+                    "p-clara"
+                ) {
+                    it.copy(values = it.values + ("birth_date" to JsonPrimitive("2017-07-21")))
+                } else {
+                    it
+                }
+            }
+        show(family.copy(people = born), Instant.parse("2027-07-19T15:00:00Z"))
+        compose.onNodeWithText("Aniversário de Clara · 10 anos").assertExists()
+        png("agenda-aniversario.png")
+        compose.onNodeWithText("Aniversário de Clara · 10 anos").performScrollTo().performClick()
+        compose.onNodeWithText("Calculado do nascimento. Para mudar, edite Clara em Família.").assertIsDisplayed()
+        png("agenda-aniversario-detalhe.png", dialog = true)
+        compose.onNodeWithText("Fechar").performClick()
+        compose.onNodeWithText("Mês").performScrollTo().performClick()
+        compose.onNodeWithText("Julho de 2027").assertExists()
+        compose.onNodeWithContentDescription("quarta, 21/07, 2 eventos").performScrollTo().performClick()
+        png("agenda-aniversario-mes.png")
     }
 
     @Test

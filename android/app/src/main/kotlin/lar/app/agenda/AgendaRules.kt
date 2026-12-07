@@ -5,6 +5,7 @@ import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonPrimitive
+import lar.app.people.shownName
 import lar.app.sync.EVENT
 import lar.app.sync.EVENT_EXCEPTION
 import lar.app.sync.LocalRow
@@ -13,12 +14,15 @@ import lar.app.sync.SyncStore
 import lar.app.tasks.Freq
 import lar.app.tasks.Recurrence
 import lar.app.tasks.Split
+import lar.app.tasks.birthdaysBetween
+import lar.app.tasks.homeNow
 import lar.app.tasks.occurrences
 import lar.app.tasks.parseRecurrence
 import lar.app.tasks.splitRule
 import lar.app.tasks.toJson
 import java.text.Normalizer
 import java.time.DayOfWeek
+import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.ZoneId
@@ -40,10 +44,44 @@ data class AgendaItem(
     val key: String get() = "${event.id}:${instance.date}"
 }
 
+/** O aniversário de uma pessoa num dia. Calculado do nascimento: não é um evento gravado. */
+data class Birthday(
+    val person: LocalRow,
+    val date: LocalDate,
+    /** A idade que a pessoa faz nele. */
+    val age: Int,
+) {
+    val title: String
+        get() = "Aniversário de ${shownName(person)} · ${if (age == 1) "1 ano" else "$age anos"}"
+}
+
 data class AgendaDay(
     val date: LocalDate,
     val items: List<AgendaItem>,
-)
+    /** Aparecem antes dos eventos. */
+    val birthdays: List<Birthday> = emptyList(),
+) {
+    val empty: Boolean get() = items.isEmpty() && birthdays.isEmpty()
+}
+
+fun birthDate(person: LocalRow): LocalDate? =
+    person.text("birth_date")?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
+
+/** Os aniversários do intervalo. Com filtro de etiqueta não há; com filtro de pessoa, só o dela. */
+fun birthdays(
+    people: List<LocalRow>,
+    from: LocalDate,
+    to: LocalDate,
+    filter: AgendaFilter = AgendaFilter(),
+): List<Birthday> {
+    if (filter.tagId != null) return emptyList()
+    return people
+        .filter { filter.personId == null || it.id == filter.personId }
+        .flatMap { person ->
+            val born = birthDate(person) ?: return@flatMap emptyList()
+            birthdaysBetween(born, from, to).map { (date, age) -> Birthday(person, date, age) }
+        }.sortedWith(compareBy<Birthday> { it.date }.thenBy { it.title.lowercase() })
+}
 
 data class AgendaFilter(
     val personId: String? = null,
@@ -70,7 +108,9 @@ fun agendaDays(
     to: LocalDate,
     zone: ZoneId,
     filter: AgendaFilter = AgendaFilter(),
+    people: List<LocalRow> = emptyList(),
 ): List<AgendaDay> {
+    val born = birthdays(people, from, to, filter)
     // Um dia de folga de cada lado: o fuso de quem olha pode empurrar a hora para outro dia.
     val found =
         events.filter { matches(it, filter) }.flatMap { event ->
@@ -89,8 +129,61 @@ fun agendaDays(
                     AgendaItem(event, instance, time)
                 }
             val order = compareBy<AgendaItem> { it.time ?: LocalTime.MIN }.thenBy { it.instance.title.lowercase() }
-            AgendaDay(date, items.sortedWith(order))
+            AgendaDay(date, items.sortedWith(order), born.filter { it.date == date })
         }.toList()
+}
+
+/** Uma linha de "Próximos eventos" na tela de uma pessoa. */
+data class Upcoming(
+    val title: String,
+    val date: LocalDate,
+    /** Nula no dia todo e no aniversário. */
+    val time: LocalTime?,
+    val birthday: Boolean = false,
+) {
+    /** "qua, 16/06 · 17:00". */
+    val support: String
+        get() = "${weekdayName(date).take(3)}, ${SHORT.format(date)} · ${time?.let(::clock) ?: "Dia todo"}"
+}
+
+/**
+ * Os próximos da pessoa: os eventos em que ela é participante (os da família toda, não) e o
+ * aniversário dela, de agora até um ano à frente.
+ */
+fun upcoming(
+    events: List<Event>,
+    exceptions: List<EventException>,
+    person: LocalRow,
+    now: Instant,
+    zone: ZoneId,
+    limit: Int = 3,
+): List<Upcoming> {
+    val today = homeNow(now).toLocalDate()
+    val last = today.plusYears(1).minusDays(1)
+    val found =
+        events
+            .filter { person.id in it.participantIds }
+            .flatMap { event ->
+                // Um dia de folga: o que começou ontem em outro fuso pode não ter terminado.
+                expand(event, exceptions, today.minusDays(1), last).mapNotNull { instance ->
+                    when (val span = instance.span) {
+                        is Span.Days -> Upcoming(instance.title, span.first, null).takeIf { span.last >= today }
+                        is Span.Hours -> {
+                            val start = span.start.atZone(zone)
+                            Upcoming(instance.title, start.toLocalDate(), start.toLocalTime())
+                                .takeIf { span.end > now }
+                        }
+                    }
+                }
+            }
+    val born = birthdays(listOf(person), today, last).map { Upcoming(it.title, it.date, null, birthday = true) }
+    return (born + found)
+        .sortedWith(
+            compareBy<Upcoming> { it.date }
+                .thenBy { !it.birthday }
+                .thenBy { it.time ?: LocalTime.MIN }
+                .thenBy { it.title.lowercase() },
+        ).take(limit)
 }
 
 fun mondayOf(date: LocalDate): LocalDate = date.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))

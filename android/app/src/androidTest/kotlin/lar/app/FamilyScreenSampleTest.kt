@@ -30,8 +30,10 @@ import lar.app.ui.theme.LarTheme
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import java.time.Instant
 import java.time.LocalDate
 import java.time.OffsetDateTime
+import java.time.ZoneId
 import java.time.ZoneOffset
 import java.util.UUID
 import kotlin.test.assertTrue
@@ -176,7 +178,15 @@ class FamilyScreenSampleTest {
                 Surface(Modifier.fillMaxSize()) {
                     Column {
                         Box(Modifier.weight(1f)) {
-                            FamilyContent(state, false, LocalDate.of(2027, 6, 10), nothing) {}
+                            FamilyContent(
+                                state,
+                                false,
+                                LocalDate.of(2027, 6, 10),
+                                nothing,
+                                // Quinta, 12:00 na casa.
+                                now = Instant.parse("2027-06-10T15:00:00Z"),
+                                zone = ZoneId.of("America/Sao_Paulo"),
+                            ) {}
                         }
                         AppBottomBar("more") {}
                     }
@@ -248,6 +258,25 @@ class FamilyScreenSampleTest {
             .assertExists()
         compose.onNodeWithText("Escolher").assertExists()
         png("pessoa-sem-responsavel.png")
+    }
+
+    @Test
+    fun proximosEventosDaClara() {
+        val test =
+            row(
+                "ev-prova",
+                "title" to "Prova de matemática",
+                "all_day" to true,
+                "start_date" to "2027-06-17",
+                "end_date" to "2027-06-17",
+                "participant_ids" to listOf("p-clara"),
+            )
+        show(family.copy(events = listOf(test)))
+        compose.onNodeWithText("filha · 9 anos").performClick()
+        compose.onNodeWithText("Aniversário de Clara · 10 anos").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Prova de matemática").assertExists()
+        compose.onNodeWithText("qui, 17/06 · Dia todo").assertExists()
+        png("pessoa-proximos-eventos.png")
     }
 
     @Test

@@ -144,5 +144,16 @@
     {"name": "com número de vezes, a nova recebe as que faltam", "rule": {"freq": "daily", "interval": 1, "count": 5}, "base": "2027-06-10", "date": "2027-06-12", "before": {"freq": "daily", "interval": 1, "until": "2027-06-11"}, "after": {"freq": "daily", "interval": 1, "count": 3}},
     {"name": "na primeira ocorrência vale como todos", "rule": {"freq": "weekly", "interval": 1, "byweekday": ["we", "fr"], "until": "2027-12-18"}, "base": "2027-06-09", "date": "2027-06-09", "result": "all"},
     {"name": "no fim de um mês curto não divide", "rule": {"freq": "monthly", "interval": 1}, "base": "2027-01-31", "date": "2027-02-28", "result": null}
+  ],
+  "birthdays": [
+    {"name": "Clara faz 10 em julho de 2027", "birth_date": "2017-07-21", "from": "2027-07-01", "to": "2027-07-31", "dates": [{"date": "2027-07-21", "age": 10}]},
+    {"name": "nascido em 29/02 faz em 28/02 fora do ano bissexto", "birth_date": "2016-02-29", "from": "2027-02-01", "to": "2027-02-28", "dates": [{"date": "2027-02-28", "age": 11}]},
+    {"name": "e em 29/02 no ano bissexto", "birth_date": "2016-02-29", "from": "2028-02-01", "to": "2028-02-29", "dates": [{"date": "2028-02-29", "age": 12}]},
+    {"name": "Helena na semana que fecha janeiro", "birth_date": "1959-01-30", "from": "2028-01-24", "to": "2028-01-30", "dates": [{"date": "2028-01-30", "age": 69}]},
+    {"name": "a semana que vira o ano", "birth_date": "1990-01-01", "from": "2027-12-27", "to": "2028-01-02", "dates": [{"date": "2028-01-01", "age": 38}]},
+    {"name": "dois anos no intervalo", "birth_date": "2017-07-21", "from": "2027-01-01", "to": "2028-12-31", "dates": [{"date": "2027-07-21", "age": 10}, {"date": "2028-07-21", "age": 11}]},
+    {"name": "o primeiro é o de 1 ano", "birth_date": "2026-06-10", "from": "2027-06-01", "to": "2027-06-30", "dates": [{"date": "2027-06-10", "age": 1}]},
+    {"name": "no ano do nascimento não há", "birth_date": "2027-06-10", "from": "2027-06-01", "to": "2027-06-30", "dates": []},
+    {"name": "nascimento no futuro não aparece", "birth_date": "2030-06-10", "from": "2027-06-01", "to": "2027-06-30", "dates": []}
   ]
 }
