@@ -23,6 +23,7 @@ import lar.app.sync.PendingMutation
 import lar.app.sync.SyncStore
 import lar.app.sync.TAG
 import lar.app.sync.TASK
+import lar.app.sync.TASK_COMPLETION
 import lar.app.sync.USER
 import java.util.concurrent.Callable
 
@@ -45,6 +46,8 @@ private val TEXT_FIELDS =
 
 /** O mapa de versões sem a da foto (migração 3 para 4). */
 fun withoutPhotoVersion(versions: String): String = JsonObject(parse(versions) - PHOTO).toString()
+
+fun withoutRecurrenceVersion(versions: String): String = JsonObject(parse(versions) - "recurrence").toString()
 
 private fun parse(json: String): JsonObject = Json.parseToJsonElement(json).jsonObject
 
@@ -155,8 +158,33 @@ fun TaskEntity.toLocal(): LocalRow {
     values.putList("tag_ids", tagIds)
     values.putText("done_at", doneAt)
     values.putText("done_by", doneBy)
+    recurrence?.let { values["recurrence"] = parse(it) }
     return LocalRow(id, values, versionsOf(versions), parse(confirmed), isNew, rejection, TASK)
 }
+
+fun TaskCompletionEntity.toLocal(): LocalRow {
+    val values = mutableMapOf<String, JsonElement>()
+    values.putText("task_id", taskId)
+    values.putText("occurrence_date", occurrenceDate)
+    values["skipped"] = JsonPrimitive(skipped)
+    values.putText("done_at", doneAt)
+    values.putText("done_by", doneBy)
+    return LocalRow(id, values, versionsOf(versions), parse(confirmed), isNew, rejection, TASK_COMPLETION)
+}
+
+private fun LocalRow.toCompletion() =
+    TaskCompletionEntity(
+        id = id,
+        taskId = text("task_id").orEmpty(),
+        occurrenceDate = text("occurrence_date").orEmpty(),
+        skipped = flag("skipped", false),
+        doneAt = text("done_at"),
+        doneBy = text("done_by"),
+        versions = versionsJson(versions),
+        confirmed = JsonObject(confirmed).toString(),
+        isNew = isNew,
+        rejection = rejection,
+    )
 
 private fun LocalRow.toTag() =
     TagEntity(
@@ -182,6 +210,7 @@ private fun LocalRow.toTask() =
         tagIds = listJson("tag_ids"),
         doneAt = text("done_at"),
         doneBy = text("done_by"),
+        recurrence = (values["recurrence"] as? JsonObject)?.toString(),
         versions = versionsJson(versions),
         confirmed = JsonObject(confirmed).toString(),
         isNew = isNew,
@@ -301,6 +330,7 @@ class RoomSyncStore(
             LIST_FAVORITE -> dao.favorite(id)?.toLocal()
             TAG -> dao.tag(id)?.toLocal()
             TASK -> dao.task(id)?.toLocal()
+            TASK_COMPLETION -> dao.completion(id)?.toLocal()
             else -> error("entidade desconhecida: $entity")
         }
 
@@ -314,6 +344,7 @@ class RoomSyncStore(
             LIST_FAVORITE -> dao.save(row.toFavorite())
             TAG -> dao.save(row.toTag())
             TASK -> dao.save(row.toTask())
+            TASK_COMPLETION -> dao.save(row.toCompletion())
             else -> error("entidade desconhecida: ${row.entity}")
         }
 
@@ -330,7 +361,15 @@ class RoomSyncStore(
             LIST_ITEM -> dao.deleteItem(id)
             LIST_FAVORITE -> dao.deleteFavorite(id)
             TAG -> dao.deleteTag(id)
-            TASK -> dao.deleteTask(id)
+            TASK -> {
+                // As conclusões vão junto: ao perder a tarefa, não chega aviso de cada uma.
+                dao.completionsOf(id).forEach {
+                    dao.removeFor(it.id)
+                    dao.deleteCompletion(it.id)
+                }
+                dao.deleteTask(id)
+            }
+            TASK_COMPLETION -> dao.deleteCompletion(id)
             else -> error("entidade desconhecida: $entity")
         }
     }

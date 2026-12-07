@@ -1,5 +1,6 @@
 package lar.app.tasks
 
+import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonPrimitive
@@ -34,6 +35,71 @@ enum class Grouping { Person, Tag, Date }
 fun homeNow(now: Instant): LocalDateTime = LocalDateTime.ofInstant(now, HOME_ZONE)
 
 fun LocalRow.done(): Boolean = text("done_at") != null
+
+fun LocalRow.recurrence(): Recurrence? = parseRecurrence(values["recurrence"])
+
+fun LocalRow.occurrenceDate(): LocalDate? =
+    text("occurrence_date")?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
+
+fun LocalRow.skipped(): Boolean = text("skipped") == "true"
+
+private val DONE_FIELDS = setOf("done_at", "done_by")
+
+/**
+ * As tarefas como a tela as mostra. A que repete vem aberta, com o prazo na ocorrência aberta;
+ * sem nenhuma, não vem.
+ */
+fun currentTasks(
+    tasks: List<LocalRow>,
+    completions: List<LocalRow>,
+): List<LocalRow> {
+    val marked = completions.groupBy { it.text("task_id") }
+    return tasks.mapNotNull { task ->
+        val rule = task.recurrence()
+        val base = task.dueDate()
+        if (rule == null || base == null) return@mapNotNull task
+        val dates = marked[task.id].orEmpty().mapNotNull { it.occurrenceDate() }.toSet()
+        val open = openOccurrence(rule, base, dates) ?: return@mapNotNull null
+        task.copy(values = task.values - DONE_FIELDS + ("due_date" to JsonPrimitive(open.toString())))
+    }
+}
+
+/** Uma linha de "Feitas": a tarefa feita, ou uma conclusão da que repete. */
+data class DoneEntry(
+    val task: LocalRow,
+    val completion: LocalRow? = null,
+) {
+    /** De onde saem quem marcou e quando. */
+    val mark: LocalRow get() = completion ?: task
+}
+
+fun doneEntries(
+    tasks: List<LocalRow>,
+    completions: List<LocalRow>,
+    now: Instant,
+    all: Boolean,
+): List<DoneEntry> {
+    val byId = tasks.associateBy { it.id }
+    val once = doneTasks(tasks.filter { it.recurrence() == null }, now, all).map { DoneEntry(it) }
+    val repeated =
+        doneTasks(completions, now, all).mapNotNull { mark ->
+            byId[mark.text("task_id")]?.let { DoneEntry(it, mark) }
+        }
+    return (once + repeated).sortedByDescending { it.mark.text("done_at") }
+}
+
+fun completionFields(
+    taskId: String,
+    date: LocalDate,
+    skipped: Boolean,
+    userId: String?,
+    now: Instant,
+): Map<String, JsonElement> =
+    mapOf(
+        "task_id" to JsonPrimitive(taskId),
+        "occurrence_date" to JsonPrimitive(date.toString()),
+        "skipped" to JsonPrimitive(skipped),
+    ) + doneFields(true, userId, now)
 
 fun LocalRow.dueDate(): LocalDate? = text("due_date")?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
 
@@ -79,14 +145,16 @@ fun doneTasks(
         .sortedByDescending { it.text("done_at") }
 }
 
-/** Nada atrasado nem para hoje, e algo foi feito hoje. */
+/** Nada atrasado nem para hoje, e algo foi feito hoje. `tasks` vem de `currentTasks`. */
 fun allDoneToday(
     tasks: List<LocalRow>,
     now: Instant,
+    completions: List<LocalRow> = emptyList(),
 ): Boolean {
     val today = homeNow(now).toLocalDate()
     val waiting = tasks.any { task -> !task.done() && task.dueDate()?.let { it <= today } == true }
-    return !waiting && tasks.any { it.doneDate() == today }
+    val done = tasks + completions.filterNot { it.skipped() }
+    return !waiting && done.any { it.doneDate() == today }
 }
 
 fun withTag(
@@ -228,6 +296,8 @@ data class TaskDraft(
     val date: LocalDate? = null,
     val time: LocalTime? = null,
     val tagIds: List<String> = emptyList(),
+    /** Só vale com data. */
+    val repeat: Recurrence? = null,
 )
 
 fun draftOf(task: LocalRow): TaskDraft =
@@ -239,6 +309,7 @@ fun draftOf(task: LocalRow): TaskDraft =
         date = task.dueDate(),
         time = task.dueTime(),
         tagIds = task.ids("tag_ids"),
+        repeat = task.recurrence(),
     )
 
 /** Para guardar o rascunho quando a tela é recriada: tudo em texto, e vazio é sem valor. */
@@ -251,6 +322,7 @@ fun TaskDraft.pack(): ArrayList<String> =
         date?.toString().orEmpty(),
         time?.toString().orEmpty(),
         tagIds.joinToString(","),
+        repeat?.toJson()?.toString().orEmpty(),
     )
 
 fun unpackDraft(packed: List<String>): TaskDraft {
@@ -263,6 +335,7 @@ fun unpackDraft(packed: List<String>): TaskDraft {
         date = date.ifEmpty { null }?.let(LocalDate::parse),
         time = packed[5].ifEmpty { null }?.let(LocalTime::parse),
         tagIds = packed[6].split(",").filter { it.isNotEmpty() },
+        repeat = packed[7].ifEmpty { null }?.let { parseRecurrence(Json.parseToJsonElement(it)) },
     )
 }
 
@@ -273,6 +346,7 @@ fun unpackDraft(packed: List<String>): TaskDraft {
 fun draftFields(
     before: TaskDraft?,
     after: TaskDraft,
+    today: LocalDate = homeNow(Instant.now()).toLocalDate(),
 ): Map<String, JsonElement> {
     val old = before ?: TaskDraft()
     val fields = mutableMapOf<String, JsonElement>()
@@ -286,7 +360,17 @@ fun draftFields(
         fields["assignee_group_id"] = text(after.groupId)
     }
     val time = after.time.takeIf { after.date != null }
-    if (after.date != old.date) fields["due_date"] = text(after.date?.toString())
+    val repeat = after.repeat.takeIf { after.date != null }
+    var date = after.date
+    var sendDate = date != old.date
+    // Mudar, pôr ou tirar a repetição sem mexer no prazo: vai o prazo que a tela mostra, e com
+    // repetição ele salta para hoje ou depois. O mostrado pode não ser o guardado.
+    if (before != null && repeat != old.repeat && date != null && date == old.date) {
+        if (repeat != null) date = jumpDate(repeat, date, today) ?: date
+        sendDate = true
+    }
+    if (sendDate) fields["due_date"] = text(date?.toString())
+    if (repeat != old.repeat) fields["recurrence"] = repeat?.toJson() ?: JsonNull
     if (time != old.time) fields["due_time"] = text(time?.toString())
     if (after.tagIds.toSet() != old.tagIds.toSet()) {
         fields["tag_ids"] = idList(after.tagIds)

@@ -21,6 +21,7 @@ const val LIST_ITEM = "list_item"
 const val LIST_FAVORITE = "list_favorite"
 const val TAG = "tag"
 const val TASK = "task"
+const val TASK_COMPLETION = "task_completion"
 
 /** Sem este campo ainda não há o que mostrar. */
 private fun mainField(entity: String) =
@@ -28,10 +29,14 @@ private fun mainField(entity: String) =
         USER -> "person_id"
         LIST_ITEM, LIST_FAVORITE -> "text"
         TASK -> "title"
+        TASK_COMPLETION -> "occurrence_date"
         else -> "name"
     }
 
-private fun refusedNew(row: LocalRow): String? {
+private fun refusedNew(
+    row: LocalRow,
+    reason: String?,
+): String? {
     val name = row.text(mainField(row.entity)).orEmpty()
     return when (row.entity) {
         GROUP -> "O grupo “$name” não entrou no cadastro da casa."
@@ -40,6 +45,8 @@ private fun refusedNew(row: LocalRow): String? {
         TASK -> "A tarefa “$name” não entrou na casa."
         // Outro celular já tinha dado a estrela: o favorito dele chega pelo pull.
         LIST_FAVORITE -> null
+        // Outro marcou a mesma ocorrência: a dele chega pelo pull.
+        TASK_COMPLETION -> if (reason == "invalid") null else "A marcação da tarefa não entrou na casa."
         else -> "A pessoa “$name” não entrou no cadastro da casa."
     }
 }
@@ -277,7 +284,7 @@ class SyncEngine(
             outcome.reason == "deleted" -> store.drop(row.entity, row.id)
 
             row.isNew -> {
-                refusedNew(row)?.let(store::notify)
+                refusedNew(row, outcome.reason)?.let(store::notify)
                 store.drop(row.entity, row.id)
             }
 

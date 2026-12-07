@@ -60,21 +60,27 @@ import lar.app.people.livesHere
 import lar.app.people.shownName
 import lar.app.sync.LocalRow
 import lar.app.sync.TASK
+import lar.app.tasks.DoneEntry
 import lar.app.tasks.Grouping
 import lar.app.tasks.TaskDraft
 import lar.app.tasks.TaskSection
 import lar.app.tasks.allDoneToday
 import lar.app.tasks.canUnmark
+import lar.app.tasks.currentTasks
 import lar.app.tasks.done
-import lar.app.tasks.doneTasks
+import lar.app.tasks.doneDate
+import lar.app.tasks.doneEntries
 import lar.app.tasks.draftFields
 import lar.app.tasks.draftOf
 import lar.app.tasks.dueDate
 import lar.app.tasks.dueTime
 import lar.app.tasks.homeNow
+import lar.app.tasks.occurrenceDate
 import lar.app.tasks.overdue
 import lar.app.tasks.pack
+import lar.app.tasks.recurrence
 import lar.app.tasks.sections
+import lar.app.tasks.skipped
 import lar.app.tasks.unpackDraft
 import lar.app.tasks.withTag
 import lar.app.ui.kit.Badge
@@ -111,6 +117,9 @@ internal class TaskActions(
     val save: (String?, Map<String, JsonElement>, String) -> Unit,
     val delete: (String, String) -> Unit,
     val mark: (LocalRow, Boolean) -> Unit,
+    val skip: (LocalRow) -> Unit,
+    /** Desfaz uma conclusão, feita ou pulada. */
+    val unmark: (LocalRow) -> Unit,
 )
 
 @Composable
@@ -127,6 +136,8 @@ internal fun TasksScreen(
                 save = model::save,
                 delete = model::delete,
                 mark = model::markTask,
+                skip = model::skipTask,
+                unmark = model::unmark,
             )
         }
     // O "hoje" e o "atrasada" andam sozinhos com a tela aberta.
@@ -162,7 +173,8 @@ internal fun TasksContent(
 
     val id = editing
     if (id != null) {
-        val task = state.tasks.find { it.id == id }
+        val stored = state.tasks.find { it.id == id }
+        val task = currentTasks(listOfNotNull(stored), state.completions).firstOrNull() ?: stored
         // Apagada por outro enquanto era editada: volta à lista, em vez de virar "Nova tarefa".
         if (id.isNotEmpty() && task == null) {
             LaunchedEffect(id) { editing = null }
@@ -173,13 +185,17 @@ internal fun TasksContent(
         return
     }
 
-    TaskList(state, view, refreshing, now, actions, open = { opened = it }) { editing = "" }
+    // A que repete aparece com o prazo na ocorrência aberta.
+    val current = currentTasks(state.tasks, state.completions)
+    TaskList(state, current, view, refreshing, now, actions, open = { opened = it }) { editing = "" }
 
-    val shown = state.tasks.find { it.id == opened }
+    // Sem ocorrência aberta ela sai da lista, mas ainda abre por "Feitas".
+    val shown = current.find { it.id == opened } ?: state.tasks.find { it.id == opened }
     if (shown != null) {
         TaskDetail(
             state = state,
             task = shown,
+            over = current.none { it.id == shown.id },
             now = now,
             actions = actions,
             edit =
@@ -208,6 +224,7 @@ private class TaskView(
 @Composable
 private fun TaskList(
     state: HomeState,
+    current: List<LocalRow>,
     view: TaskView,
     refreshing: Boolean,
     now: Instant,
@@ -220,8 +237,10 @@ private fun TaskList(
     var onlyDone by view.onlyDone
     var showDone by view.showDone
     val child = isChild(state.role)
-    val filtered = withTag(state.tasks, tag)
+    val filtered = withTag(current, tag)
     val waiting = filtered.filterNot { it.done() }
+    // As feitas saem das tarefas guardadas: a que repete aparece pelas conclusões.
+    val stored = withTag(state.tasks, tag)
 
     Refreshable(refreshing, actions.refresh) {
         Column(
@@ -233,7 +252,7 @@ private fun TaskList(
                     Text("Tarefas", style = MaterialTheme.typography.headlineLarge)
                     if (state.tasks.isNotEmpty()) {
                         Text(
-                            openSummary(state.tasks.count { !it.done() }),
+                            openSummary(current.count { !it.done() }),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -268,11 +287,14 @@ private fun TaskList(
                 LarFilterChip("Feitas", onlyDone, { onlyDone = !onlyDone }, role = Role.Checkbox)
             }
             if (onlyDone) {
-                val all = doneTasks(filtered, now, all = true)
-                if (all.isEmpty()) Muted("Nenhuma tarefa feita.") else Rows(state, all, now, actions, open)
+                val all = doneEntries(stored, state.completions, now, all = true)
+                if (all.isEmpty()) Muted("Nenhuma tarefa feita.") else DoneRows(state, all, now, actions, open)
                 return@Column
             }
-            if (allDoneToday(filtered, now)) Text("Tudo feito por hoje.", style = MaterialTheme.typography.titleMedium)
+            val marks = state.completions.filter { mark -> stored.any { it.id == mark.text("task_id") } }
+            if (allDoneToday(filtered, now, marks)) {
+                Text("Tudo feito por hoje.", style = MaterialTheme.typography.titleMedium)
+            }
             val blocks =
                 sections(
                     grouping,
@@ -290,7 +312,7 @@ private fun TaskList(
             blocks.forEach { block ->
                 key(block.key) { Block(state, block, now, actions, open) }
             }
-            val recent = doneTasks(filtered, now, all = false)
+            val recent = doneEntries(stored, state.completions, now, all = false)
             if (recent.isNotEmpty()) {
                 Row(
                     Modifier
@@ -304,7 +326,7 @@ private fun TaskList(
                     Text(doneTitle(recent.size), style = MaterialTheme.typography.labelLarge)
                     LarIcon(R.drawable.ms_chevron_right, null, Modifier.rotate(if (showDone) 90f else 0f))
                 }
-                if (showDone) Rows(state, recent, now, actions, open)
+                if (showDone) DoneRows(state, recent, now, actions, open)
             }
         }
     }
@@ -404,6 +426,59 @@ private fun Rows(
     }
 }
 
+@Composable
+private fun DoneRows(
+    state: HomeState,
+    entries: List<DoneEntry>,
+    now: Instant,
+    actions: TaskActions,
+    open: (String) -> Unit,
+) {
+    LarCard {
+        entries.forEachIndexed { index, entry ->
+            if (index > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
+            key(entry.mark.id) {
+                if (entry.completion == null) {
+                    TaskRow(state, entry.task, now, actions, open)
+                } else {
+                    CompletionRow(state, entry.task, entry.completion, now, actions, open)
+                }
+            }
+        }
+    }
+}
+
+/** Uma ocorrência feita ou pulada. A caixa a desfaz, no mesmo dia. */
+@Composable
+private fun CompletionRow(
+    state: HomeState,
+    task: LocalRow,
+    completion: LocalRow,
+    now: Instant,
+    actions: TaskActions,
+    open: (String) -> Unit,
+) {
+    val title = task.text("title").orEmpty()
+    val skipped = completion.skipped()
+    val date = completion.occurrenceDate()?.let { dueText(it, null, homeNow(now).toLocalDate()) }
+    val by = markedText(userName(state, completion.text("done_by")), skipped)
+    ListRow(
+        title = title,
+        modifier = Modifier.clickable(role = Role.Button) { open(task.id) },
+        support = listOfNotNull(date, by).joinToString(" · "),
+        done = true,
+        leading = {
+            LarCheckbox(
+                true,
+                { actions.unmark(completion) },
+                enabled = canUnmark(completion, state.role, state.userId, now),
+                modifier = Modifier.semantics { contentDescription = "${if (skipped) "Pulada" else "Feita"}: $title" },
+            )
+        },
+        extra = { completion.rejection?.let { Rejection(it) } },
+    )
+}
+
 /** Quem faz: a pessoa ou o grupo que o celular conhece. */
 private fun assignee(
     state: HomeState,
@@ -466,6 +541,7 @@ private fun TaskRow(
                     Text("Atrasada: $due", style = MaterialTheme.typography.bodySmall, color = color)
                 }
             }
+            task.recurrence()?.takeUnless { done }?.let { RepeatLine(repeatText(it)) }
             task.rejection?.let { Rejection(it) }
         },
     ) {
@@ -476,11 +552,25 @@ private fun TaskRow(
     }
 }
 
+@Composable
+private fun RepeatLine(text: String) {
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(LarTheme.spacing.xs),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        val color = MaterialTheme.colorScheme.onSurfaceVariant
+        LarIcon(R.drawable.ms_repeat, null, Modifier.size(16.dp), color)
+        Text(text, style = MaterialTheme.typography.bodySmall, color = color)
+    }
+}
+
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun TaskDetail(
     state: HomeState,
     task: LocalRow,
+    /** Com repetição e sem ocorrência aberta. */
+    over: Boolean,
     now: Instant,
     actions: TaskActions,
     edit: (() -> Unit)?,
@@ -515,6 +605,20 @@ private fun TaskDetail(
             Text("Quem faz: ${assignee(state, task)?.second ?: "ninguém"}")
             val due = task.dueDate()?.let { dueText(it, task.dueTime(), today) }
             Text("Prazo: ${due ?: "sem data"}")
+            val rule = task.recurrence()
+            if (rule != null) {
+                Text("Repetição: ${repeatDetail(rule, task.dueDate())}")
+                LastMark(state, task, now, actions)
+                if (!over && !isChild(state.role)) {
+                    LarButton(
+                        "Pular esta",
+                        { actions.skip(task) },
+                        // Em destaque quando a ocorrência está atrasada.
+                        variant =
+                            if (overdue(task, now)) LarButtonVariant.Primary else LarButtonVariant.Secondary,
+                    )
+                }
+            }
             val tags = state.tags.filter { it.id in task.ids("tag_ids") }
             if (tags.isNotEmpty()) {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(LarTheme.spacing.sm)) {
@@ -522,7 +626,7 @@ private fun TaskDetail(
                 }
             }
             task.text("notes")?.let { Text(it) }
-            if (task.done()) {
+            if (task.done() && rule == null) {
                 Text(doneByText(userName(state, task.text("done_by"))))
                 if (canUnmark(task, state.role, state.userId, now)) {
                     LarButton("Desmarcar", { actions.mark(task, false) }, variant = LarButtonVariant.Secondary)
@@ -532,6 +636,26 @@ private fun TaskDetail(
             if (edit != null) LarButton("Apagar", { confirming = true }, variant = LarButtonVariant.Danger)
         }
     }
+}
+
+/** "Última: hoje, feito por Ana", com o desfazer no mesmo dia. */
+@Composable
+private fun LastMark(
+    state: HomeState,
+    task: LocalRow,
+    now: Instant,
+    actions: TaskActions,
+) {
+    val last =
+        state.completions.filter { it.text("task_id") == task.id }.maxByOrNull { it.text("done_at").orEmpty() }
+            ?: return
+    val day = last.doneDate()?.let { dueText(it, null, homeNow(now).toLocalDate()) }
+    val by = markedText(userName(state, last.text("done_by")), last.skipped())
+    Text("Última: ${listOfNotNull(day, by).joinToString(", ")}")
+    if (canUnmark(last, state.role, state.userId, now)) {
+        LarButton("Desmarcar a última", { actions.unmark(last) }, variant = LarButtonVariant.Ghost)
+    }
+    last.rejection?.let { Rejection(it) }
 }
 
 @OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
@@ -558,6 +682,7 @@ private fun TaskForm(
     var tags by rememberSaveable { mutableStateOf(start.tagIds.joinToString(",")) }
     var pickingDate by rememberSaveable { mutableStateOf(false) }
     var pickingTime by rememberSaveable { mutableStateOf(false) }
+    val repeat = rememberRepeatState(start.repeat)
     val chosen = tags.split(",").filter { it.isNotEmpty() }
     val today = homeNow(now).toLocalDate()
     val day = date?.let(LocalDate::parse)
@@ -617,12 +742,18 @@ private fun TaskForm(
                     {
                         date = null
                         time = null
+                        repeat.clear()
                     },
                     variant = LarButtonVariant.Ghost,
                 )
                 if (hour != null) LarButton("Sem hora", { time = null }, variant = LarButtonVariant.Ghost)
             }
         }
+        // Escolher uma repetição sem prazo põe o prazo de hoje.
+        RepeatPicker(repeat, day ?: today) { if (date == null) date = today.toString() }
+        val rule = repeat.rule().takeIf { day != null }
+        val problem = repeatProblem(rule, day, before, today)
+        if (problem != null) Notice(problem)
         if (state.tags.isNotEmpty()) {
             Text("Etiquetas", style = MaterialTheme.typography.labelLarge)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(LarTheme.spacing.sm)) {
@@ -650,12 +781,12 @@ private fun TaskForm(
             LarButton(
                 "Salvar",
                 {
-                    val after = TaskDraft(title, notes, personId, groupId, day, hour, chosen)
-                    val fields = draftFields(before, after)
+                    val after = TaskDraft(title, notes, personId, groupId, day, hour, chosen, rule)
+                    val fields = draftFields(before, after, today)
                     if (fields.isNotEmpty()) actions.save(task?.id, fields, TASK)
                     close()
                 },
-                enabled = title.isNotBlank(),
+                enabled = title.isNotBlank() && problem == null,
             )
             LarButton("Cancelar", close, variant = LarButtonVariant.Ghost)
         }

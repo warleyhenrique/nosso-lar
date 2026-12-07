@@ -20,6 +20,7 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.io.PlatformTestStorageRegistry
 import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import lar.app.people.idList
 import lar.app.sync.LocalRow
@@ -109,6 +110,8 @@ private val nothing =
         save = { _, _, _ -> },
         delete = { _, _ -> },
         mark = { _, _ -> },
+        skip = {},
+        unmark = {},
     )
 
 /** Desenha a tela de Tarefas num Android de verdade e guarda os PNGs para o Warley conferir. */
@@ -179,6 +182,44 @@ class TasksScreenSampleTest {
         compose.onNodeWithContentDescription("Nova tarefa").assertDoesNotExist()
         compose.onAllNodesWithText("Nada com Ana.").assertCountEquals(0)
         png("tarefas-crianca.png")
+    }
+
+    @Test
+    fun comRepeticao() {
+        val weekly = JsonObject(mapOf("freq" to JsonPrimitive("weekly"), "interval" to JsonPrimitive(1)))
+        val trash =
+            task("Levar o lixo reciclável", "e-casa", "due_date" to "2027-06-03")
+                .let { it.copy(values = it.values + ("recurrence" to weekly)) }
+        val done =
+            row(
+                "c-1",
+                "task_id" to trash.id,
+                "occurrence_date" to "2027-06-03",
+                "skipped" to "false",
+                "done_at" to "2027-06-10T11:00:00Z",
+                "done_by" to "u-ana",
+            )
+        show(family.copy(tasks = listOf(trash), completions = listOf(done)))
+        compose.onNodeWithText("Toda semana").assertExists()
+        compose.onNodeWithText("Feitas (1)").performScrollTo().performClick()
+        compose.onNodeWithText("qui, 03/06 · feito por Ana").performScrollTo().assertIsDisplayed()
+        png("tarefas-repeticao.png")
+        compose.onNodeWithContentDescription("Nova tarefa").performScrollTo().performClick()
+        compose.onNodeWithText("Toda semana").performScrollTo().performClick()
+        compose.onNodeWithText("Personalizar").performScrollTo().assertIsDisplayed()
+        png("tarefas-repetir.png")
+    }
+
+    @Test
+    fun detalheDaQueRepete() {
+        val daily = JsonObject(mapOf("freq" to JsonPrimitive("daily"), "interval" to JsonPrimitive(1)))
+        val dog =
+            task("Dar comida ao cachorro", "e-casa", "due_date" to "2027-06-09")
+                .let { it.copy(values = it.values + ("recurrence" to daily)) }
+        show(family.copy(tasks = listOf(dog)))
+        compose.onNodeWithText("Dar comida ao cachorro").performClick()
+        compose.onNodeWithText("Repetição: Todo dia").assertIsDisplayed()
+        compose.onNodeWithText("Pular esta").assertIsDisplayed()
     }
 
     @Test
