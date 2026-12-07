@@ -29,6 +29,8 @@ export type Tag = components['schemas']['Tag'];
 export type Task = components['schemas']['Task'];
 export type TaskCreate = components['schemas']['TaskCreate'];
 export type TaskFields = components['schemas']['TaskFields'];
+export type TaskCompletion = components['schemas']['TaskCompletion'];
+export type TaskCompletionFields = components['schemas']['TaskCompletionFields'];
 
 export const IDLE_MS = 15 * 60_000;
 export const ACTIVITY_KEY = 'lar.lastCall';
@@ -306,6 +308,24 @@ export async function listTags(): Promise<Result<Tag[]>> {
 export async function listTasks(): Promise<Result<Task[]>> {
   const { data, error } = await client().GET('/tasks');
   return data ? { data } : failure(error);
+}
+
+export async function listTaskCompletions(): Promise<Result<TaskCompletion[]>> {
+  const { data, error } = await client().GET('/task-completions');
+  return data ? { data } : failure(error);
+}
+
+/** Marcar ou pular uma ocorrência. */
+export async function createTaskCompletion(body: TaskCompletionFields): Promise<ApiError | null> {
+  const { response, error } = await client().POST('/task-completions', { body });
+  return response.ok ? null : failure(error).error;
+}
+
+export async function deleteTaskCompletion(id: string): Promise<ApiError | null> {
+  const { response, error } = await client().DELETE('/task-completions/{completion_id}', {
+    params: { path: { completion_id: id } },
+  });
+  return response.ok ? null : failure(error).error;
 }
 
 export async function createTask(body: TaskCreate): Promise<Result<Task>> {

@@ -1,6 +1,8 @@
 // Regras de docs/modulos/tarefas.md, as mesmas do app (TaskRules.kt). A tela só desenha o que sai daqui.
-import type { Group, Person, Tag, Task, TaskFields } from './api';
+import type { Group, Person, Tag, Task, TaskCompletion, TaskFields } from './api';
 import { shownName } from './people';
+import { addDays, canonical, jumpDate, occurrences, openOccurrence, sameRule, WEEKDAY_CODES, weekdayOf } from './recurrence';
+import type { Recurrence } from './recurrence';
 
 /** "Hoje" é o dia na casa, e não o do fuso do computador. */
 const HOME_ZONE = 'America/Sao_Paulo';
@@ -32,15 +34,13 @@ export const homeToday = (now: Date): string => homeNow(now).date;
 
 // A data é texto `AAAA-MM-DD`; a conta de dias é feita em UTC, sem fuso nem horário de verão.
 const utc = (date: string) => new Date(`${date}T00:00:00Z`);
-function addDays(date: string, days: number): string {
-  const day = utc(date);
-  day.setUTCDate(day.getUTCDate() + days);
-  return day.toISOString().slice(0, 10);
-}
+
+/** Quem marcou e quando: a tarefa sem repetição, ou a conclusão de uma ocorrência. */
+type Mark = { done_at?: string };
 
 /** O dia, na casa, em que foi marcada. */
-const doneDate = (task: Task): string | undefined =>
-  task.done_at ? homeToday(new Date(task.done_at)) : undefined;
+const doneDate = (mark: Mark): string | undefined =>
+  mark.done_at ? homeToday(new Date(mark.done_at)) : undefined;
 
 /** Não feita, com a data antes de hoje, ou hoje com a hora já passada. */
 export function overdue(task: Task, now: Date): boolean {
@@ -65,19 +65,57 @@ export const orderTasks = (tasks: Task[]): Task[] =>
       compare(a.id, b.id),
   );
 
-/** As marcadas há pouco primeiro. Sem `all`, só as dos últimos 7 dias. */
-export function doneTasks(tasks: Task[], now: Date, all: boolean): Task[] {
-  const first = addDays(homeToday(now), 1 - DONE_DAYS);
-  return tasks
-    .filter((task) => task.done_at && (all || doneDate(task)! >= first))
-    .sort((a, b) => compare(b.done_at, a.done_at));
+/**
+ * As tarefas como a lista as mostra: a que repete leva no prazo a ocorrência aberta e, sem nenhuma,
+ * fica de fora.
+ */
+export function currentTasks(tasks: Task[], completions: TaskCompletion[]): Task[] {
+  return tasks.flatMap((task) => {
+    if (!task.recurrence || !task.due_date) return [task];
+    const marked = completions.filter((one) => one.task_id === task.id).map((one) => one.occurrence_date);
+    const open = openOccurrence(task.recurrence, task.due_date, new Set(marked));
+    if (!open) return [];
+    const rest = { ...task, done_at: undefined, done_by: undefined };
+    return [{ ...rest, due_date: open }];
+  });
 }
 
-/** Nada atrasado nem para hoje, e algo foi feito hoje. */
-export function allDoneToday(tasks: Task[], now: Date): boolean {
+/** Uma linha de "Feitas": a tarefa feita, ou uma conclusão da que repete. */
+export type DoneEntry = { task: Task; completion?: TaskCompletion };
+
+export const markOf = (entry: DoneEntry) => entry.completion ?? entry.task;
+
+/** As marcadas há pouco primeiro. Sem `all`, só as dos últimos 7 dias. */
+export function doneEntries(
+  tasks: Task[],
+  completions: TaskCompletion[],
+  now: Date,
+  all: boolean,
+): DoneEntry[] {
+  const first = addDays(homeToday(now), 1 - DONE_DAYS);
+  const byId = new Map(tasks.map((task) => [task.id, task]));
+  const once: DoneEntry[] = tasks.filter((task) => !task.recurrence && task.done_at).map((task) => ({ task }));
+  const repeated = completions.flatMap((completion): DoneEntry[] => {
+    const task = byId.get(completion.task_id);
+    return task ? [{ task, completion }] : [];
+  });
+  return [...once, ...repeated]
+    .filter((entry) => all || (doneDate(markOf(entry)) ?? first) >= first)
+    .sort((a, b) => compare(markOf(b).done_at, markOf(a).done_at));
+}
+
+/** A última ocorrência marcada ou pulada. */
+export const lastCompletion = (completions: TaskCompletion[], taskId: string): TaskCompletion | undefined =>
+  completions
+    .filter((one) => one.task_id === taskId)
+    .sort((a, b) => compare(b.done_at, a.done_at))[0];
+
+/** Nada atrasado nem para hoje, e algo foi feito hoje. `tasks` vem de `currentTasks`. */
+export function allDoneToday(tasks: Task[], now: Date, completions: TaskCompletion[] = []): boolean {
   const today = homeToday(now);
   const waiting = tasks.some((task) => !task.done_at && task.due_date && task.due_date <= today);
-  return !waiting && tasks.some((task) => doneDate(task) === today);
+  const done: Mark[] = [...tasks, ...completions.filter((one) => !one.skipped)];
+  return !waiting && done.some((mark) => doneDate(mark) === today);
 }
 
 export const withTag = (tasks: Task[], tagId: string): Task[] =>
@@ -157,7 +195,7 @@ export function sections(
 }
 
 /** Desmarcar, só no mesmo dia (a casa confere). */
-export const canUnmark = (task: Task, now: Date): boolean => doneDate(task) === homeToday(now);
+export const canUnmark = (mark: Mark, now: Date): boolean => doneDate(mark) === homeToday(now);
 
 /** Só a hora vai: quem marcou, a casa grava. */
 export const markFields = (done: boolean, now: Date): TaskFields => ({ done_at: done ? now.toISOString() : null });
@@ -172,9 +210,20 @@ export type TaskDraft = {
   date: string;
   time: string;
   tagIds: string[];
+  /** Só vale com data. */
+  repeat: Recurrence | null;
 };
 
-const EMPTY: TaskDraft = { title: '', notes: '', personId: '', groupId: '', date: '', time: '', tagIds: [] };
+const EMPTY: TaskDraft = {
+  title: '',
+  notes: '',
+  personId: '',
+  groupId: '',
+  date: '',
+  time: '',
+  tagIds: [],
+  repeat: null,
+};
 
 export const draftOf = (task?: Task): TaskDraft =>
   task
@@ -186,6 +235,7 @@ export const draftOf = (task?: Task): TaskDraft =>
         date: task.due_date ?? '',
         time: task.due_time?.slice(0, 5) ?? '',
         tagIds: task.tag_ids ?? [],
+        repeat: task.recurrence ?? null,
       }
     : EMPTY;
 
@@ -193,7 +243,7 @@ export const draftOf = (task?: Task): TaskDraft =>
  * Só o que a pessoa mudou em relação a `before`, para não passar por cima do que outro mudou em
  * outro campo. Quem faz vai sempre em par, e a hora só com a data.
  */
-export function draftFields(before: TaskDraft | null, after: TaskDraft): TaskFields {
+export function draftFields(before: TaskDraft | null, after: TaskDraft, today = homeToday(new Date())): TaskFields {
   const old = before ?? EMPTY;
   const fields: TaskFields = {};
   const title = after.title.trim();
@@ -205,7 +255,18 @@ export function draftFields(before: TaskDraft | null, after: TaskDraft): TaskFie
     fields.assignee_group_id = after.groupId || null;
   }
   const time = after.date ? after.time : '';
-  if (after.date !== old.date) fields.due_date = after.date || null;
+  const repeat = after.date ? after.repeat : null;
+  const changed = !sameRule(repeat, old.repeat);
+  let date = after.date;
+  let sendDate = date !== old.date;
+  // Mudar, pôr ou tirar a repetição sem mexer no prazo: vai o prazo que a tela mostra, e com
+  // repetição ele salta para hoje ou depois. O mostrado pode não ser o guardado.
+  if (before && changed && date && date === old.date) {
+    if (repeat) date = jumpDate(repeat, date, today) ?? date;
+    sendDate = true;
+  }
+  if (sendDate) fields.due_date = date || null;
+  if (changed) fields.recurrence = repeat && canonical(repeat);
   if (time !== old.time) fields.due_time = time || null;
   if ([...after.tagIds].sort().join() !== [...old.tagIds].sort().join()) fields.tag_ids = after.tagIds;
   // Numa tarefa nova, o que está vazio não vai.
@@ -235,3 +296,55 @@ export const openSummary = (open: number): string =>
 export const nothingWith = (name: string): string => `Nada com ${name}.`;
 
 export const doneByText = (name: string | undefined): string => (name ? `feito por ${name}` : 'feita');
+
+/** Por que a regra não pode ser salva, ou vazio. */
+export function repeatProblem(before: TaskDraft | null, after: TaskDraft, today: string): string {
+  const { repeat, date } = after;
+  if (!repeat || !date) return '';
+  if (occurrences(repeat, date).next().done) return 'Essa repetição não tem nenhuma data.';
+  // Mudando a regra sem mexer no prazo, ele salta para hoje ou depois.
+  const jumps = before && !sameRule(repeat, before.repeat) && date === before.date;
+  if (jumps && !jumpDate(repeat, date, today)) return 'Essa repetição não tem nenhuma data de hoje em diante.';
+  return '';
+}
+
+export const markedText = (name: string | undefined, skipped: boolean): string =>
+  !skipped ? doneByText(name) : name ? `pulada por ${name}` : 'pulada';
+
+/** De segunda a domingo, como em `WEEKDAY_CODES`. */
+export const WEEKDAY_NAMES = ['seg', 'ter', 'qua', 'qui', 'sex', 'sáb', 'dom'];
+
+/** "seg, qua e sex". */
+function dayList(days: number[]): string {
+  const names = days.map((day) => WEEKDAY_NAMES[day]!);
+  return names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} e ${names.at(-1)}`;
+}
+
+const chosenDays = (rule: Recurrence): number[] =>
+  WEEKDAY_CODES.flatMap((code, index) => (rule.byweekday?.includes(code) ? [index] : []));
+
+/** O texto curto, na linha da tarefa. */
+export function repeatText(rule: Recurrence): string {
+  const units = { daily: 'dias', weekly: 'semanas', monthly: 'meses', yearly: 'anos' };
+  if (rule.interval > 1) return `A cada ${rule.interval} ${units[rule.freq]}`;
+  if (rule.freq === 'daily') return 'Todo dia';
+  if (rule.freq === 'monthly') return 'Todo mês';
+  if (rule.freq === 'yearly') return 'Todo ano';
+  const days = chosenDays(rule);
+  if (days.join() === '0,1,2,3,4') return 'Seg a sex';
+  if (days.length < 2) return 'Toda semana';
+  const list = dayList(days);
+  return `${list[0]!.toUpperCase()}${list.slice(1)}`;
+}
+
+/** No detalhe vão também os dias da semana e o fim. `base` diz o dia quando a regra não diz. */
+export function repeatDetail(rule: Recurrence, base: string | undefined): string {
+  const chosen = chosenDays(rule);
+  const days = chosen.length ? chosen : base ? [weekdayOf(base)] : [];
+  // "Seg a sex" e a lista de dias já os dizem.
+  const named = rule.freq === 'weekly' && (rule.interval > 1 || days.length === 1);
+  const text = named ? `${repeatText(rule)}: ${dayList(days)}` : repeatText(rule);
+  if (rule.until) return `${text}, até ${rule.until.split('-').reverse().join('/')}`;
+  if (rule.count) return `${text}, ${rule.count === 1 ? '1 vez' : `${rule.count} vezes`}`;
+  return text;
+}

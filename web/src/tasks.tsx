@@ -1,7 +1,19 @@
 import type { FormEvent } from 'react';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { createTask, deleteTask, listGroups, listPeople, listTags, listTasks, listUsers, updateTask } from './api';
-import type { ApiError, Group, Person, Tag, Task, TaskCreate } from './api';
+import {
+  createTask,
+  createTaskCompletion,
+  deleteTask,
+  deleteTaskCompletion,
+  listGroups,
+  listPeople,
+  listTags,
+  listTaskCompletions,
+  listTasks,
+  listUsers,
+  updateTask,
+} from './api';
+import type { ApiError, Group, Person, Tag, Task, TaskCompletion, TaskCreate } from './api';
 import {
   ConfirmDialog,
   DescriptionList,
@@ -28,22 +40,30 @@ import {
 import { Icon } from './icons';
 import { errorMessage, OFFLINE } from './messages';
 import { Avatar, shownName } from './people';
+import { RepeatFields } from './repeat';
 import {
   allDoneToday,
   canUnmark,
+  currentTasks,
   doneByText,
-  doneTasks,
+  doneEntries,
   draftFields,
   draftOf,
   dueText,
+  homeToday,
+  lastCompletion,
+  markedText,
   markFields,
   nothingWith,
   openSummary,
   overdue,
+  repeatDetail,
+  repeatProblem,
+  repeatText,
   sections,
   withTag,
 } from './task-rules';
-import type { Grouping, TaskDraft } from './task-rules';
+import type { DoneEntry, Grouping, TaskDraft } from './task-rules';
 import { cx, FOCUS } from './ui/cx';
 
 export const TASKS_PATH = '/tarefas';
@@ -58,8 +78,16 @@ const DONE = 'done';
 const COLUMNS = 4;
 const NOT_TODAY = 'Só dá para desmarcar no mesmo dia.';
 const GONE = 'Essa tarefa foi apagada em outro aparelho.';
+const TAKEN = 'Alguém já marcou essa.';
 
-type Data = { tasks: Task[]; tags: Tag[]; people: Person[]; groups: Group[]; names: Map<string, string> };
+type Data = {
+  tasks: Task[];
+  completions: TaskCompletion[];
+  tags: Tag[];
+  people: Person[];
+  groups: Group[];
+  names: Map<string, string>;
+};
 
 /** Web "Tarefas": a tabela agrupada e, ao lado, a tarefa escolhida ou o formulário. */
 export function TasksScreen({ onExpired }: { onExpired: () => void }) {
@@ -76,6 +104,8 @@ export function TasksScreen({ onExpired }: { onExpired: () => void }) {
   const panelBox = useRef<HTMLDivElement>(null);
   /** Só a resposta do último pedido vale. */
   const wanted = useRef(0);
+  /** Dois cliques seguidos não marcam a mesma ocorrência duas vezes. */
+  const marking = useRef(false);
 
   const fail = useCallback(
     (problem: ApiError, message = errorMessage(problem)) => {
@@ -88,15 +118,16 @@ export function TasksScreen({ onExpired }: { onExpired: () => void }) {
   const load = useCallback(async () => {
     const mine = ++wanted.current;
     try {
-      const [tasks, tags, people, groups, users] = await Promise.all([
+      const [tasks, completions, tags, people, groups, users] = await Promise.all([
         listTasks(),
+        listTaskCompletions(),
         listTags(),
         listPeople(),
         listGroups(),
         listUsers(),
       ]);
       if (wanted.current !== mine) return;
-      const problem = tasks.error ?? tags.error ?? people.error ?? groups.error ?? users.error;
+      const problem = tasks.error ?? completions.error ?? tags.error ?? people.error ?? groups.error ?? users.error;
       if (problem) return fail(problem);
       const person = new Map(people.data!.map((item) => [item.id, item]));
       const names = new Map<string, string>();
@@ -104,7 +135,14 @@ export function TasksScreen({ onExpired }: { onExpired: () => void }) {
         const found = person.get(user.person_id);
         if (found) names.set(user.id, shownName(found));
       }
-      setData({ tasks: tasks.data!, tags: tags.data!, people: people.data!, groups: groups.data!, names });
+      setData({
+        tasks: tasks.data!,
+        completions: completions.data!,
+        tags: tags.data!,
+        people: people.data!,
+        groups: groups.data!,
+        names,
+      });
       setError('');
     } catch {
       setError(OFFLINE);
@@ -151,23 +189,57 @@ export function TasksScreen({ onExpired }: { onExpired: () => void }) {
   if (!data) return error ? <Notice kind="error">{error}</Notice> : null;
 
   const now = new Date();
-  const { tasks, tags, people, groups, names } = data;
-  const selected = tasks.find((task) => task.id === selectedId);
-  const filtered = withTag(tasks, tagId);
+  const { tasks, completions, tags, people, groups, names } = data;
+  const current = currentTasks(tasks, completions);
+  const shown = current.find((task) => task.id === selectedId);
+  // Com repetição e sem ocorrência aberta, só se chega à tarefa pelas "Feitas".
+  const selected = shown ?? tasks.find((task) => task.id === selectedId);
+  const filtered = withTag(current, tagId);
+  // As feitas saem das tarefas guardadas: a que repete aparece pelas conclusões.
+  const stored = withTag(tasks, tagId);
+  const shownCompletions = completions.filter((one) => stored.some((task) => task.id === one.task_id));
   const open = filtered.filter((task) => !task.done_at);
   const blocks = sections(grouping, open, data, now, !tagId);
-  const recent = doneTasks(filtered, now, false);
+  const recent = doneEntries(stored, completions, now, false);
   const person = new Map(people.map((item) => [item.id, item]));
   const group = new Map(groups.map((item) => [item.id, item]));
   const tag = new Map(tags.map((item) => [item.id, item]));
 
-  const mark = (task: Task) =>
-    void run(() => updateTask(task.id, markFields(!task.done_at, new Date())), task.done_at ? NOT_TODAY : undefined);
+  async function once(action: () => Promise<ApiError | null>, invalid?: string) {
+    if (marking.current) return;
+    marking.current = true;
+    await run(action, invalid);
+    marking.current = false;
+  }
+
+  const complete = (task: Task, skipped: boolean) =>
+    void once(
+      () => createTaskCompletion({ task_id: task.id, occurrence_date: task.due_date!, skipped }),
+      TAKEN,
+    );
+
+  const unmark = (completion: TaskCompletion) =>
+    void once(async () => {
+      const problem = await deleteTaskCompletion(completion.id);
+      // Já desfeita em outro aparelho: é o que se queria.
+      if (problem?.error !== 'not_found') return problem;
+      return null;
+    }, NOT_TODAY);
+
+  const mark = (task: Task) => {
+    if (task.recurrence) complete(task, false);
+    else
+      void once(
+        () => updateTask(task.id, markFields(!task.done_at, new Date())),
+        task.done_at ? NOT_TODAY : undefined,
+      );
+  };
 
   async function save(opened: Task | 'new', draft: TaskDraft) {
     const before = opened === 'new' ? null : draftOf(opened);
-    const fields = draftFields(before, draft);
-    if (!draft.title.trim()) return;
+    const today = homeToday(new Date());
+    const fields = draftFields(before, draft, today);
+    if (!draft.title.trim() || repeatProblem(before, draft, today)) return;
     if (opened !== 'new' && !Object.keys(fields).length) return setForm(null);
     setSaving(true);
     let created = '';
@@ -231,37 +303,53 @@ export function TasksScreen({ onExpired }: { onExpired: () => void }) {
     setForm(null);
   };
 
-  const row = (task: Task) => (
-    <TableRow key={task.id} selected={task.id === selectedId} onSelect={() => choose(task)}>
-      <Td>
-        <MarkButton
-          checked={!!task.done_at}
-          label={`Feita: ${task.title}`}
-          disabled={!!task.done_at && !canUnmark(task, now)}
-          onClick={(event) => {
-            // Marcar não escolhe a linha.
-            event.stopPropagation();
-            mark(task);
-          }}
-        />
-      </Td>
-      <Td>
-        <span className="flex flex-col items-start gap-1 py-2">
-          <span className={cx('wrap-anywhere', task.done_at && 'text-on-surface-variant line-through')}>
-            {task.title}
+  /** Uma linha: a tarefa, ou (em "Feitas") uma conclusão da que repete. */
+  const row = ({ task, completion }: DoneEntry) => {
+    const done = completion ?? (task.done_at ? task : undefined);
+    const skipped = !!completion?.skipped;
+    return (
+      <TableRow
+        key={completion?.id ?? task.id}
+        selected={task.id === selectedId}
+        onSelect={() => choose(task)}
+      >
+        <Td>
+          <MarkButton
+            checked={!!done}
+            label={`${skipped ? 'Pulada' : 'Feita'}: ${task.title}`}
+            disabled={!!done && !canUnmark(done, now)}
+            onClick={(event) => {
+              // Marcar não escolhe a linha.
+              event.stopPropagation();
+              if (completion) unmark(completion);
+              else mark(task);
+            }}
+          />
+        </Td>
+        <Td>
+          <span className="flex flex-col items-start gap-1 py-2">
+            <span className={cx('wrap-anywhere', done && 'text-on-surface-variant line-through')}>{task.title}</span>
+            {done && (
+              <span className="text-body-sm text-on-surface-variant">
+                {markedText(names.get(done.done_by ?? ''), skipped)}
+              </span>
+            )}
+            {!done && task.recurrence && (
+              <span className="inline-flex items-center gap-1 text-body-sm text-on-surface-variant">
+                <Icon name="repeat" size={16} />
+                {repeatText(task.recurrence)}
+              </span>
+            )}
+            {chips(task)}
           </span>
-          {task.done_at && (
-            <span className="text-body-sm text-on-surface-variant">
-              {doneByText(names.get(task.done_by ?? ''))}
-            </span>
-          )}
-          {chips(task)}
-        </span>
-      </Td>
-      <Td>{who(task)}</Td>
-      <Td>{due(task)}</Td>
-    </TableRow>
-  );
+        </Td>
+        <Td>{who(task)}</Td>
+        <Td>{completion ? dueText(completion.occurrence_date, undefined, now) : due(task)}</Td>
+      </TableRow>
+    );
+  };
+
+  const openRow = (task: Task) => row({ task });
 
   const head = (
     <>
@@ -272,7 +360,7 @@ export function TasksScreen({ onExpired }: { onExpired: () => void }) {
     </>
   );
 
-  const doneTable = (list: Task[]) => (
+  const doneTable = (list: DoneEntry[]) => (
     <Table label="Feitas" head={head}>
       {list.map(row)}
     </Table>
@@ -288,18 +376,18 @@ export function TasksScreen({ onExpired }: { onExpired: () => void }) {
 
   const list = () => {
     if (onlyDone) {
-      const all = doneTasks(filtered, now, true);
+      const all = doneEntries(stored, completions, now, true);
       return <LarCard>{all.length ? doneTable(all) : muted('Nenhuma tarefa feita.')}</LarCard>;
     }
     return (
       <LarCard className="flex flex-col gap-3">
-        {allDoneToday(filtered, now) && <p className="m-0 px-4 text-title-md text-on-surface">Tudo feito por hoje.</p>}
+        {allDoneToday(filtered, now, shownCompletions) && <p className="m-0 px-4 text-title-md text-on-surface">Tudo feito por hoje.</p>}
         {blocks.length > 0 ? (
           <Table label="Tarefas" head={head} grouped>
             {blocks.map((block) => (
               <TableGroup key={block.key} title={block.title} columns={COLUMNS}>
                 {block.tasks.length ? (
-                  block.tasks.map(row)
+                  block.tasks.map(openRow)
                 ) : (
                   <tr>
                     <td colSpan={COLUMNS} className="px-4 pb-3 text-body-md text-on-surface-variant">
@@ -325,23 +413,57 @@ export function TasksScreen({ onExpired }: { onExpired: () => void }) {
     );
   };
 
-  const detail = (task: Task) => (
+  const lastMark = (task: Task) => {
+    const last = lastCompletion(completions, task.id);
+    if (!last) return null;
+    const day = last.done_at ? `${dueText(homeToday(new Date(last.done_at)), undefined, now)}, ` : '';
+    return (
+      <span className="flex flex-wrap items-center gap-2">
+        {day}
+        {markedText(names.get(last.done_by ?? ''), last.skipped)}
+        {canUnmark(last, now) && (
+          <LarButton variant="ghost" onClick={() => unmark(last)}>
+            Desmarcar a última
+          </LarButton>
+        )}
+      </span>
+    );
+  };
+
+  /** `over`: com repetição e sem ocorrência aberta. */
+  const detail = (task: Task, over: boolean) => (
     <LarCard as="article" padding="lg" className="flex flex-col gap-5" aria-label={`Tarefa: ${task.title}`}>
       <h2 className="m-0 font-display text-headline-sm wrap-anywhere text-on-surface">{task.title}</h2>
       <DescriptionList
         items={[
           { term: 'Quem faz', detail: who(task) },
           { term: 'Prazo', detail: due(task) },
+          ...(task.recurrence
+            ? [{ term: 'Repetição', detail: repeatDetail(task.recurrence, task.due_date) }]
+            : []),
+          ...(task.recurrence && lastCompletion(completions, task.id)
+            ? [{ term: 'Última', detail: lastMark(task) }]
+            : []),
           { term: 'Etiquetas', detail: chips(task) ?? 'Nenhuma' },
           ...(task.notes
             ? [{ term: 'Notas', detail: <span className="whitespace-pre-wrap wrap-anywhere">{task.notes}</span> }]
             : []),
-          ...(task.done_at ? [{ term: 'Situação', detail: doneByText(names.get(task.done_by ?? '')) }] : []),
+          ...(task.done_at && !task.recurrence
+            ? [{ term: 'Situação', detail: doneByText(names.get(task.done_by ?? '')) }]
+            : []),
         ]}
       />
       <div className="flex flex-wrap items-center gap-2">
-        {!task.done_at && <LarButton onClick={() => mark(task)}>Marcar como feita</LarButton>}
-        {task.done_at && canUnmark(task, now) && <LarButton onClick={() => mark(task)}>Desmarcar</LarButton>}
+        {!over && !task.done_at && <LarButton onClick={() => mark(task)}>Marcar como feita</LarButton>}
+        {!task.recurrence && task.done_at && canUnmark(task, now) && (
+          <LarButton onClick={() => mark(task)}>Desmarcar</LarButton>
+        )}
+        {!over && task.recurrence && (
+          // Em destaque quando a ocorrência está atrasada.
+          <LarButton variant={overdue(task, now) ? 'primary' : 'secondary'} onClick={() => complete(task, true)}>
+            Pular esta
+          </LarButton>
+        )}
         <LarButton variant="secondary" icon="edit" onClick={() => setForm(task)}>
           Editar
         </LarButton>
@@ -362,7 +484,7 @@ export function TasksScreen({ onExpired }: { onExpired: () => void }) {
       onCancel={() => setForm(null)}
     />
   ) : selected ? (
-    detail(selected)
+    detail(selected, !shown)
   ) : null;
 
   return (
@@ -386,7 +508,7 @@ export function TasksScreen({ onExpired }: { onExpired: () => void }) {
             }}
           />
           <p className="m-0 text-body-sm text-on-surface-variant">
-            {openSummary(tasks.filter((task) => !task.done_at).length)}
+            {openSummary(current.filter((task) => !task.done_at).length)}
           </p>
         </div>
       )}
@@ -436,13 +558,16 @@ function TaskForm({
 }) {
   const before = draftOf(opened === 'new' ? undefined : opened);
   const [date, setDate] = useState(before.date);
+  const [repeat, setRepeat] = useState(before.repeat);
+  const [problem, setProblem] = useState('');
+  const today = homeToday(new Date());
   const known = new Set(data.tags.map((tag) => tag.id));
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
     const [kind, id] = String(form.get('who')).split(':');
-    onSave({
+    const draft: TaskDraft = {
       title: String(form.get('title')),
       notes: String(form.get('notes')),
       personId: kind === 'person' ? id! : '',
@@ -451,7 +576,11 @@ function TaskForm({
       time: String(form.get('time') ?? ''),
       // Etiqueta que a tela não conhece fica como estava.
       tagIds: [...form.getAll('tag').map(String), ...before.tagIds.filter((tag) => !known.has(tag))],
-    });
+      repeat,
+    };
+    const wrong = repeatProblem(opened === 'new' ? null : before, draft, today);
+    setProblem(wrong);
+    if (!wrong) onSave(draft);
   }
 
   return (
@@ -494,9 +623,29 @@ function TaskForm({
           </optgroup>
         </LarSelect>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <LarTextField label="Prazo" type="date" value={date} onChange={(event) => setDate(event.target.value)} />
+          <LarTextField
+            label="Prazo"
+            type="date"
+            value={date}
+            onChange={(event) => {
+              setDate(event.target.value);
+              // Sem data não há repetição.
+              if (!event.target.value) setRepeat(null);
+            }}
+          />
           <LarTextField label="Hora" type="time" name="time" defaultValue={before.time} disabled={!date} />
         </div>
+        <RepeatFields
+          value={repeat}
+          base={date || today}
+          onChange={(rule) => {
+            setRepeat(rule);
+            setProblem('');
+            // Escolher uma repetição sem prazo começa hoje.
+            if (rule && !date) setDate(today);
+          }}
+        />
+        {problem && <Notice kind="error">{problem}</Notice>}
         <fieldset className="flex flex-col gap-1">
           <legend className="text-label-lg text-on-surface">Etiquetas</legend>
           <div className="flex flex-wrap gap-4">

@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { Group, Person, Tag, Task, User } from '../src/api';
+import type { Group, Person, Tag, Task, TaskCompletion, User } from '../src/api';
 import { TasksScreen } from '../src/tasks';
 
 const id = (n: number) => `019c0000-0000-7000-8000-00000000f${String(n).padStart(3, '0')}`;
@@ -29,6 +29,7 @@ const bag: Task = { id: id(41), title: 'Arrumar a mochila', assignee_person_id: 
 const dog: Task = { id: id(42), title: 'Dar comida ao cachorro', assignee_group_id: children.id, tag_ids: [home.id] };
 
 let tasks: Task[];
+let completions: TaskCompletion[];
 let calls: Request[];
 let patch: (body: Partial<Task>, taskId: string) => Response;
 
@@ -38,6 +39,7 @@ beforeEach(() => {
   localStorage.clear();
   calls = [];
   tasks = [sign, bag, dog];
+  completions = [];
   // A casa grava quem marcou.
   patch = (body, taskId) => {
     tasks = tasks.map((task) => {
@@ -54,6 +56,7 @@ beforeEach(() => {
     if (request.method === 'PATCH') return patch(await request.json(), path.split('/').pop()!);
     if (request.method === 'POST') return Response.json({ id: id(99), title: 'x' }, { status: 201 });
     if (path.endsWith('/tasks')) return Response.json(tasks);
+    if (path.endsWith('/task-completions')) return Response.json(completions);
     if (path.endsWith('/tags')) return Response.json([home, school]);
     if (path.endsWith('/people')) return Response.json([ana, bruno, clara, davi]);
     if (path.endsWith('/groups')) return Response.json([children]);
@@ -222,5 +225,70 @@ describe('Tarefas', () => {
     fireEvent.click(within(dialog).getByRole('button', { name: 'Apagar', hidden: true }));
     await vi.waitFor(() => expect(sent('DELETE')).toHaveLength(1));
     expect(sent('DELETE')[0]!.url).toContain(bag.id);
+  });
+});
+
+describe('Tarefas que repetem', () => {
+  const trash: Task = {
+    id: id(50),
+    title: 'Levar o lixo',
+    due_date: '2027-06-09',
+    recurrence: { freq: 'daily', interval: 1 },
+  };
+
+  beforeEach(() => {
+    tasks = [trash];
+  });
+
+  it('marcar cria a conclusão da ocorrência aberta', async () => {
+    await open();
+    screen.getByText('Todo dia');
+    fireEvent.click(box('Levar o lixo'));
+    expect(await body('POST')).toEqual({ task_id: trash.id, occurrence_date: '2027-06-09', skipped: false });
+    expect(sent('PATCH')).toHaveLength(0);
+  });
+
+  it('o detalhe pula a ocorrência', async () => {
+    await open();
+    choose('Levar o lixo');
+    screen.getByText('Repetição');
+    press('Pular esta');
+    expect(await body('POST')).toEqual({ task_id: trash.id, occurrence_date: '2027-06-09', skipped: true });
+  });
+
+  it('"Feitas" tem a conclusão, e desmarcar a apaga', async () => {
+    completions = [
+      {
+        id: id(60),
+        task_id: trash.id,
+        occurrence_date: '2027-06-09',
+        skipped: false,
+        done_at: '2027-06-10T14:00:00Z',
+        done_by: anaUser.id,
+      },
+    ];
+    await open();
+    screen.getByText('Feitas (1)');
+    screen.getByText('feito por Ana');
+    const marked = screen
+      .getAllByRole('checkbox', { name: 'Feita: Levar o lixo' })
+      .find((item) => item.getAttribute('aria-checked') === 'true')!;
+    fireEvent.click(marked);
+    await vi.waitFor(() => expect(sent('DELETE')).toHaveLength(1));
+    expect(sent('DELETE')[0]!.url).toContain(`/task-completions/${id(60)}`);
+  });
+
+  it('escolher uma repetição sem prazo começa hoje', async () => {
+    await open();
+    press('Nova tarefa');
+    type('Título', 'Regar as plantas');
+    type('Repetição', 'weekly');
+    expect((screen.getByLabelText('Prazo') as HTMLInputElement).value).toBe('2027-06-10');
+    press('Salvar tarefa');
+    expect(await body('POST')).toEqual({
+      title: 'Regar as plantas',
+      due_date: '2027-06-10',
+      recurrence: { freq: 'weekly', interval: 1 },
+    });
   });
 });
