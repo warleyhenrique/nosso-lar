@@ -528,7 +528,7 @@ Há migração (`0009_task_recurrence.sql`): o backup vem antes. O servidor e o 
 | R6 | No dia seguinte, tentar desmarcar uma conclusão de ontem | Não dá para desmarcar |
 | R7 | Mudar a repetição de uma tarefa que já tem conclusões | O prazo salta para hoje ou depois, e as "Feitas" ficam |
 
-A fatia fica pronta depois de uma semana de uso na casa, sem marcação perdida nem em dobro.
+A fatia fica pronta depois de uma semana de uso na casa, sem marcação perdida nem em dobro. Não conta como perda marcar sem rede uma tarefa que, enquanto isso, deixou de repetir: essa marcação é descartada.
 
 ## Atualizar
 

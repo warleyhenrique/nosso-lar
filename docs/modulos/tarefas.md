@@ -35,21 +35,24 @@ Saber o que precisa ser feito em casa, por quem e até quando, inclusive o que s
 
 - Mesmas opções da agenda, contadas a partir do prazo: Não repete, Todo dia, Toda semana (com os dias), Todo mês (mesmo dia), Todo ano e Personalizar (a cada N, até uma data ou N vezes). As contas estão em `../03-modelo-de-dados.md`.
 - Escolher uma repetição com o prazo vazio preenche o prazo com hoje.
+- Na tarefa com repetição, o campo "Prazo" (formulário e detalhe) mostra a ocorrência aberta, ou o prazo guardado se não houver. O prazo guardado só muda se a pessoa mexer no campo, ou pelas regras de mudar, pôr e tirar a repetição, abaixo.
+- O formulário não aceita repetição sem nenhuma data (como uma data final antes do prazo).
 - Cada ocorrência é concluída à parte (`task_completion` com a data). A tela mostra a ocorrência aberta.
 - **Ocorrência aberta:** a primeira ocorrência, desde o prazo, sem conclusão (feita ou pulada). Marcar uma data adiante não esconde as anteriores, e desmarcar uma do meio a reabre.
 - O prazo, o atraso e os agrupamentos usam a data da ocorrência aberta; a hora do prazo vale para cada ocorrência.
 - Ocorrência atrasada continua aparecendo como atrasada até ser concluída ou pulada. Várias atrasadas saem uma de cada vez, da mais antiga para a mais nova.
 - **"Pular esta"** grava uma conclusão marcada como pulada. É de adulto, só em tarefa com repetição, e fica no detalhe, em destaque quando a ocorrência está atrasada. Desfazer um pulo é como desmarcar: no mesmo dia.
-- **Mudar a repetição** vale da próxima ocorrência em diante; as conclusões passadas ficam. Na mesma mudança o prazo passa para a primeira ocorrência da regra nova (contada a partir do prazo que está no formulário), de hoje em diante, a não ser que a pessoa tenha mudado o prazo. Uma ocorrência que estava atrasada some sem ter sido feita nem pulada. Se a regra nova não tiver ocorrência de hoje em diante, o prazo não muda.
-- **Pôr repetição** numa tarefa já feita a reabre: a casa limpa quem fez e quando. **Tirar a repetição** deixa como prazo a ocorrência que estava aberta, a não ser que a pessoa tenha mudado o prazo.
+- **Mudar a repetição** vale da próxima ocorrência em diante; as conclusões passadas ficam. Na mesma mudança o prazo passa para a primeira ocorrência da regra nova (contada a partir do prazo que está no formulário), de hoje em diante, a não ser que a pessoa tenha mudado o prazo. No mensal e no anual, o salto vai para uma data com o mesmo dia do mês, para o dia 31 não virar 28 para sempre. Com número de vezes, a contagem recomeça no prazo novo. Uma ocorrência que estava atrasada some sem ter sido feita nem pulada. Regra nova sem nenhuma data de hoje em diante não é aceita pelo formulário.
+- **Pôr repetição** numa tarefa que já existe conta como mudar a repetição, com o mesmo salto do prazo. Se ela estava feita, reabre: a casa limpa quem fez e quando.
+- **Tirar a repetição** deixa como prazo a ocorrência que estava aberta (sem nenhuma, o prazo fica como está), a não ser que a pessoa tenha mudado o prazo. As conclusões passadas continuam em "Feitas".
 - Tarefa com repetição não é marcada como feita nela mesma, só por ocorrência: a casa recusa. Por isso um app anterior à F1.3b não marca essas tarefas (`../08-operacao.md`).
-- Série sem ocorrência aberta (acabou a data final ou o número de vezes) sai dos blocos abertos. O que se vê dela são as conclusões em "Feitas", e por elas se abre a tarefa.
+- Tarefa com repetição sem ocorrência aberta (acabou a data final ou o número de vezes) sai dos blocos abertos. O que se vê dela são as conclusões em "Feitas", e por elas se abre a tarefa.
 - Texto na linha, junto do ícone de repetição: "Todo dia", "Toda semana", "Seg a sex", os dias quando são vários ("Seg, qua e sex"), "Todo mês", "Todo ano" e, com intervalo, "A cada 2 semanas" (ou dias, meses, anos). No detalhe vão também os dias da semana e o fim ("até 18/12/2027", "10 vezes").
 
 ### Concluir
 
 - Marcar como feita grava quem e quando. Tarefa sem repetição fica em "Feitas" (recolhida) por 7 dias e depois só aparece no filtro "Feitas".
-- Na tarefa com repetição, "Feitas" tem uma entrada por conclusão, com o título, a data da ocorrência e "feito por X" ou "pulada por X", com os mesmos 7 dias. É por ali que se desmarca. O detalhe da tarefa mostra a última ("Última: hoje, feito por Ana").
+- Na tarefa com repetição, "Feitas" tem uma entrada por conclusão, com o título, a data da ocorrência e "feito por X" ou "pulada por X", com os mesmos 7 dias; depois, só no filtro "Feitas". Os 7 dias e o "mesmo dia" contam de quando foi marcada, no fuso da casa, e não da data da ocorrência. É por ali que se desmarca. O detalhe da tarefa mostra a última ("Última: hoje, feito por Ana").
 - Tarefa de grupo: uma pessoa do grupo marcando conclui para todos (`../02-permissoes.md`). A tela mostra quem fez.
 - Desmarcar é possível no mesmo dia (a API confere); na tarefa com repetição, apaga a conclusão.
 - Concluir uma tarefa pelo lembrete ("Feito" na notificação) é o mesmo que marcar.
@@ -83,7 +86,7 @@ Saber o que precisa ser feito em casa, por quem e até quando, inclusive o que s
 
 ### Web — Tarefas e Semana
 
-- Tarefas: tabela agrupada com as mesmas colunas e o detalhe ao lado. As etiquetas ficam embaixo do título, e o grupo aparece com um ícone de família. O detalhe só mostra; para mudar há "Editar".
+- Tarefas: tabela agrupada com as mesmas colunas e o detalhe ao lado. As etiquetas ficam embaixo do título, e o grupo aparece com um ícone de família. O detalhe só mostra; para mudar há "Editar". A exceção é "Pular esta", que fica nele também na web.
 - Subtítulo: "Combinados e rotinas da casa, com quem faz e prazo."
 - Semana: tarefas aparecem no dia do prazo, na linha de quem faz; as sem ninguém em "Sem dono". A Semana é da F1.4. Arrastar para outro dia ou pessoa fica para depois (`../roadmap.md`).
 
@@ -112,5 +115,6 @@ No critério 1, "aparece em Hoje" é o bloco "Hoje" do agrupamento Por data; a t
 ## Fora desta fase
 
 - Arrastar tarefas na Semana, criar tarefa a partir de um aviso (backlog, `../roadmap.md`).
+- Mudar só uma ocorrência de uma tarefa (a exceção do ADR 0009 é da agenda, F1.4); na tarefa há só "Pular esta".
 - Subtarefas, pontos ou recompensas para crianças, tempo estimado.
 - Pets como entidade (ADR 0030): o cuidado com o pet é tarefa comum.

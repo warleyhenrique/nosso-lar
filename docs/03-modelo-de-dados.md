@@ -160,7 +160,7 @@ No celular, cada attachment tem ainda um estado local, que não sincroniza: `not
 - `interval`: a cada N.
 - `byweekday`: só em `weekly`.
 - `until` (data) ou `count`, ou nenhum.
-- Limites: `interval` de 1 a 99, `count` de 1 a 999. Regra com `byweekday` fora da semanal, ou com `until` e `count` juntos, é recusada.
+- Limites: `interval` de 1 a 99, `count` de 1 a 999. Regra com `byweekday` fora da semanal, com `until` e `count` juntos, ou com `until` antes da data base, é recusada.
 
 Contas só com datas, iguais para tarefa e evento (F1.3b e F1.4):
 
@@ -233,7 +233,8 @@ No servidor há também `text_key`: o texto sem acento, caixa e espaços repetid
 
 Para tarefa com repetição (F1.3b): `task_id`, `occurrence_date`, `done_by`, `done_at`, `skipped` (booleano, para "Pular esta"). Desmarcar apaga o registro. `done_by` e `done_at` quem preenche é a casa. Há no máximo uma conclusão viva por tarefa e data.
 
-- A casa não confere se a data é uma ocorrência da regra: a ocorrência aberta ignora datas que não são (`modulos/tarefas.md`). Confere que a tarefa existe, tem repetição e não tem conclusão viva naquela data.
+- A casa não confere se a data é uma ocorrência da regra: a ocorrência aberta ignora datas que não são (`modulos/tarefas.md`). Ao criar, confere que a tarefa existe (apagada, a recusa é `deleted`), tem repetição e não tem conclusão viva naquela data.
+- Tirar a repetição não apaga as conclusões; elas ainda podem ser desmarcadas no mesmo dia.
 - Apagar a tarefa apaga as conclusões dela. A conclusão apagada guarda só `task_id` e a data (ADR 0028).
 
 ## Lembretes

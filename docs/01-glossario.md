@@ -59,7 +59,7 @@ Um termo, um significado. Se um termo mudar aqui, muda no código, nos testes, n
 | **Quem faz** | `assignee` | A pessoa ou o grupo que a tarefa espera que a faça. Um ou outro, ou ninguém ("Sem dono"). Não é o Responsável. |
 | **Prazo** | `due_date`, `due_time` | O dia, e a hora se houver, até quando a tarefa deve ser feita. |
 | **Atrasada** | `overdue` | Tarefa não feita cujo prazo passou. |
-| **Feita** | `done` | Tarefa ou ocorrência marcada. As recentes ficam na seção "Feitas". |
+| **Feita** | `done` | Tarefa ou ocorrência marcada. As recentes ficam na seção "Feitas", que mostra também as puladas. |
 | **Conclusão** | `task_completion` | O registro de que uma ocorrência de uma tarefa com repetição foi feita ou pulada. |
 | **Pulada** | `skipped` | Ocorrência tirada da frente sem ter sido feita ("Pular esta"). |
 | **Lembrete** | `reminder` | Aviso com data e hora, sobre uma pessoa, que toca no celular de cada avisado. Pode estar ligado a um evento, tarefa, documento ou remédio. |
