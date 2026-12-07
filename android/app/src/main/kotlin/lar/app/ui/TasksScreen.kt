@@ -284,7 +284,9 @@ private fun TaskList(
                     // A criança só tem as dela: os outros pareceriam sem nada.
                     everyone = !child && tag == null,
                 )
-            if (blocks.isEmpty() && tag != null) Muted("Nenhuma tarefa aberta com essa etiqueta.")
+            if (blocks.isEmpty()) {
+                Muted(if (tag != null) "Nenhuma tarefa aberta com essa etiqueta." else "Nenhuma tarefa aberta.")
+            }
             blocks.forEach { block ->
                 key(block.key) { Block(state, block, now, actions, open) }
             }

@@ -182,6 +182,14 @@ class TasksScreenSampleTest {
     }
 
     @Test
+    fun semNadaAberto() {
+        // Feita há mais de 7 dias: não está aberta nem entre as recentes.
+        show(family.copy(tasks = listOf(task("Arrumar a mochila", "e-escola", "done_at" to "2027-06-01T13:00:00Z"))))
+        compose.onNodeWithText("Por data").performClick()
+        compose.onNodeWithText("Nenhuma tarefa aberta.").assertIsDisplayed()
+    }
+
+    @Test
     fun semNenhuma() {
         show(family.copy(tasks = emptyList()))
         compose.onNodeWithText("Comece pelo que se repete: lixo, contas, mochila.").assertIsDisplayed()
