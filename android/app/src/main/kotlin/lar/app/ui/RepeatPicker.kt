@@ -200,7 +200,11 @@ internal fun RepeatPicker(
         LarFilterChip("Nunca", state.end == End.Never.name, { state.end = End.Never.name })
         LarFilterChip("Numa data", state.end == End.Until.name, {
             state.end = End.Until.name
-            if (state.until == null) picking = true
+            // Já com o prazo: fechar o calendário sem escolher não salva a regra sem fim.
+            if (state.until == null) {
+                state.until = base.toString()
+                picking = true
+            }
         })
         LarFilterChip("Depois de N vezes", state.end == End.Count.name, { state.end = End.Count.name })
     }
