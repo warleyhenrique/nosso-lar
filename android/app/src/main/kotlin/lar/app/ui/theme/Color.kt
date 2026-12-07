@@ -82,6 +82,16 @@ class LarColors(
     val memberPlum: Color,
     val memberApricot: Color,
 ) {
+    /** Fundo e texto de uma etiqueta; o que não for conhecido cai no `pastel-butter`. */
+    fun pastel(token: String?): Pair<Color, Color> =
+        when (token) {
+            "pastel-sky" -> pastelSky to onPastelSky
+            "pastel-sage" -> pastelSage to onPastelSage
+            "pastel-peach" -> pastelPeach to onPastelPeach
+            "pastel-lavender" -> pastelLavender to onPastelLavender
+            else -> pastelButter to onPastelButter
+        }
+
     /** Token de `person.color`; o que não for conhecido cai em `person.1`. */
     fun person(token: String?): PersonColors =
         when (token) {

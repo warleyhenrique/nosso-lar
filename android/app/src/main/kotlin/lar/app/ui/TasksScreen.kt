@@ -1,0 +1,676 @@
+package lar.app.ui
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.DatePicker
+import androidx.compose.material3.DatePickerDialog
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TimeInput
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.material3.rememberDatePickerState
+import androidx.compose.material3.rememberTimePickerState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.delay
+import kotlinx.serialization.json.JsonElement
+import lar.app.HomeState
+import lar.app.LarViewModel
+import lar.app.R
+import lar.app.files.PHOTO
+import lar.app.lists.isChild
+import lar.app.people.ids
+import lar.app.people.livesHere
+import lar.app.people.shownName
+import lar.app.sync.LocalRow
+import lar.app.sync.TASK
+import lar.app.tasks.Grouping
+import lar.app.tasks.TaskDraft
+import lar.app.tasks.TaskSection
+import lar.app.tasks.allDoneToday
+import lar.app.tasks.canUnmark
+import lar.app.tasks.done
+import lar.app.tasks.doneTasks
+import lar.app.tasks.draftFields
+import lar.app.tasks.draftOf
+import lar.app.tasks.dueDate
+import lar.app.tasks.dueTime
+import lar.app.tasks.homeNow
+import lar.app.tasks.overdue
+import lar.app.tasks.sections
+import lar.app.tasks.withTag
+import lar.app.ui.kit.Badge
+import lar.app.ui.kit.ConfirmDialog
+import lar.app.ui.kit.EmptyState
+import lar.app.ui.kit.LarButton
+import lar.app.ui.kit.LarButtonSize
+import lar.app.ui.kit.LarButtonVariant
+import lar.app.ui.kit.LarCard
+import lar.app.ui.kit.LarCheckbox
+import lar.app.ui.kit.LarDialog
+import lar.app.ui.kit.LarFilterChip
+import lar.app.ui.kit.LarIconButton
+import lar.app.ui.kit.LarIconTone
+import lar.app.ui.kit.LarTextField
+import lar.app.ui.kit.ListRow
+import lar.app.ui.kit.Notice
+import lar.app.ui.kit.NoticeTone
+import lar.app.ui.theme.LarIcon
+import lar.app.ui.theme.LarTheme
+import java.time.Instant
+import java.time.LocalDate
+import java.time.LocalTime
+import java.time.ZoneOffset
+
+private const val MINUTE = 60_000L
+private val GROUPINGS =
+    listOf(Grouping.Person to "Por pessoa", Grouping.Tag to "Por etiqueta", Grouping.Date to "Por data")
+
+/** O que a tela de Tarefas pede a quem a usa. Assim ela se desenha num teste, sem o `LarViewModel`. */
+internal class TaskActions(
+    val refresh: () -> Unit,
+    val dismissNotice: () -> Unit,
+    val save: (String?, Map<String, JsonElement>, String) -> Unit,
+    val delete: (String, String) -> Unit,
+    val mark: (LocalRow, Boolean) -> Unit,
+)
+
+@Composable
+internal fun TasksScreen(
+    state: HomeState,
+    refreshing: Boolean,
+    model: LarViewModel,
+) {
+    val actions =
+        remember(model) {
+            TaskActions(
+                refresh = model::refresh,
+                dismissNotice = model::dismissNotice,
+                save = model::save,
+                delete = model::delete,
+                mark = model::markTask,
+            )
+        }
+    // O "hoje" e o "atrasada" andam sozinhos com a tela aberta.
+    val now by produceState(Instant.now()) {
+        while (true) {
+            value = Instant.now()
+            delay(MINUTE)
+        }
+    }
+    TasksContent(state, refreshing, now, actions)
+}
+
+@Composable
+internal fun TasksContent(
+    state: HomeState,
+    refreshing: Boolean,
+    now: Instant,
+    actions: TaskActions,
+) {
+    // Nulo: a lista. Vazio: tarefa nova.
+    var editing by rememberSaveable { mutableStateOf<String?>(null) }
+    var opened by rememberSaveable { mutableStateOf<String?>(null) }
+    val child = isChild(state.role)
+
+    val id = editing
+    if (id != null) {
+        val task = state.tasks.find { it.id == id }
+        // Apagada por outro enquanto era editada: volta à lista, em vez de virar "Nova tarefa".
+        if (id.isNotEmpty() && task == null) {
+            LaunchedEffect(id) { editing = null }
+        } else {
+            BackHandler { editing = null }
+            TaskForm(state, task, now, actions) { editing = null }
+        }
+        return
+    }
+
+    TaskList(state, refreshing, now, actions, open = { opened = it }) { editing = "" }
+
+    val shown = state.tasks.find { it.id == opened }
+    if (shown != null) {
+        TaskDetail(
+            state = state,
+            task = shown,
+            now = now,
+            actions = actions,
+            edit =
+                if (child) {
+                    null
+                } else {
+                    {
+                        opened = null
+                        editing = shown.id
+                    }
+                },
+            close = { opened = null },
+        )
+    }
+}
+
+@Composable
+private fun TaskList(
+    state: HomeState,
+    refreshing: Boolean,
+    now: Instant,
+    actions: TaskActions,
+    open: (String) -> Unit,
+    create: () -> Unit,
+) {
+    var grouping by rememberSaveable { mutableStateOf(Grouping.Person) }
+    var tag by rememberSaveable { mutableStateOf<String?>(null) }
+    var onlyDone by rememberSaveable { mutableStateOf(false) }
+    var showDone by rememberSaveable { mutableStateOf(false) }
+    val child = isChild(state.role)
+    val filtered = withTag(state.tasks, tag)
+    val waiting = filtered.filterNot { it.done() }
+
+    Refreshable(refreshing, actions.refresh) {
+        Column(
+            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(LarTheme.spacing.md),
+            verticalArrangement = Arrangement.spacedBy(LarTheme.spacing.md),
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("Tarefas", style = MaterialTheme.typography.headlineLarge)
+                    if (state.tasks.isNotEmpty()) {
+                        Text(
+                            openSummary(state.tasks.count { !it.done() }),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+                if (!child) {
+                    LarIconButton(R.drawable.ms_add, "Nova tarefa", create, tone = LarIconTone.Primary)
+                }
+            }
+            Banners(state, actions)
+            if (state.tasks.isEmpty()) {
+                if (!state.firstSync) Empty(child, create)
+                return@Column
+            }
+            ChipRow {
+                GROUPINGS.forEach { (value, label) ->
+                    LarFilterChip(label, grouping == value && !onlyDone, {
+                        grouping = value
+                        onlyDone = false
+                    })
+                }
+            }
+            ChipRow {
+                state.tags.forEach { row ->
+                    LarFilterChip(
+                        row.text("name").orEmpty(),
+                        tag == row.id,
+                        { tag = if (tag == row.id) null else row.id },
+                        role = Role.Checkbox,
+                    )
+                }
+                LarFilterChip("Feitas", onlyDone, { onlyDone = !onlyDone }, role = Role.Checkbox)
+            }
+            if (onlyDone) {
+                val all = doneTasks(filtered, now, all = true)
+                if (all.isEmpty()) Muted("Nenhuma tarefa feita.") else Rows(state, all, now, actions, open)
+                return@Column
+            }
+            if (allDoneToday(filtered, now)) Text("Tudo feito por hoje.", style = MaterialTheme.typography.titleMedium)
+            val blocks =
+                sections(
+                    grouping,
+                    waiting,
+                    state.people,
+                    state.groups,
+                    state.tags,
+                    now,
+                    // A criança só tem as dela: os outros pareceriam sem nada.
+                    everyone = !child && tag == null,
+                )
+            if (blocks.isEmpty() && tag != null) Muted("Nenhuma tarefa aberta com essa etiqueta.")
+            blocks.forEach { block ->
+                key(block.key) { Block(state, block, now, actions, open) }
+            }
+            val recent = doneTasks(filtered, now, all = false)
+            if (recent.isNotEmpty()) {
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 48.dp)
+                        .clickable(role = Role.Button) { showDone = !showDone }
+                        .semantics { stateDescription = if (showDone) "Aberto" else "Fechado" },
+                    horizontalArrangement = Arrangement.spacedBy(LarTheme.spacing.xs),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(doneTitle(recent.size), style = MaterialTheme.typography.labelLarge)
+                    LarIcon(R.drawable.ms_chevron_right, null, Modifier.rotate(if (showDone) 90f else 0f))
+                }
+                if (showDone) Rows(state, recent, now, actions, open)
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun Refreshable(
+    refreshing: Boolean,
+    refresh: () -> Unit,
+    content: @Composable () -> Unit,
+) {
+    PullToRefreshBox(
+        isRefreshing = refreshing,
+        onRefresh = refresh,
+        modifier = Modifier.safeDrawingPadding().fillMaxSize(),
+    ) { content() }
+}
+
+@Composable
+private fun Banners(
+    state: HomeState,
+    actions: TaskActions,
+) {
+    if (state.failed && state.pending > 0) Notice(waiting(state.pending), tone = NoticeTone.Offline)
+    if (state.firstSync) {
+        Text("Trazendo os dados da casa")
+        LinearProgressIndicator(Modifier.fillMaxWidth())
+    }
+    state.notice?.let { notice ->
+        Notice(notice) {
+            LarButton("Entendi", actions.dismissNotice, variant = LarButtonVariant.Ghost, size = LarButtonSize.Sm)
+        }
+    }
+}
+
+@Composable
+private fun Empty(
+    child: Boolean,
+    create: () -> Unit,
+) {
+    Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+        EmptyState(
+            R.drawable.ms_task_alt,
+            "Nenhuma tarefa",
+            if (child) "Nada para você por enquanto." else "Comece pelo que se repete: lixo, contas, mochila.",
+        )
+        if (!child) LarButton("Nova tarefa", create, icon = R.drawable.ms_add)
+    }
+}
+
+@Composable
+private fun ChipRow(content: @Composable () -> Unit) {
+    Row(
+        Modifier.horizontalScroll(rememberScrollState()),
+        horizontalArrangement = Arrangement.spacedBy(LarTheme.spacing.sm),
+        verticalAlignment = Alignment.CenterVertically,
+    ) { content() }
+}
+
+@Composable
+private fun Muted(text: String) {
+    Text(text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+}
+
+@Composable
+private fun Block(
+    state: HomeState,
+    block: TaskSection,
+    now: Instant,
+    actions: TaskActions,
+    open: (String) -> Unit,
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(LarTheme.spacing.sm)) {
+        Text(block.title, style = MaterialTheme.typography.titleMedium)
+        if (block.tasks.isEmpty()) {
+            Muted(nothingWith(block.title))
+        } else {
+            Rows(state, block.tasks, now, actions, open)
+        }
+    }
+}
+
+@Composable
+private fun Rows(
+    state: HomeState,
+    tasks: List<LocalRow>,
+    now: Instant,
+    actions: TaskActions,
+    open: (String) -> Unit,
+) {
+    LarCard {
+        tasks.forEachIndexed { index, task ->
+            if (index > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
+            key(task.id) { TaskRow(state, task, now, actions, open) }
+        }
+    }
+}
+
+/** Quem faz: a pessoa ou o grupo que o celular conhece. */
+private fun assignee(
+    state: HomeState,
+    task: LocalRow,
+): Pair<LocalRow, String>? {
+    val person = state.people.find { it.id == task.text("assignee_person_id") }
+    if (person != null) return person to shownName(person)
+    val group = state.groups.find { it.id == task.text("assignee_group_id") }
+    return group?.let { it to it.text("name").orEmpty() }
+}
+
+private fun userName(
+    state: HomeState,
+    userId: String?,
+): String? {
+    val personId = state.users.find { it.id == userId }?.text("person_id")
+    return state.people.find { it.id == personId }?.let(::shownName)
+}
+
+@Composable
+private fun TaskRow(
+    state: HomeState,
+    task: LocalRow,
+    now: Instant,
+    actions: TaskActions,
+    open: (String) -> Unit,
+) {
+    val done = task.done()
+    val who = assignee(state, task)
+    val late = overdue(task, now)
+    val due = task.dueDate()?.let { dueText(it, task.dueTime(), homeNow(now).toLocalDate()) }
+    val title = task.text("title").orEmpty()
+    val support =
+        if (done) {
+            doneByText(userName(state, task.text("done_by")))
+        } else {
+            listOfNotNull(who?.second, due.takeUnless { late }).joinToString(" · ").ifEmpty { null }
+        }
+    ListRow(
+        title = title,
+        modifier = Modifier.clickable(role = Role.Button) { open(task.id) },
+        support = support,
+        done = done,
+        leading = {
+            LarCheckbox(
+                done,
+                { actions.mark(task, !done) },
+                enabled = !done || canUnmark(task, state.role, state.userId, now),
+                modifier = Modifier.semantics { contentDescription = "Feita: $title" },
+            )
+        },
+        extra = {
+            if (late && due != null) {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(LarTheme.spacing.xs),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    val color = MaterialTheme.colorScheme.error
+                    LarIcon(R.drawable.ms_warning, null, Modifier.size(16.dp), color)
+                    Text("Atrasada: $due", style = MaterialTheme.typography.bodySmall, color = color)
+                }
+            }
+            task.rejection?.let { Rejection(it) }
+        },
+    ) {
+        if (who != null) {
+            val (row, name) = who
+            Avatar(row.text("color"), name.take(1).uppercase(), row.text(PHOTO), 32.dp)
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun TaskDetail(
+    state: HomeState,
+    task: LocalRow,
+    now: Instant,
+    actions: TaskActions,
+    edit: (() -> Unit)?,
+    close: () -> Unit,
+) {
+    var confirming by remember { mutableStateOf(false) }
+    val title = task.text("title").orEmpty()
+    if (confirming) {
+        ConfirmDialog(
+            title = "Apagar “$title”?",
+            text = "A tarefa some de todos os celulares.",
+            action = "Apagar",
+            onConfirm = {
+                actions.delete(TASK, task.id)
+                close()
+            },
+            onDismiss = { confirming = false },
+        )
+        return
+    }
+    val today = homeNow(now).toLocalDate()
+    LarDialog(
+        title = title,
+        onDismiss = close,
+        confirm = { if (edit != null) LarButton("Editar", edit) },
+        dismiss = { LarButton("Fechar", close, variant = LarButtonVariant.Ghost) },
+    ) {
+        Column(
+            Modifier.verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(LarTheme.spacing.sm),
+        ) {
+            Text("Quem faz: ${assignee(state, task)?.second ?: "ninguém"}")
+            val due = task.dueDate()?.let { dueText(it, task.dueTime(), today) }
+            Text("Prazo: ${due ?: "sem data"}")
+            val tags = state.tags.filter { it.id in task.ids("tag_ids") }
+            if (tags.isNotEmpty()) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(LarTheme.spacing.sm)) {
+                    tags.forEach { Badge(it.text("name").orEmpty(), LarTheme.colors.pastel(it.text("color"))) }
+                }
+            }
+            task.text("notes")?.let { Text(it) }
+            if (task.done()) {
+                Text(doneByText(userName(state, task.text("done_by"))))
+                if (canUnmark(task, state.role, state.userId, now)) {
+                    LarButton("Desmarcar", { actions.mark(task, false) }, variant = LarButtonVariant.Secondary)
+                }
+            }
+            task.rejection?.let { Rejection(it) }
+            if (edit != null) LarButton("Apagar", { confirming = true }, variant = LarButtonVariant.Danger)
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
+@Composable
+private fun TaskForm(
+    state: HomeState,
+    task: LocalRow?,
+    now: Instant,
+    actions: TaskActions,
+    close: () -> Unit,
+) {
+    // Como a tarefa estava ao abrir: só o que a pessoa mudar é gravado.
+    val before = remember(task?.id) { task?.let(::draftOf) }
+    val start = before ?: TaskDraft()
+    var title by rememberSaveable { mutableStateOf(start.title) }
+    var notes by rememberSaveable { mutableStateOf(start.notes) }
+    var personId by rememberSaveable { mutableStateOf(start.personId) }
+    var groupId by rememberSaveable { mutableStateOf(start.groupId) }
+    var date by rememberSaveable { mutableStateOf(start.date?.toString()) }
+    var time by rememberSaveable { mutableStateOf(start.time?.toString()) }
+    var tags by rememberSaveable { mutableStateOf(start.tagIds.joinToString(",")) }
+    var pickingDate by rememberSaveable { mutableStateOf(false) }
+    var pickingTime by rememberSaveable { mutableStateOf(false) }
+    val chosen = tags.split(",").filter { it.isNotEmpty() }
+    val today = homeNow(now).toLocalDate()
+    val day = date?.let(LocalDate::parse)
+    val hour = time?.let(LocalTime::parse)
+
+    fun assign(
+        person: String?,
+        group: String?,
+    ) {
+        personId = person
+        groupId = group
+    }
+
+    Column(
+        Modifier
+            .safeDrawingPadding()
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(LarTheme.spacing.md),
+        verticalArrangement = Arrangement.spacedBy(LarTheme.spacing.md),
+    ) {
+        Text(if (task == null) "Nova tarefa" else "Editar tarefa", style = MaterialTheme.typography.headlineLarge)
+        LarTextField(
+            value = title,
+            onValueChange = { title = it.take(120) },
+            label = "O que fazer",
+            modifier = Modifier.fillMaxWidth(),
+            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+        )
+        Text("Quem faz", style = MaterialTheme.typography.labelLarge)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(LarTheme.spacing.sm)) {
+            LarFilterChip("Ninguém", personId == null && groupId == null, { assign(null, null) })
+            state.people.sortedBy { !livesHere(it) }.forEach { person ->
+                LarFilterChip(shownName(person), personId == person.id, { assign(person.id, null) })
+            }
+            state.groups.forEach { group ->
+                LarFilterChip(group.text("name").orEmpty(), groupId == group.id, { assign(null, group.id) })
+            }
+        }
+        Text("Prazo", style = MaterialTheme.typography.labelLarge)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(LarTheme.spacing.sm)) {
+            LarButton(
+                day?.let { dueText(it, null, today) } ?: "Escolher data",
+                { pickingDate = true },
+                variant = LarButtonVariant.Secondary,
+                icon = R.drawable.ms_calendar_month,
+            )
+            if (day != null) {
+                LarButton(
+                    hour?.toString() ?: "Escolher hora",
+                    { pickingTime = true },
+                    variant = LarButtonVariant.Secondary,
+                    icon = R.drawable.ms_schedule,
+                )
+                LarButton(
+                    "Sem data",
+                    {
+                        date = null
+                        time = null
+                    },
+                    variant = LarButtonVariant.Ghost,
+                )
+                if (hour != null) LarButton("Sem hora", { time = null }, variant = LarButtonVariant.Ghost)
+            }
+        }
+        if (state.tags.isNotEmpty()) {
+            Text("Etiquetas", style = MaterialTheme.typography.labelLarge)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(LarTheme.spacing.sm)) {
+                state.tags.forEach { tag ->
+                    val on = tag.id in chosen
+                    LarFilterChip(
+                        tag.text("name").orEmpty(),
+                        on,
+                        { tags = (if (on) chosen - tag.id else chosen + tag.id).joinToString(",") },
+                        role = Role.Checkbox,
+                    )
+                }
+            }
+        }
+        LarTextField(
+            value = notes,
+            onValueChange = { notes = it.take(4000) },
+            label = "Notas",
+            modifier = Modifier.fillMaxWidth(),
+            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+            singleLine = false,
+            minLines = 3,
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(LarTheme.spacing.sm)) {
+            LarButton(
+                "Salvar",
+                {
+                    val after = TaskDraft(title, notes, personId, groupId, day, hour, chosen)
+                    val fields = draftFields(before, after)
+                    if (fields.isNotEmpty()) actions.save(task?.id, fields, TASK)
+                    close()
+                },
+                enabled = title.isNotBlank(),
+            )
+            LarButton("Cancelar", close, variant = LarButtonVariant.Ghost)
+        }
+    }
+
+    if (pickingDate) {
+        // O calendário do Material conta os dias em UTC.
+        val picker =
+            rememberDatePickerState(
+                initialSelectedDateMillis = (day ?: today).atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli(),
+            )
+        DatePickerDialog(
+            onDismissRequest = { pickingDate = false },
+            confirmButton = {
+                LarButton("Escolher", {
+                    picker.selectedDateMillis?.let {
+                        date =
+                            Instant
+                                .ofEpochMilli(it)
+                                .atZone(ZoneOffset.UTC)
+                                .toLocalDate()
+                                .toString()
+                    }
+                    pickingDate = false
+                })
+            },
+            dismissButton = {
+                LarButton("Cancelar", { pickingDate = false }, variant = LarButtonVariant.Ghost)
+            },
+        ) { DatePicker(picker) }
+    }
+    if (pickingTime) {
+        val picker = rememberTimePickerState(hour?.hour ?: 9, hour?.minute ?: 0, is24Hour = true)
+        LarDialog(
+            title = "Hora",
+            onDismiss = { pickingTime = false },
+            confirm = {
+                LarButton("Escolher", {
+                    time = LocalTime.of(picker.hour, picker.minute).toString()
+                    pickingTime = false
+                })
+            },
+            dismiss = { LarButton("Cancelar", { pickingTime = false }, variant = LarButtonVariant.Ghost) },
+        ) { TimeInput(picker) }
+    }
+}

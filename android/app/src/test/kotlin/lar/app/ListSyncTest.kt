@@ -19,7 +19,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
-private class Store : SyncStore {
+internal class Store : SyncStore {
     val rows = mutableMapOf<String, LocalRow>()
     val queue = mutableListOf<PendingMutation>()
     val notices = mutableListOf<String>()
@@ -61,8 +61,8 @@ private class Store : SyncStore {
     }
 }
 
-/** Uma casa que recusa com o motivo dado, ou aceita sem dar versão a quem e quando marcou. */
-private class House(
+/** Uma casa que recusa com o motivo dado, ou aceita sem dar versão a quem e quando marcou (item ou tarefa). */
+internal class House(
     private val reason: String? = null,
     private val changes: List<Incoming> = emptyList(),
 ) : SyncTransport {
@@ -70,7 +70,7 @@ private class House(
         changes.map { change ->
             val versions =
                 change.fields.keys
-                    .filterNot { it.startsWith("checked_") }
+                    .filterNot { it.startsWith("checked_") || it.startsWith("done_") }
                     .associateWith { 1L }
             Outcome(change.changeId, accepted = reason == null, versions = versions, reason = reason)
         }

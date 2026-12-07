@@ -105,6 +105,39 @@ data class ListFavoriteEntity(
     val rejection: String?,
 )
 
+/** Cópia só de leitura: na F1.3 só há as etiquetas de fábrica. */
+@Entity(tableName = "tag")
+data class TagEntity(
+    @PrimaryKey val id: String,
+    val name: String,
+    /** Nome de um token pastel. */
+    val color: String?,
+    val builtin: Boolean,
+    val versions: String,
+    val confirmed: String,
+    @ColumnInfo(name = "is_new") val isNew: Boolean,
+    val rejection: String?,
+)
+
+@Entity(tableName = "task")
+data class TaskEntity(
+    @PrimaryKey val id: String,
+    val title: String,
+    val notes: String?,
+    @ColumnInfo(name = "assignee_person_id") val assigneePersonId: String?,
+    @ColumnInfo(name = "assignee_group_id") val assigneeGroupId: String?,
+    @ColumnInfo(name = "due_date") val dueDate: String?,
+    @ColumnInfo(name = "due_time") val dueTime: String?,
+    /** Lista de ids de etiqueta, em JSON. */
+    @ColumnInfo(name = "tag_ids") val tagIds: String,
+    @ColumnInfo(name = "done_at") val doneAt: String?,
+    @ColumnInfo(name = "done_by") val doneBy: String?,
+    val versions: String,
+    val confirmed: String,
+    @ColumnInfo(name = "is_new") val isNew: Boolean,
+    val rejection: String?,
+)
+
 /** Quantas vezes cada texto foi marcado neste celular, para sugerir o favorito. Não sincroniza. */
 @Entity(tableName = "list_mark_count", primaryKeys = ["list_id", "text_key"])
 data class ListMarkCount(
@@ -216,6 +249,30 @@ interface SyncDao {
     @Upsert
     fun put(count: ListMarkCount)
 
+    @Query("SELECT * FROM tag WHERE id = :id")
+    fun tag(id: String): TagEntity?
+
+    @Upsert
+    fun save(tag: TagEntity)
+
+    @Query("DELETE FROM tag WHERE id = :id")
+    fun deleteTag(id: String)
+
+    @Query("SELECT * FROM tag ORDER BY name COLLATE NOCASE, id")
+    fun watchTags(): Flow<List<TagEntity>>
+
+    @Query("SELECT * FROM task WHERE id = :id")
+    fun task(id: String): TaskEntity?
+
+    @Upsert
+    fun save(task: TaskEntity)
+
+    @Query("DELETE FROM task WHERE id = :id")
+    fun deleteTask(id: String)
+
+    @Query("SELECT * FROM task")
+    fun watchTasks(): Flow<List<TaskEntity>>
+
     @Query("SELECT * FROM app_user WHERE id = :id")
     fun user(id: String): UserEntity?
 
@@ -290,6 +347,13 @@ class ListsMigration : AutoMigrationSpec {
     }
 }
 
+/** Como nas listas: o app anterior pulou as tarefas e as etiquetas, mas avançou o cursor. */
+class TasksMigration : AutoMigrationSpec {
+    override fun onPostMigrate(db: SupportSQLiteDatabase) {
+        db.execSQL("DELETE FROM local_meta WHERE `key` = ?", arrayOf<Any>(MetaKeys.CURSOR))
+    }
+}
+
 @Database(
     entities = [
         LocalMeta::class,
@@ -301,13 +365,16 @@ class ListsMigration : AutoMigrationSpec {
         ListItemEntity::class,
         ListFavoriteEntity::class,
         ListMarkCount::class,
+        TagEntity::class,
+        TaskEntity::class,
     ],
-    version = 5,
+    version = 6,
     autoMigrations = [
         AutoMigration(from = 1, to = 2),
         AutoMigration(from = 2, to = 3),
         AutoMigration(from = 3, to = 4, spec = PhotoMigration::class),
         AutoMigration(from = 4, to = 5, spec = ListsMigration::class),
+        AutoMigration(from = 5, to = 6, spec = TasksMigration::class),
     ],
 )
 abstract class LarDatabase : RoomDatabase() {

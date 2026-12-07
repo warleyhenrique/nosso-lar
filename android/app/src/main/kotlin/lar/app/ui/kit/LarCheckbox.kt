@@ -4,17 +4,20 @@ import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
 
 @Composable
 fun LarCheckbox(
     checked: Boolean,
     onCheckedChange: (Boolean) -> Unit,
     enabled: Boolean = true,
+    modifier: Modifier = Modifier,
 ) {
     Checkbox(
         checked = checked,
         onCheckedChange = onCheckedChange,
         enabled = enabled,
+        modifier = modifier,
         colors =
             CheckboxDefaults.colors(
                 checkedColor = MaterialTheme.colorScheme.primary,

@@ -1,0 +1,266 @@
+package lar.app.tasks
+
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonPrimitive
+import lar.app.lists.isChild
+import lar.app.people.idList
+import lar.app.people.ids
+import lar.app.people.livesHere
+import lar.app.people.shownName
+import lar.app.sync.LocalRow
+import java.time.DayOfWeek
+import java.time.Instant
+import java.time.LocalDate
+import java.time.LocalDateTime
+import java.time.LocalTime
+import java.time.ZoneId
+import java.time.temporal.TemporalAdjusters
+
+// Regras de docs/modulos/tarefas.md. A tela só desenha o que sai daqui.
+
+/** "Hoje" é o dia na casa, e não o do fuso do celular. */
+val HOME_ZONE: ZoneId = ZoneId.of("America/Sao_Paulo")
+
+/** Por quantos dias a feita fica em "Feitas" antes de só aparecer no filtro. */
+private const val DONE_DAYS = 7L
+
+enum class Grouping { Person, Tag, Date }
+
+fun homeNow(now: Instant): LocalDateTime = LocalDateTime.ofInstant(now, HOME_ZONE)
+
+fun LocalRow.done(): Boolean = text("done_at") != null
+
+fun LocalRow.dueDate(): LocalDate? = text("due_date")?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
+
+fun LocalRow.dueTime(): LocalTime? = text("due_time")?.let { runCatching { LocalTime.parse(it) }.getOrNull() }
+
+/** O dia, na casa, em que foi marcada. */
+fun LocalRow.doneDate(): LocalDate? =
+    text("done_at")?.let { at -> runCatching { homeNow(Instant.parse(at)).toLocalDate() }.getOrNull() }
+
+/** Não feita, com a data antes de hoje, ou hoje com a hora já passada. */
+fun overdue(
+    task: LocalRow,
+    now: Instant,
+): Boolean {
+    val date = task.dueDate()
+    if (date == null || task.done()) return false
+    val here = homeNow(now)
+    val today = here.toLocalDate()
+    if (date != today) return date < today
+    val time = task.dueTime() ?: return false
+    return time < here.toLocalTime()
+}
+
+/** Pelo prazo (sem data por último), depois pelo título. A mesma ordem do servidor. */
+fun orderTasks(tasks: List<LocalRow>): List<LocalRow> =
+    tasks.sortedWith(
+        compareBy<LocalRow, LocalDate?>(nullsLast()) { it.dueDate() }
+            .thenBy(nullsLast()) { it.dueTime() }
+            .thenBy { it.text("title").orEmpty().lowercase() }
+            .thenBy { it.id },
+    )
+
+/** As marcadas há pouco primeiro. Sem `all`, só as dos últimos 7 dias. */
+fun doneTasks(
+    tasks: List<LocalRow>,
+    now: Instant,
+    all: Boolean,
+): List<LocalRow> {
+    val first = homeNow(now).toLocalDate().minusDays(DONE_DAYS - 1)
+    return tasks
+        .filter { task -> task.done() && (all || task.doneDate()?.let { it >= first } != false) }
+        .sortedByDescending { it.text("done_at") }
+}
+
+/** Nada atrasado nem para hoje, e algo foi feito hoje. */
+fun allDoneToday(
+    tasks: List<LocalRow>,
+    now: Instant,
+): Boolean {
+    val today = homeNow(now).toLocalDate()
+    val waiting = tasks.any { task -> !task.done() && task.dueDate()?.let { it <= today } == true }
+    return !waiting && tasks.any { it.doneDate() == today }
+}
+
+fun withTag(
+    tasks: List<LocalRow>,
+    tagId: String?,
+): List<LocalRow> = if (tagId == null) tasks else tasks.filter { tagId in it.ids("tag_ids") }
+
+/** Um bloco da tela. `person` e `group` só no agrupamento por pessoa. */
+data class TaskSection(
+    val key: String,
+    val title: String,
+    val tasks: List<LocalRow>,
+    val person: LocalRow? = null,
+    val group: LocalRow? = null,
+)
+
+/**
+ * Os blocos das tarefas abertas. Pessoa ou grupo que o celular não tem conta como "Sem dono", e
+ * etiqueta desconhecida é ignorada. Com `everyone`, quem mora aqui aparece mesmo sem tarefa.
+ */
+fun sections(
+    grouping: Grouping,
+    open: List<LocalRow>,
+    people: List<LocalRow>,
+    groups: List<LocalRow>,
+    tags: List<LocalRow>,
+    now: Instant,
+    everyone: Boolean,
+): List<TaskSection> =
+    when (grouping) {
+        Grouping.Person -> byPerson(orderTasks(open), people, groups, everyone)
+        Grouping.Tag -> byTag(orderTasks(open), tags)
+        Grouping.Date -> byDate(orderTasks(open), now)
+    }
+
+private fun byPerson(
+    open: List<LocalRow>,
+    people: List<LocalRow>,
+    groups: List<LocalRow>,
+    everyone: Boolean,
+): List<TaskSection> {
+    // Quem mora aqui primeiro, depois quem é de fora.
+    val ordered = people.sortedWith(compareBy({ !livesHere(it) }, { shownName(it).lowercase() }, { it.id }))
+    val ofPeople =
+        ordered.mapNotNull { person ->
+            val mine = open.filter { it.text("assignee_person_id") == person.id }
+            if (mine.isEmpty() && !(everyone && livesHere(person))) {
+                null
+            } else {
+                TaskSection(person.id, shownName(person), mine, person = person)
+            }
+        }
+    val ofGroups =
+        groups.mapNotNull { group ->
+            val theirs = open.filter { it.text("assignee_group_id") == group.id }
+            if (theirs.isEmpty()) {
+                null
+            } else {
+                TaskSection(group.id, group.text("name").orEmpty(), theirs, group = group)
+            }
+        }
+    val taken = (ofPeople + ofGroups).flatMap { it.tasks }.map { it.id }.toSet()
+    val nobody = open.filter { it.id !in taken }
+    return ofPeople + ofGroups + listOfNotNull(nobody.section("none", "Sem dono"))
+}
+
+private fun byTag(
+    open: List<LocalRow>,
+    tags: List<LocalRow>,
+): List<TaskSection> {
+    // Com duas etiquetas, a tarefa aparece nas duas.
+    val tagged =
+        tags.mapNotNull { tag ->
+            open.filter { tag.id in it.ids("tag_ids") }.section(tag.id, tag.text("name").orEmpty())
+        }
+    val known = tags.map { it.id }.toSet()
+    val bare = open.filter { task -> task.ids("tag_ids").none { it in known } }
+    return tagged + listOfNotNull(bare.section("none", "Sem etiqueta"))
+}
+
+private fun byDate(
+    open: List<LocalRow>,
+    now: Instant,
+): List<TaskSection> {
+    val today = homeNow(now).toLocalDate()
+    // A semana vai até domingo.
+    val sunday = today.with(TemporalAdjusters.nextOrSame(DayOfWeek.SUNDAY))
+    val names = listOf("Atrasadas", "Hoje", "Amanhã", "Esta semana", "Depois", "Sem data")
+    val buckets =
+        open.groupBy { task ->
+            val date = task.dueDate()
+            when {
+                date == null -> 5
+                overdue(task, now) -> 0
+                date == today -> 1
+                date == today.plusDays(1) -> 2
+                date <= sunday -> 3
+                else -> 4
+            }
+        }
+    return names.indices.mapNotNull { index -> buckets[index]?.section("date-$index", names[index]) }
+}
+
+private fun List<LocalRow>.section(
+    key: String,
+    title: String,
+): TaskSection? = if (isEmpty()) null else TaskSection(key, title, this)
+
+/** Desmarcar, só no mesmo dia; a criança, só o que ela mesma marcou. */
+fun canUnmark(
+    task: LocalRow,
+    role: String?,
+    userId: String?,
+    now: Instant,
+): Boolean {
+    val today = task.doneDate() == homeNow(now).toLocalDate()
+    return today && (!isChild(role) || (userId != null && task.text("done_by") == userId))
+}
+
+/** Marcar leva a hora e quem; desmarcar apaga os dois. */
+fun doneFields(
+    done: Boolean,
+    userId: String?,
+    now: Instant,
+): Map<String, JsonElement> {
+    if (!done) return mapOf("done_at" to JsonNull, "done_by" to JsonNull)
+    val fields = mutableMapOf<String, JsonElement>("done_at" to JsonPrimitive(now.toString()))
+    if (userId != null) fields["done_by"] = JsonPrimitive(userId)
+    return fields
+}
+
+/** O que a pessoa preencheu em "Nova tarefa" ou ao editar. */
+data class TaskDraft(
+    val title: String = "",
+    val notes: String = "",
+    /** Um dos dois, ou nenhum. */
+    val personId: String? = null,
+    val groupId: String? = null,
+    val date: LocalDate? = null,
+    val time: LocalTime? = null,
+    val tagIds: List<String> = emptyList(),
+)
+
+fun draftOf(task: LocalRow): TaskDraft =
+    TaskDraft(
+        title = task.text("title").orEmpty(),
+        notes = task.text("notes").orEmpty(),
+        personId = task.text("assignee_person_id"),
+        groupId = task.text("assignee_group_id"),
+        date = task.dueDate(),
+        time = task.dueTime(),
+        tagIds = task.ids("tag_ids"),
+    )
+
+/**
+ * Só o que a pessoa mudou em relação a `before`, para não passar por cima do que outro mudou em
+ * outro campo. Quem faz vai sempre em par, e a hora só com a data.
+ */
+fun draftFields(
+    before: TaskDraft?,
+    after: TaskDraft,
+): Map<String, JsonElement> {
+    val old = before ?: TaskDraft()
+    val fields = mutableMapOf<String, JsonElement>()
+
+    fun text(value: String?): JsonElement = if (value.isNullOrEmpty()) JsonNull else JsonPrimitive(value)
+
+    if (after.title.trim() != old.title) fields["title"] = JsonPrimitive(after.title.trim())
+    if (after.notes.trim() != old.notes) fields["notes"] = text(after.notes.trim())
+    if (after.personId != old.personId || after.groupId != old.groupId) {
+        fields["assignee_person_id"] = text(after.personId)
+        fields["assignee_group_id"] = text(after.groupId)
+    }
+    val time = after.time.takeIf { after.date != null }
+    if (after.date != old.date) fields["due_date"] = text(after.date?.toString())
+    if (time != old.time) fields["due_time"] = text(time?.toString())
+    if (after.tagIds.toSet() != old.tagIds.toSet()) {
+        fields["tag_ids"] = idList(after.tagIds)
+    }
+    // Numa tarefa nova, o que está vazio não vai.
+    return if (before == null) fields.filterValues { it != JsonNull } else fields
+}

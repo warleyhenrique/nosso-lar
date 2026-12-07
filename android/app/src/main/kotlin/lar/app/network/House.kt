@@ -40,6 +40,8 @@ import lar.app.sync.PERSON
 import lar.app.sync.Page
 import lar.app.sync.PendingMutation
 import lar.app.sync.SyncTransport
+import lar.app.sync.TAG
+import lar.app.sync.TASK
 import lar.app.sync.UPSERT
 import lar.app.sync.USER
 import okhttp3.MediaType.Companion.toMediaType
@@ -96,7 +98,7 @@ interface House {
     )
 }
 
-private val ENTITIES = setOf(PERSON, GROUP, USER, LIST, LIST_ITEM, LIST_FAVORITE)
+private val ENTITIES = setOf(PERSON, GROUP, USER, LIST, LIST_ITEM, LIST_FAVORITE, TAG, TASK)
 private val OPS = setOf(UPSERT, DELETE, "revoke")
 
 /** "https://Casa.Exemplo/" vira "casa.exemplo". */

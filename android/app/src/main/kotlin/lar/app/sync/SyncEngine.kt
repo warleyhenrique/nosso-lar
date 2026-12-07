@@ -19,12 +19,15 @@ const val USER = "user"
 const val LIST = "list"
 const val LIST_ITEM = "list_item"
 const val LIST_FAVORITE = "list_favorite"
+const val TAG = "tag"
+const val TASK = "task"
 
 /** Sem este campo ainda não há o que mostrar. */
 private fun mainField(entity: String) =
     when (entity) {
         USER -> "person_id"
         LIST_ITEM, LIST_FAVORITE -> "text"
+        TASK -> "title"
         else -> "name"
     }
 
@@ -34,6 +37,7 @@ private fun refusedNew(row: LocalRow): String? {
         GROUP -> "O grupo “$name” não entrou no cadastro da casa."
         LIST -> "A lista “$name” não entrou na casa."
         LIST_ITEM -> "O item “$name” não entrou na lista."
+        TASK -> "A tarefa “$name” não entrou na casa."
         // Outro celular já tinha dado a estrela: o favorito dele chega pelo pull.
         LIST_FAVORITE -> null
         else -> "A pessoa “$name” não entrou no cadastro da casa."
@@ -140,15 +144,13 @@ class SyncEngine(
         fields: Map<String, JsonElement>,
         entity: String = PERSON,
     ): String {
-        // A cópia de usuário é só para ler.
-        require(entity != USER)
+        // As cópias de usuário e de etiqueta são só para ler.
+        require(entity != USER && entity != TAG)
         return store.transaction {
             val existing = id?.let { store.row(entity, it) }
             val row = existing ?: LocalRow(id ?: newId(), isNew = true, entity = entity)
             val different = fields.filter { (field, value) -> differs(row.values[field], value) }
-            // Quem e quando só vão junto de `checked`: sozinhos a casa recusa.
-            val changed =
-                if ("checked" in different) different else different - setOf("checked_by", "checked_at")
+            val changed = together(entity, fields, different)
             if (changed.isEmpty()) return@transaction row.id
             val confirmed = row.confirmed.toMutableMap()
             if (!row.isNew) {
@@ -324,6 +326,24 @@ class SyncEngine(
         store.save(row.copy(values = values, versions = versions, confirmed = confirmed, isNew = false))
     }
 }
+
+/** Os campos que a casa só aceita juntos. */
+private fun together(
+    entity: String,
+    asked: Map<String, JsonElement>,
+    different: Map<String, JsonElement>,
+): Map<String, JsonElement> {
+    // Quem marcou só vai junto da marca: sozinho a casa recusa.
+    var changed = if ("checked" in different) different else different - setOf("checked_by", "checked_at")
+    if (entity == TASK) {
+        if ("done_at" !in changed) changed = changed - "done_by"
+        // Quem faz vai em par: a pessoa ou o grupo, com o outro nulo.
+        if (ASSIGNEE.any { it in changed }) changed = changed + asked.filterKeys { it in ASSIGNEE }
+    }
+    return changed
+}
+
+private val ASSIGNEE = setOf("assignee_person_id", "assignee_group_id")
 
 /** Lista vazia e campo sem valor são a mesma coisa. */
 private fun differs(

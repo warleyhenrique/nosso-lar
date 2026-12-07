@@ -60,8 +60,11 @@ import lar.app.sync.PERSON
 import lar.app.sync.SyncEngine
 import lar.app.sync.SyncScheduler
 import lar.app.sync.Syncer
+import lar.app.sync.TASK
 import lar.app.sync.appVersion
+import lar.app.tasks.doneFields
 import lar.app.ui.AccessApi
+import java.time.Instant
 
 /** Ao abrir o app, um pull se o último foi há mais disto. */
 private const val STALE_AFTER = 30_000L
@@ -86,6 +89,8 @@ data class HomeState(
     val lastList: String? = null,
     /** Os favoritos de todas as listas. */
     val favorites: List<LocalRow> = emptyList(),
+    val tags: List<LocalRow> = emptyList(),
+    val tasks: List<LocalRow> = emptyList(),
 )
 
 private fun watchHome(database: LarDatabase): Flow<HomeState> {
@@ -118,12 +123,26 @@ private fun watchHome(database: LarDatabase): Flow<HomeState> {
             fun inLists(rows: List<LocalRow>) = rows.filter { it.id !in deleting && it.text("list_id") in ids }
             Triple(kept, inLists(items.map { it.toLocal() }), inLists(favorites.map { it.toLocal() }))
         }
+    val chores =
+        combine(
+            dao.watchTags(),
+            dao.watchTasks(),
+            dao.watchDeleting(),
+        ) { tags, tasks, deleting ->
+            // Apagar a pessoa apaga as tarefas dela: já somem junto.
+            val kept =
+                tasks
+                    .map { it.toLocal() }
+                    .filterNot { it.id in deleting || it.text("assignee_person_id") in deleting }
+            tags.map { it.toLocal() } to kept
+        }
     return combine(
         family,
         shopping,
+        chores,
         dao.watchPendingCount(),
         dao.watchMeta(),
-    ) { (people, groups, users), (lists, items, favorites), pending, rows ->
+    ) { (people, groups, users), (lists, items, favorites), (tags, tasks), pending, rows ->
         val meta = rows.associate { it.key to it.value }
         val failed = MetaKeys.FAILED in meta
         HomeState(
@@ -142,6 +161,8 @@ private fun watchHome(database: LarDatabase): Flow<HomeState> {
             items = items,
             lastList = meta[MetaKeys.LAST_LIST],
             favorites = favorites,
+            tags = tags,
+            tasks = tasks,
         )
     }
 }
@@ -278,6 +299,12 @@ class LarViewModel(
         val favorites = dao.favoritesOf(listId).map { it.toLocal() }
         if (shouldSuggestFavorite(count, favorites, text)) toSuggest.value = item
     }
+
+    /** Marca ou desmarca a tarefa. A casa grava a hora e quem marcou do jeito dela. */
+    fun markTask(
+        task: LocalRow,
+        done: Boolean,
+    ) = save(task.id, doneFields(done, home.value?.userId, Instant.now()), TASK)
 
     fun addFavorite(item: LocalRow) = save(null, favoriteFields(item), LIST_FAVORITE)
 

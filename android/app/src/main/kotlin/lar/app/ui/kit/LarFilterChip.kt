@@ -23,6 +23,8 @@ fun LarFilterChip(
     text: String,
     selected: Boolean,
     onClick: () -> Unit,
+    /** `Checkbox` quando dá para marcar mais de um. */
+    role: Role = Role.RadioButton,
 ) {
     val scheme = MaterialTheme.colorScheme
     Surface(
@@ -30,7 +32,7 @@ fun LarFilterChip(
             Modifier
                 .minimumInteractiveComponentSize()
                 .clip(CircleShape)
-                .selectable(selected = selected, role = Role.RadioButton, onClick = onClick),
+                .selectable(selected = selected, role = role, onClick = onClick),
         shape = CircleShape,
         color = if (selected) scheme.primary else scheme.surfaceContainer,
         contentColor = if (selected) scheme.onPrimary else scheme.onSurface,

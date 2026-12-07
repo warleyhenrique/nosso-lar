@@ -319,7 +319,7 @@ private fun Header(
 }
 
 @Composable
-private fun Rejection(reason: String) {
+internal fun Rejection(reason: String) {
     Row(
         horizontalArrangement = Arrangement.spacedBy(LarTheme.spacing.xs),
         verticalAlignment = Alignment.CenterVertically,

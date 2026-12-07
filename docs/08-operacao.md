@@ -460,6 +460,34 @@ O pedido de criança (critério 5) só tem teste automatizado: o login de crian�
 
 Resultados: em 05/12/2026, o Warley informou que todos os testes da fatia deram certo. Ficou anotado que o favorito é difícil de achar e que o visual das telas ainda está fraco.
 
+## Teste da F1.3a
+
+**Antes de instalar o APK**, atualizar o servidor para a branch do servidor da fatia (dentro do tmux, se estiver pela VPN). Um servidor antigo recusa as tarefas do celular.
+
+```
+cd /opt/lar && git fetch && git checkout f1-3a-tarefas-servidor && git pull
+cd infra && docker compose exec backup /backup.sh
+docker compose build && docker compose up -d --wait
+```
+
+Há migração (`0008_tasks.sql`): o backup vem antes. Depois do merge: `git checkout main && git pull` e o mesmo `build` e `up`.
+
+Depois, instalar o APK do CI por cima do atual. A tela de Tarefas da web ainda não existe: os testes são só no app.
+
+| # | Fazer | Esperado |
+|---|---|---|
+| 1 | Abrir a aba Tarefas | "Nenhuma tarefa. Comece pelo que se repete: lixo, contas, mochila." e o botão "Nova tarefa" |
+| 2 | Criar "Levar o lixo" para o Bruno, hoje, com hora, etiqueta casa | Aparece no bloco do Bruno com o prazo e o avatar |
+| 3 | No outro celular, puxar a tela para baixo | A tarefa chega |
+| 4 | Criar uma com prazo de ontem | "Atrasada", em vermelho e com ícone |
+| 5 | "Por data" e "Por etiqueta"; tocar numa etiqueta | Os blocos mudam e o filtro vale |
+| 6 | Sem rede, um celular marca a tarefa e o outro muda o título; voltar a rede (critério 7) | Os dois mostram feita e com o título novo |
+| 7 | Abrir uma feita hoje e tocar em "Desmarcar" | Volta a aberta |
+| 8 | Criar para um grupo, marcar (critério 3, sem repetição) | Feita para o grupo, com "feito por" quem marcou |
+| 9 | Apagar uma tarefa | Pede confirmação e some dos dois |
+
+A regra da criança (critério 8) só tem teste automatizado: o login de criança é da F4.
+
 ## Atualizar
 
 ### Servidor
