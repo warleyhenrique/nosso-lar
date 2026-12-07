@@ -488,6 +488,8 @@ Depois, instalar o APK do CI por cima do atual. A tela de Tarefas da web ainda n
 
 A regra da criança (critério 8) só tem teste automatizado: o login de criança é da F4.
 
+Resultados: em 06/12/2026, o Warley informou que os testes da parte do app deram certo. Antes disso, o servidor tinha sido voltado para a `main` antes do merge: com o banco já migrado, o sync do celular dava erro e o app mostrava falta de conexão. Só volte o servidor para a `main` depois de os PRs da fatia serem mesclados.
+
 ## Atualizar
 
 ### Servidor
