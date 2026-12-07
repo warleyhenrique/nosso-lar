@@ -61,6 +61,8 @@ Notas:
 - **Adultos veem os documentos de todos**, inclusive os do outro adulto. A restrição de documentos é só para a criança (ADR 0007).
 - **Lembrete** é visto por quem o criou e pelos seus avisados. Um adulto pode criar lembrete com qualquer avisado; a criança só para si.
 - **Tarefa de grupo**: aparece para todas as pessoas do grupo e conta como feita quando uma delas marca.
+- **Tarefa e criança**: ela marca as que vê, desmarca só o que ela mesma marcou, no mesmo dia, e não pula ocorrência. Não cria, não edita e não apaga.
+- **Etiquetas**: até a F1.4 ninguém cria, muda ou apaga; existem as de fábrica.
 - **Evento de saúde** segue a regra de mascaramento abaixo, a partir da fase 2.
 
 ## Regra da saúde (fase 2 em diante)

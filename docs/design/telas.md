@@ -33,6 +33,8 @@ Quando a tela do Stitch for implementada, estas frases e escolhas **não** passa
 - Valores preenchidos em Entrar (usuário e nome da casa): o campo começa vazio.
 - Título "Bem-vindo de volta": fica o título atual da tela, "Quem está entrando?" (`web/src/screens.tsx`).
 
+Do `tarefas.html` não passam: "Criar" (fica "Nova tarefa"); "Concluídas" ("Feitas"); "Responsável" como quem faz a tarefa ("Quem faz"); as abas "Da família", "Minhas" e "Atrasadas" (fica o seletor de agrupamento Por pessoa, Por etiqueta, Por data); "Mensal" na linha (os textos são os da repetição, como "Todo mês"); a etiqueta "Manutenção", que não é de fábrica.
+
 ## App Android (390 × 844)
 
 O app usa **os mesmos tokens e componentes** (`tokens.md`, `componentes.md`) em Compose, nas fatias A1 a A5 (`../roadmap.md`): tema, depois Listas, Família, Entrar e pareamento. Cada tela do app pode ser pedida ao Stitch em formato de celular quando chegar a hora (prompt em `prompt-stitch.md`); as que não foram são derivadas da web.

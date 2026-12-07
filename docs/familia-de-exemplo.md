@@ -60,11 +60,11 @@ Números inventados.
 
 ## Tarefas
 
-| Tarefa | Responsável | Prazo | Repetição | Etiqueta |
+| Tarefa | Quem faz | Prazo | Repetição | Etiqueta |
 |---|---|---|---|---|
 | Levar o lixo reciclável | Bruno | quintas | semanal | casa |
 | Assinar a agenda escolar | Ana | 11/06/2027 | — | escola |
-| Arrumar a mochila | Clara | dias úteis | diária | escola |
+| Arrumar a mochila | Clara | segunda a sexta | semanal | escola |
 | Dar comida ao cachorro | grupo "filhos" | todo dia | diária | casa |
 | Renovar a CNH | Ana | 15/07/2027 | — | — |
 

@@ -82,7 +82,7 @@ O envio vem antes para que o pull já traga o resultado do que o próprio celula
 - Guarda só os nomes dos campos mudados, nunca os valores (ADR 0028).
 - As gravações são feitas uma de cada vez, para a ordem do `seq` ser a ordem em que ficam visíveis. Sem isso, um pull poderia pular uma mudança.
 
-Num grupo, um membro que foi apagado enquanto a mudança esperava sai da lista e o resto é aceito; a resposta não traz a versão desse campo, para o valor da casa chegar pelo pull. O mesmo vale para `checked_by` e `checked_at`, que a casa preenche a partir de `checked`.
+Num grupo, um membro que foi apagado enquanto a mudança esperava sai da lista e o resto é aceito; a resposta não traz a versão desse campo, para o valor da casa chegar pelo pull. O mesmo vale para `checked_by` e `checked_at`, que a casa preenche a partir de `checked`; para `done_by`, que ela preenche a partir de `done_at`; para o campo de quem faz que a casa anula quando chega só o outro; e para a etiqueta que não existe.
 
 O pull filtra também linha a linha: entrada de um item que o usuário não pode ver não vai, e o cursor avança assim mesmo. Apagar uma lista apaga os itens e favoritos dela, cada um com a própria entrada.
 
@@ -113,12 +113,12 @@ Casos especiais:
 | Edita um item que o usuário não pode mais ver | Rejeitada com `forbidden`; o app recebe `revoke` no pull |
 | Lista: dois marcam o mesmo item | Campo `checked` comum: último vence. Resultado igual para os dois. O uso do favorito soma uma vez só (ADR 0038); reenviar a mesma mudança não soma |
 | Criança marca um item ou mexe no que não é pedido dela | Rejeitada com `forbidden`; o app desfaz |
-| Tarefa com repetição: dois concluem a mesma ocorrência | `task_completion` é só acréscimo; a API aceita a primeira e ignora a segunda (mesma tarefa e data) |
+| Tarefa com repetição: dois concluem a mesma ocorrência | `task_completion` é só acréscimo; a API aceita a primeira e recusa a segunda (mesma tarefa e data) como `invalid`. O app descarta a recusada sem aviso, e a que valeu chega pelo pull |
 | Dose: dois marcam "Tomei" | Os dois `dose` ficam registrados; a tela mostra o primeiro (`07-lembretes.md`) |
 
 ### Registros só de acréscimo
 
-`dose`, `task_completion`, `reminder_ack`, `measurement` e `access_log` nunca são editados. Não têm `versions` por campo e não entram em conflito. Apagar um deles (quem pode) é uma marca de exclusão comum.
+`dose`, `task_completion`, `reminder_ack`, `measurement` e `access_log` nunca são editados e não entram em conflito (por dentro, o `task_completion` leva `versions` com o mesmo número em todos os campos, para usar o mesmo mecanismo). Apagar um deles (quem pode) é uma marca de exclusão comum.
 
 ## Rejeições
 
@@ -148,6 +148,7 @@ O servidor só manda a cada celular o que o usuário daquele celular pode ver. A
 - Itens de saúde de um adulto não vão para o celular de outro adulto. O evento de saúde desse adulto vai **mascarado**: título "Compromisso · [nome]", sem etiqueta, sem notas e sem local.
 - Usuário (F1.1b): quando um papel muda, a API reescreve no `change_log` o `login` e o `role` de todos os usuários, e o pull manda `null` nos campos que quem pede não pode ver. Assim quem vira admin recebe e quem deixa de ser apaga a cópia, no sync seguinte.
 - Para a saúde (F2), quando a permissão muda (alguém vira responsável, deixa de ser, muda de papel), a API escreve no `change_log` um registro de `grant` ou `revoke` para o usuário afetado. No `grant`, o pull seguinte manda os itens que passaram a ser visíveis como `upsert`.
+- Tarefas (F1.3): quando muda quem faz uma tarefa, ou os membros de um grupo, a casa grava um registro `grant` para as tarefas afetadas. No pull da criança, esse registro (ou o que mexe em quem faz) vira `upsert` com a linha inteira, se ela vê a tarefa, ou `revoke`, se não vê. Ela recebe assim o id de uma tarefa que mudou de dono, sem conteúdo nenhum. Para adultos o `grant` não muda nada.
 - Teste obrigatório: para cada linha da matriz de permissões, um teste de pull que confirma que o item vai ou não vai.
 
 ## Arquivos
