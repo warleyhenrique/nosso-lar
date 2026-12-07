@@ -1,4 +1,5 @@
 import type { components } from '@lar/contract/types';
+import type { EventField, ExceptionField } from '../permissions/events.js';
 import type { GroupField } from '../permissions/groups.js';
 import type { FAVORITE_FIELDS, ITEM_FIELDS, LIST_FIELDS } from '../permissions/lists.js';
 import type { PersonField } from '../permissions/people.js';
@@ -65,7 +66,18 @@ export const COMPLETION_COLUMNS = `id, task_id, occurrence_date::text as occurre
   to_char(done_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') as done_at, done_by, versions, deleted_at,
   ${taskAssignee('assignee_person_id')}, ${taskAssignee('assignee_group_id')}`;
 
+/** Instante como o contrato manda: UTC com milissegundos. */
+const instant = (column: string) =>
+  `to_char(${column} at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') as ${column}`;
+const dates = 'start_date::text as start_date, end_date::text as end_date';
+export const EVENT_COLUMNS = `id, title, all_day, ${instant('starts_at')}, ${instant('ends_at')}, ${dates}, timezone,
+  location, notes, participant_ids, group_ids, tag_ids, recurrence, versions, deleted_at`;
+export const EXCEPTION_COLUMNS = `id, event_id, occurrence_date::text as occurrence_date, cancelled, title,
+  ${instant('starts_at')}, ${instant('ends_at')}, ${dates}, location, notes, versions, deleted_at`;
+
 export const SYNC_SELECT = {
+  event: `select ${EVENT_COLUMNS} from event`,
+  event_exception: `select ${EXCEPTION_COLUMNS} from event_exception`,
   tag: `select ${TAG_COLUMNS} from tag`,
   task: `select ${TASK_COLUMNS} from task`,
   task_completion: `select ${COMPLETION_COLUMNS} from task_completion`,
@@ -107,6 +119,12 @@ export const toTask = (row: SyncRow, visible: readonly TaskField[]) =>
 
 export const toCompletion = (row: SyncRow, visible: readonly CompletionField[]) =>
   pick<components['schemas']['TaskCompletion']>(row, visible);
+
+export const toEvent = (row: SyncRow, visible: readonly EventField[]) =>
+  pick<components['schemas']['Event']>(row, visible);
+
+export const toException = (row: SyncRow, visible: readonly ExceptionField[]) =>
+  pick<components['schemas']['EventException']>(row, visible);
 
 export const toUser = (row: UserCopyRow, visible: readonly UserField[]) =>
   pick<components['schemas']['User']>(row, visible);
