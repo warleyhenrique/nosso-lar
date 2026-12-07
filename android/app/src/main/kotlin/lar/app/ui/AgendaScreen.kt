@@ -1,0 +1,663 @@
+package lar.app.ui
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.RadioButton
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.delay
+import kotlinx.serialization.json.JsonElement
+import lar.app.HomeState
+import lar.app.LarViewModel
+import lar.app.R
+import lar.app.agenda.AgendaDay
+import lar.app.agenda.AgendaFilter
+import lar.app.agenda.AgendaItem
+import lar.app.agenda.Event
+import lar.app.agenda.EventDraft
+import lar.app.agenda.EventException
+import lar.app.agenda.Operation
+import lar.app.agenda.SHORT_MONTH
+import lar.app.agenda.Scope
+import lar.app.agenda.agendaDays
+import lar.app.agenda.agendaEvent
+import lar.app.agenda.agendaException
+import lar.app.agenda.clock
+import lar.app.agenda.createFields
+import lar.app.agenda.dayTitle
+import lar.app.agenda.deletePlan
+import lar.app.agenda.draftOf
+import lar.app.agenda.filterEmptyText
+import lar.app.agenda.instanceOf
+import lar.app.agenda.mondayOf
+import lar.app.agenda.monthRange
+import lar.app.agenda.monthTitle
+import lar.app.agenda.savePlan
+import lar.app.agenda.scopes
+import lar.app.agenda.splitBlocked
+import lar.app.agenda.whenText
+import lar.app.lists.isChild
+import lar.app.people.livesHere
+import lar.app.people.shownName
+import lar.app.sync.EVENT
+import lar.app.tasks.homeNow
+import lar.app.ui.kit.Badge
+import lar.app.ui.kit.ConfirmDialog
+import lar.app.ui.kit.EmptyState
+import lar.app.ui.kit.LarButton
+import lar.app.ui.kit.LarButtonVariant
+import lar.app.ui.kit.LarCard
+import lar.app.ui.kit.LarDialog
+import lar.app.ui.kit.LarFilterChip
+import lar.app.ui.kit.LarIconButton
+import lar.app.ui.kit.LarIconTone
+import lar.app.ui.kit.ListRow
+import lar.app.ui.theme.LarTheme
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
+
+// A Agenda do app (docs/modulos/agenda.md). Não tem tela no Stitch: deriva da web e do kit.
+
+private const val MINUTE = 60_000L
+private const val DOTS = 3
+private val WEEK_HEAD = listOf("seg", "ter", "qua", "qui", "sex", "sáb", "dom")
+
+internal enum class AgendaView(
+    val label: String,
+    val period: String,
+) {
+    Day("Dia", "neste dia"),
+    Week("Semana", "nesta semana"),
+    Month("Mês", "neste mês"),
+}
+
+/** O que a tela pede a quem a usa. Assim ela se desenha num teste, sem o `LarViewModel`. */
+internal class AgendaActions(
+    val refresh: () -> Unit,
+    val dismissNotice: () -> Unit,
+    val saveEvents: (List<Operation>) -> Unit,
+    val filter: (AgendaFilter) -> Unit,
+    val saveTag: (String?, Map<String, JsonElement>, String) -> Unit,
+    val deleteTag: (String, String) -> Unit,
+)
+
+@Composable
+internal fun AgendaScreen(
+    state: HomeState,
+    refreshing: Boolean,
+    model: LarViewModel,
+) {
+    val actions =
+        remember(model) {
+            AgendaActions(
+                refresh = model::refresh,
+                dismissNotice = model::dismissNotice,
+                saveEvents = model::saveEvents,
+                filter = model::filterAgenda,
+                saveTag = model::save,
+                deleteTag = model::delete,
+            )
+        }
+    // O "hoje" anda sozinho com a tela aberta.
+    val now by produceState(Instant.now()) {
+        while (true) {
+            value = Instant.now()
+            delay(MINUTE)
+        }
+    }
+    AgendaContent(state, refreshing, now, ZoneId.systemDefault(), actions)
+}
+
+/** O evento aberto: o id dele e a data original da ocorrência. */
+private fun keyDate(key: String): LocalDate = LocalDate.parse(key.substringAfter('|'))
+
+@Composable
+internal fun AgendaContent(
+    state: HomeState,
+    refreshing: Boolean,
+    now: Instant,
+    zone: ZoneId,
+    actions: AgendaActions,
+    start: AgendaView = AgendaView.Week,
+) {
+    val today = homeNow(now).toLocalDate()
+    var view by rememberSaveable { mutableStateOf(start) }
+    var selected by rememberSaveable { mutableStateOf(today.toString()) }
+    var opened by rememberSaveable { mutableStateOf<String?>(null) }
+    // Nulo: a agenda. Vazio: evento novo.
+    var editing by rememberSaveable { mutableStateOf<String?>(null) }
+    // Uma gravação à espera de "Só este / Este e os próximos / Todos".
+    var question by remember { mutableStateOf<Question?>(null) }
+    val scroll = rememberScrollState()
+    val events = remember(state.events) { state.events.mapNotNull { it.agendaEvent() } }
+    val exceptions = remember(state.exceptions) { state.exceptions.mapNotNull { it.agendaException() } }
+    val day = LocalDate.parse(selected)
+
+    fun event(key: String?): Event? = key?.let { events.find { event -> event.id == it.substringBefore('|') } }
+
+    val key = editing
+    if (key != null) {
+        val event = event(key)
+        // Apagado por outro enquanto era editado: volta, em vez de virar "Novo evento".
+        if (key.isNotEmpty() && event == null) {
+            LaunchedEffect(key) { editing = null }
+        } else {
+            BackHandler { editing = null }
+            val date = if (event == null) day else keyDate(key)
+            val before =
+                if (event == null) {
+                    EventDraft(startDate = day)
+                } else {
+                    draftOf(event, instanceOf(event, exceptions, date))
+                }
+
+            fun save(
+                was: EventDraft,
+                next: EventDraft,
+            ) {
+                if (event == null) {
+                    actions.saveEvents(listOf(Operation(EVENT, null, createFields(next))))
+                    editing = null
+                    return
+                }
+                val plan = { scope: Scope -> savePlan(event, exceptions, date, was, next, scope) }
+                val whole = plan(Scope.All)
+                if (whole.isEmpty() || event.recurrence == null) {
+                    if (whole.isNotEmpty()) actions.saveEvents(whole)
+                    editing = null
+                    return
+                }
+                val options = scopes(event, date, was, next)
+                question =
+                    Question("Mudar quais?", options, splitBlocked(event, date)) {
+                        actions.saveEvents(plan(it))
+                        editing = null
+                    }
+            }
+            EventForm(
+                state = state,
+                title = if (event == null) "Novo evento" else "Editar evento",
+                before = before,
+                zone = zone,
+                saveTag = actions.saveTag,
+                deleteTag = actions.deleteTag,
+                save = ::save,
+                cancel = { editing = null },
+            )
+        }
+    } else {
+        Home(
+            state,
+            events,
+            exceptions,
+            view,
+            day,
+            today,
+            zone,
+            refreshing,
+            actions,
+            scroll,
+            Navigation(
+                view = { view = it },
+                select = { selected = it.toString() },
+                open = { opened = "${it.event.id}|${it.instance.date}" },
+                create = { editing = "" },
+            ),
+        )
+    }
+
+    val shown = event(opened)
+    if (shown != null && editing == null) {
+        val date = keyDate(opened!!)
+        EventDetail(
+            state = state,
+            event = shown,
+            exceptions = exceptions,
+            date = date,
+            zone = zone,
+            edit = {
+                editing = opened
+                opened = null
+            },
+            remove = {
+                if (shown.recurrence == null) {
+                    actions.saveEvents(deletePlan(shown, exceptions, date, Scope.All))
+                } else {
+                    question =
+                        Question("Apagar quais?", scopes(shown, date), splitBlocked(shown, date)) {
+                            actions.saveEvents(deletePlan(shown, exceptions, date, it))
+                        }
+                }
+                opened = null
+            },
+            close = { opened = null },
+        )
+    }
+    question?.let { asked -> ScopeDialog(asked) { question = null } }
+}
+
+private class Navigation(
+    val view: (AgendaView) -> Unit,
+    val select: (LocalDate) -> Unit,
+    val open: (AgendaItem) -> Unit,
+    val create: () -> Unit,
+)
+
+private class Question(
+    val title: String,
+    val options: List<Scope>,
+    val blocked: Boolean,
+    val run: (Scope) -> Unit,
+)
+
+@Composable
+private fun ScopeDialog(
+    question: Question,
+    close: () -> Unit,
+) {
+    var chosen by remember(question) { mutableStateOf(question.options.first()) }
+    LarDialog(
+        title = question.title,
+        onDismiss = close,
+        confirm = {
+            LarButton("Confirmar", {
+                close()
+                question.run(chosen)
+            })
+        },
+        dismiss = { LarButton("Cancelar", close, variant = LarButtonVariant.Ghost) },
+    ) {
+        Column {
+            question.options.forEach { option ->
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 48.dp)
+                        .selectable(option == chosen, role = Role.RadioButton) { chosen = option },
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    RadioButton(option == chosen, null)
+                    Text(option.label, Modifier.padding(start = LarTheme.spacing.sm))
+                }
+            }
+            if (question.blocked) Muted(SHORT_MONTH)
+        }
+    }
+}
+
+@Composable
+private fun Home(
+    state: HomeState,
+    events: List<Event>,
+    exceptions: List<EventException>,
+    view: AgendaView,
+    day: LocalDate,
+    today: LocalDate,
+    zone: ZoneId,
+    refreshing: Boolean,
+    actions: AgendaActions,
+    scroll: ScrollState,
+    go: Navigation,
+) {
+    val (from, to) =
+        when (view) {
+            AgendaView.Day -> day to day
+            AgendaView.Week -> mondayOf(day) to mondayOf(day).plusDays(6)
+            AgendaView.Month -> monthRange(day)
+        }
+    // Quem saiu do cadastro não prende o filtro.
+    val filter =
+        AgendaFilter(
+            state.agendaFilter.personId?.takeIf { id -> state.people.any { it.id == id } },
+            state.agendaFilter.tagId?.takeIf { id -> state.tags.any { it.id == id } },
+        )
+    val days = agendaDays(events, exceptions, from, to, zone, filter)
+
+    Refreshable(refreshing, actions.refresh) {
+        Column(
+            Modifier.fillMaxSize().verticalScroll(scroll).padding(LarTheme.spacing.md),
+            verticalArrangement = Arrangement.spacedBy(LarTheme.spacing.md),
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("Agenda", Modifier.weight(1f), style = MaterialTheme.typography.headlineLarge)
+                LarIconButton(R.drawable.ms_add, "Novo evento", go.create, tone = LarIconTone.Primary)
+            }
+            Banners(state, actions.dismissNotice)
+            ChipRow {
+                AgendaView.entries.forEach { LarFilterChip(it.label, view == it, { go.view(it) }) }
+            }
+            Period(view, day, from, today, go.select)
+            Filters(state, filter, actions)
+            if (events.isEmpty()) {
+                if (!state.firstSync) NoEvents(go.create)
+                return@Column
+            }
+            val empty = days.all { it.items.isEmpty() }
+            if (filter.active && empty) {
+                val names =
+                    listOfNotNull(
+                        state.people.find { it.id == filter.personId }?.let(::shownName),
+                        state.tags.find { it.id == filter.tagId }?.text("name"),
+                    )
+                Muted(filterEmptyText(names, view.period))
+                LarButton("Tirar filtro", { actions.filter(AgendaFilter()) }, variant = LarButtonVariant.Secondary)
+            }
+            when (view) {
+                AgendaView.Day -> {
+                    if (!empty) Items(state, days.single().items, go.open)
+                    if (empty && !filter.active) {
+                        Muted("Nada marcado. Aproveite.")
+                        LarButton("Novo evento", go.create, icon = R.drawable.ms_add)
+                    }
+                }
+                AgendaView.Week -> {
+                    if (empty && !filter.active) Muted("Semana livre por enquanto.")
+                    days.forEach { WeekDay(state, it, today, go) }
+                }
+                AgendaView.Month -> {
+                    MonthGrid(state, days, day, today, go.select)
+                    Text(dayTitle(day), style = MaterialTheme.typography.titleMedium)
+                    val chosen = days.find { it.date == day }?.items.orEmpty()
+                    if (chosen.isEmpty()) Muted("Nada marcado.") else Items(state, chosen, go.open)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun NoEvents(create: () -> Unit) {
+    Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+        EmptyState(
+            R.drawable.ms_calendar_month,
+            "Nada marcado",
+            "Comece pelo que se repete: aulas, consultas, reuniões.",
+        )
+        LarButton("Novo evento", create, icon = R.drawable.ms_add)
+    }
+}
+
+/** "Anterior", o período e "Próximo". */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun Period(
+    view: AgendaView,
+    day: LocalDate,
+    from: LocalDate,
+    today: LocalDate,
+    select: (LocalDate) -> Unit,
+) {
+    fun step(by: Long) =
+        when (view) {
+            AgendaView.Day -> day.plusDays(by)
+            AgendaView.Week -> day.plusWeeks(by)
+            AgendaView.Month -> day.plusMonths(by)
+        }
+
+    val title =
+        when (view) {
+            AgendaView.Day -> dayTitle(day)
+            AgendaView.Week -> "Semana de ${dayTitle(from).substringAfter(", ")}"
+            AgendaView.Month -> monthTitle(day)
+        }
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        LarIconButton(R.drawable.ms_chevron_right, "Anterior", { select(step(-1)) }, Modifier.rotate(180f))
+        Text(title, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+        LarButton("Hoje", { select(today) }, variant = LarButtonVariant.Ghost)
+        LarIconButton(R.drawable.ms_chevron_right, "Próximo", { select(step(1)) })
+    }
+}
+
+@Composable
+private fun Filters(
+    state: HomeState,
+    filter: AgendaFilter,
+    actions: AgendaActions,
+) {
+    var editingTags by rememberSaveable { mutableStateOf(false) }
+    ChipRow {
+        state.people.sortedBy { !livesHere(it) }.forEach { person ->
+            val on = filter.personId == person.id
+            LarFilterChip(
+                shownName(person),
+                on,
+                { actions.filter(filter.copy(personId = person.id.takeUnless { on })) },
+                role = Role.Checkbox,
+            )
+        }
+    }
+    ChipRow {
+        state.tags.forEach { tag ->
+            val on = filter.tagId == tag.id
+            LarFilterChip(
+                tag.text("name").orEmpty(),
+                on,
+                { actions.filter(filter.copy(tagId = tag.id.takeUnless { on })) },
+                role = Role.Checkbox,
+            )
+        }
+        if (!isChild(state.role)) {
+            LarButton("Etiquetas", { editingTags = true }, variant = LarButtonVariant.Ghost)
+        }
+    }
+    if (editingTags) TagsDialog(state.tags, actions.saveTag, actions.deleteTag) { editingTags = false }
+}
+
+@Composable
+private fun WeekDay(
+    state: HomeState,
+    day: AgendaDay,
+    today: LocalDate,
+    go: Navigation,
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(LarTheme.spacing.sm)) {
+        Text(
+            dayTitle(day.date),
+            Modifier
+                .fillMaxWidth()
+                // Tocar no dia o abre, e o (+) passa a criar nele.
+                .clickable(role = Role.Button) {
+                    go.select(day.date)
+                    go.view(AgendaView.Day)
+                },
+            style = MaterialTheme.typography.titleMedium,
+            color =
+                if (day.date == today) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+        )
+        if (day.items.isNotEmpty()) Items(state, day.items, go.open)
+    }
+}
+
+@Composable
+private fun Items(
+    state: HomeState,
+    items: List<AgendaItem>,
+    open: (AgendaItem) -> Unit,
+) {
+    LarCard {
+        items.forEachIndexed { index, item ->
+            if (index > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
+            val tags = state.tags.filter { it.id in item.event.tagIds }.mapNotNull { it.text("name") }
+            val time = item.time?.let(::clock) ?: "Dia todo"
+            ListRow(
+                title = item.instance.title,
+                modifier = Modifier.clickable(role = Role.Button) { open(item) }.padding(start = LarTheme.spacing.sm),
+                support = (listOf(time) + tags).joinToString(" · "),
+                leading = { Dots(state, listOf(item)) },
+                extra = { item.event.rejection?.let { Rejection(it) } },
+            )
+        }
+    }
+}
+
+/** O ponto na cor de cada participante, até três, e "+2". Sem participantes, um ponto neutro. */
+@Composable
+private fun Dots(
+    state: HomeState,
+    items: List<AgendaItem>,
+) {
+    val ids = items.flatMap { it.event.participantIds }.distinct()
+    val people = state.people.filter { it.id in ids }
+    val family = items.any { it.event.participantIds.isEmpty() }
+    val names = people.joinToString(", ", transform = ::shownName).ifEmpty { "Família toda" }
+    Row(
+        Modifier.semantics { contentDescription = names },
+        horizontalArrangement = Arrangement.spacedBy(2.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        val neutral = MaterialTheme.colorScheme.outline
+        val colors = people.map { LarTheme.colors.person(it.text("color")).ring }
+        val all = if (family) colors + neutral else colors
+        all.take(DOTS).forEach { Box(Modifier.size(8.dp).background(it, CircleShape)) }
+        if (all.size > DOTS) Text("+${all.size - DOTS}", style = MaterialTheme.typography.labelSmall)
+    }
+}
+
+@Composable
+private fun MonthGrid(
+    state: HomeState,
+    days: List<AgendaDay>,
+    selected: LocalDate,
+    today: LocalDate,
+    select: (LocalDate) -> Unit,
+) {
+    LarCard {
+        Row(Modifier.fillMaxWidth().padding(top = LarTheme.spacing.sm, bottom = LarTheme.spacing.xs)) {
+            WEEK_HEAD.forEach {
+                Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                    Text(it, style = MaterialTheme.typography.labelSmall)
+                }
+            }
+        }
+        days.chunked(WEEK_HEAD.size).forEach { week ->
+            Row(Modifier.fillMaxWidth()) {
+                week.forEach { day ->
+                    val count = day.items.size
+                    val events = if (count == 1) "1 evento" else "$count eventos"
+                    val chosen = day.date == selected
+                    val scheme = MaterialTheme.colorScheme
+                    Column(
+                        Modifier
+                            .weight(1f)
+                            .heightIn(min = 52.dp)
+                            .selectable(chosen, role = Role.Button) { select(day.date) }
+                            .semantics { contentDescription = "${dayTitle(day.date)}, $events" },
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        var circle = Modifier.size(32.dp)
+                        if (chosen) circle = circle.background(scheme.primary, CircleShape)
+                        if (day.date == today) circle = circle.border(2.dp, scheme.primary, CircleShape)
+                        Box(circle, contentAlignment = Alignment.Center) {
+                            Text(
+                                day.date.dayOfMonth.toString(),
+                                style = MaterialTheme.typography.labelLarge,
+                                color =
+                                    when {
+                                        chosen -> scheme.onPrimary
+                                        day.date.month != selected.month -> scheme.onSurfaceVariant.copy(alpha = 0.6f)
+                                        else -> scheme.onSurface
+                                    },
+                            )
+                        }
+                        if (count > 0) Dots(state, day.items)
+                    }
+                }
+            }
+        }
+        Spacer(Modifier.height(LarTheme.spacing.sm))
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun EventDetail(
+    state: HomeState,
+    event: Event,
+    exceptions: List<EventException>,
+    date: LocalDate,
+    zone: ZoneId,
+    edit: () -> Unit,
+    remove: () -> Unit,
+    close: () -> Unit,
+) {
+    var confirming by remember { mutableStateOf(false) }
+    val instance = instanceOf(event, exceptions, date)
+    if (confirming) {
+        ConfirmDialog(
+            title = "Apagar “${event.title}”?",
+            text = "O evento some de todos os celulares.",
+            action = "Apagar",
+            onConfirm = remove,
+            onDismiss = { confirming = false },
+        )
+        return
+    }
+    LarDialog(
+        title = instance.title,
+        onDismiss = close,
+        confirm = { LarButton("Editar", edit) },
+        dismiss = { LarButton("Fechar", close, variant = LarButtonVariant.Ghost) },
+    ) {
+        Column(
+            Modifier.verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(LarTheme.spacing.sm),
+        ) {
+            Text(whenText(instance, event, zone))
+            event.recurrence?.let { Text("Repetição: ${repeatDetail(it, event.baseDate)}") }
+            val who = state.people.filter { it.id in event.participantIds }
+            Text("Quem: ${who.joinToString(", ", transform = ::shownName).ifEmpty { "Família toda" }}")
+            val tags = state.tags.filter { it.id in event.tagIds }
+            if (tags.isNotEmpty()) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(LarTheme.spacing.sm)) {
+                    tags.forEach { Badge(it.text("name").orEmpty(), LarTheme.colors.pastel(it.text("color"))) }
+                }
+            }
+            instance.location?.let { Text("Local: $it") }
+            instance.notes?.let { Text(it) }
+            event.rejection?.let { Rejection(it) }
+            // Com repetição, quem pergunta é o "Apagar quais?".
+            LarButton(
+                "Apagar",
+                { if (event.recurrence == null) confirming = true else remove() },
+                variant = LarButtonVariant.Danger,
+            )
+        }
+    }
+}

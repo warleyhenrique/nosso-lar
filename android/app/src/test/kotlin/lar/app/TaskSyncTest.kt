@@ -12,7 +12,6 @@ import lar.app.tasks.doneFields
 import java.time.Instant
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertFailsWith
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -97,13 +96,12 @@ class TaskSyncTest {
         }
 
     @Test
-    fun `etiqueta chega pelo pull e nunca e gravada pelo celular`() =
+    fun `etiqueta chega pelo pull`() =
         runTest {
             val fields = JsonObject(mapOf("name" to JsonPrimitive("escola")))
 
             engine.sync(House(changes = listOf(Incoming("t", "upsert", fields, mapOf("name" to 1L), TAG))))
 
             assertEquals("escola", store.rows["t"]?.text("name"))
-            assertFailsWith<IllegalArgumentException> { engine.write("t", mapOf("name" to JsonNull), TAG) }
         }
 }

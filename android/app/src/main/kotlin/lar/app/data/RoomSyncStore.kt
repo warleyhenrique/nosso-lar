@@ -13,6 +13,8 @@ import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.long
 import kotlinx.serialization.json.longOrNull
 import lar.app.files.PHOTO
+import lar.app.sync.EVENT
+import lar.app.sync.EVENT_EXCEPTION
 import lar.app.sync.GROUP
 import lar.app.sync.LIST
 import lar.app.sync.LIST_FAVORITE
@@ -39,6 +41,10 @@ object MetaKeys {
     /** O papel de quem usa este celular, perguntado à casa a cada sync. */
     const val ROLE = "me.role"
     const val USER_ID = "me.user_id"
+
+    /** O filtro da Agenda. */
+    const val AGENDA_PERSON = "agenda.person"
+    const val AGENDA_TAG = "agenda.tag"
 }
 
 private val TEXT_FIELDS =
@@ -172,6 +178,80 @@ fun TaskCompletionEntity.toLocal(): LocalRow {
     return LocalRow(id, values, versionsOf(versions), parse(confirmed), isNew, rejection, TASK_COMPLETION)
 }
 
+fun EventEntity.toLocal(): LocalRow {
+    val values = mutableMapOf<String, JsonElement>()
+    values.putText("title", title)
+    values["all_day"] = JsonPrimitive(allDay)
+    values.putText("starts_at", startsAt)
+    values.putText("ends_at", endsAt)
+    values.putText("start_date", startDate)
+    values.putText("end_date", endDate)
+    values.putText("timezone", timezone)
+    values.putText("location", location)
+    values.putText("notes", notes)
+    values.putList("participant_ids", participantIds)
+    values.putList("group_ids", groupIds)
+    values.putList("tag_ids", tagIds)
+    recurrence?.let { values["recurrence"] = parse(it) }
+    return LocalRow(id, values, versionsOf(versions), parse(confirmed), isNew, rejection, EVENT)
+}
+
+fun EventExceptionEntity.toLocal(): LocalRow {
+    val values = mutableMapOf<String, JsonElement>()
+    values.putText("event_id", eventId)
+    values.putText("occurrence_date", occurrenceDate)
+    values["cancelled"] = JsonPrimitive(cancelled)
+    values.putText("title", title)
+    values.putText("starts_at", startsAt)
+    values.putText("ends_at", endsAt)
+    values.putText("start_date", startDate)
+    values.putText("end_date", endDate)
+    values.putText("location", location)
+    values.putText("notes", notes)
+    return LocalRow(id, values, versionsOf(versions), parse(confirmed), isNew, rejection, EVENT_EXCEPTION)
+}
+
+private fun LocalRow.toEventEntity() =
+    EventEntity(
+        id = id,
+        title = text("title").orEmpty(),
+        allDay = flag("all_day", false),
+        startsAt = text("starts_at"),
+        endsAt = text("ends_at"),
+        startDate = text("start_date"),
+        endDate = text("end_date"),
+        timezone = text("timezone"),
+        location = text("location"),
+        notes = text("notes"),
+        participantIds = listJson("participant_ids"),
+        groupIds = listJson("group_ids"),
+        tagIds = listJson("tag_ids"),
+        recurrence = (values["recurrence"] as? JsonObject)?.toString(),
+        versions = versionsJson(versions),
+        confirmed = JsonObject(confirmed).toString(),
+        isNew = isNew,
+        rejection = rejection,
+    )
+
+private fun LocalRow.toExceptionEntity() =
+    EventExceptionEntity(
+        id = id,
+        eventId = text("event_id").orEmpty(),
+        occurrenceDate = text("occurrence_date").orEmpty(),
+        cancelled = flag("cancelled", false),
+        title = text("title"),
+        startsAt = text("starts_at"),
+        endsAt = text("ends_at"),
+        startDate = text("start_date"),
+        endDate = text("end_date"),
+        location = text("location"),
+        notes = text("notes"),
+        versions = versionsJson(versions),
+        confirmed = JsonObject(confirmed).toString(),
+        isNew = isNew,
+        rejection = rejection,
+    )
+
 private fun LocalRow.toCompletion() =
     TaskCompletionEntity(
         id = id,
@@ -191,7 +271,7 @@ private fun LocalRow.toTag() =
         id = id,
         name = text("name").orEmpty(),
         color = text("color"),
-        builtin = flag("builtin", true),
+        builtin = flag("builtin", false),
         versions = versionsJson(versions),
         confirmed = JsonObject(confirmed).toString(),
         isNew = isNew,
@@ -331,6 +411,8 @@ class RoomSyncStore(
             TAG -> dao.tag(id)?.toLocal()
             TASK -> dao.task(id)?.toLocal()
             TASK_COMPLETION -> dao.completion(id)?.toLocal()
+            EVENT -> dao.event(id)?.toLocal()
+            EVENT_EXCEPTION -> dao.exception(id)?.toLocal()
             else -> error("entidade desconhecida: $entity")
         }
 
@@ -345,6 +427,8 @@ class RoomSyncStore(
             TAG -> dao.save(row.toTag())
             TASK -> dao.save(row.toTask())
             TASK_COMPLETION -> dao.save(row.toCompletion())
+            EVENT -> dao.save(row.toEventEntity())
+            EVENT_EXCEPTION -> dao.save(row.toExceptionEntity())
             else -> error("entidade desconhecida: ${row.entity}")
         }
 
@@ -370,6 +454,15 @@ class RoomSyncStore(
                 dao.deleteTask(id)
             }
             TASK_COMPLETION -> dao.deleteCompletion(id)
+            EVENT -> {
+                // As exceções vão junto, como as conclusões de uma tarefa.
+                dao.exceptionsOf(id).forEach {
+                    dao.removeFor(it.id)
+                    dao.deleteException(it.id)
+                }
+                dao.deleteEvent(id)
+            }
+            EVENT_EXCEPTION -> dao.deleteException(id)
             else -> error("entidade desconhecida: $entity")
         }
     }

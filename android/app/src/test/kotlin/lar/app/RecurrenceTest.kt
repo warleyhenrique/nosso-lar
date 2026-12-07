@@ -7,11 +7,21 @@ import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import lar.app.agenda.Span
+import lar.app.agenda.agendaEvent
+import lar.app.agenda.agendaException
+import lar.app.agenda.expand
+import lar.app.sync.EVENT
+import lar.app.sync.EVENT_EXCEPTION
+import lar.app.sync.LocalRow
+import lar.app.tasks.Split
 import lar.app.tasks.jumpDate
 import lar.app.tasks.occurrences
 import lar.app.tasks.parseRecurrence
+import lar.app.tasks.splitRule
 import lar.app.tasks.toJson
 import java.io.File
+import java.time.Instant
 import java.time.LocalDate
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -50,6 +60,48 @@ class RecurrenceTest {
             assertEquals(expected, found, case.text("name"))
         }
     }
+
+    @Test
+    fun `as ocorrencias de um evento, com as excecoes`() {
+        list("expansions").forEach { case ->
+            val event = row(case.getValue("event").jsonObject, EVENT).agendaEvent()!!
+            val exceptions =
+                case.getValue("exceptions").jsonArray.map { row(it.jsonObject, EVENT_EXCEPTION).agendaException()!! }
+            val found = expand(event, exceptions, case.date("from"), case.date("to"))
+            val expected =
+                case.getValue("instances").jsonArray.map { it.jsonObject }.map {
+                    val span =
+                        if (event.allDay) {
+                            Span.Days(it.date("start"), it.date("end"))
+                        } else {
+                            Span.Hours(Instant.parse(it.text("start")), Instant.parse(it.text("end")))
+                        }
+                    Triple(it.date("date"), span, it.text("title"))
+                }
+            assertEquals(expected, found.map { Triple(it.date, it.span, it.title) }, case.text("name"))
+        }
+    }
+
+    @Test
+    fun `este e os proximos divide a regra`() {
+        list("splits").forEach { case ->
+            val expected =
+                if ("result" in case) {
+                    if (case.getValue("result").jsonPrimitive.contentOrNull == "all") Split.All else Split.Blocked
+                } else {
+                    Split.Two(
+                        parseRecurrence(case.getValue("before"))!!,
+                        parseRecurrence(case.getValue("after"))!!,
+                    )
+                }
+            assertEquals(expected, splitRule(case.rule(), case.date("base"), case.date("date")), case.text("name"))
+        }
+    }
+
+    private fun row(
+        fields: JsonObject,
+        entity: String,
+    ) = LocalRow(fields.text("id"), fields.filterKeys { it != "id" }, entity = entity)
 
     @Test
     fun `a regra vai e volta no formato da casa`() {

@@ -19,21 +19,23 @@ import androidx.compose.ui.unit.dp
 import lar.app.R
 import lar.app.ui.theme.LarIcon
 import lar.app.ui.theme.LarTheme
+import lar.app.ui.theme.PersonColors
 
-/** As cores das pessoas, em círculos. A escolhida tem a marca, não só a cor. */
+/** As cores das pessoas (ou outras, em `colors`), em círculos. A escolhida tem a marca, não só a cor. */
 @Composable
 fun ColorPicker(
     tokens: List<String>,
     chosen: String,
     name: (String) -> String,
     onChoose: (String) -> Unit,
+    colors: ((String) -> PersonColors)? = null,
 ) {
     Row(
         Modifier.selectableGroup(),
         horizontalArrangement = Arrangement.spacedBy(LarTheme.spacing.sm),
     ) {
         tokens.forEach { token ->
-            val person = LarTheme.colors.person(token)
+            val person = colors?.invoke(token) ?: LarTheme.colors.person(token)
             val label = name(token)
             Box(
                 Modifier
