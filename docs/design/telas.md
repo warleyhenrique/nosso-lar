@@ -42,7 +42,7 @@ O app usa **os mesmos tokens e componentes** (`tokens.md`, `componentes.md`) em 
 | Listas | `stitch/listas_app.html` | A2 | Pronta |
 | Família, Pessoa, Nova pessoa | derivadas da web (`stitch/fam_lia.html`, `nova_pessoa.html`) | A3 | Pronta |
 | Entrar (Desbloquear, Desconectado) | derivada de `stitch/entrar.html` e da web | A4 | Pronta |
-| Pareamento (endereço, quem usa, senha, PIN, digital) | `stitch/parear_app.html` | A5 | Feita, a conferir no celular |
+| Pareamento (endereço, quem usa, senha, PIN, digital) | `stitch/parear_app.html` | A5 | Pronta |
 
 Na Família do app não entram: a tabela da web e as colunas "Como entra" e "Situação"; o cartão "Quem vê o quê"; "Papel na casa" no formulário (o papel é dado em "Dar acesso"); parentesco como lista (é texto livre); "Aparelhos" (o termo é **Celulares**); as seções de módulos futuros da Pessoa.
 
