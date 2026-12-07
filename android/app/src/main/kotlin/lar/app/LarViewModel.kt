@@ -28,6 +28,9 @@ import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonPrimitive
 import lar.api.model.Device
+import lar.app.agenda.AgendaFilter
+import lar.app.agenda.Operation
+import lar.app.agenda.perform
 import lar.app.data.LarDatabase
 import lar.app.data.ListMarkCount
 import lar.app.data.Local
@@ -48,6 +51,7 @@ import lar.app.lists.shouldSuggestFavorite
 import lar.app.lists.textKey
 import lar.app.network.HouseException
 import lar.app.network.HttpHouse
+import lar.app.people.ids
 import lar.app.push.PushKeys
 import lar.app.push.PushSetup
 import lar.app.push.pushHint
@@ -97,6 +101,10 @@ data class HomeState(
     val tags: List<LocalRow> = emptyList(),
     val tasks: List<LocalRow> = emptyList(),
     val completions: List<LocalRow> = emptyList(),
+    val events: List<LocalRow> = emptyList(),
+    val exceptions: List<LocalRow> = emptyList(),
+    /** O filtro da Agenda, guardado no celular. */
+    val agendaFilter: AgendaFilter = AgendaFilter(),
 )
 
 private fun watchHome(database: LarDatabase): Flow<HomeState> {
@@ -143,37 +151,56 @@ private fun watchHome(database: LarDatabase): Flow<HomeState> {
                     .filterNot { it.id in deleting || it.text("assignee_person_id") in deleting }
             // A conclusão que está para ser apagada já não conta.
             val marked = completions.map { it.toLocal() }.filterNot { it.id in deleting }
-            Triple(tags.map { it.toLocal() }, kept, marked)
+            Triple(tags.map { it.toLocal() }.filterNot { it.id in deleting }, kept, marked)
         }
-    return combine(
-        family,
-        shopping,
-        chores,
-        dao.watchPendingCount(),
-        dao.watchMeta(),
-    ) { (people, groups, users), (lists, items, favorites), (tags, tasks, completions), pending, rows ->
-        val meta = rows.associate { it.key to it.value }
-        val failed = MetaKeys.FAILED in meta
-        HomeState(
-            people = people,
-            groups = groups,
-            users = users,
-            role = meta[MetaKeys.ROLE],
-            userId = meta[MetaKeys.USER_ID],
-            pending = pending,
-            lastOk = meta[MetaKeys.LAST_OK]?.toLong(),
-            failed = failed,
-            notice = meta[MetaKeys.NOTICE],
-            firstSync = MetaKeys.LAST_OK !in meta && !failed,
-            pushHint = pushHint(meta[PushKeys.PROBLEM]),
-            lists = lists,
-            items = items,
-            lastList = meta[MetaKeys.LAST_LIST],
-            favorites = favorites,
-            tags = tags,
-            tasks = tasks,
-            completions = completions,
-        )
+    val agenda =
+        combine(
+            dao.watchEvents(),
+            dao.watchExceptions(),
+            dao.watchDeleting(),
+        ) { events, exceptions, deleting ->
+            // O evento só de quem está sendo apagado some junto: sem ninguém, pareceria da família.
+            val kept =
+                events.map { it.toLocal() }.filterNot { row ->
+                    val who = row.ids("participant_ids")
+                    row.id in deleting || (who.isNotEmpty() && who.all { it in deleting })
+                }
+            kept to exceptions.map { it.toLocal() }.filterNot { it.id in deleting }
+        }
+    val home =
+        combine(
+            family,
+            shopping,
+            chores,
+            dao.watchPendingCount(),
+            dao.watchMeta(),
+        ) { (people, groups, users), (lists, items, favorites), (tags, tasks, completions), pending, rows ->
+            val meta = rows.associate { it.key to it.value }
+            val failed = MetaKeys.FAILED in meta
+            HomeState(
+                people = people,
+                groups = groups,
+                users = users,
+                role = meta[MetaKeys.ROLE],
+                userId = meta[MetaKeys.USER_ID],
+                pending = pending,
+                lastOk = meta[MetaKeys.LAST_OK]?.toLong(),
+                failed = failed,
+                notice = meta[MetaKeys.NOTICE],
+                firstSync = MetaKeys.LAST_OK !in meta && !failed,
+                pushHint = pushHint(meta[PushKeys.PROBLEM]),
+                lists = lists,
+                items = items,
+                lastList = meta[MetaKeys.LAST_LIST],
+                favorites = favorites,
+                tags = tags,
+                tasks = tasks,
+                completions = completions,
+                agendaFilter = AgendaFilter(meta[MetaKeys.AGENDA_PERSON], meta[MetaKeys.AGENDA_TAG]),
+            )
+        }
+    return combine(home, agenda) { state, (events, exceptions) ->
+        state.copy(events = events, exceptions = exceptions)
     }
 }
 
@@ -347,6 +374,23 @@ class LarViewModel(
                     val fields = completionFields(task.id, date, skipped, userId, Instant.now())
                     engine.write(null, fields, TASK_COMPLETION)
                 }
+            }
+        }
+    }
+
+    /** Grava as operações da agenda de uma vez. */
+    fun saveEvents(operations: List<Operation>) {
+        val database = store.current() ?: return
+        change { engine -> perform(RoomSyncStore(database), engine, operations) }
+    }
+
+    fun filterAgenda(filter: AgendaFilter) {
+        val database = store.current() ?: return
+        viewModelScope.launch {
+            onDatabase {
+                val dao = database.sync()
+                mapOf(MetaKeys.AGENDA_PERSON to filter.personId, MetaKeys.AGENDA_TAG to filter.tagId)
+                    .forEach { (key, value) -> if (value == null) dao.clear(key) else dao.put(LocalMeta(key, value)) }
             }
         }
     }

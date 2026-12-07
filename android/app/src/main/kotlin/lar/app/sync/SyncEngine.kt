@@ -22,14 +22,16 @@ const val LIST_FAVORITE = "list_favorite"
 const val TAG = "tag"
 const val TASK = "task"
 const val TASK_COMPLETION = "task_completion"
+const val EVENT = "event"
+const val EVENT_EXCEPTION = "event_exception"
 
 /** Sem este campo ainda não há o que mostrar. */
 private fun mainField(entity: String) =
     when (entity) {
         USER -> "person_id"
         LIST_ITEM, LIST_FAVORITE -> "text"
-        TASK -> "title"
-        TASK_COMPLETION -> "occurrence_date"
+        TASK, EVENT -> "title"
+        TASK_COMPLETION, EVENT_EXCEPTION -> "occurrence_date"
         else -> "name"
     }
 
@@ -43,6 +45,9 @@ private fun refusedNew(
         LIST -> "A lista “$name” não entrou na casa."
         LIST_ITEM -> "O item “$name” não entrou na lista."
         TASK -> "A tarefa “$name” não entrou na casa."
+        TAG -> "A etiqueta “$name” não entrou na casa: confira se já existe uma com esse nome."
+        EVENT -> "O evento “$name” não entrou na casa."
+        EVENT_EXCEPTION -> "A mudança de um dia do evento não entrou: outra mudança desse dia chegou antes."
         // Outro celular já tinha dado a estrela: o favorito dele chega pelo pull.
         LIST_FAVORITE -> null
         // Outro marcou a mesma ocorrência: a dele chega pelo pull.
@@ -151,8 +156,8 @@ class SyncEngine(
         fields: Map<String, JsonElement>,
         entity: String = PERSON,
     ): String {
-        // As cópias de usuário e de etiqueta são só para ler.
-        require(entity != USER && entity != TAG)
+        // A cópia de usuário é só para ler.
+        require(entity != USER)
         return store.transaction {
             val existing = id?.let { store.row(entity, it) }
             val row = existing ?: LocalRow(id ?: newId(), isNew = true, entity = entity)
@@ -346,6 +351,16 @@ private fun together(
         if ("done_at" !in changed) changed = changed - "done_by"
         // Quem faz vai em par: a pessoa ou o grupo, com o outro nulo.
         if (ASSIGNEE.any { it in changed }) changed = changed + asked.filterKeys { it in ASSIGNEE }
+    }
+    // Início e fim vão em par, e o evento leva junto se é de dia todo.
+    val pairs =
+        when (entity) {
+            EVENT -> listOf(setOf("all_day", "starts_at", "ends_at", "start_date", "end_date"))
+            EVENT_EXCEPTION -> listOf(setOf("starts_at", "ends_at"), setOf("start_date", "end_date"))
+            else -> emptyList()
+        }
+    pairs.forEach { pair ->
+        if (pair.any { it in changed }) changed = changed + asked.filterKeys { it in pair }
     }
     return changed
 }

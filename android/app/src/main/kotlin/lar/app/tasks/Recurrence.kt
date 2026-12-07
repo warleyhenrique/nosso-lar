@@ -10,7 +10,7 @@ import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.temporal.TemporalAdjusters
 
-// A regra de repetição de docs/03-modelo-de-dados.md. Contas só com datas, sem nada de tarefa.
+// A regra de repetição de docs/03-modelo-de-dados.md, de tarefas e eventos. Contas só com datas.
 // Os mesmos casos testam a web: contract/fixtures/recurrence.json.
 
 enum class Freq(
@@ -102,6 +102,36 @@ fun occurrences(
     val until = rule.until
     val bounded = all.takeWhile { it.year < LAST_YEAR && (until == null || it <= until) }
     return rule.count?.let { bounded.take(it) } ?: bounded
+}
+
+/** O resultado de "Este e os próximos" numa data. */
+sealed interface Split {
+    /** Na primeira ocorrência, é o mesmo que "Todos". */
+    data object All : Split
+
+    /** No fim de um mês curto, a série nova perderia o dia 31 (ou o 29/02). */
+    data object Blocked : Split
+
+    data class Two(
+        val before: Recurrence,
+        val after: Recurrence,
+    ) : Split
+}
+
+/** A regra encurtada até a véspera de `date` e a da série nova, que começa nela. */
+fun splitRule(
+    rule: Recurrence,
+    base: LocalDate,
+    date: LocalDate,
+): Split {
+    val earlier = occurrences(rule, base).takeWhile { it < date }.count()
+    if (earlier == 0) return Split.All
+    val sameDay = rule.freq == Freq.Monthly || rule.freq == Freq.Yearly
+    if (sameDay && date.dayOfMonth != base.dayOfMonth) return Split.Blocked
+    return Split.Two(
+        before = rule.copy(count = null, until = date.minusDays(1)),
+        after = rule.copy(count = rule.count?.let { it - earlier }),
+    )
 }
 
 /** A primeira ocorrência, desde a base, que ninguém marcou nem pulou. */

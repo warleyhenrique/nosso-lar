@@ -105,7 +105,7 @@ data class ListFavoriteEntity(
     val rejection: String?,
 )
 
-/** Cópia só de leitura: na F1.3 só há as etiquetas de fábrica. */
+/** Etiqueta de eventos e tarefas. */
 @Entity(tableName = "tag")
 data class TagEntity(
     @PrimaryKey val id: String,
@@ -149,6 +149,52 @@ data class TaskCompletionEntity(
     val skipped: Boolean,
     @ColumnInfo(name = "done_at") val doneAt: String?,
     @ColumnInfo(name = "done_by") val doneBy: String?,
+    val versions: String,
+    val confirmed: String,
+    @ColumnInfo(name = "is_new") val isNew: Boolean,
+    val rejection: String?,
+)
+
+/** Um evento da agenda. Com horário usa os instantes; no dia todo, as datas. */
+@Entity(tableName = "event")
+data class EventEntity(
+    @PrimaryKey val id: String,
+    val title: String,
+    @ColumnInfo(name = "all_day") val allDay: Boolean,
+    @ColumnInfo(name = "starts_at") val startsAt: String?,
+    @ColumnInfo(name = "ends_at") val endsAt: String?,
+    @ColumnInfo(name = "start_date") val startDate: String?,
+    @ColumnInfo(name = "end_date") val endDate: String?,
+    /** Nulo no evento criado aqui e ainda sem o padrão da casa. */
+    val timezone: String?,
+    val location: String?,
+    val notes: String?,
+    /** Listas de ids, em JSON. */
+    @ColumnInfo(name = "participant_ids") val participantIds: String,
+    @ColumnInfo(name = "group_ids") val groupIds: String,
+    @ColumnInfo(name = "tag_ids") val tagIds: String,
+    /** A regra de repetição, em JSON. */
+    val recurrence: String?,
+    val versions: String,
+    val confirmed: String,
+    @ColumnInfo(name = "is_new") val isNew: Boolean,
+    val rejection: String?,
+)
+
+/** A mudança de uma data de um evento que repete. */
+@Entity(tableName = "event_exception", indices = [Index(value = ["event_id"])])
+data class EventExceptionEntity(
+    @PrimaryKey val id: String,
+    @ColumnInfo(name = "event_id") val eventId: String,
+    @ColumnInfo(name = "occurrence_date") val occurrenceDate: String,
+    val cancelled: Boolean,
+    val title: String?,
+    @ColumnInfo(name = "starts_at") val startsAt: String?,
+    @ColumnInfo(name = "ends_at") val endsAt: String?,
+    @ColumnInfo(name = "start_date") val startDate: String?,
+    @ColumnInfo(name = "end_date") val endDate: String?,
+    val location: String?,
+    val notes: String?,
     val versions: String,
     val confirmed: String,
     @ColumnInfo(name = "is_new") val isNew: Boolean,
@@ -305,6 +351,33 @@ interface SyncDao {
     @Query("SELECT * FROM task_completion")
     fun watchCompletions(): Flow<List<TaskCompletionEntity>>
 
+    @Query("SELECT * FROM event WHERE id = :id")
+    fun event(id: String): EventEntity?
+
+    @Upsert
+    fun save(event: EventEntity)
+
+    @Query("DELETE FROM event WHERE id = :id")
+    fun deleteEvent(id: String)
+
+    @Query("SELECT * FROM event")
+    fun watchEvents(): Flow<List<EventEntity>>
+
+    @Query("SELECT * FROM event_exception WHERE id = :id")
+    fun exception(id: String): EventExceptionEntity?
+
+    @Query("SELECT * FROM event_exception WHERE event_id = :eventId")
+    fun exceptionsOf(eventId: String): List<EventExceptionEntity>
+
+    @Upsert
+    fun save(exception: EventExceptionEntity)
+
+    @Query("DELETE FROM event_exception WHERE id = :id")
+    fun deleteException(id: String)
+
+    @Query("SELECT * FROM event_exception")
+    fun watchExceptions(): Flow<List<EventExceptionEntity>>
+
     @Query("SELECT * FROM app_user WHERE id = :id")
     fun user(id: String): UserEntity?
 
@@ -404,6 +477,13 @@ class RecurrenceMigration : AutoMigrationSpec {
     }
 }
 
+/** O app anterior pulou os eventos, mas avançou o cursor: pede a casa toda de novo. */
+class AgendaMigration : AutoMigrationSpec {
+    override fun onPostMigrate(db: SupportSQLiteDatabase) {
+        db.execSQL("DELETE FROM local_meta WHERE `key` = ?", arrayOf<Any>(MetaKeys.CURSOR))
+    }
+}
+
 @Database(
     entities = [
         LocalMeta::class,
@@ -418,8 +498,10 @@ class RecurrenceMigration : AutoMigrationSpec {
         TagEntity::class,
         TaskEntity::class,
         TaskCompletionEntity::class,
+        EventEntity::class,
+        EventExceptionEntity::class,
     ],
-    version = 7,
+    version = 8,
     autoMigrations = [
         AutoMigration(from = 1, to = 2),
         AutoMigration(from = 2, to = 3),
@@ -427,6 +509,7 @@ class RecurrenceMigration : AutoMigrationSpec {
         AutoMigration(from = 4, to = 5, spec = ListsMigration::class),
         AutoMigration(from = 5, to = 6, spec = TasksMigration::class),
         AutoMigration(from = 6, to = 7, spec = RecurrenceMigration::class),
+        AutoMigration(from = 7, to = 8, spec = AgendaMigration::class),
     ],
 )
 abstract class LarDatabase : RoomDatabase() {

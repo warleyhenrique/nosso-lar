@@ -236,6 +236,7 @@ private fun TaskList(
     var tag by view.tag
     var onlyDone by view.onlyDone
     var showDone by view.showDone
+    var editingTags by rememberSaveable { mutableStateOf(false) }
     val child = isChild(state.role)
     val filtered = withTag(current, tag)
     val waiting = filtered.filterNot { it.done() }
@@ -262,7 +263,7 @@ private fun TaskList(
                     LarIconButton(R.drawable.ms_add, "Nova tarefa", create, tone = LarIconTone.Primary)
                 }
             }
-            Banners(state, actions)
+            Banners(state, actions.dismissNotice)
             if (state.tasks.isEmpty()) {
                 if (!state.firstSync) Empty(child, create)
                 return@Column
@@ -285,6 +286,12 @@ private fun TaskList(
                     )
                 }
                 LarFilterChip("Feitas", onlyDone, { onlyDone = !onlyDone }, role = Role.Checkbox)
+                if (!child) {
+                    LarButton("Etiquetas", { editingTags = true }, variant = LarButtonVariant.Ghost)
+                }
+            }
+            if (editingTags) {
+                TagsDialog(state.tags, actions.save, actions.delete) { editingTags = false }
             }
             if (onlyDone) {
                 val all = doneEntries(stored, state.completions, now, all = true)
@@ -334,7 +341,7 @@ private fun TaskList(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun Refreshable(
+internal fun Refreshable(
     refreshing: Boolean,
     refresh: () -> Unit,
     content: @Composable () -> Unit,
@@ -347,9 +354,9 @@ private fun Refreshable(
 }
 
 @Composable
-private fun Banners(
+internal fun Banners(
     state: HomeState,
-    actions: TaskActions,
+    dismiss: () -> Unit,
 ) {
     if (state.failed && state.pending > 0) Notice(waiting(state.pending), tone = NoticeTone.Offline)
     if (state.firstSync) {
@@ -358,7 +365,7 @@ private fun Banners(
     }
     state.notice?.let { notice ->
         Notice(notice) {
-            LarButton("Entendi", actions.dismissNotice, variant = LarButtonVariant.Ghost, size = LarButtonSize.Sm)
+            LarButton("Entendi", dismiss, variant = LarButtonVariant.Ghost, size = LarButtonSize.Sm)
         }
     }
 }
@@ -379,7 +386,7 @@ private fun Empty(
 }
 
 @Composable
-private fun ChipRow(content: @Composable () -> Unit) {
+internal fun ChipRow(content: @Composable () -> Unit) {
     Row(
         Modifier.horizontalScroll(rememberScrollState()),
         horizontalArrangement = Arrangement.spacedBy(LarTheme.spacing.sm),
@@ -388,7 +395,7 @@ private fun ChipRow(content: @Composable () -> Unit) {
 }
 
 @Composable
-private fun Muted(text: String) {
+internal fun Muted(text: String) {
     Text(text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
 }
 
@@ -754,20 +761,7 @@ private fun TaskForm(
         val rule = repeat.rule().takeIf { day != null }
         val problem = repeatProblem(rule, day, before, today)
         if (problem != null) Notice(problem)
-        if (state.tags.isNotEmpty()) {
-            Text("Etiquetas", style = MaterialTheme.typography.labelLarge)
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(LarTheme.spacing.sm)) {
-                state.tags.forEach { tag ->
-                    val on = tag.id in chosen
-                    LarFilterChip(
-                        tag.text("name").orEmpty(),
-                        on,
-                        { tags = (if (on) chosen - tag.id else chosen + tag.id).joinToString(",") },
-                        role = Role.Checkbox,
-                    )
-                }
-            }
-        }
+        TagSelector(state, chosen, actions.save, actions.delete) { tags = it.joinToString(",") }
         LarTextField(
             value = notes,
             onValueChange = { notes = it.take(4000) },

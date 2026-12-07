@@ -20,7 +20,7 @@ import lar.app.R
 import lar.app.ui.kit.BottomBar
 import lar.app.ui.kit.NavItem
 
-/** As abas do app. Hoje e Agenda entram nas fatias delas. */
+/** As abas do app. Hoje entra na fatia dela. */
 @Composable
 fun MainScreen(
     state: HomeState,
@@ -36,6 +36,7 @@ fun MainScreen(
             Box(Modifier.weight(1f).consumeWindowInsets(WindowInsets.navigationBars)) {
                 tabs.SaveableStateProvider(tab) {
                     when (tab) {
+                        "agenda" -> AgendaScreen(state, refreshing, model)
                         "lists" -> ListsScreen(state, refreshing, model)
                         "tasks" -> TasksScreen(state, refreshing, model)
                         else -> FamilyScreen(state, refreshing, model, leaveButton)
@@ -54,7 +55,7 @@ internal fun AppBottomBar(
 ) {
     BottomBar {
         NavItem(R.drawable.ms_today, "Hoje", soon = true)
-        NavItem(R.drawable.ms_calendar_month, "Agenda", soon = true)
+        NavItem(R.drawable.ms_calendar_month, "Agenda", selected = tab == "agenda") { select("agenda") }
         NavItem(R.drawable.ms_checklist, "Listas", selected = tab == "lists") { select("lists") }
         NavItem(R.drawable.ms_task_alt, "Tarefas", selected = tab == "tasks") { select("tasks") }
         NavItem(R.drawable.ms_menu, "Mais", selected = tab == "more") { select("more") }
