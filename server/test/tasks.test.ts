@@ -223,8 +223,10 @@ describe('regras da tarefa', () => {
   });
 
   it('um id em formato `urn:uuid:` é recusado, sem erro 500', async () => {
-    const response = await call('POST', '/tasks', ana, { title: 'x', tag_ids: [`urn:uuid:${TAGS.home}`] });
-    expect(response.statusCode).toBe(400);
+    for (const prefix of ['urn:uuid:', 'URN:UUID:']) {
+      const response = await call('POST', '/tasks', ana, { title: 'x', tag_ids: [prefix + TAGS.home] });
+      expect(response.statusCode).toBe(400);
+    }
   });
 
   it('desmarcar só no mesmo dia, no fuso da casa', async () => {

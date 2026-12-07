@@ -605,7 +605,7 @@ export async function applyChange(
   const spec = SPECS[entity];
   // O contrato aceita `urn:uuid:...` como UUID e o Postgres não: seria um erro 500.
   const ids = Object.entries(fields).flatMap(([field, value]) => (/_ids?$/.test(field) ? [value].flat() : []));
-  if ([entityId, ...ids].some((id) => String(id).startsWith('urn:'))) return rejected('invalid');
+  if ([entityId, ...ids].some((id) => /^urn:/i.test(String(id)))) return rejected('invalid');
   const allowed = op === 'delete' ? spec.canDelete(writer) : spec.canWrite(writer, fields);
   if (!allowed) return rejected('forbidden');
 
