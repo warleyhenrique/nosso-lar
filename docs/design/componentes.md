@@ -83,6 +83,7 @@ Círculo de 32, 40 ou 56 px (e 96 no perfil), fundo pastel da pessoa, inicial es
 
 - `Table`: cabeçalho `label-md` em `on-surface-variant`, linhas de 56 px, separadas por `outline-variant`. `TableRow` com `selected` e `onSelect`: linha inteira clicável e acessível pelo teclado (`role="row"` com o nome da pessoa).
 - `TableGroup`: um bloco da `Table` com `grouped`, com o nome numa linha própria em `label-lg` (os blocos das Tarefas).
+- `MarkButton`: a caixa de marcar sozinha, na célula de uma tabela, com o nome só para o leitor de tela.
 - `TagChip`: a etiqueta de uma tarefa, um `LarChip` na cor pastel que a casa manda.
 - `DescriptionList`: pares termo e detalhe (Parentesco, Cor, Como entra), 14/20.
 

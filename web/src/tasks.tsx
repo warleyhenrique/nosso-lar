@@ -14,6 +14,7 @@ import {
   LarSelect,
   LarTextArea,
   LarTextField,
+  MarkButton,
   Notice,
   PageHeader,
   Segmented,
@@ -72,6 +73,7 @@ export function TasksScreen({ onExpired }: { onExpired: () => void }) {
   const [form, setForm] = useState<Task | 'new' | null>(null);
   const [removing, setRemoving] = useState<Task | null>(null);
   const [saving, setSaving] = useState(false);
+  const panelBox = useRef<HTMLDivElement>(null);
   /** Só a resposta do último pedido vale. */
   const wanted = useRef(0);
 
@@ -119,6 +121,11 @@ export function TasksScreen({ onExpired }: { onExpired: () => void }) {
     window.addEventListener('focus', refresh);
     return () => window.removeEventListener('focus', refresh);
   }, [load]);
+
+  // Em tela estreita o painel fica embaixo da tabela: sem rolar até ele, o clique parece não fazer nada.
+  useEffect(() => {
+    panelBox.current?.scrollIntoView?.({ block: 'nearest' });
+  }, [selectedId, form]);
 
   /** Grava, recarrega e diz se deu certo. */
   async function run(action: () => Promise<ApiError | null>, invalid?: string): Promise<boolean> {
@@ -227,29 +234,16 @@ export function TasksScreen({ onExpired }: { onExpired: () => void }) {
   const row = (task: Task) => (
     <TableRow key={task.id} selected={task.id === selectedId} onSelect={() => choose(task)}>
       <Td>
-        <button
-          type="button"
-          role="checkbox"
-          aria-checked={!!task.done_at}
-          aria-label={`Feita: ${task.title}`}
+        <MarkButton
+          checked={!!task.done_at}
+          label={`Feita: ${task.title}`}
           disabled={!!task.done_at && !canUnmark(task, now)}
-          className={cx(
-            'group/mark grid size-11 cursor-pointer place-items-center rounded-full disabled:cursor-default disabled:opacity-50',
-            FOCUS,
-          )}
           onClick={(event) => {
             // Marcar não escolhe a linha.
             event.stopPropagation();
             mark(task);
           }}
-        >
-          <span
-            className="grid size-5 place-items-center rounded-sm border-[1.5px] border-outline bg-surface-bright text-on-primary group-aria-checked/mark:border-primary group-aria-checked/mark:bg-primary *:opacity-0 group-aria-checked/mark:*:opacity-100"
-            aria-hidden="true"
-          >
-            <Icon name="done" size={16} />
-          </span>
-        </button>
+        />
       </Td>
       <Td>
         <span className="flex flex-col items-start gap-1 py-2">
@@ -317,7 +311,7 @@ export function TasksScreen({ onExpired }: { onExpired: () => void }) {
             ))}
           </Table>
         ) : (
-          tagId && muted('Nenhuma tarefa aberta com essa etiqueta.')
+          muted(tagId ? 'Nenhuma tarefa aberta com essa etiqueta.' : 'Nenhuma tarefa aberta.')
         )}
         {recent.length > 0 && (
           <details className="border-t border-outline-variant/60 pt-3">
@@ -406,7 +400,11 @@ export function TasksScreen({ onExpired }: { onExpired: () => void }) {
             </EmptyState>
           )}
         </div>
-        {panel && <div className="xl:col-span-5">{panel}</div>}
+        {panel && (
+          <div ref={panelBox} className="xl:sticky xl:top-6 xl:col-span-5">
+            {panel}
+          </div>
+        )}
       </div>
       {removing && (
         <ConfirmDialog
@@ -462,7 +460,16 @@ function TaskForm({
         <h2 className="m-0 font-display text-headline-sm text-on-surface">
           {opened === 'new' ? 'Nova tarefa' : 'Editar tarefa'}
         </h2>
-        <LarTextField label="Título" name="title" defaultValue={before.title} maxLength={120} required autoFocus />
+        <LarTextField
+          label="Título"
+          name="title"
+          defaultValue={before.title}
+          maxLength={120}
+          // Só espaços não é título: o navegador avisa em vez de o botão não fazer nada.
+          pattern=".*\S.*"
+          required
+          autoFocus
+        />
         <LarSelect
           label="Quem faz"
           name="who"

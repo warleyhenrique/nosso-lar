@@ -15,6 +15,7 @@ import {
   LarCard,
   LarCheckbox,
   LarChip,
+  MarkButton,
   TagChip,
   LarSelect,
   LarTextField,
@@ -183,7 +184,10 @@ export function Catalog() {
         <Table label="Tarefas por etiqueta" grouped head={<Th>Tarefa</Th>}>
           <TableGroup title="escola" columns={1}>
             <TableRow>
-              <Td>Assinar a agenda escolar</Td>
+              <Td>
+                <MarkButton checked label="Feita: Assinar a agenda escolar" />
+                Assinar a agenda escolar
+              </Td>
             </TableRow>
           </TableGroup>
         </Table>

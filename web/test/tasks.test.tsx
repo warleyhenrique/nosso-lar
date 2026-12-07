@@ -199,6 +199,20 @@ describe('Tarefas', () => {
     expect(screen.queryByText('Assinar a agenda escolar')).toBeNull();
   });
 
+  it('sem nada aberto, o cartão não fica em branco', async () => {
+    tasks = [{ ...bag, done_at: '2027-06-01T13:00:00Z' }];
+    await open();
+    press('Por data');
+    screen.getByText('Nenhuma tarefa aberta.');
+  });
+
+  it('título só de espaços não passa pelo campo', async () => {
+    await open();
+    press('Nova tarefa');
+    type('Título', '   ');
+    expect((screen.getByLabelText('Título') as HTMLInputElement).validity.valid).toBe(false);
+  });
+
   it('apagar pede confirmação', async () => {
     await open();
     choose('Arrumar a mochila');
