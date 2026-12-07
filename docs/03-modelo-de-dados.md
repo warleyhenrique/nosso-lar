@@ -130,6 +130,8 @@ No celular, cada attachment tem ainda um estado local, que não sincroniza: `not
 
 `name` (único, minúsculas), `color`, `builtin`. Carga inicial: "escola", "saúde", "casa", "trabalho". "saúde" e "escola" não se apagam.
 
+`color` é o nome de um token pastel (`design/tokens.md`): escola `pastel-peach`, saúde `pastel-lavender`, casa `pastel-sage`, trabalho `pastel-sky`. A F1.3 traz a entidade e as quatro de fábrica, só para ler e escolher; criar, mudar e apagar etiqueta vem na F1.4.
+
 ### `event`
 
 | Campo | Tipo | Obrig. | Notas |
@@ -158,6 +160,15 @@ No celular, cada attachment tem ainda um estado local, que não sincroniza: `not
 - `interval`: a cada N.
 - `byweekday`: só em `weekly`.
 - `until` (data) ou `count`, ou nenhum.
+
+Contas só com datas, iguais para tarefa e evento (F1.3b e F1.4):
+
+- semanal com `interval` maior que 1 conta semanas começando na segunda, a partir da semana da data base;
+- `byweekday` vazio vale o dia da semana da data base;
+- a data base só é ocorrência se bater com a regra;
+- `until` é inclusivo; `count` conta a partir da primeira ocorrência;
+- no mensal, o dia 31 cai no último dia dos meses curtos, sem arrastar para os seguintes;
+- no anual, 29/02 cai em 28/02 nos anos não bissextos.
 
 ### `event_exception`
 
@@ -201,17 +212,24 @@ No servidor há também `text_key`: o texto sem acento, caixa e espaços repetid
 |---|---|---|---|
 | `title` | texto | sim | |
 | `notes` | texto | não | |
-| `assignee_person_id` | id | não | Responsável |
-| `assignee_group_id` | id | não | Atribuída a um grupo. Não junto com pessoa |
+| `assignee_person_id` | id | não | Quem faz, quando é uma pessoa |
+| `assignee_group_id` | id | não | Quem faz, quando é um grupo. Nunca junto com pessoa |
 | `due_date` | data | não | Prazo |
 | `due_time` | hora | não | Só com `due_date` |
 | `tag_ids` | ids | não | |
 | `recurrence` | objeto | não | Mesmo formato do evento. Base: `due_date` |
-| `done_at`, `done_by` | instante, id | não | Para tarefa sem repetição |
+| `done_at`, `done_by` | instante, id | não | Para tarefa sem repetição. Preenchidos pela casa |
+
+- **Quem faz** vai sempre em par: quem muda manda os dois campos, um deles nulo. Se chegar só um, a casa anula o outro. A linha com os dois é recusada.
+- `due_time` só existe com `due_date`, e `recurrence` exige `due_date`. Anular o prazo anula a hora e a repetição.
+- `done_at`: o cliente manda um instante para marcar e `null` para desmarcar; a casa grava a hora dela e o usuário.
+- Etiqueta que não existe sai de `tag_ids`, e o resto é aceito.
+- Apagar uma pessoa apaga as tarefas dela (`modulos/familia-e-pessoas.md`). Apagar um grupo deixa as tarefas dele sem dono.
+- Limites de tela: título 120 caracteres, notas 4000.
 
 ### `task_completion` (só acréscimo)
 
-Para tarefa com repetição: `task_id`, `occurrence_date`, `done_by`, `done_at`, `skipped` (booleano, para "Pular esta"). Desmarcar apaga o registro.
+Para tarefa com repetição (F1.3b): `task_id`, `occurrence_date`, `done_by`, `done_at`, `skipped` (booleano, para "Pular esta"). Desmarcar apaga o registro. `done_by` e `done_at` quem preenche é a casa. Há no máximo uma conclusão viva por tarefa e data.
 
 ## Lembretes
 
