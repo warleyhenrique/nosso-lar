@@ -263,6 +263,8 @@ describe('barra lateral', () => {
 
   it('avisa quando a casa para de responder', async () => {
     render(<App />);
+    // Só depois das listas: uma resposta atrasada delas repõe "Conectado à casa" por cima do erro.
+    await screen.findByRole('heading', { name: 'Listas' });
     await screen.findByText('Conectado à casa');
     expect(screen.getByText('Ana')).toBeTruthy();
     routes['DELETE /api/v1/session'] = () => new Response(null, { status: 502 });

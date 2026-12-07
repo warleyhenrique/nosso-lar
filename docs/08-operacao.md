@@ -512,6 +512,8 @@ Depois do merge: `git checkout main && git pull` e o mesmo `build` e `up`.
 | W7 | Criar uma com prazo de ontem | "Atrasada: ontem", em vermelho e com ícone |
 | W8 | Apagar na web | Pede confirmação e some dos três |
 
+Resultados: em 07/12/2026, com o servidor na branch da web, o Warley testou e autorizou o merge, sem relatar falhas.
+
 ## Atualizar
 
 ### Servidor
