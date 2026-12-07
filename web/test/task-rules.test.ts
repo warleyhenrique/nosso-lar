@@ -5,7 +5,7 @@ import {
   allDoneToday,
   canUnmark,
   doneByText,
-  doneTasks,
+  doneEntries,
   draftFields,
   draftOf,
   dueText,
@@ -124,8 +124,8 @@ describe('regras das Tarefas', () => {
       task('hoje', { done_at: '2027-06-10T14:00:00Z' }),
       task('aberta'),
     ];
-    expect(titles(doneTasks(list, NOW, false))).toEqual(['hoje', 'no limite']);
-    expect(titles(doneTasks(list, NOW, true))).toEqual(['hoje', 'no limite', 'velha']);
+    expect(titles(doneEntries(list, [], NOW, false).map((entry) => entry.task))).toEqual(['hoje', 'no limite']);
+    expect(titles(doneEntries(list, [], NOW, true).map((entry) => entry.task))).toEqual(['hoje', 'no limite', 'velha']);
   });
 
   it('tudo feito por hoje', () => {
