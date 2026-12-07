@@ -235,6 +235,15 @@ export function scopes(event: Event, date: string, before?: EventDraft, after?: 
   ];
 }
 
+export const SHORT_MONTH = 'No fim de um mês curto não dá para escolher “Este e os próximos”.';
+
+/** A série não se divide nesta data (a nova perderia o dia 31 ou o 29/02). */
+export const splitBlocked = (event: Event, date: string): boolean =>
+  splitRule(event.recurrence!, baseDate(event), date) === null;
+
+/** "Nada de escola nesta semana." Sem artigo, que dependeria do nome. */
+export const filterEmptyText = (names: string[], period: string): string => `Nada de ${names.join(' e ')} ${period}.`;
+
 /** Uma gravação. `'new'` é o id do evento que a operação anterior criou. */
 export type Operation =
   | { kind: 'createEvent'; fields: EventCreate }

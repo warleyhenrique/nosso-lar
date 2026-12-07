@@ -50,7 +50,7 @@ Valem para eventos e tarefas. Admin e membro criam, renomeiam, mudam a cor e apa
 - Ocorrências são calculadas só no cliente (web e app, com os casos comuns de `contract/fixtures/recurrence.json`), nunca gravadas uma a uma. A casa só valida a regra.
 - Editar uma ocorrência pergunta: **Só este**, **Este e os próximos**, **Todos**.
   - **Só este:** grava uma exceção para a data. Muda título, horário (no dia todo, as datas), local e notas, ou cancela. Participantes, grupos, etiquetas, repetição e a troca entre dia todo e com horário só nas outras duas opções. Apagar o local ou as notas "só neste" não existe: o vazio volta ao da série.
-  - **Este e os próximos:** encerra a série no dia anterior (`until`) e cria um evento novo a partir desta data. Se a série tinha número de vezes, a nova recebe as vezes que faltam. As exceções desta data em diante passam para a série nova (se a pessoa mudou a data, elas se perdem, porque as datas deixam de bater). Na primeira ocorrência, vale como "Todos". Numa repetição mensal ou anual, não se divide no fim de um mês curto (a série nova perderia o dia 31 ou o 29/02): a tela diz isso.
+  - **Este e os próximos:** encerra a série no dia anterior (`until`) e cria um evento novo a partir desta data. Se a série tinha número de vezes, a nova recebe as vezes que faltam. As exceções desta data em diante passam para a série nova (se a pessoa mudou a data, elas se perdem, porque as datas deixam de bater). Na primeira ocorrência, vale como "Todos". Numa repetição mensal ou anual, não se divide no fim de um mês curto (a série nova perderia o dia 31 ou o 29/02): a tela diz "No fim de um mês curto não dá para escolher “Este e os próximos”."
   - **Todos:** muda a série. Exceções já gravadas continuam.
 - Apagar uma ocorrência pergunta o mesmo. "Só este" grava uma exceção cancelada.
 - Há no máximo uma exceção por evento e data. Se dois celulares sem rede mudarem a mesma data, vale a primeira que chegar à casa; a outra é recusada, com aviso no celular.
@@ -96,7 +96,7 @@ Valem para eventos e tarefas. Admin e membro criam, renomeiam, mudam a cor e apa
 |---|---|
 | Dia sem eventos | "Nada marcado. Aproveite." + "Novo evento" |
 | Semana sem eventos | "Semana livre por enquanto." |
-| Filtro sem resultado | "Nada da escola nesta semana." + "Tirar filtro" |
+| Filtro sem resultado | "Nada de escola nesta semana." (o nome do filtro, sem artigo; com pessoa e etiqueta, "Nada de Clara e escola nesta semana.") + "Tirar filtro" |
 | Fim antes do início | No campo: "O fim precisa ser depois do início." |
 | Editar evento de outro (criança, F4) | Botões de editar não aparecem; a API recusa com `403` |
 

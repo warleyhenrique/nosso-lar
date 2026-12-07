@@ -90,6 +90,31 @@ describe('Agenda na web', () => {
     });
   });
 
+  it('o filtro sem resultado diz de quem é e deixa tirar', async () => {
+    await open();
+    fireEvent.click(screen.getByRole('button', { name: 'escola' }));
+    expect(screen.getByText('Nada de escola nesta semana.')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Tirar filtro' })).toBeTruthy();
+  });
+
+  it('no fim de um mês curto, diz por que não há "Este e os próximos"', async () => {
+    events = [
+      {
+        ...swim,
+        starts_at: '2027-05-31T20:00:00.000Z',
+        ends_at: '2027-05-31T21:00:00.000Z',
+        recurrence: { freq: 'monthly', interval: 1 },
+      },
+    ];
+    vi.setSystemTime(new Date('2027-06-30T15:00:00Z'));
+    await open();
+    fireEvent.click(screen.getByRole('button', { name: 'Natação da Clara, quarta, 30/06' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Apagar' }));
+    const dialog = screen.getByRole('dialog', { name: 'Apagar quais?' });
+    expect(within(dialog).queryByLabelText('Este e os próximos')).toBeNull();
+    expect(within(dialog).getByText(/fim de um mês curto/)).toBeTruthy();
+  });
+
   it('sem eventos, o convite para marcar', async () => {
     events = [];
     await open();

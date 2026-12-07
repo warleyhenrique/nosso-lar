@@ -7,6 +7,7 @@ import {
   deletePlan,
   draftOf,
   draftProblem,
+  filterEmptyText,
   HOME_ZONE,
   mondayOf,
   monthRange,
@@ -15,7 +16,9 @@ import {
   savePlan,
   SCOPE_NAMES,
   scopes,
+  SHORT_MONTH,
   shiftMonth,
+  splitBlocked,
   whenText,
 } from './agenda-rules';
 import type { AgendaItem, EventDraft, Operation, Scope } from './agenda-rules';
@@ -65,7 +68,7 @@ type Data = { events: Event[]; exceptions: EventException[]; tags: Tag[]; people
 type Chosen = { eventId: string; date: string };
 type Panel = { kind: 'new'; date: string } | { kind: 'edit' } | { kind: 'tags' } | null;
 /** Uma gravação à espera da escolha "Só este / Este e os próximos / Todos". */
-type Question = { title: string; options: Scope[]; run: (scope: Scope) => void };
+type Question = { title: string; options: Scope[]; hint: string; run: (scope: Scope) => void };
 
 const VIEWS: { value: View; label: string }[] = [
   { value: 'month', label: 'Mês' },
@@ -213,6 +216,7 @@ export function AgendaScreen({ onExpired }: { onExpired: () => void }) {
     setQuestion({
       title: 'Mudar quais?',
       options: scopes(event, date, before, after),
+      hint: splitBlocked(event, date) ? SHORT_MONTH : '',
       run: (scope) => void run(plan(scope)),
     });
   }
@@ -222,6 +226,7 @@ export function AgendaScreen({ onExpired }: { onExpired: () => void }) {
     setQuestion({
       title: 'Apagar quais?',
       options: scopes(event, date),
+      hint: splitBlocked(event, date) ? SHORT_MONTH : '',
       run: (scope) => void run(deletePlan(event, exceptions, date, scope)),
     });
   }
@@ -456,7 +461,12 @@ export function AgendaScreen({ onExpired }: { onExpired: () => void }) {
             </LarButton>
           }
         >
-          Nada com esse filtro {view === 'month' ? 'neste mês' : 'nesta semana'}.
+          {filterEmptyText(
+            [people.find((item) => item.id === personId), tags.find((item) => item.id === tagId)].flatMap((item) =>
+              item ? ['nickname' in item ? shownName(item as Person) : item.name] : [],
+            ),
+            view === 'month' ? 'neste mês' : 'nesta semana',
+          )}
         </Notice>
       )}
       <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-12">
@@ -518,6 +528,7 @@ function ScopeDialog({ question, onClose }: { question: Question; onClose: () =>
           {SCOPE_NAMES[option]}
         </label>
       ))}
+      {question.hint && <p className="m-0 text-body-sm text-on-surface-variant">{question.hint}</p>}
     </ConfirmDialog>
   );
 }
