@@ -480,17 +480,25 @@ export function TasksScreen({ onExpired }: { onExpired: () => void }) {
     </LarCard>
   );
 
-  const panel = editingTags ? (
+  const tagsPanel = editingTags && (
     <TagsPanel tags={tags} onChanged={load} onClose={() => setEditingTags(false)} />
-  ) : form ? (
-    <TaskForm
-      key={form === 'new' ? 'new' : form.id}
-      opened={form}
-      data={data}
-      saving={saving}
-      onSave={(draft) => void save(form, draft)}
-      onCancel={() => setForm(null)}
-    />
+  );
+  // As etiquetas abrem embaixo do formulário, que continua como estava.
+  const panel = form ? (
+    <div className="flex flex-col gap-4">
+      <TaskForm
+        key={form === 'new' ? 'new' : form.id}
+        opened={form}
+        data={data}
+        saving={saving}
+        onSave={(draft) => void save(form, draft)}
+        onTags={() => setEditingTags(true)}
+        onCancel={() => setForm(null)}
+      />
+      {tagsPanel}
+    </div>
+  ) : editingTags ? (
+    tagsPanel
   ) : selected ? (
     detail(selected, !shown)
   ) : null;
@@ -561,12 +569,14 @@ function TaskForm({
   data,
   saving,
   onSave,
+  onTags,
   onCancel,
 }: {
   opened: Task | 'new';
   data: Data;
   saving: boolean;
   onSave: (draft: TaskDraft) => void;
+  onTags: () => void;
   onCancel: () => void;
 }) {
   const before = draftOf(opened === 'new' ? undefined : opened);
@@ -671,6 +681,9 @@ function TaskForm({
                 defaultChecked={before.tagIds.includes(tag.id)}
               />
             ))}
+            <LarButton variant="ghost" onClick={onTags}>
+              Criar ou mudar
+            </LarButton>
           </div>
         </fieldset>
         <LarTextArea label="Notas" name="notes" defaultValue={before.notes} maxLength={4000} rows={3} />

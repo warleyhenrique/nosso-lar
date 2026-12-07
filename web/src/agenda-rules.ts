@@ -1,6 +1,18 @@
 // Regras de docs/modulos/agenda.md, as mesmas do app (AgendaRules.kt). A tela só desenha o que sai daqui.
 import type { Event, EventCreate, EventException, EventExceptionFields, EventFields } from './api';
-import { addDays, baseDate, canonical, expand, instantOf, sameRule, seriesInstance, splitRule, wallOf, weekdayOf } from './recurrence';
+import {
+  addDays,
+  baseDate,
+  canonical,
+  expand,
+  instantOf,
+  occurrences,
+  sameRule,
+  seriesInstance,
+  splitRule,
+  wallOf,
+  weekdayOf,
+} from './recurrence';
 import type { Instance, Recurrence } from './recurrence';
 
 export const HOME_ZONE = 'America/Sao_Paulo';
@@ -100,6 +112,18 @@ export function whenText(instance: Instance, event: Event, zone: string): string
   return `${here} (${wallOf(instance.start, event.timezone).time} em ${city})`;
 }
 
+/** A ocorrência de uma data da série, onde quer que uma exceção a tenha posto. */
+export function instanceOf(event: Event, exceptions: EventException[], date: string): Instance {
+  const moved = exceptions.find((one) => one.event_id === event.id && one.occurrence_date === date && !one.cancelled);
+  const days = [date, moved?.start_date, moved?.starts_at && wallOf(moved.starts_at, event.timezone).date]
+    .filter((one): one is string => !!one)
+    .sort();
+  return (
+    expand(event, exceptions, addDays(days[0]!, -1), addDays(days.at(-1)!, 1)).find((one) => one.date === date) ??
+    seriesInstance(event, event.recurrence ? date : baseDate(event))
+  );
+}
+
 /** O que a pessoa preencheu em "Novo evento" ou ao editar. Horas no fuso do evento. */
 export type EventDraft = {
   title: string;
@@ -157,7 +181,7 @@ export function draftProblem(draft: EventDraft): string {
   const start = draft.allDay ? draft.startDate : `${draft.startDate}T${draft.startTime}`;
   const end = draft.allDay ? draft.endDate : `${draft.endDate}T${draft.endTime}`;
   if (draft.allDay ? end < start : end <= start) return 'O fim precisa ser depois do início.';
-  if (draft.repeat?.until && draft.repeat.until < draft.startDate) return 'Essa repetição não tem nenhuma data.';
+  if (draft.repeat && occurrences(draft.repeat, draft.startDate).next().done) return 'Essa repetição não tem nenhuma data.';
   return '';
 }
 
@@ -255,14 +279,44 @@ export type Operation =
 
 export const NEW_EVENT = 'new';
 
-/** A série inteira, com a base mudada o tanto que a pessoa mudou nesta ocorrência. */
-function seriesFields(event: Event, before: EventDraft, after: EventDraft, base: string): EventFields {
+const CODES = ['mo', 'tu', 'we', 'th', 'fr', 'sa', 'su'] as const;
+const daysBetween = (from: string, to: string) => (Date.parse(to) - Date.parse(from)) / 86_400_000;
+
+/** Mudando o dia de uma ocorrência, o dia da semana marcado para ela muda junto. */
+function movedDays(rule: Recurrence, from: string, to: string): Recurrence {
+  const old = CODES[weekdayOf(from)]!;
+  if (rule.freq !== 'weekly' || !rule.byweekday?.includes(old)) return rule;
+  return canonical({ ...rule, byweekday: [...rule.byweekday.filter((code) => code !== old), CODES[weekdayOf(to)]!] });
+}
+
+/**
+ * A série, com a base mudada o tanto que a pessoa mudou a ocorrência `date`. `base` é onde a série
+ * começa: o início dela em "Todos", a própria ocorrência em "Este e os próximos".
+ */
+function seriesFields(event: Event, before: EventDraft, after: EventDraft, base: string, date: string): EventFields {
   const fields = changedFields(before, after, event.timezone);
   if (!timeChanged(before, after)) return fields;
-  const days = (from: string, to: string) => (Date.parse(to) - Date.parse(from)) / 86_400_000;
-  const startDate = addDays(base, days(before.startDate, after.startDate));
-  const endDate = addDays(startDate, days(after.startDate, after.endDate));
+  const delta = daysBetween(before.startDate, after.startDate);
+  let startDate = addDays(base, delta);
+  const rule = event.recurrence;
+  if (rule?.freq === 'weekly' && rule.byweekday?.length && delta && sameRule(before.repeat, after.repeat)) {
+    const moved = movedDays(rule, date, addDays(date, delta));
+    fields.recurrence = moved;
+    startDate = occurrences(moved, startDate < base ? startDate : base).next().value ?? startDate;
+  }
+  const endDate = addDays(startDate, daysBetween(after.startDate, after.endDate));
   return { ...fields, ...timesOf({ ...after, startDate, endDate }, event.timezone) };
+}
+
+/** A regra da série nova em "Este e os próximos", ou nulo se ela deixou de repetir. */
+function nextRule(rest: Recurrence, before: EventDraft, after: EventDraft, date: string): Recurrence | null {
+  if (!after.repeat) return null;
+  if (sameRule(before.repeat, after.repeat)) {
+    return movedDays(rest, date, addDays(date, daysBetween(before.startDate, after.startDate)));
+  }
+  // Quem não mexeu no número de vezes fica só com as que faltam.
+  const untouched = !!after.repeat.count && after.repeat.count === before.repeat?.count;
+  return canonical(untouched ? { ...after.repeat, count: rest.count } : after.repeat);
 }
 
 const defined = <T extends object>(fields: T): T =>
@@ -286,18 +340,24 @@ export function savePlan(
   if (!Object.keys(changedFields(before, after, event.timezone)).length) return [];
 
   if (scope === 'this') {
-    // Só o que difere da série fica na exceção; o resto continua acompanhando a série.
+    // Entra na exceção só o que a pessoa mudou; o que voltou a ser como na série é limpo.
     const series = draftOf(event, seriesInstance(event, date));
-    const times = timeChanged(series, after) ? timesOf(after, event.timezone) : {};
-    const fields: EventExceptionFields = {
-      cancelled: false,
-      title: after.title.trim() === series.title ? null : after.title.trim(),
-      location: after.location.trim() === series.location ? null : after.location.trim() || null,
-      notes: after.notes.trim() === series.notes ? null : after.notes.trim() || null,
-      ...(after.allDay
-        ? { start_date: times.start_date ?? null, end_date: times.end_date ?? null }
-        : { starts_at: times.starts_at ?? null, ends_at: times.ends_at ?? null }),
-    };
+    const changes = changedFields(before, after, event.timezone);
+    const fields: EventExceptionFields = { cancelled: false };
+    if ('title' in changes) fields.title = after.title.trim() === series.title ? null : after.title.trim();
+    if ('location' in changes) {
+      fields.location = after.location.trim() === series.location ? null : after.location.trim() || null;
+    }
+    if ('notes' in changes) fields.notes = after.notes.trim() === series.notes ? null : after.notes.trim() || null;
+    if (timeChanged(before, after)) {
+      const times = timeChanged(series, after) ? timesOf(after, event.timezone) : {};
+      Object.assign(
+        fields,
+        after.allDay
+          ? { start_date: times.start_date ?? null, end_date: times.end_date ?? null }
+          : { starts_at: times.starts_at ?? null, ends_at: times.ends_at ?? null },
+      );
+    }
     return current
       ? [{ kind: 'updateException', id: current.id, fields }]
       : [{ kind: 'createException', fields: { event_id: event.id, occurrence_date: date, ...defined(fields) } }];
@@ -305,37 +365,43 @@ export function savePlan(
 
   const split = splitRule(event.recurrence, baseDate(event), date);
   if (scope === 'all' || split === 'all' || !split) {
-    return [{ kind: 'updateEvent', id: event.id, fields: seriesFields(event, before, after, baseDate(event)) }];
+    const fields = seriesFields(event, before, after, baseDate(event), date);
+    return [{ kind: 'updateEvent', id: event.id, fields }];
   }
 
-  const changes = seriesFields(event, before, after, date);
-  const here = seriesInstance(event, date);
-  const created = defined({
-    title: event.title,
-    all_day: event.all_day,
-    ...(event.all_day
-      ? { start_date: here.start, end_date: here.end }
-      : { starts_at: here.start, ends_at: here.end }),
-    timezone: event.timezone,
-    location: event.location,
-    notes: event.notes,
-    participant_ids: event.participant_ids,
-    group_ids: event.group_ids,
-    tag_ids: event.tag_ids,
-    recurrence: split.after,
-    ...changes,
-  }) as EventCreate;
-  // Os pares de início e fim do outro tipo não vão.
-  if (created.all_day) {
-    delete created.starts_at;
-    delete created.ends_at;
+  const changes = seriesFields(event, before, after, date, date);
+  const next = nextRule(split.after, before, after, date);
+  let created: EventCreate;
+  if (!next) {
+    // Deixou de repetir: vira um evento só, como está na tela.
+    created = createFields(after);
   } else {
-    delete created.start_date;
-    delete created.end_date;
+    const here = seriesInstance(event, date);
+    created = defined({
+      title: event.title,
+      all_day: event.all_day,
+      ...(event.all_day ? { start_date: here.start, end_date: here.end } : { starts_at: here.start, ends_at: here.end }),
+      timezone: event.timezone,
+      location: event.location,
+      notes: event.notes,
+      participant_ids: event.participant_ids,
+      group_ids: event.group_ids,
+      tag_ids: event.tag_ids,
+      ...changes,
+      recurrence: next,
+    }) as EventCreate;
+    // Os pares de início e fim do outro tipo não vão.
+    if (created.all_day) {
+      delete created.starts_at;
+      delete created.ends_at;
+    } else {
+      delete created.start_date;
+      delete created.end_date;
+    }
   }
   const later = mine.filter((one) => one.occurrence_date >= date);
-  // Mudando a data, as datas das exceções deixam de bater.
-  const keeps = before.startDate === after.startDate;
+  // Mudando a data, as datas das exceções deixam de bater; sem repetir, não há exceção.
+  const keeps = !!next && before.startDate === after.startDate;
   const moved = later.flatMap((one): Operation[] => {
     if (!keeps) return [];
     const fields: Record<string, unknown> = { ...one };

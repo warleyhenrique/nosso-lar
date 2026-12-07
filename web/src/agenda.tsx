@@ -1,4 +1,4 @@
-import type { FormEvent } from 'react';
+import type { FormEvent, ReactNode } from 'react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   agendaDays,
@@ -8,6 +8,7 @@ import {
   draftOf,
   draftProblem,
   filterEmptyText,
+  instanceOf,
   HOME_ZONE,
   mondayOf,
   monthRange,
@@ -53,7 +54,7 @@ import {
 } from './components';
 import { errorMessage, OFFLINE } from './messages';
 import { shownName } from './people';
-import { addDays, baseDate, seriesInstance } from './recurrence';
+import { addDays, baseDate } from './recurrence';
 import { RepeatFields } from './repeat';
 import { TagsPanel } from './tags';
 import { homeToday, repeatDetail } from './task-rules';
@@ -66,7 +67,8 @@ type View = 'month' | 'week';
 type Data = { events: Event[]; exceptions: EventException[]; tags: Tag[]; people: Person[]; groups: Group[] };
 /** O evento aberto: o id dele e a data original da ocorrência. */
 type Chosen = { eventId: string; date: string };
-type Panel = { kind: 'new'; date: string } | { kind: 'edit' } | { kind: 'tags' } | null;
+/** `before` é o evento como estava ao abrir: um recarregamento não pode virar mudança de quem edita. */
+type Panel = { kind: 'new'; date: string } | { kind: 'edit'; before: EventDraft } | { kind: 'tags' } | null;
 /** Uma gravação à espera da escolha "Só este / Este e os próximos / Todos". */
 type Question = { title: string; options: Scope[]; hint: string; run: (scope: Scope) => void };
 
@@ -114,6 +116,7 @@ export function AgendaScreen({ onExpired }: { onExpired: () => void }) {
   const [question, setQuestion] = useState<Question | null>(null);
   const [removing, setRemoving] = useState<Event | null>(null);
   const [saving, setSaving] = useState(false);
+  const [formTags, setFormTags] = useState(false);
   const panelBox = useRef<HTMLDivElement>(null);
   /** Só a resposta do último pedido vale. */
   const wanted = useRef(0);
@@ -177,13 +180,7 @@ export function AgendaScreen({ onExpired }: { onExpired: () => void }) {
 
   const open = chosen ? events.find((item) => item.id === chosen.eventId) : undefined;
   const exception = open && exceptions.find((one) => one.event_id === open.id && one.occurrence_date === chosen!.date);
-  const instance =
-    open && chosen
-      ? (agendaDays([open], exceptions, addDays(chosen.date, -62), addDays(chosen.date, 62), zone)
-          .flatMap((one) => one.items)
-          .find((item) => item.instance.date === chosen.date)?.instance ??
-        seriesInstance(open, open.recurrence ? chosen.date : baseDate(open)))
-      : undefined;
+  const instance = open && chosen ? instanceOf(open, exceptions, chosen.date) : undefined;
 
   /** Grava, recarrega e fecha o formulário. */
   async function run(operations: Operation[]) {
@@ -217,7 +214,11 @@ export function AgendaScreen({ onExpired }: { onExpired: () => void }) {
       title: 'Mudar quais?',
       options: scopes(event, date, before, after),
       hint: splitBlocked(event, date) ? SHORT_MONTH : '',
-      run: (scope) => void run(plan(scope)),
+      run: (scope) => {
+        // Mudando a data, a ocorrência aberta deixa de existir.
+        if (before.startDate !== after.startDate) setChosen(null);
+        void run(plan(scope));
+      },
     });
   }
 
@@ -358,7 +359,11 @@ export function AgendaScreen({ onExpired }: { onExpired: () => void }) {
           ]}
         />
         <div className="flex flex-wrap items-center gap-2">
-          <LarButton variant="secondary" icon="edit" onClick={() => setPanel({ kind: 'edit' })}>
+          <LarButton
+            variant="secondary"
+            icon="edit"
+            onClick={() => setPanel({ kind: 'edit', before: draftOf(event, shown) })}
+          >
             Editar
           </LarButton>
           <LarButton variant="danger" onClick={() => remove(event, chosen!.date)}>
@@ -371,8 +376,15 @@ export function AgendaScreen({ onExpired }: { onExpired: () => void }) {
 
   const side = () => {
     if (panel?.kind === 'tags') return <TagsPanel tags={tags} onChanged={load} onClose={() => setPanel(null)} />;
+    // As etiquetas abrem embaixo do formulário, que continua como estava.
+    const withTags = (form: ReactNode) => (
+      <div className="flex flex-col gap-4">
+        {form}
+        {formTags && <TagsPanel tags={tags} onChanged={load} onClose={() => setFormTags(false)} />}
+      </div>
+    );
     if (panel?.kind === 'new') {
-      return (
+      return withTags(
         <EventForm
           key={`new:${panel.date}`}
           before={newDraft(panel.date)}
@@ -382,14 +394,15 @@ export function AgendaScreen({ onExpired }: { onExpired: () => void }) {
           tags={tags}
           saving={saving}
           onSave={create}
+          onTags={() => setFormTags(true)}
           onCancel={() => setPanel(null)}
-        />
+        />,
       );
     }
     if (!open || !instance) return null;
     if (panel?.kind !== 'edit') return detail(open);
-    const before = draftOf(open, instance);
-    return (
+    const { before } = panel;
+    return withTags(
       <EventForm
         key={`${open.id}:${chosen!.date}:${exception?.id ?? ''}`}
         before={before}
@@ -399,8 +412,9 @@ export function AgendaScreen({ onExpired }: { onExpired: () => void }) {
         tags={tags}
         saving={saving}
         onSave={(after) => save(open, chosen!.date, before, after)}
+        onTags={() => setFormTags(true)}
         onCancel={() => setPanel(null)}
-      />
+      />,
     );
   };
 
@@ -462,9 +476,10 @@ export function AgendaScreen({ onExpired }: { onExpired: () => void }) {
           }
         >
           {filterEmptyText(
-            [people.find((item) => item.id === personId), tags.find((item) => item.id === tagId)].flatMap((item) =>
-              item ? ['nickname' in item ? shownName(item as Person) : item.name] : [],
-            ),
+            [
+              ...people.filter((item) => item.id === personId).map(shownName),
+              ...tags.filter((item) => item.id === tagId).map((item) => item.name),
+            ],
             view === 'month' ? 'neste mês' : 'nesta semana',
           )}
         </Notice>
@@ -541,6 +556,7 @@ function EventForm({
   tags,
   saving,
   onSave,
+  onTags,
   onCancel,
 }: {
   before: EventDraft;
@@ -550,6 +566,7 @@ function EventForm({
   tags: Tag[];
   saving: boolean;
   onSave: (draft: EventDraft) => void;
+  onTags: () => void;
   onCancel: () => void;
 }) {
   const [draft, setDraft] = useState(before);
@@ -680,6 +697,9 @@ function EventForm({
                 onChange={() => change({ tagIds: toggle(draft.tagIds, tag.id) })}
               />
             ))}
+            <LarButton variant="ghost" onClick={onTags}>
+              Criar ou mudar
+            </LarButton>
           </div>
         </fieldset>
         <LarTextField

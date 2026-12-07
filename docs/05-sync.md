@@ -238,6 +238,14 @@ Cada um vira um teste automatizado (dois clientes simulados contra a API) e um r
 20. **Participante apagado.** Uma pessoa é apagada enquanto a mudança de um evento esperava. Ela sai da lista e o resto entra.
 21. **App atualizado.** Eventos criados antes de o celular atualizar chegam depois, porque a migração do banco local zera o cursor.
 
+### Limites de "Este e os próximos"
+
+Dividir uma série são várias mudanças (evento novo, exceções, corte da antiga), e a casa aplica uma de cada vez:
+
+- Se outro aparelho apagou a série enquanto este estava sem rede, a série nova é criada mesmo assim.
+- Uma exceção que outro aparelho gravou na série antiga, numa data depois do corte, é ignorada sem aviso.
+- Na web, se a rede cair no meio, podem ficar a série nova e a antiga inteira: apagar a que sobrou.
+
 ## Limites
 
 | Coisa | Valor |

@@ -92,6 +92,22 @@ describe('eventos no sync', () => {
     expect(bruno.rows.get(first)!.values.cancelled).toBe(true);
   });
 
+  it('cenário 17: dividir a série contra mudar o título dela', async () => {
+    const created = ana.create(
+      event('Natação', { starts_at: '2027-06-16T20:30:00.000Z', ends_at: '2027-06-16T21:30:00.000Z' }),
+      'event',
+    );
+    ana.change(swim, { recurrence: { freq: 'weekly', interval: 1, until: '2027-06-15' } }, 'event');
+    bruno.change(swim, { title: 'Natação da Clara' }, 'event');
+    await bruno.sync();
+    await ana.sync();
+    await bruno.sync();
+    for (const phone of [ana, bruno]) {
+      expect(phone.rows.get(swim)!.values.title).toBe('Natação da Clara');
+      expect(phone.rows.get(created)!.values.title).toBe('Natação');
+    }
+  });
+
   it('cenário 18: duas etiquetas de mesmo nome, fica uma', async () => {
     ana.create({ name: 'natação', color: 'pastel-sky' }, 'tag');
     bruno.create({ name: 'Natacao', color: 'pastel-sage' }, 'tag');

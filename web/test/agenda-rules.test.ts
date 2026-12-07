@@ -7,6 +7,7 @@ import {
   deletePlan,
   draftOf,
   draftProblem,
+  instanceOf,
   newDraft,
   savePlan,
   scopes,
@@ -153,5 +154,40 @@ describe('agenda', () => {
       starts_at: '2027-06-10T12:00:00.000Z',
       ends_at: '2027-06-10T13:00:00.000Z',
     });
+  });
+});
+
+describe('"Este e os próximos"', () => {
+  const series: Event = { ...swim, recurrence: { freq: 'weekly', interval: 1, byweekday: ['we', 'fr'] } };
+  const open = (event: Event, exceptions: EventException[], date: string) =>
+    draftOf(event, instanceOf(event, exceptions, date));
+  const created = (operations: ReturnType<typeof savePlan>) => {
+    const first = operations[0]!;
+    if (first.kind !== 'createEvent') throw new Error(first.kind);
+    return first.fields;
+  };
+
+  it('mudar o dia da quarta leva o dia da semana junto', () => {
+    const before = open(series, [], '2027-06-16');
+    const after = { ...before, startDate: '2027-06-17', endDate: '2027-06-17' };
+    const fields = created(savePlan(series, [], '2027-06-16', before, after, 'following'));
+    expect(fields.starts_at).toBe('2027-06-17T20:00:00.000Z');
+    expect(fields.recurrence).toEqual({ freq: 'weekly', interval: 1, byweekday: ['th', 'fr'] });
+  });
+
+  it('deixar de repetir daqui em diante não leva exceções', () => {
+    const later: EventException = { id: 'x', event_id: series.id, occurrence_date: '2027-06-23', cancelled: true };
+    const before = open(series, [later], '2027-06-18');
+    const operations = savePlan(series, [later], '2027-06-18', before, { ...before, repeat: null }, 'following');
+    expect(operations.map((one) => one.kind)).toEqual(['createEvent', 'deleteException', 'updateEvent']);
+    expect(created(operations).recurrence).toBeUndefined();
+  });
+
+  it('com número de vezes, mudar os dias fica com as que faltam', () => {
+    const counted: Event = { ...series, recurrence: { ...series.recurrence!, count: 10 } };
+    const before = open(counted, [], '2027-06-16');
+    const after: typeof before = { ...before, repeat: { ...before.repeat!, byweekday: ['we'] } };
+    const fields = created(savePlan(counted, [], '2027-06-16', before, after, 'following'));
+    expect(fields.recurrence).toEqual({ freq: 'weekly', interval: 1, byweekday: ['we'], count: 8 });
   });
 });
