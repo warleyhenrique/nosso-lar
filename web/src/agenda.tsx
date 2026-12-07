@@ -2,11 +2,13 @@ import type { FormEvent, ReactNode } from 'react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   agendaDays,
+  birthdaysOf,
   createFields,
   dayTitle,
   deletePlan,
   draftOf,
   draftProblem,
+  emptyRow,
   filterEmptyText,
   instanceOf,
   HOME_ZONE,
@@ -20,9 +22,10 @@ import {
   SHORT_MONTH,
   shiftMonth,
   splitBlocked,
+  weekGrid,
   whenText,
 } from './agenda-rules';
-import type { AgendaItem, EventDraft, Operation, Scope } from './agenda-rules';
+import type { AgendaItem, Birthday, EventDraft, GridRow, Operation, Scope } from './agenda-rules';
 import {
   createEvent,
   createEventException,
@@ -33,10 +36,13 @@ import {
   listGroups,
   listPeople,
   listTags,
+  listTaskCompletions,
+  listTasks,
+  listUsers,
   updateEvent,
   updateEventException,
 } from './api';
-import type { ApiError, Event, EventException, Group, Person, Tag } from './api';
+import type { ApiError, Event, EventException, Group, Person, Tag, Task, TaskCompletion } from './api';
 import {
   ConfirmDialog,
   DescriptionList,
@@ -52,21 +58,36 @@ import {
   Segmented,
   TagChip,
 } from './components';
+import { Icon } from './icons';
 import { errorMessage, OFFLINE } from './messages';
-import { shownName } from './people';
+import { Avatar, shownName } from './people';
 import { addDays, baseDate } from './recurrence';
 import { RepeatFields } from './repeat';
 import { TagsPanel } from './tags';
-import { homeToday, repeatDetail } from './task-rules';
+import { dueText, homeToday, markedText, repeatDetail, weekOccurrences } from './task-rules';
+import type { WeekTask } from './task-rules';
 import { cx, FOCUS } from './ui/cx';
 import { personColor } from './ui/person';
 
 export const AGENDA_PATH = '/agenda';
 
 type View = 'month' | 'week';
-type Data = { events: Event[]; exceptions: EventException[]; tags: Tag[]; people: Person[]; groups: Group[] };
-/** O evento aberto: o id dele e a data original da ocorrência. */
-type Chosen = { eventId: string; date: string };
+type Data = {
+  events: Event[];
+  exceptions: EventException[];
+  tags: Tag[];
+  people: Person[];
+  groups: Group[];
+  tasks: Task[];
+  completions: TaskCompletion[];
+  /** Para cada usuário, o nome de quem ele é: é quem marcou a tarefa. */
+  names: Map<string, string>;
+};
+/** O que está aberto ao lado. No evento, `date` é a data original da ocorrência. */
+type Chosen =
+  | { kind: 'event'; eventId: string; date: string }
+  | { kind: 'birthday'; personId: string; date: string }
+  | { kind: 'task'; taskId: string; date: string };
 /** `before` é o evento como estava ao abrir: um recarregamento não pode virar mudança de quem edita. */
 type Panel = { kind: 'new'; date: string } | { kind: 'edit'; before: EventDraft } | { kind: 'tags' } | null;
 /** Uma gravação à espera da escolha "Só este / Este e os próximos / Todos". */
@@ -103,8 +124,14 @@ async function apply(operations: Operation[]): Promise<ApiError | null> {
   return null;
 }
 
-/** Web "Agenda": mês ou semana e, ao lado, o evento escolhido, o formulário ou as etiquetas. */
-export function AgendaScreen({ onExpired }: { onExpired: () => void }) {
+/** Web "Agenda": mês ou semana e, ao lado, o que foi escolhido, o formulário ou as etiquetas. */
+export function AgendaScreen({
+  onExpired,
+  onOpenTask = () => {},
+}: {
+  onExpired: () => void;
+  onOpenTask?: (taskId: string) => void;
+}) {
   const [data, setData] = useState<Data | null>(null);
   const [error, setError] = useState('');
   const [view, setView] = useState<View>('month');
@@ -132,22 +159,42 @@ export function AgendaScreen({ onExpired }: { onExpired: () => void }) {
   const load = useCallback(async () => {
     const mine = ++wanted.current;
     try {
-      const [events, exceptions, tags, people, groups] = await Promise.all([
+      const [events, exceptions, tags, people, groups, tasks, completions, users] = await Promise.all([
         listEvents(),
         listEventExceptions(),
         listTags(),
         listPeople(),
         listGroups(),
+        listTasks(),
+        listTaskCompletions(),
+        listUsers(),
       ]);
       if (wanted.current !== mine) return;
-      const problem = events.error ?? exceptions.error ?? tags.error ?? people.error ?? groups.error;
+      const problem =
+        events.error ??
+        exceptions.error ??
+        tags.error ??
+        people.error ??
+        groups.error ??
+        tasks.error ??
+        completions.error ??
+        users.error;
       if (problem) return fail(problem);
+      const names = new Map(
+        users.data!.flatMap((user) => {
+          const found = people.data!.find((one) => one.id === user.person_id);
+          return found ? [[user.id, shownName(found)] as const] : [];
+        }),
+      );
       setData({
         events: events.data!,
         exceptions: exceptions.data!,
         tags: tags.data!,
         people: people.data!,
         groups: groups.data!,
+        tasks: tasks.data!,
+        completions: completions.data!,
+        names,
       });
       setError('');
     } catch {
@@ -172,15 +219,22 @@ export function AgendaScreen({ onExpired }: { onExpired: () => void }) {
 
   const zone = myZone();
   const today = homeToday(new Date());
-  const { events, exceptions, tags, people, groups } = data;
+  const { events, exceptions, tags, people, groups, tasks, completions, names: userNames } = data;
   const [from, to] = view === 'month' ? monthRange(day) : [mondayOf(day), addDays(mondayOf(day), 6)];
   const filtered = !!(personId || tagId);
-  const days = agendaDays(events, exceptions, from, to, zone, { personId, tagId });
+  const days = agendaDays(events, exceptions, from, to, zone, { personId, tagId }, people);
+  const rows = view === 'week' ? weekGrid(data, from, zone, { personId, tagId }) : [];
+  const nothing =
+    view === 'week' ? rows.every(emptyRow) : days.every((one) => !one.items.length && !one.birthdays.length);
+  // Sem evento gravado ainda há aniversários e, na semana, tarefas.
+  const anything =
+    !!events.length || people.some((one) => one.birth_date) || (view === 'week' && tasks.some((one) => one.due_date));
   const person = new Map(people.map((item) => [item.id, item]));
 
-  const open = chosen ? events.find((item) => item.id === chosen.eventId) : undefined;
-  const exception = open && exceptions.find((one) => one.event_id === open.id && one.occurrence_date === chosen!.date);
-  const instance = open && chosen ? instanceOf(open, exceptions, chosen.date) : undefined;
+  const picked = chosen?.kind === 'event' ? chosen : null;
+  const open = picked ? events.find((item) => item.id === picked.eventId) : undefined;
+  const exception = open && exceptions.find((one) => one.event_id === open.id && one.occurrence_date === picked!.date);
+  const instance = open && picked ? instanceOf(open, exceptions, picked.date) : undefined;
 
   /** Grava, recarrega e fecha o formulário. */
   async function run(operations: Operation[]) {
@@ -232,10 +286,11 @@ export function AgendaScreen({ onExpired }: { onExpired: () => void }) {
     });
   }
 
-  const choose = (item: AgendaItem) => {
-    setChosen({ eventId: item.event.id, date: item.instance.date });
+  const show = (next: Chosen) => {
+    setChosen(next);
     setPanel(null);
   };
+  const choose = (item: AgendaItem) => show({ kind: 'event', eventId: item.event.id, date: item.instance.date });
 
   const dots = (event: Event) => {
     const found = (event.participant_ids ?? []).flatMap((id) => person.get(id) ?? []);
@@ -249,7 +304,8 @@ export function AgendaScreen({ onExpired }: { onExpired: () => void }) {
     );
   };
 
-  const entry = (item: AgendaItem, date: string) => (
+  /** Na grade o título quebra a linha; no mês ele é cortado. */
+  const entry = (item: AgendaItem, date: string, wrap = false) => (
     <button
       key={item.key}
       type="button"
@@ -257,14 +313,64 @@ export function AgendaScreen({ onExpired }: { onExpired: () => void }) {
       aria-label={`${item.instance.title}, ${dayTitle(date)}`}
       className={cx(
         'flex w-full cursor-pointer items-center gap-1.5 rounded-md bg-surface-container px-2 py-1 text-left text-body-sm text-on-surface hover:bg-surface-container-high',
+        wrap && 'flex-wrap',
         FOCUS,
       )}
     >
       {dots(item.event)}
       {item.time && <span className="text-on-surface-variant">{item.time}</span>}
-      <span className="min-w-0 flex-1 truncate">{item.instance.title}</span>
+      <span className={cx('min-w-0', wrap ? 'w-full wrap-anywhere' : 'flex-1 truncate')}>{item.instance.title}</span>
     </button>
   );
+
+  const birthdayEntry = (one: Birthday, wrap = false) => (
+    <button
+      key={one.key}
+      type="button"
+      onClick={() => show({ kind: 'birthday', personId: one.person.id, date: one.date })}
+      aria-label={`${one.title}, ${dayTitle(one.date)}`}
+      className={cx(
+        'flex w-full cursor-pointer items-center gap-1.5 rounded-md bg-pastel-butter px-2 py-1 text-left text-body-sm text-on-pastel-butter',
+        wrap && 'flex-wrap',
+        FOCUS,
+      )}
+    >
+      <span className={cx('size-2 rounded-full', personColor(one.person.color ?? '').dot)} aria-hidden="true" />
+      <Icon name="cake" size={16} />
+      <span className={cx('min-w-0', wrap ? 'w-full wrap-anywhere' : 'flex-1 truncate')}>{one.title}</span>
+    </button>
+  );
+
+  /** A marca da tarefa naquele dia: quem fez ou pulou, ou vazio se está aberta. */
+  const markOn = ({ task, completion }: Pick<WeekTask, 'task' | 'completion'>) => {
+    const done = completion ?? (!task.recurrence && task.done_at ? task : undefined);
+    return done ? markedText(userNames.get(done.done_by ?? ''), !!completion?.skipped) : '';
+  };
+
+  const taskEntry = (one: WeekTask) => {
+    const mark = markOn(one);
+    return (
+      <button
+        key={one.key}
+        type="button"
+        onClick={() => show({ kind: 'task', taskId: one.task.id, date: one.date })}
+        aria-label={`Tarefa: ${one.task.title}, ${dayTitle(one.date)}${mark && `, ${mark}`}`}
+        className={cx(
+          'flex w-full cursor-pointer flex-col items-start gap-0.5 rounded-md border border-outline-variant px-2 py-1 text-left text-body-sm text-on-surface hover:bg-surface-container',
+          FOCUS,
+        )}
+      >
+        <span className="flex w-full items-start gap-1">
+          <Icon name={mark && !one.completion?.skipped ? 'done' : 'tasks'} size={16} />
+          <span className={cx('min-w-0 wrap-anywhere', mark && 'text-on-surface-variant line-through')}>
+            {one.task.due_time ? `${one.task.due_time.slice(0, 5)} ` : ''}
+            {one.task.title}
+          </span>
+        </span>
+        {mark && <span className="text-label-sm text-on-surface-variant">{mark}</span>}
+      </button>
+    );
+  };
 
   const newButton = (
     <LarButton icon="add" onClick={() => setPanel({ kind: 'new', date: day })}>
@@ -280,7 +386,7 @@ export function AgendaScreen({ onExpired }: { onExpired: () => void }) {
             {name}
           </div>
         ))}
-        {days.map(({ date, items }) => (
+        {days.map(({ date, items, birthdays }) => (
           <div
             key={date}
             className={cx(
@@ -300,6 +406,7 @@ export function AgendaScreen({ onExpired }: { onExpired: () => void }) {
             >
               {Number(date.slice(8))}
             </button>
+            {birthdays.map((one) => birthdayEntry(one))}
             {items.map((item) => entry(item, date))}
           </div>
         ))}
@@ -307,27 +414,130 @@ export function AgendaScreen({ onExpired }: { onExpired: () => void }) {
     </LarCard>
   );
 
+  const rowIcon = (row: GridRow) =>
+    row.person ? (
+      <Avatar person={row.person} size={32} />
+    ) : (
+      <Icon name={row.key === 'none' ? 'tasks' : 'family'} size={24} />
+    );
+
   const week = () => (
-    <LarCard className="flex flex-col gap-3">
-      {!days.some((one) => one.items.length) && !filtered && (
-        <p className="m-0 text-body-md text-on-surface-variant">Semana livre por enquanto.</p>
+    <LarCard padding="none" className="overflow-x-auto">
+      {!filtered && nothing && (
+        <p className="m-0 p-4 text-body-md text-on-surface-variant">Semana livre por enquanto.</p>
       )}
-      {days.map(({ date, items }) => (
-        <section key={date} aria-label={dayTitle(date)} className="flex flex-col gap-1">
-          <h2 className={cx('m-0 text-title-md', date === today ? 'text-primary' : 'text-on-surface')}>
-            {dayTitle(date)}
-          </h2>
-          {items.map((item) => entry(item, date))}
-        </section>
-      ))}
+      <table aria-label="Semana" className="w-full min-w-224 table-fixed border-collapse">
+        <thead>
+          <tr>
+            <th scope="col" className="w-28">
+              <span className="sr-only">Quem</span>
+            </th>
+            {days.map(({ date }, index) => (
+              <th key={date} scope="col" className="border-l border-outline-variant/60 p-1 text-left">
+                <button
+                  type="button"
+                  aria-label={`Novo evento em ${dayTitle(date)}`}
+                  onClick={() => setPanel({ kind: 'new', date })}
+                  className={cx(
+                    'cursor-pointer rounded-full px-2 py-1 text-label-lg',
+                    date === today ? 'bg-primary text-on-primary' : 'text-on-surface hover:bg-surface-container',
+                    FOCUS,
+                  )}
+                >
+                  {WEEK_HEAD[index]} {Number(date.slice(8))}
+                </button>
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((row) => (
+            <tr key={row.key} className="border-t border-outline-variant/60">
+              <th scope="row" className="p-2 text-left align-top text-label-md text-on-surface">
+                <span className="flex flex-col items-start gap-1 wrap-anywhere">
+                  {rowIcon(row)}
+                  {row.title}
+                </span>
+              </th>
+              {row.cells.map((cell) => (
+                <td key={cell.date} className="border-l border-outline-variant/60 p-1 align-top">
+                  <div className="flex min-h-14 flex-col gap-1">
+                    {cell.birthdays.map((one) => birthdayEntry(one, true))}
+                    {cell.items.map((item) => entry(item, cell.date, true))}
+                    {cell.tasks.map(taskEntry)}
+                  </div>
+                </td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
     </LarCard>
   );
 
   const names = (ids: string[]) => ids.flatMap((id) => person.get(id) ?? []).map(shownName).join(', ');
 
+  const birthdayDetail = (one: Birthday) => (
+    <LarCard as="article" padding="lg" className="flex flex-col gap-4" aria-label={`Aniversário: ${shownName(one.person)}`}>
+      <h2 className="m-0 font-display text-headline-sm wrap-anywhere text-on-surface">{one.title}</h2>
+      <DescriptionList items={[{ term: 'Quando', detail: `${dayTitle(one.date)}/${one.date.slice(0, 4)}, dia todo` }]} />
+      <p className="m-0 text-body-md text-on-surface-variant">
+        Calculado do nascimento. Para mudar, edite {shownName(one.person)} em Família.
+      </p>
+    </LarCard>
+  );
+
+  const tagList = (ids: string[]) => {
+    const found = ids.flatMap((id) => tags.find((tag) => tag.id === id) ?? []);
+    return found.length ? (
+      <span className="flex flex-wrap gap-1">
+        {found.map((tag) => (
+          <TagChip key={tag.id} color={tag.color}>
+            {tag.name}
+          </TagChip>
+        ))}
+      </span>
+    ) : (
+      'Nenhuma'
+    );
+  };
+
+  /** Só leitura: para marcar ou mudar, "Abrir em Tarefas". */
+  const taskDetail = (task: Task, date: string) => {
+    const completion = completions.find((one) => one.task_id === task.id && one.occurrence_date === date);
+    const mark = markOn({ task, completion });
+    // Pelo campo da tarefa: um grupo sem ninguém não traz a lista de membros.
+    const group = groups.find((one) => one.id === task.assignee_group_id);
+    const owner = person.get(task.assignee_person_id ?? '');
+    const who = group ? group.name : owner && shownName(owner);
+    return (
+      <LarCard as="article" padding="lg" className="flex flex-col gap-5" aria-label={`Tarefa: ${task.title}`}>
+        <h2 className="m-0 font-display text-headline-sm wrap-anywhere text-on-surface">{task.title}</h2>
+        <DescriptionList
+          items={[
+            { term: 'Quem faz', detail: who || 'Sem dono' },
+            { term: 'Prazo', detail: dueText(date, task.due_time, new Date()) },
+            ...(task.recurrence
+              ? [{ term: 'Repetição', detail: repeatDetail(task.recurrence, task.due_date) }]
+              : []),
+            { term: 'Situação', detail: mark ? `${mark[0]!.toUpperCase()}${mark.slice(1)}` : 'Aberta' },
+            { term: 'Etiquetas', detail: tagList(task.tag_ids ?? []) },
+            ...(task.notes
+              ? [{ term: 'Notas', detail: <span className="whitespace-pre-wrap wrap-anywhere">{task.notes}</span> }]
+              : []),
+          ]}
+        />
+        <div>
+          <LarButton variant="secondary" icon="tasks" onClick={() => onOpenTask(task.id)}>
+            Abrir em Tarefas
+          </LarButton>
+        </div>
+      </LarCard>
+    );
+  };
+
   const detail = (event: Event) => {
     const shown = instance!;
-    const found = (event.tag_ids ?? []).flatMap((id) => tags.find((tag) => tag.id === id) ?? []);
     return (
       <LarCard as="article" padding="lg" className="flex flex-col gap-5" aria-label={`Evento: ${shown.title}`}>
         <h2 className="m-0 font-display text-headline-sm wrap-anywhere text-on-surface">{shown.title}</h2>
@@ -338,20 +548,7 @@ export function AgendaScreen({ onExpired }: { onExpired: () => void }) {
               ? [{ term: 'Repetição', detail: repeatDetail(event.recurrence, baseDate(event)) }]
               : []),
             { term: 'Quem', detail: names(event.participant_ids ?? []) || 'Família toda' },
-            {
-              term: 'Etiquetas',
-              detail: found.length ? (
-                <span className="flex flex-wrap gap-1">
-                  {found.map((tag) => (
-                    <TagChip key={tag.id} color={tag.color}>
-                      {tag.name}
-                    </TagChip>
-                  ))}
-                </span>
-              ) : (
-                'Nenhuma'
-              ),
-            },
+            { term: 'Etiquetas', detail: tagList(event.tag_ids ?? []) },
             ...(shown.location ? [{ term: 'Local', detail: shown.location }] : []),
             ...(shown.notes
               ? [{ term: 'Notas', detail: <span className="whitespace-pre-wrap wrap-anywhere">{shown.notes}</span> }]
@@ -366,7 +563,7 @@ export function AgendaScreen({ onExpired }: { onExpired: () => void }) {
           >
             Editar
           </LarButton>
-          <LarButton variant="danger" onClick={() => remove(event, chosen!.date)}>
+          <LarButton variant="danger" onClick={() => remove(event, picked!.date)}>
             Apagar
           </LarButton>
         </div>
@@ -399,19 +596,30 @@ export function AgendaScreen({ onExpired }: { onExpired: () => void }) {
         />,
       );
     }
+    // Apagado por outro, ou com outro nascimento: não há mais o que mostrar.
+    if (chosen?.kind === 'birthday') {
+      const [found] = birthdaysOf(people.filter((one) => one.id === chosen.personId), chosen.date, chosen.date);
+      return found ? birthdayDetail(found) : null;
+    }
+    if (chosen?.kind === 'task') {
+      const found = tasks.find((one) => one.id === chosen.taskId);
+      // Com outro prazo ou outra regra, o dia escolhido deixa de ser dela.
+      const still = found && weekOccurrences(found, completions, chosen.date, chosen.date).length > 0;
+      return still ? taskDetail(found, chosen.date) : null;
+    }
     if (!open || !instance) return null;
     if (panel?.kind !== 'edit') return detail(open);
     const { before } = panel;
     return withTags(
       <EventForm
-        key={`${open.id}:${chosen!.date}:${exception?.id ?? ''}`}
+        key={`${open.id}:${picked!.date}:${exception?.id ?? ''}`}
         before={before}
         title="Editar evento"
         people={people}
         groups={groups}
         tags={tags}
         saving={saving}
-        onSave={(after) => save(open, chosen!.date, before, after)}
+        onSave={(after) => save(open, picked!.date, before, after)}
         onTags={() => setFormTags(true)}
         onCancel={() => setPanel(null)}
       />,
@@ -460,7 +668,7 @@ export function AgendaScreen({ onExpired }: { onExpired: () => void }) {
           }
         />
       </div>
-      {filtered && !days.some((one) => one.items.length) && (
+      {filtered && nothing && (
         <Notice
           kind="info"
           action={
@@ -486,7 +694,7 @@ export function AgendaScreen({ onExpired }: { onExpired: () => void }) {
       )}
       <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-12">
         <div className={aside ? 'xl:col-span-8' : 'xl:col-span-12'}>
-          {events.length ? (
+          {anything ? (
             view === 'month' ? (
               month()
             ) : (

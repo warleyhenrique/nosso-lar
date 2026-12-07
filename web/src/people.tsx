@@ -5,6 +5,8 @@ import {
   createPerson,
   deleteGroup,
   deletePerson,
+  listEventExceptions,
+  listEvents,
   listGroups,
   listPeople,
   listUsers,
@@ -14,7 +16,19 @@ import {
   photoUrl,
 } from './api';
 import { AccessActions, ROLES } from './access';
-import type { ApiError, Group, GroupCreate, Me, Person, PersonCreate, PersonFields, User } from './api';
+import { HOME_ZONE, upcoming, upcomingText } from './agenda-rules';
+import type {
+  ApiError,
+  Event,
+  EventException,
+  Group,
+  GroupCreate,
+  Me,
+  Person,
+  PersonCreate,
+  PersonFields,
+  User,
+} from './api';
 import {
   Badge,
   ChipButton,
@@ -39,6 +53,7 @@ import {
 } from './components';
 import { ageOn, yearsOn } from './dates';
 import { DevicesScreen } from './devices';
+import { Icon } from './icons';
 import { errorMessage, OFFLINE } from './messages';
 import { PhotoField } from './photo';
 import type { PhotoChoice } from './photo';
@@ -67,10 +82,23 @@ export function Avatar({ person, size }: { person: Person; size?: 32 | 64 }) {
   );
 }
 
+/** A agenda é um bloco secundário da tela: se falhar, o resto de Família continua. */
+async function readAgenda(): Promise<Data['agenda']> {
+  try {
+    const [events, exceptions] = await Promise.all([listEvents(), listEventExceptions()]);
+    if (events.error || exceptions.error) return null;
+    return { events: events.data!, exceptions: exceptions.data! };
+  } catch {
+    return null;
+  }
+}
+
 interface Data {
   people: Person[];
   groups: Group[];
   users: User[];
+  /** Nulo: a agenda não veio; só "Próximos eventos" some. */
+  agenda: { events: Event[]; exceptions: EventException[] } | null;
 }
 
 type Dialog =
@@ -108,10 +136,10 @@ export function PeopleSection({
 
   const load = useCallback(async () => {
     try {
-      const [people, groups, users] = await Promise.all([listPeople(), listGroups(), listUsers()]);
+      const [people, groups, users, agenda] = await Promise.all([listPeople(), listGroups(), listUsers(), readAgenda()]);
       const problem = people.error ?? groups.error ?? users.error;
       if (problem) return fail(problem);
-      setData({ people: people.data!, groups: groups.data!, users: users.data! });
+      setData({ people: people.data!, groups: groups.data!, users: users.data!, agenda });
       setError('');
     } catch {
       setError(OFFLINE);
@@ -164,6 +192,23 @@ export function PeopleSection({
   const ageOf = (person: Person) => (person.birth_date ? ageOn(person.birth_date, new Date()) : '');
   const needsGuardian = (person: Person) =>
     person.birth_date !== undefined && yearsOn(person.birth_date, new Date()) < 18 && !guardiansOf(person).length;
+
+  const nextOf = (person: Person) => {
+    const zone = Intl.DateTimeFormat().resolvedOptions().timeZone || HOME_ZONE;
+    const found = upcoming(data!.agenda!.events, data!.agenda!.exceptions, person, new Date(), zone);
+    if (!found.length) return 'Nada marcado.';
+    return (
+      <ul className="m-0 flex list-none flex-col gap-1 p-0" aria-label="Próximos eventos">
+        {found.map((one) => (
+          <li key={one.key} className="flex flex-wrap items-center gap-2">
+            {one.birthday && <Icon name="cake" size={16} />}
+            <span className="wrap-anywhere">{one.title}</span>
+            <span className="text-body-sm text-on-surface-variant">{upcomingText(one)}</span>
+          </li>
+        ))}
+      </ul>
+    );
+  };
 
   async function save(form: FormData, photo: PhotoChoice) {
     const target = editing!;
@@ -404,6 +449,7 @@ export function PeopleSection({
                         ]
                       : []),
                     ...(selected.notes ? [{ term: 'Notas', detail: selected.notes }] : []),
+                    ...(data!.agenda ? [{ term: 'Próximos eventos', detail: nextOf(selected) }] : []),
                   ]}
                 />
                 {/* O admin vê os de todos; os outros, só os próprios. */}

@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Group, Me, Person, User } from '../src/api';
 import { ageOn } from '../src/dates';
@@ -40,6 +40,7 @@ const me: Me = {
 };
 
 let calls: Request[];
+let events: object[];
 let answer: (request: Request) => Response;
 const onExpired = vi.fn();
 
@@ -50,11 +51,14 @@ beforeEach(() => {
   localStorage.clear();
   onExpired.mockClear();
   calls = [];
+  events = [];
   answer = (request) => {
     if (request.method !== 'GET') return Response.json(clara);
     const path = new URL(request.url).pathname;
     if (path.endsWith('/users')) return Response.json([anaUser]);
     if (path.endsWith('/devices')) return Response.json([]);
+    if (path.endsWith('/events')) return Response.json(events);
+    if (path.endsWith('/event-exceptions')) return Response.json([]);
     return Response.json(path.endsWith('/groups') ? [filhos] : [ana, clara]);
   };
   vi.stubGlobal('fetch', async (request: Request) => {
@@ -81,6 +85,44 @@ const detail = () => pick('Clara');
 const row = (name: RegExp) => screen.getByRole('row', { name }).textContent;
 
 describe('Família > Pessoas', () => {
+  it('o detalhe mostra os próximos eventos da pessoa e o aniversário', async () => {
+    events = [
+      {
+        id: 'prova',
+        title: 'Prova de matemática',
+        all_day: true,
+        start_date: '2027-06-17',
+        end_date: '2027-06-17',
+        timezone: 'America/Sao_Paulo',
+        participant_ids: [clara.id],
+      },
+    ];
+    await open();
+    detail();
+    const items = within(screen.getByRole('list', { name: 'Próximos eventos' })).getAllByRole('listitem');
+    expect(items.map((item) => item.textContent)).toEqual([
+      'Prova de matemáticaqui, 17/06 · Dia todo',
+      'Aniversário de Clara · 10 anosqua, 21/07 · Dia todo',
+    ]);
+  });
+
+  it('se a agenda falhar, só "Próximos eventos" some', async () => {
+    const rest = answer;
+    answer = (request) =>
+      new URL(request.url).pathname.endsWith('/events')
+        ? Response.json({ error: 'internal', message: 'x' }, { status: 500 })
+        : rest(request);
+    await open();
+    expect(screen.queryByText('Próximos eventos')).toBeNull();
+    expect(screen.getAllByText('Parentesco').length).toBeGreaterThan(0);
+  });
+
+  it('sem nada nem nascimento, "Nada marcado."', async () => {
+    await open();
+    pick('Ana');
+    expect(screen.getByText('Nada marcado.')).toBeTruthy();
+  });
+
   it('mostra nome, parentesco, idade, acesso e responsáveis', async () => {
     await open();
     expect(row(/filha/)).toContain('9 anos');

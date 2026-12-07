@@ -190,13 +190,19 @@ export function HomeScreen({
   onSelfChanged: () => void;
 }) {
   const [path, setPath] = useState(currentPath);
+  /** A tarefa que a Agenda pediu para abrir em Tarefas. */
+  const [taskId, setTaskId] = useState('');
   useEffect(() => {
-    const back = () => setPath(currentPath());
+    const back = () => {
+      setTaskId('');
+      setPath(currentPath());
+    };
     window.addEventListener('popstate', back);
     return () => window.removeEventListener('popstate', back);
   }, []);
 
   function navigate(to: string) {
+    setTaskId('');
     window.history.pushState(null, '', to);
     setPath(to);
   }
@@ -240,9 +246,15 @@ export function HomeScreen({
       {family ? (
         <PeopleSection me={me} onExpired={onExpired} onSelfChanged={onSelfChanged} />
       ) : tasks ? (
-        <TasksScreen onExpired={onExpired} />
+        <TasksScreen onExpired={onExpired} taskId={taskId} />
       ) : agenda ? (
-        <AgendaScreen onExpired={onExpired} />
+        <AgendaScreen
+          onExpired={onExpired}
+          onOpenTask={(id) => {
+            navigate(TASKS_PATH);
+            setTaskId(id);
+          }}
+        />
       ) : (
         <ListsScreen onExpired={onExpired} />
       )}

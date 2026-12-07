@@ -91,13 +91,13 @@ type Data = {
 };
 
 /** Web "Tarefas": a tabela agrupada e, ao lado, a tarefa escolhida ou o formulário. */
-export function TasksScreen({ onExpired }: { onExpired: () => void }) {
+export function TasksScreen({ onExpired, taskId = '' }: { onExpired: () => void; taskId?: string }) {
   const [data, setData] = useState<Data | null>(null);
   const [error, setError] = useState('');
   const [grouping, setGrouping] = useState<Grouping>('person');
   const [tagId, setTagId] = useState('');
   const [onlyDone, setOnlyDone] = useState(false);
-  const [selectedId, setSelectedId] = useState('');
+  const [selectedId, setSelectedId] = useState(taskId);
   /** A tarefa como estava ao abrir o formulário: só o que a pessoa mudar vai. */
   const [form, setForm] = useState<Task | 'new' | null>(null);
   const [removing, setRemoving] = useState<Task | null>(null);
@@ -165,7 +165,8 @@ export function TasksScreen({ onExpired }: { onExpired: () => void }) {
   // Em tela estreita o painel fica embaixo da tabela: sem rolar até ele, o clique parece não fazer nada.
   useEffect(() => {
     panelBox.current?.scrollIntoView?.({ block: 'nearest' });
-  }, [selectedId, form]);
+    // `!!data`: vindo da Agenda, a tarefa já está escolhida antes de a lista chegar.
+  }, [selectedId, form, !!data]);
 
   /** Grava, recarrega e diz se deu certo. */
   async function run(action: () => Promise<ApiError | null>, invalid?: string): Promise<boolean> {

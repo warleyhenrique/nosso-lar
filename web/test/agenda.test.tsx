@@ -23,6 +23,8 @@ const swim: Event = {
 
 let events: Event[];
 let exceptions: EventException[];
+let people: Person[];
+let tasks: object[];
 let calls: Request[];
 
 beforeEach(() => {
@@ -32,6 +34,8 @@ beforeEach(() => {
   calls = [];
   events = [swim];
   exceptions = [];
+  people = [clara];
+  tasks = [];
   HTMLDialogElement.prototype.showModal ??= function () {
     this.open = true;
   };
@@ -43,7 +47,8 @@ beforeEach(() => {
     if (path.endsWith('/events')) return Response.json(events);
     if (path.endsWith('/event-exceptions')) return Response.json(exceptions);
     if (path.endsWith('/tags')) return Response.json([school]);
-    if (path.endsWith('/people')) return Response.json([clara]);
+    if (path.endsWith('/people')) return Response.json(people);
+    if (path.endsWith('/tasks')) return Response.json(tasks);
     return Response.json([]);
   });
 });
@@ -113,6 +118,31 @@ describe('Agenda na web', () => {
     const dialog = screen.getByRole('dialog', { name: 'Apagar quais?' });
     expect(within(dialog).queryByLabelText('Este e os próximos')).toBeNull();
     expect(within(dialog).getByText(/fim de um mês curto/)).toBeTruthy();
+  });
+
+  it('o aniversário aparece no mês sem nenhum evento, e só se lê', async () => {
+    events = [];
+    people = [{ ...clara, birth_date: '2017-07-21' }];
+    render(<AgendaScreen onExpired={() => {}} />);
+    await screen.findByRole('heading', { name: 'Agenda' });
+    fireEvent.click(screen.getByRole('button', { name: 'Próximo' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Aniversário de Clara · 10 anos, quarta, 21/07' }));
+    expect(screen.getByText('Calculado do nascimento. Para mudar, edite Clara em Família.')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Editar' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Apagar' })).toBeNull();
+  });
+
+  it('a grade mostra a tarefa na linha de quem faz, e dela se vai para Tarefas', async () => {
+    tasks = [{ id: 'k1', title: 'Arrumar a mochila', assignee_person_id: clara.id, due_date: '2027-06-10' }];
+    const openTask = vi.fn();
+    render(<AgendaScreen onExpired={() => {}} onOpenTask={openTask} />);
+    await screen.findByRole('heading', { name: 'Agenda' });
+    fireEvent.click(screen.getByRole('button', { name: 'Semana' }));
+    const row = within(screen.getByRole('table', { name: 'Semana' })).getByRole('row', { name: /Clara/ });
+    fireEvent.click(within(row).getByRole('button', { name: 'Tarefa: Arrumar a mochila, quinta, 10/06' }));
+    expect(screen.getByRole('article', { name: 'Tarefa: Arrumar a mochila' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Abrir em Tarefas' }));
+    expect(openTask).toHaveBeenCalledWith('k1');
   });
 
   it('sem eventos, o convite para marcar', async () => {

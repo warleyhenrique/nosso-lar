@@ -2,7 +2,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import type { Task, TaskCompletion } from '../src/api';
-import { canonical, jumpDate, occurrences } from '../src/recurrence';
+import { birthdaysBetween, canonical, jumpDate, occurrences } from '../src/recurrence';
 import type { Recurrence } from '../src/recurrence';
 import {
   allDoneToday,
@@ -19,6 +19,7 @@ import {
 type Cases = {
   occurrences: { name: string; rule: Recurrence; base: string; dates: string[]; ends?: boolean }[];
   jumps: { name: string; rule: Recurrence; from: string; today: string; date: string | null }[];
+  birthdays: { name: string; birth_date: string; from: string; to: string; dates: { date: string; age: number }[] }[];
 };
 const cases: Cases = JSON.parse(readFileSync(new URL('../../contract/fixtures/recurrence.json', import.meta.url), 'utf8'));
 
@@ -56,6 +57,10 @@ describe('datas da repetição', () => {
 
   it('dias da semana não vão numa regra que não é semanal', () => {
     expect(canonical({ freq: 'monthly', interval: 1, byweekday: ['mo'] })).toEqual({ freq: 'monthly', interval: 1 });
+  });
+
+  it.each(cases.birthdays)('aniversário: $name', ({ birth_date, from, to, dates }) => {
+    expect(birthdaysBetween(birth_date, from, to)).toEqual(dates);
   });
 
   it.each(cases.jumps)('salto: $name', ({ rule, from, today, date }) => {
