@@ -70,6 +70,7 @@ describe('migrações e CLI', () => {
       '0005_family.sql',
       '0006_blob.sql',
       '0007_lists.sql',
+      '0008_tasks.sql',
     ]);
     expect(await migrate(database.db)).toEqual([]);
   });

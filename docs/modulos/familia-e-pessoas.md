@@ -58,7 +58,7 @@ Ter num lugar só as pessoas da família, as que moram na casa e as de fora, e d
 - Nome e cor. Uma pessoa pode estar em vários grupos.
 - Grupo só filtra e atribui; não dá permissão (ADR 0013).
 - Na web, os grupos ficam como chips acima da tabela da Família; criar, editar e apagar é num diálogo. No app, chips no topo da Família.
-- Apagar um grupo não apaga eventos nem tarefas: as tarefas atribuídas ao grupo ficam sem responsável e os eventos perdem o grupo (as pessoas continuam como participantes).
+- Apagar um grupo não apaga eventos nem tarefas: as tarefas atribuídas ao grupo ficam sem dono e os eventos perdem o grupo (as pessoas continuam como participantes).
 
 ### Celulares
 

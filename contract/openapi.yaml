@@ -6,7 +6,7 @@ info:
     Toda chamada que muda dados leva o cabeçalho `X-Requested-With: lar`; sem ele a resposta é
     403 `csrf`. Com a senha temporária ainda não trocada, as rotas que não são de sessão nem de
     troca de senha respondem 403 `password_change_required`.
-  version: 0.9.0
+  version: 0.10.0
 servers:
   - url: /api/v1
 tags:
@@ -24,6 +24,8 @@ tags:
     description: Grupos de pessoas.
   - name: lists
     description: Listas, itens e favoritos (docs/modulos/listas.md).
+  - name: tasks
+    description: Tarefas e etiquetas (docs/modulos/tarefas.md).
   - name: users
     description: Quem entra no sistema.
   - name: blobs
@@ -723,6 +725,134 @@ paths:
             type: string
             format: uuid
         - name: favorite_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '204':
+          description: Apagado.
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+  /tags:
+    get:
+      tags: [tasks]
+      operationId: listTags
+      summary: Etiquetas
+      security:
+        - webSession: []
+        - deviceToken: []
+      responses:
+        '200':
+          description: Todas as não apagadas, por nome.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Tag'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+  /tasks:
+    get:
+      tags: [tasks]
+      operationId: listTasks
+      summary: Tarefas que quem pede pode ver
+      security:
+        - webSession: []
+        - deviceToken: []
+      responses:
+        '200':
+          description: As não apagadas, pelo prazo.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Task'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+    post:
+      tags: [tasks]
+      operationId: createTask
+      summary: Criar uma tarefa pela web
+      security:
+        - webSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TaskCreate'
+      responses:
+        '201':
+          description: Criado.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Task'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+  /tasks/{task_id}:
+    patch:
+      tags: [tasks]
+      operationId: updateTask
+      summary: Editar, marcar ou desmarcar uma tarefa pela web
+      security:
+        - webSession: []
+      parameters:
+        - name: task_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TaskFields'
+      responses:
+        '200':
+          description: Gravado. Só os campos enviados mudam.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Task'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+    delete:
+      tags: [tasks]
+      operationId: deleteTask
+      summary: Apagar uma tarefa
+      security:
+        - webSession: []
+      parameters:
+        - name: task_id
           in: path
           required: true
           schema:
@@ -1738,6 +1868,144 @@ components:
           type: string
           maxLength: 40
           pattern: '^\S(.*\S)?$'
+    Tag:
+      type: object
+      additionalProperties: false
+      required: [id, name, color, builtin]
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        color:
+          type: string
+          description: Nome de um token pastel (docs/design/tokens.md).
+        builtin:
+          type: boolean
+    Task:
+      type: object
+      additionalProperties: false
+      required: [id, title]
+      description: Campo sem valor, ou lista vazia, não vem.
+      properties:
+        id:
+          type: string
+          format: uuid
+        title:
+          type: string
+        notes:
+          type: string
+        assignee_person_id:
+          type: string
+          format: uuid
+        assignee_group_id:
+          type: string
+          format: uuid
+        due_date:
+          type: string
+          format: date
+        due_time:
+          type: string
+          description: HH:MM, no fuso da casa.
+        tag_ids:
+          type: array
+          maxItems: 20
+          uniqueItems: true
+          items:
+            type: string
+            format: uuid
+        done_at:
+          type: string
+          format: date-time
+        done_by:
+          type: string
+          format: uuid
+    TaskFields:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      description: >-
+        Campos que se podem gravar. Ausente não muda; `null` apaga o valor. Quem faz vai em par: a
+        pessoa ou o grupo, com o outro nulo.
+      # done_by o celular manda com o valor local; a casa grava o dela, e a hora também.
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 120
+          pattern: '^\S(.*\S)?$'
+        notes:
+          type: string
+          nullable: true
+          minLength: 1
+          maxLength: 4000
+        assignee_person_id:
+          type: string
+          nullable: true
+          format: uuid
+        assignee_group_id:
+          type: string
+          nullable: true
+          format: uuid
+        due_date:
+          type: string
+          nullable: true
+          format: date
+          pattern: '^[12]'
+        due_time:
+          type: string
+          nullable: true
+          pattern: '^([01][0-9]|2[0-3]):[0-5][0-9]$'
+        tag_ids:
+          type: array
+          maxItems: 20
+          uniqueItems: true
+          items:
+            type: string
+            format: uuid
+        done_at:
+          type: string
+          nullable: true
+          format: date-time
+        done_by:
+          type: string
+          nullable: true
+          format: uuid
+    TaskCreate:
+      type: object
+      additionalProperties: false
+      required: [title]
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 120
+          pattern: '^\S(.*\S)?$'
+        notes:
+          type: string
+          minLength: 1
+          maxLength: 4000
+        assignee_person_id:
+          type: string
+          format: uuid
+        assignee_group_id:
+          type: string
+          format: uuid
+        due_date:
+          type: string
+          format: date
+          pattern: '^[12]'
+        due_time:
+          type: string
+          pattern: '^([01][0-9]|2[0-3]):[0-5][0-9]$'
+        tag_ids:
+          type: array
+          maxItems: 20
+          uniqueItems: true
+          items:
+            type: string
+            format: uuid
     User:
       type: object
       additionalProperties: false
@@ -1813,7 +2081,7 @@ components:
       description: Para cada campo, o número do registro de mudanças que o gravou por último.
     SyncEntity:
       type: string
-      enum: [person, group, user, list, list_item, list_favorite]
+      enum: [person, group, user, list, list_item, list_favorite, tag, task]
     SyncPushRequest:
       type: object
       additionalProperties: false
