@@ -171,6 +171,7 @@ Nomes usados (o ícone é guardado como dado nas listas, por isso a tabela é ú
 | Sair, Voltar, Adicionar | `logout`, `arrow_back`, `add` |
 | Aviso, Sem conexão, Pronto | `warning`, `cloud_off`, `check` |
 | Celular | `smartphone` |
+| Servidor, endereço da casa | `dns` |
 | Foto, Pessoa, Senha | `photo_camera`, `person`, `lock` |
 | Mostrar, Esconder | `visibility`, `visibility_off` |
 

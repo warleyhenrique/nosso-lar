@@ -18,7 +18,7 @@ As telas usam nomes de exemplo (Ana, Bruno, Clara, Vovó Lúcia). Ao implementar
 | Tarefas | `stitch/tarefas.html` | F1.3 | `../modulos/tarefas.md` | Referência de fase futura |
 | Ajustes | `stitch/ajustes.html` | F1.5 e F1.8 | Notificações, aparência, estado do servidor e do backup | Referência de fase futura |
 
-Fica sem tela de referência: Documentos (F1.6), Saúde (F2), Lembretes (F1.5) e a escolha de quem usa o celular (app). Quando a fatia chegar, a tela é pedida ao Stitch com o mesmo sistema. As telas do PIN são derivadas de Entrar.
+Fica sem tela de referência: Documentos (F1.6), Saúde (F2) e Lembretes (F1.5). Quando a fatia chegar, a tela é pedida ao Stitch com o mesmo sistema. As telas do PIN são derivadas de Entrar.
 
 Na barra lateral, os módulos sem tela aparecem como "em breve", sem link e sem foco (`componentes.md`, `NavItem`).
 
@@ -42,6 +42,7 @@ O app usa **os mesmos tokens e componentes** (`tokens.md`, `componentes.md`) em 
 | Listas | `stitch/listas_app.html` | A2 | Pronta |
 | Família, Pessoa, Nova pessoa | derivadas da web (`stitch/fam_lia.html`, `nova_pessoa.html`) | A3 | Pronta |
 | Entrar (Desbloquear, Desconectado) | derivada de `stitch/entrar.html` e da web | A4 | Pronta |
+| Pareamento (endereço, quem usa, senha, PIN, digital) | `stitch/parear_app.html` | A5 | Pronta |
 
 Na Família do app não entram: a tabela da web e as colunas "Como entra" e "Situação"; o cartão "Quem vê o quê"; "Papel na casa" no formulário (o papel é dado em "Dar acesso"); parentesco como lista (é texto livre); "Aparelhos" (o termo é **Celulares**); as seções de módulos futuros da Pessoa.
 
@@ -56,6 +57,8 @@ Na tela de Listas do app, estas escolhas do HTML **não** passam:
 - Hoje com `wb_sunny`: `today` (tabela de ícones).
 
 Do `entrar.html` não entram no Desbloquear: "Bem-vindo de volta", "Rede local", os campos Usuário e Senha, "Esqueceu sua senha?" (o app tem "Esqueci o PIN") e o botão de mostrar o que foi digitado no PIN.
+
+Do `parear_app.html` fica a disposição: a marca, o título com a frase de apoio, o cartão e o botão principal na largura toda. Não entram: "Código de pareamento" (o pareamento usa a senha da pessoa, `../06-seguranca.md`); o endereço preenchido e o `http://`; "Conectar este celular", "Conectar ao servidor", "App Android · Offline-first" e "aparelho"; o QR Code; a faixa de Wi-Fi; o rodapé "Sem nuvem externa"; e as pessoas em chips no mesmo cartão do endereço (quem usa é um passo próprio, depois que a casa responde, em linhas com avatar e papel). O endereço fica na letra do resto do app, não na monoespaçada.
 
 ## Tom de voz
 

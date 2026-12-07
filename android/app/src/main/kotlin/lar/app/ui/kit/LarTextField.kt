@@ -7,13 +7,21 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import lar.app.ui.theme.LarIcon
 
-/** Campo com o rótulo sempre visível, canto `lg` e borda `outline`. */
+/**
+ * Campo com o rótulo sempre visível, canto `lg` e borda `outline`.
+ * `revealable` (só com `secret`) põe "Mostrar" e "Esconder" dentro do campo.
+ */
 @Composable
 fun LarTextField(
     value: String,
@@ -25,18 +33,27 @@ fun LarTextField(
     singleLine: Boolean = true,
     minLines: Int = 1,
     secret: Boolean = false,
+    revealable: Boolean = false,
     @DrawableRes leadingIcon: Int? = null,
     isError: Boolean = false,
 ) {
     val scheme = MaterialTheme.colorScheme
+    // Mostrar a senha não fica guardado: a tela volta escondida.
+    var shown by remember { mutableStateOf(false) }
     OutlinedTextField(
         value = value,
         onValueChange = onValueChange,
         modifier = modifier,
         label = { Text(label) },
         leadingIcon = leadingIcon?.let { symbol -> { LarIcon(symbol, null) } },
+        trailingIcon =
+            if (secret && revealable) {
+                { TextButton(onClick = { shown = !shown }) { Text(if (shown) "Esconder" else "Mostrar") } }
+            } else {
+                null
+            },
         isError = isError,
-        visualTransformation = if (secret) PasswordVisualTransformation() else VisualTransformation.None,
+        visualTransformation = if (secret && !shown) PasswordVisualTransformation() else VisualTransformation.None,
         singleLine = singleLine,
         minLines = minLines,
         keyboardOptions = keyboardOptions,
