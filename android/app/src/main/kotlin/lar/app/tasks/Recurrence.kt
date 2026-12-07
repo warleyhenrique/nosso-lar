@@ -104,6 +104,26 @@ fun occurrences(
     return rule.count?.let { bounded.take(it) } ?: bounded
 }
 
+/** A data do aniversário no ano. Nulo no ano do nascimento e antes: o primeiro é o de 1 ano. */
+fun birthdayIn(
+    birthDate: LocalDate,
+    year: Int,
+): LocalDate? {
+    if (year <= birthDate.year) return null
+    return occurrences(Recurrence(Freq.Yearly), birthDate).firstOrNull { it.year >= year }
+}
+
+/** Os aniversários dentro do intervalo (datas inclusivas), com a idade que a pessoa faz. */
+fun birthdaysBetween(
+    birthDate: LocalDate,
+    from: LocalDate,
+    to: LocalDate,
+): List<Pair<LocalDate, Int>> =
+    (from.year..to.year).mapNotNull { year ->
+        val date = birthdayIn(birthDate, year)?.takeIf { it >= from && it <= to }
+        date?.let { it to year - birthDate.year }
+    }
+
 /** O resultado de "Este e os próximos" numa data. */
 sealed interface Split {
     /** Na primeira ocorrência, é o mesmo que "Todos". */

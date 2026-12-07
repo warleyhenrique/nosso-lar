@@ -23,6 +23,7 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
@@ -37,6 +38,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -49,6 +51,7 @@ import lar.app.R
 import lar.app.agenda.AgendaDay
 import lar.app.agenda.AgendaFilter
 import lar.app.agenda.AgendaItem
+import lar.app.agenda.Birthday
 import lar.app.agenda.Event
 import lar.app.agenda.EventDraft
 import lar.app.agenda.EventException
@@ -58,12 +61,15 @@ import lar.app.agenda.Scope
 import lar.app.agenda.agendaDays
 import lar.app.agenda.agendaEvent
 import lar.app.agenda.agendaException
+import lar.app.agenda.birthDate
+import lar.app.agenda.birthdays
 import lar.app.agenda.clock
 import lar.app.agenda.createFields
 import lar.app.agenda.dayTitle
 import lar.app.agenda.deletePlan
 import lar.app.agenda.draftOf
 import lar.app.agenda.filterEmptyText
+import lar.app.agenda.fullDate
 import lar.app.agenda.instanceOf
 import lar.app.agenda.mondayOf
 import lar.app.agenda.monthRange
@@ -71,6 +77,7 @@ import lar.app.agenda.monthTitle
 import lar.app.agenda.savePlan
 import lar.app.agenda.scopes
 import lar.app.agenda.splitBlocked
+import lar.app.agenda.weekdayName
 import lar.app.agenda.whenText
 import lar.app.lists.isChild
 import lar.app.people.livesHere
@@ -123,6 +130,9 @@ internal fun AgendaScreen(
     state: HomeState,
     refreshing: Boolean,
     model: LarViewModel,
+    /** O dia pedido de outra tela (`AAAA-MM-DD`); `jumped` avisa que já foi aberto. */
+    jumpTo: String? = null,
+    jumped: () -> Unit = {},
 ) {
     val actions =
         remember(model) {
@@ -142,7 +152,7 @@ internal fun AgendaScreen(
             delay(MINUTE)
         }
     }
-    AgendaContent(state, refreshing, now, ZoneId.systemDefault(), actions)
+    AgendaContent(state, refreshing, now, ZoneId.systemDefault(), actions, jumpTo = jumpTo, jumped = jumped)
 }
 
 /** O evento aberto: o id dele e a data original da ocorrência. */
@@ -156,11 +166,15 @@ internal fun AgendaContent(
     zone: ZoneId,
     actions: AgendaActions,
     start: AgendaView = AgendaView.Week,
+    jumpTo: String? = null,
+    jumped: () -> Unit = {},
 ) {
     val today = homeNow(now).toLocalDate()
     var view by rememberSaveable { mutableStateOf(start) }
     var selected by rememberSaveable { mutableStateOf(today.toString()) }
     var opened by rememberSaveable { mutableStateOf<String?>(null) }
+    // O aniversário aberto: "id da pessoa|data".
+    var party by rememberSaveable { mutableStateOf<String?>(null) }
     // Nulo: a agenda. Vazio: evento novo.
     var editing by rememberSaveable { mutableStateOf<String?>(null) }
     // Uma gravação à espera de "Só este / Este e os próximos / Todos".
@@ -169,6 +183,20 @@ internal fun AgendaContent(
     val events = remember(state.events) { state.events.mapNotNull { it.agendaEvent() } }
     val exceptions = remember(state.exceptions) { state.exceptions.mapNotNull { it.agendaException() } }
     val day = LocalDate.parse(selected)
+
+    // Um formulário aberto continua como estava: o dia pedido aparece quando ele fechar.
+    LaunchedEffect(jumpTo) {
+        if (jumpTo != null) {
+            selected = jumpTo
+            view = AgendaView.Day
+            opened = null
+            party = null
+            // O filtro podia esconder justamente o que foi tocado.
+            actions.filter(AgendaFilter())
+            scroll.scrollTo(0)
+            jumped()
+        }
+    }
 
     fun event(key: String?): Event? = key?.let { events.find { event -> event.id == it.substringBefore('|') } }
 
@@ -238,6 +266,7 @@ internal fun AgendaContent(
                 view = { view = it },
                 select = { selected = it.toString() },
                 open = { opened = "${it.event.id}|${it.instance.date}" },
+                openBirthday = { party = "${it.person.id}|${it.date}" },
                 create = { editing = "" },
             ),
         )
@@ -271,12 +300,37 @@ internal fun AgendaContent(
         )
     }
     question?.let { asked -> ScopeDialog(asked) { question = null } }
+    party?.let { chosen ->
+        val date = keyDate(chosen)
+        val person = state.people.filter { it.id == chosen.substringBefore('|') }
+        // Apagada ou com outro nascimento: não há mais o que mostrar.
+        birthdays(person, date, date).firstOrNull()?.let { BirthdayDetail(it) { party = null } }
+    }
+}
+
+/** Só leitura: o aniversário muda com o nascimento, em Família. */
+@Composable
+private fun BirthdayDetail(
+    birthday: Birthday,
+    close: () -> Unit,
+) {
+    LarDialog(
+        title = birthday.title,
+        onDismiss = close,
+        confirm = { LarButton("Fechar", close, variant = LarButtonVariant.Ghost) },
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(LarTheme.spacing.sm)) {
+            Text("${weekdayName(birthday.date)}, ${fullDate(birthday.date)}, dia todo")
+            Muted("Calculado do nascimento. Para mudar, edite ${shownName(birthday.person)} em Família.")
+        }
+    }
 }
 
 private class Navigation(
     val view: (AgendaView) -> Unit,
     val select: (LocalDate) -> Unit,
     val open: (AgendaItem) -> Unit,
+    val openBirthday: (Birthday) -> Unit,
     val create: () -> Unit,
 )
 
@@ -348,7 +402,7 @@ private fun Home(
             state.agendaFilter.personId?.takeIf { id -> state.people.any { it.id == id } },
             state.agendaFilter.tagId?.takeIf { id -> state.tags.any { it.id == id } },
         )
-    val days = agendaDays(events, exceptions, from, to, zone, filter)
+    val days = agendaDays(events, exceptions, from, to, zone, filter, state.people)
 
     Refreshable(refreshing, actions.refresh) {
         Column(
@@ -365,11 +419,12 @@ private fun Home(
             }
             Period(view, day, from, today, go.select)
             Filters(state, filter, actions)
-            if (events.isEmpty()) {
+            // Sem evento gravado ainda há aniversários para mostrar.
+            if (events.isEmpty() && state.people.none { birthDate(it) != null }) {
                 if (!state.firstSync) NoEvents(go.create)
                 return@Column
             }
-            val empty = days.all { it.items.isEmpty() }
+            val empty = days.all { it.empty }
             if (filter.active && empty) {
                 val names =
                     listOfNotNull(
@@ -381,7 +436,7 @@ private fun Home(
             }
             when (view) {
                 AgendaView.Day -> {
-                    if (!empty) Items(state, days.single().items, go.open)
+                    if (!empty) Items(state, days.single(), go)
                     if (empty && !filter.active) {
                         Muted("Nada marcado. Aproveite.")
                         LarButton("Novo evento", go.create, icon = R.drawable.ms_add)
@@ -394,8 +449,8 @@ private fun Home(
                 AgendaView.Month -> {
                     MonthGrid(state, days, day, today, go.select)
                     Text(dayTitle(day), style = MaterialTheme.typography.titleMedium)
-                    val chosen = days.find { it.date == day }?.items.orEmpty()
-                    if (chosen.isEmpty()) Muted("Nada marcado.") else Items(state, chosen, go.open)
+                    val chosen = days.find { it.date == day }
+                    if (chosen == null || chosen.empty) Muted("Nada marcado.") else Items(state, chosen, go)
                 }
             }
         }
@@ -501,24 +556,48 @@ private fun WeekDay(
             color =
                 if (day.date == today) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
         )
-        if (day.items.isNotEmpty()) Items(state, day.items, go.open)
+        if (!day.empty) Items(state, day, go)
     }
 }
 
 @Composable
 private fun Items(
     state: HomeState,
-    items: List<AgendaItem>,
-    open: (AgendaItem) -> Unit,
+    day: AgendaDay,
+    go: Navigation,
 ) {
     LarCard {
-        items.forEachIndexed { index, item ->
-            if (index > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
+        day.birthdays.forEachIndexed { index, birthday ->
+            if (index > 0) RowDivider()
+            ListRow(
+                title = birthday.title,
+                modifier =
+                    Modifier
+                        .clickable(role = Role.Button) { go.openBirthday(birthday) }
+                        .padding(start = LarTheme.spacing.sm),
+                support = "Dia todo",
+                leading = { Dots(state, emptyList(), listOf(birthday)) },
+                trailing = {
+                    Icon(
+                        painterResource(R.drawable.ms_cake),
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                },
+            )
+        }
+        day.items.forEachIndexed { index, item ->
+            if (index > 0 || day.birthdays.isNotEmpty()) RowDivider()
             val tags = state.tags.filter { it.id in item.event.tagIds }.mapNotNull { it.text("name") }
             val time = item.time?.let(::clock) ?: "Dia todo"
             ListRow(
                 title = item.instance.title,
-                modifier = Modifier.clickable(role = Role.Button) { open(item) }.padding(start = LarTheme.spacing.sm),
+                modifier =
+                    Modifier
+                        .clickable(
+                            role = Role.Button,
+                        ) { go.open(item) }
+                        .padding(start = LarTheme.spacing.sm),
                 support = (listOf(time) + tags).joinToString(" · "),
                 leading = { Dots(state, listOf(item)) },
                 extra = { item.event.rejection?.let { Rejection(it) } },
@@ -527,13 +606,19 @@ private fun Items(
     }
 }
 
+@Composable
+private fun RowDivider() {
+    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
+}
+
 /** O ponto na cor de cada participante, até três, e "+2". Sem participantes, um ponto neutro. */
 @Composable
 private fun Dots(
     state: HomeState,
     items: List<AgendaItem>,
+    birthdays: List<Birthday> = emptyList(),
 ) {
-    val ids = items.flatMap { it.event.participantIds }.distinct()
+    val ids = (birthdays.map { it.person.id } + items.flatMap { it.event.participantIds }).distinct()
     val people = state.people.filter { it.id in ids }
     val family = items.any { it.event.participantIds.isEmpty() }
     val names = people.joinToString(", ", transform = ::shownName).ifEmpty { "Família toda" }
@@ -569,7 +654,7 @@ private fun MonthGrid(
         days.chunked(WEEK_HEAD.size).forEach { week ->
             Row(Modifier.fillMaxWidth()) {
                 week.forEach { day ->
-                    val count = day.items.size
+                    val count = day.items.size + day.birthdays.size
                     val events = if (count == 1) "1 evento" else "$count eventos"
                     val chosen = day.date == selected
                     val scheme = MaterialTheme.colorScheme
@@ -596,7 +681,7 @@ private fun MonthGrid(
                                     },
                             )
                         }
-                        if (count > 0) Dots(state, day.items)
+                        if (count > 0) Dots(state, day.items, day.birthdays)
                     }
                 }
             }

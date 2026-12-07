@@ -1,6 +1,7 @@
 package lar.app.ui
 
 import android.content.Intent
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -14,6 +15,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -25,12 +27,15 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonPrimitive
 import lar.app.R
+import lar.app.agenda.Upcoming
 import lar.app.files.PHOTO
 import lar.app.people.COLORS
 import lar.app.people.PersonForm
@@ -57,6 +62,7 @@ import lar.app.ui.kit.LarCheckbox
 import lar.app.ui.kit.LarDialog
 import lar.app.ui.kit.LarIconButton
 import lar.app.ui.kit.LarTextField
+import lar.app.ui.kit.ListRow
 import lar.app.ui.kit.Notice
 import lar.app.ui.kit.NoticeTone
 import lar.app.ui.theme.LarTheme
@@ -81,6 +87,8 @@ fun PersonScreen(
     admin: Boolean,
     actions: PersonActions,
     today: LocalDate = LocalDate.now(),
+    upcoming: List<Upcoming> = emptyList(),
+    openDay: (LocalDate) -> Unit = {},
     access: @Composable () -> Unit = {},
 ) {
     var choosing by remember { mutableStateOf(false) }
@@ -163,6 +171,33 @@ fun PersonScreen(
         Section("Grupos") {
             val of = groups.filter { person.id in it.ids("member_person_ids") }
             DescriptionItem("Faz parte de", of.joinToString(", ") { it.text("name").orEmpty() }.ifEmpty { "Nenhum" })
+        }
+        Section("Próximos eventos") {
+            if (upcoming.isEmpty()) {
+                Text(
+                    "Nada marcado.",
+                    Modifier.padding(LarTheme.spacing.md),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            upcoming.forEachIndexed { index, next ->
+                if (index > 0) Divider()
+                ListRow(
+                    title = next.title,
+                    modifier =
+                        Modifier
+                            .clickable(role = Role.Button) { openDay(next.date) }
+                            .padding(start = LarTheme.spacing.sm),
+                    support = next.support,
+                    leading = {
+                        Icon(
+                            painterResource(if (next.birthday) R.drawable.ms_cake else R.drawable.ms_calendar_month),
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    },
+                )
+            }
         }
         access()
         LarButton(

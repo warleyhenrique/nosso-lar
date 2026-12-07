@@ -15,6 +15,7 @@ import lar.app.sync.EVENT
 import lar.app.sync.EVENT_EXCEPTION
 import lar.app.sync.LocalRow
 import lar.app.tasks.Split
+import lar.app.tasks.birthdaysBetween
 import lar.app.tasks.jumpDate
 import lar.app.tasks.occurrences
 import lar.app.tasks.parseRecurrence
@@ -79,6 +80,20 @@ class RecurrenceTest {
                     Triple(it.date("date"), span, it.text("title"))
                 }
             assertEquals(expected, found.map { Triple(it.date, it.span, it.title) }, case.text("name"))
+        }
+    }
+
+    @Test
+    fun `os aniversarios de cada intervalo`() {
+        list("birthdays").forEach { case ->
+            val expected =
+                case
+                    .getValue("dates")
+                    .jsonArray
+                    .map { it.jsonObject }
+                    .map { it.date("date") to it.text("age").toInt() }
+            val found = birthdaysBetween(case.date("birth_date"), case.date("from"), case.date("to"))
+            assertEquals(expected, found, case.text("name"))
         }
     }
 

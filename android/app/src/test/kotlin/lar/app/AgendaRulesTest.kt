@@ -8,6 +8,7 @@ import lar.app.agenda.EventException
 import lar.app.agenda.Operation
 import lar.app.agenda.Scope
 import lar.app.agenda.agendaDays
+import lar.app.agenda.birthdays
 import lar.app.agenda.deletePlan
 import lar.app.agenda.draftOf
 import lar.app.agenda.draftProblem
@@ -18,6 +19,7 @@ import lar.app.agenda.savePlan
 import lar.app.agenda.scopes
 import lar.app.agenda.tagProblem
 import lar.app.agenda.unpackEventDraft
+import lar.app.agenda.upcoming
 import lar.app.agenda.whenText
 import lar.app.sync.EVENT
 import lar.app.sync.EVENT_EXCEPTION
@@ -63,6 +65,17 @@ private val parents =
         participantIds = listOf("p-ana", "p-bruno"),
         tagIds = listOf("escola"),
     )
+
+private fun born(
+    id: String,
+    name: String,
+    birth: String?,
+) = LocalRow(
+    id,
+    listOfNotNull("nickname" to JsonPrimitive(name), birth?.let { "birth_date" to JsonPrimitive(it) }).toMap(),
+)
+
+private val clara = born("p-clara", "Clara", "2017-07-21")
 
 class AgendaRulesTest {
     private fun titles(
@@ -214,6 +227,96 @@ class AgendaRulesTest {
             "terça, 15/06/2027, 23:00 às 00:00 (19:00 em São Paulo)",
             whenText(instance, parents, lisbon),
         )
+    }
+
+    private fun parties(
+        people: List<LocalRow>,
+        from: String,
+        to: String,
+        filter: AgendaFilter = AgendaFilter(),
+    ) = birthdays(people, date(from), date(to), filter).map { "${it.date} ${it.title}" }
+
+    @Test
+    fun `criterio 5 - o aniversario aparece sem nenhum evento gravado`() {
+        val days =
+            agendaDays(emptyList(), emptyList(), date("2027-07-01"), date("2027-07-31"), HOME, people = listOf(clara))
+
+        assertEquals(
+            listOf("2027-07-21 Aniversário de Clara · 10 anos"),
+            days.flatMap { day -> day.birthdays.map { "${day.date} ${it.title}" } },
+        )
+    }
+
+    @Test
+    fun `criterio 6 - nascido em 29 de fevereiro faz em 28 em 2027`() {
+        val uncle = born("p-paulo", "Tio Paulo", "2016-02-29")
+
+        assertEquals(
+            listOf("2027-02-28 Aniversário de Tio Paulo · 11 anos"),
+            parties(listOf(uncle), "2027-02-01", "2027-02-28"),
+        )
+    }
+
+    @Test
+    fun `o filtro de etiqueta tira os aniversarios e o de pessoa deixa so o dela`() {
+        val ana = born("p-ana", "Ana", "1989-07-05")
+        val nobody = born("p-x", "Sem data", null)
+        val people = listOf(clara, ana, nobody)
+
+        assertEquals(2, parties(people, "2027-07-01", "2027-07-31").size)
+        assertEquals(
+            listOf("2027-07-05 Aniversário de Ana · 38 anos"),
+            parties(people, "2027-07-01", "2027-07-31", AgendaFilter(personId = "p-ana")),
+        )
+        assertEquals(emptyList(), parties(people, "2027-07-01", "2027-07-31", AgendaFilter(tagId = "escola")))
+    }
+
+    @Test
+    fun `o primeiro aniversario diz 1 ano`() {
+        assertEquals(
+            listOf("2027-06-10 Aniversário de Bia · 1 ano"),
+            parties(listOf(born("p-bia", "Bia", "2026-06-10")), "2027-06-01", "2027-06-30"),
+        )
+    }
+
+    @Test
+    fun `proximos eventos sao os da pessoa e o aniversario dela`() {
+        val test =
+            Event(
+                id = "prova",
+                title = "Prova de matemática",
+                allDay = true,
+                startDate = date("2027-06-17"),
+                endDate = date("2027-06-17"),
+                participantIds = listOf("p-clara"),
+            )
+        val dinner = test.copy(id = "jantar", title = "Jantar na avó", participantIds = emptyList())
+        // Quinta, 10/06, 12:00 na casa: a natação de quarta já passou.
+        val now = Instant.parse("2027-06-10T15:00:00Z")
+
+        val next = upcoming(listOf(swim, parents, test, dinner), emptyList(), clara, now, HOME)
+
+        assertEquals(
+            listOf(
+                "Natação da Clara · sex, 11/06 · 17:00",
+                "Natação da Clara · qua, 16/06 · 17:00",
+                "Prova de matemática · qui, 17/06 · Dia todo",
+            ),
+            next.map { "${it.title} · ${it.support}" },
+        )
+        assertEquals(
+            listOf("Aniversário de Clara · 10 anos · qua, 21/07 · Dia todo"),
+            upcoming(emptyList(), emptyList(), clara, now, HOME).map { "${it.title} · ${it.support}" },
+        )
+    }
+
+    @Test
+    fun `o que esta acontecendo ainda conta e o que terminou nao`() {
+        val during = Instant.parse("2027-06-09T20:30:00Z")
+        val after = Instant.parse("2027-06-09T21:00:00Z")
+
+        assertEquals(date("2027-06-09"), upcoming(listOf(swim), emptyList(), clara, during, HOME).first().date)
+        assertEquals(date("2027-06-11"), upcoming(listOf(swim), emptyList(), clara, after, HOME).first().date)
     }
 
     @Test

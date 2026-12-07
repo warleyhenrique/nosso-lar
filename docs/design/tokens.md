@@ -166,6 +166,7 @@ Nomes usados (o ícone é guardado como dado nas listas, por isso a tabela é ú
 | Arrastar (app) | `drag_indicator` |
 | Imprimir, Mais opções | `print`, `more_horiz` |
 | Estrela | `star` (com `FILL` quando é favorito) |
+| Aniversário | `cake` |
 | Editar, Apagar, Fechar | `edit`, `delete`, `close` |
 | Marca | `cottage` |
 | Sair, Voltar, Adicionar | `logout`, `arrow_back`, `add` |

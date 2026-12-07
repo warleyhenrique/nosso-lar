@@ -23,6 +23,7 @@ import androidx.test.platform.io.PlatformTestStorageRegistry
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import lar.app.agenda.AgendaFilter
 import lar.app.people.idList
 import lar.app.sync.EVENT
 import lar.app.sync.LocalRow
@@ -35,6 +36,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import java.time.Instant
 import java.time.ZoneId
+import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 /** Quinta, 10/06/2027, 12:00 na casa. */
@@ -127,13 +129,16 @@ class AgendaScreenSampleTest {
     @get:Rule
     val compose = createComposeRule()
 
-    private fun show(state: HomeState) {
+    private fun show(
+        state: HomeState,
+        now: Instant = NOW,
+    ) {
         compose.setContent {
             LarTheme {
                 Surface(Modifier.fillMaxSize()) {
                     Column {
                         Box(Modifier.weight(1f)) {
-                            AgendaContent(state, false, NOW, ZoneId.of("America/Sao_Paulo"), nothing)
+                            AgendaContent(state, false, now, ZoneId.of("America/Sao_Paulo"), nothing)
                         }
                         AppBottomBar("agenda") {}
                     }
@@ -186,6 +191,68 @@ class AgendaScreenSampleTest {
         compose.onNodeWithText("Título").assertExists()
         compose.onNodeWithText("Ninguém marcado é a família toda.").assertExists()
         png("agenda-novo.png")
+    }
+
+    /** Segunda, 19/07/2027: o aniversário da Clara cai na quarta, junto com a natação. */
+    @Test
+    fun aniversario() {
+        val born =
+            family.people.map {
+                if (it.id ==
+                    "p-clara"
+                ) {
+                    it.copy(values = it.values + ("birth_date" to JsonPrimitive("2017-07-21")))
+                } else {
+                    it
+                }
+            }
+        show(family.copy(people = born), Instant.parse("2027-07-19T15:00:00Z"))
+        compose.onNodeWithText("Aniversário de Clara · 10 anos").assertExists()
+        png("agenda-aniversario.png")
+        compose.onNodeWithText("Aniversário de Clara · 10 anos").performScrollTo().performClick()
+        compose.onNodeWithText("Calculado do nascimento. Para mudar, edite Clara em Família.").assertIsDisplayed()
+        png("agenda-aniversario-detalhe.png", dialog = true)
+        compose.onNodeWithText("Fechar").performClick()
+        compose.onNodeWithText("Mês").performScrollTo().performClick()
+        compose.onNodeWithText("Julho de 2027").assertExists()
+        compose.onNodeWithContentDescription("quarta, 21/07, 2 eventos").performScrollTo().performClick()
+        png("agenda-aniversario-mes.png")
+    }
+
+    /** Vindo de Pessoa: abre o Dia pedido e tira o filtro, que podia esconder o que foi tocado. */
+    @Test
+    fun saltoParaODia() {
+        var filter: AgendaFilter? = null
+        var jumped = false
+        val actions =
+            AgendaActions(
+                refresh = {},
+                dismissNotice = {},
+                saveEvents = {},
+                filter = { filter = it },
+                saveTag = { _, _, _ -> },
+                deleteTag = { _, _ -> },
+            )
+        compose.setContent {
+            LarTheme {
+                AgendaContent(
+                    family,
+                    false,
+                    NOW,
+                    ZoneId.of("America/Sao_Paulo"),
+                    actions,
+                    jumpTo = "2027-06-12",
+                    jumped = { jumped = true },
+                )
+            }
+        }
+        compose.onNodeWithText("Jantar na avó").assertIsDisplayed()
+        // A natação é de quarta: na Semana apareceria, no Dia 12 não.
+        compose.onNodeWithText("Natação da Clara").assertDoesNotExist()
+        compose.runOnIdle {
+            assertEquals(AgendaFilter(), filter)
+            assertTrue(jumped)
+        }
     }
 
     @Test

@@ -48,6 +48,7 @@ const SYMBOLS = {
   phone: 'smartphone',
   tasks: 'task_alt',
   brand: 'cottage',
+  cake: 'cake',
   menu: 'menu',
 } as const;
 

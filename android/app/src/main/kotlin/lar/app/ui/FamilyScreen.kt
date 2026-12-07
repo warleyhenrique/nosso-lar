@@ -35,6 +35,9 @@ import kotlinx.serialization.json.JsonElement
 import lar.app.HomeState
 import lar.app.LarViewModel
 import lar.app.R
+import lar.app.agenda.agendaEvent
+import lar.app.agenda.agendaException
+import lar.app.agenda.upcoming
 import lar.app.files.PHOTO
 import lar.app.people.details
 import lar.app.people.idList
@@ -121,6 +124,7 @@ fun FamilyScreen(
     refreshing: Boolean,
     model: LarViewModel,
     leaveButton: @Composable () -> Unit,
+    openDay: (LocalDate) -> Unit = {},
 ) {
     val actions =
         remember(model) {
@@ -133,7 +137,7 @@ fun FamilyScreen(
                 access = model.access,
             )
         }
-    FamilyContent(state, refreshing, LocalDate.now(), actions, leaveButton)
+    FamilyContent(state, refreshing, LocalDate.now(), actions, openDay = openDay, leaveButton = leaveButton)
 }
 
 @Composable
@@ -142,6 +146,9 @@ internal fun FamilyContent(
     refreshing: Boolean,
     today: LocalDate,
     actions: FamilyActions,
+    now: Instant = Instant.now(),
+    zone: ZoneId = ZoneId.systemDefault(),
+    openDay: (LocalDate) -> Unit = {},
     leaveButton: @Composable () -> Unit,
 ) {
     var place by rememberSaveable(stateSaver = PlaceSaver) { mutableStateOf<Place>(Place.People) }
@@ -156,6 +163,9 @@ internal fun FamilyContent(
                 if (person == null) {
                     LaunchedEffect(current.id) { home() }
                 } else {
+                    val events = remember(state.events) { state.events.mapNotNull { it.agendaEvent() } }
+                    val exceptions =
+                        remember(state.exceptions) { state.exceptions.mapNotNull { it.agendaException() } }
                     PersonScreen(
                         person = person,
                         people = state.people,
@@ -176,6 +186,8 @@ internal fun FamilyContent(
                                 photo = { jpeg -> actions.setPhoto(person.id, jpeg) },
                             ),
                         today = today,
+                        upcoming = upcoming(events, exceptions, person, now, zone),
+                        openDay = openDay,
                     ) {
                         val account = state.users.find { it.text("person_id") == person.id }
                         val active = userOf(person, state.users) != null

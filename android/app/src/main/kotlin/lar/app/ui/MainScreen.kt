@@ -31,15 +31,22 @@ fun MainScreen(
     var tab by rememberSaveable { mutableStateOf("lists") }
     // Guarda o que estava aberto em cada aba ao trocar.
     val tabs = rememberSaveableStateHolder()
+    // O dia que a tela de uma pessoa pediu para a Agenda abrir.
+    var agendaDay by rememberSaveable { mutableStateOf<String?>(null) }
     Surface(Modifier.fillMaxSize()) {
         Column {
             Box(Modifier.weight(1f).consumeWindowInsets(WindowInsets.navigationBars)) {
                 tabs.SaveableStateProvider(tab) {
                     when (tab) {
-                        "agenda" -> AgendaScreen(state, refreshing, model)
+                        "agenda" ->
+                            AgendaScreen(state, refreshing, model, jumpTo = agendaDay, jumped = { agendaDay = null })
                         "lists" -> ListsScreen(state, refreshing, model)
                         "tasks" -> TasksScreen(state, refreshing, model)
-                        else -> FamilyScreen(state, refreshing, model, leaveButton)
+                        else ->
+                            FamilyScreen(state, refreshing, model, leaveButton) { date ->
+                                agendaDay = date.toString()
+                                tab = "agenda"
+                            }
                     }
                 }
             }
