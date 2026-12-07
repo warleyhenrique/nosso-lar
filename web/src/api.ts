@@ -31,6 +31,14 @@ export type TaskCreate = components['schemas']['TaskCreate'];
 export type TaskFields = components['schemas']['TaskFields'];
 export type TaskCompletion = components['schemas']['TaskCompletion'];
 export type TaskCompletionFields = components['schemas']['TaskCompletionFields'];
+export type TagCreate = components['schemas']['TagCreate'];
+export type TagFields = components['schemas']['TagFields'];
+export type Recurrence = components['schemas']['Recurrence'];
+export type Event = components['schemas']['Event'];
+export type EventCreate = components['schemas']['EventCreate'];
+export type EventFields = components['schemas']['EventFields'];
+export type EventException = components['schemas']['EventException'];
+export type EventExceptionFields = components['schemas']['EventExceptionFields'];
 
 export const IDLE_MS = 15 * 60_000;
 export const ACTIVITY_KEY = 'lar.lastCall';
@@ -340,5 +348,60 @@ export async function updateTask(id: string, body: TaskFields): Promise<ApiError
 
 export async function deleteTask(id: string): Promise<ApiError | null> {
   const { response, error } = await client().DELETE('/tasks/{task_id}', { params: { path: { task_id: id } } });
+  return response.ok ? null : failure(error).error;
+}
+
+export async function createTag(body: TagCreate): Promise<Result<Tag>> {
+  const { data, error } = await client().POST('/tags', { body });
+  return data ? { data } : failure(error);
+}
+
+export async function updateTag(id: string, body: TagFields): Promise<ApiError | null> {
+  const { response, error } = await client().PATCH('/tags/{tag_id}', { params: { path: { tag_id: id } }, body });
+  return response.ok ? null : failure(error).error;
+}
+
+export async function deleteTag(id: string): Promise<ApiError | null> {
+  const { response, error } = await client().DELETE('/tags/{tag_id}', { params: { path: { tag_id: id } } });
+  return response.ok ? null : failure(error).error;
+}
+
+export async function listEvents(): Promise<Result<Event[]>> {
+  const { data, error } = await client().GET('/events');
+  return data ? { data } : failure(error);
+}
+
+export async function createEvent(body: EventCreate): Promise<Result<Event>> {
+  const { data, error } = await client().POST('/events', { body });
+  return data ? { data } : failure(error);
+}
+
+export async function updateEvent(id: string, body: EventFields): Promise<ApiError | null> {
+  const { response, error } = await client().PATCH('/events/{event_id}', { params: { path: { event_id: id } }, body });
+  return response.ok ? null : failure(error).error;
+}
+
+export async function deleteEvent(id: string): Promise<ApiError | null> {
+  const { response, error } = await client().DELETE('/events/{event_id}', { params: { path: { event_id: id } } });
+  return response.ok ? null : failure(error).error;
+}
+
+export async function listEventExceptions(): Promise<Result<EventException[]>> {
+  const { data, error } = await client().GET('/event-exceptions');
+  return data ? { data } : failure(error);
+}
+
+export async function createEventException(body: EventExceptionFields): Promise<Result<EventException>> {
+  const { data, error } = await client().POST('/event-exceptions', { body });
+  return data ? { data } : failure(error);
+}
+
+export async function updateEventException(id: string, body: EventExceptionFields): Promise<ApiError | null> {
+  const { response, error } = await client().PATCH('/event-exceptions/{exception_id}', { params: { path: { exception_id: id } }, body });
+  return response.ok ? null : failure(error).error;
+}
+
+export async function deleteEventException(id: string): Promise<ApiError | null> {
+  const { response, error } = await client().DELETE('/event-exceptions/{exception_id}', { params: { path: { exception_id: id } } });
   return response.ok ? null : failure(error).error;
 }

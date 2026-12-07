@@ -41,6 +41,7 @@ import { Icon } from './icons';
 import { errorMessage, OFFLINE } from './messages';
 import { Avatar, shownName } from './people';
 import { RepeatFields } from './repeat';
+import { TagsPanel } from './tags';
 import {
   allDoneToday,
   canUnmark,
@@ -100,6 +101,7 @@ export function TasksScreen({ onExpired }: { onExpired: () => void }) {
   /** A tarefa como estava ao abrir o formulário: só o que a pessoa mudar vai. */
   const [form, setForm] = useState<Task | 'new' | null>(null);
   const [removing, setRemoving] = useState<Task | null>(null);
+  const [editingTags, setEditingTags] = useState(false);
   const [saving, setSaving] = useState(false);
   const panelBox = useRef<HTMLDivElement>(null);
   /** Só a resposta do último pedido vale. */
@@ -478,15 +480,25 @@ export function TasksScreen({ onExpired }: { onExpired: () => void }) {
     </LarCard>
   );
 
+  const tagsPanel = editingTags && (
+    <TagsPanel tags={tags} onChanged={load} onClose={() => setEditingTags(false)} />
+  );
+  // As etiquetas abrem embaixo do formulário, que continua como estava.
   const panel = form ? (
-    <TaskForm
-      key={form === 'new' ? 'new' : form.id}
-      opened={form}
-      data={data}
-      saving={saving}
-      onSave={(draft) => void save(form, draft)}
-      onCancel={() => setForm(null)}
-    />
+    <div className="flex flex-col gap-4">
+      <TaskForm
+        key={form === 'new' ? 'new' : form.id}
+        opened={form}
+        data={data}
+        saving={saving}
+        onSave={(draft) => void save(form, draft)}
+        onTags={() => setEditingTags(true)}
+        onCancel={() => setForm(null)}
+      />
+      {tagsPanel}
+    </div>
+  ) : editingTags ? (
+    tagsPanel
   ) : selected ? (
     detail(selected, !shown)
   ) : null;
@@ -510,6 +522,11 @@ export function TasksScreen({ onExpired }: { onExpired: () => void }) {
               if (value === DONE) setOnlyDone(!onlyDone);
               else setTagId(value === tagId ? '' : value);
             }}
+            trailing={
+              <LarButton variant="ghost" onClick={() => setEditingTags(true)}>
+                Etiquetas
+              </LarButton>
+            }
           />
           <p className="m-0 text-body-sm text-on-surface-variant">
             {openSummary(current.filter((task) => !task.done_at).length)}
@@ -552,12 +569,14 @@ function TaskForm({
   data,
   saving,
   onSave,
+  onTags,
   onCancel,
 }: {
   opened: Task | 'new';
   data: Data;
   saving: boolean;
   onSave: (draft: TaskDraft) => void;
+  onTags: () => void;
   onCancel: () => void;
 }) {
   const before = draftOf(opened === 'new' ? undefined : opened);
@@ -662,6 +681,9 @@ function TaskForm({
                 defaultChecked={before.tagIds.includes(tag.id)}
               />
             ))}
+            <LarButton variant="ghost" onClick={onTags}>
+              Criar ou mudar
+            </LarButton>
           </div>
         </fieldset>
         <LarTextArea label="Notas" name="notes" defaultValue={before.notes} maxLength={4000} rows={3} />
