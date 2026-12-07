@@ -75,3 +75,17 @@ it('quem já existia antes do sync entra no registro de mudanças, com versões'
     expect(person.versions).toEqual({ name: seq, nickname: seq, color: seq, lives_here: seq });
   }
 });
+
+it('a 0010 (agenda) roda sobre as etiquetas de fábrica e compara o nome sem acento', async () => {
+  const other = await createTestDb();
+  try {
+    for (const name of ['0001_auth.sql', '0002_device.sql', '0003_sync.sql', '0004_push.sql', '0005_family.sql',
+      '0006_blob.sql', '0007_lists.sql', '0008_tasks.sql', '0009_task_recurrence.sql', '0010_agenda.sql']) {
+      await other.db.query(await sql(name));
+    }
+    const { rows } = await other.db.query('select name_key from tag order by name_key');
+    expect(rows.map((row) => row.name_key)).toEqual(['casa', 'escola', 'saude', 'trabalho']);
+  } finally {
+    await other.drop();
+  }
+});

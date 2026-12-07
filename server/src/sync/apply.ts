@@ -2,6 +2,7 @@ import { isDeepStrictEqual } from 'node:util';
 import type pg from 'pg';
 import type { Me } from '../auth/session.js';
 import { textKey } from '../modules/lists/text.js';
+import { canWriteEvent, EVENT_FIELDS, EXCEPTION_FIELDS } from '../permissions/events.js';
 import { canWriteGroup, GROUP_FIELDS } from '../permissions/groups.js';
 import {
   canDeleteItem,
@@ -14,6 +15,7 @@ import {
 import type { ListKind } from '../permissions/lists.js';
 import { canCreateOrEditPerson, canDeletePerson, canEditGuardians, PERSON_FIELDS } from '../permissions/people.js';
 import type { PersonField } from '../permissions/people.js';
+import { canWriteTags, FIXED_TAGS, TAG_FIELDS } from '../permissions/tags.js';
 import {
   canManageTasks,
   canMarkTask,
@@ -58,7 +60,16 @@ type Values = Record<string, Value | undefined>;
 
 /** O que se grava por sync ou pela web. Usuário não está aqui: só muda por rota própria. */
 export type EntityName =
-  'person' | 'group' | 'list' | 'list_item' | 'list_favorite' | 'task' | 'task_completion';
+  | 'person'
+  | 'group'
+  | 'list'
+  | 'list_item'
+  | 'list_favorite'
+  | 'tag'
+  | 'task'
+  | 'task_completion'
+  | 'event'
+  | 'event_exception';
 
 /** Quem pode ver o que mudou, para o push. Uma lista são os adultos mais esses usuários criança. */
 export type Audience = 'all' | 'adults' | string[];
@@ -203,6 +214,16 @@ const SPECS: Record<EntityName, Spec> = {
         [entityId],
       );
       for (const { id } of tasks.rows) await erase(client, writer, 'task', id, now);
+      // Sai dos eventos. O que era só dela é apagado: sem ninguém, viraria da família toda.
+      const events = await client.query<{ id: string; alone: boolean }>(
+        `select id, cardinality(participant_ids) = 1 as alone from event
+         where $1::uuid = any(participant_ids) and deleted_at is null order by id`,
+        [entityId],
+      );
+      for (const { id, alone } of events.rows) {
+        if (alone) await erase(client, writer, 'event', id, now);
+        else await removeFrom(client, writer, 'event', 'participant_ids', id, entityId, now);
+      }
       // Os pedidos dela ficam, sem o "pedido por" (docs/modulos/listas.md).
       const requests = await client.query<{ id: string }>(
         'select id from list_item where requested_by_person_id = $1 and deleted_at is null order by id',
@@ -263,6 +284,8 @@ const SPECS: Record<EntityName, Spec> = {
         );
         await grantCompletions(client, writer, id, now);
       }
+      // Os eventos perdem o grupo; as pessoas continuam como participantes.
+      await removeFromAll(client, writer, 'event', 'group_ids', entityId, now);
     },
   },
   list: {
@@ -451,17 +474,7 @@ const SPECS: Record<EntityName, Spec> = {
         // Ajustada, o celular troca a dele pela da casa no pull.
         if (!isDeepStrictEqual(kept, rule)) set('recurrence', kept);
       }
-      const tags = values.tag_ids as string[] | undefined;
-      if (tags?.length) {
-        const { rows } = await client.query<{ id: string }>(
-          'select id from tag where id = any($1::uuid[]) and deleted_at is null',
-          [tags],
-        );
-        const alive = new Set(rows.map((row) => row.id));
-        // Em minúsculas e sem repetir, como a casa guarda.
-        const kept = [...new Set(tags.map((id) => id.toLowerCase()))].filter((id) => alive.has(id));
-        if (kept.join() !== tags.join()) set('tag_ids', kept);
-      }
+      await keepAlive(client, values, 'tag_ids', 'tag', set);
       // Quem marcou e quando é a casa que diz. Marcar o que já está feito não troca quem fez.
       if (values.done_at !== undefined) {
         const { rows } = await client.query<{ done_at: Date | null; done_by: string | null }>(
@@ -596,7 +609,286 @@ const SPECS: Record<EntityName, Spec> = {
     blank: `skipped = false, done_at = null, done_by = null`,
     afterDelete: async () => {},
   },
+  tag: {
+    table: 'tag',
+    fields: TAG_FIELDS,
+    canWrite: canWriteTags,
+    canDelete: canWriteTags,
+    required: ['name', 'color'],
+    creation: ['name', 'color'],
+    // O app trata etiqueta sem `builtin` como de fábrica: o `false` tem de chegar a ele.
+    defaults: async (_client, values) => {
+      values.builtin = false;
+    },
+    // Em minúsculas, como a casa guarda; e quem diz o que é de fábrica é a casa.
+    prune: async (_client, values) => {
+      delete values.builtin;
+      if (typeof values.name !== 'string' || values.name === values.name.toLowerCase()) return [];
+      values.name = values.name.toLowerCase();
+      return ['name'];
+    },
+    check: async (client, entityId, values) => {
+      if (typeof values.name !== 'string') return true;
+      if (FIXED_TAGS.includes(entityId.toLowerCase())) {
+        const same = await client.query('select 1 from tag where id = $1 and name = $2', [entityId, values.name]);
+        if (!same.rowCount) return false;
+      }
+      const clash = await client.query(
+        'select 1 from tag where name_key = tag_key($1) and id <> $2 and deleted_at is null',
+        [values.name, entityId],
+      );
+      return !clash.rowCount;
+    },
+    canBeDeleted: async (_client, entityId) => !FIXED_TAGS.includes(entityId.toLowerCase()),
+    blank: `name = '', color = '', builtin = false`,
+    // Sai das tarefas e dos eventos, que ficam.
+    afterDelete: async (client, writer, entityId, now) => {
+      await removeFromAll(client, writer, 'task', 'tag_ids', entityId, now);
+      await removeFromAll(client, writer, 'event', 'tag_ids', entityId, now);
+    },
+  },
+  event: {
+    table: 'event',
+    fields: EVENT_FIELDS,
+    // Quem decide é o `authorize`: a criança mexe só no que criou.
+    canWrite: () => true,
+    canDelete: () => true,
+    authorize: async (client, writer, entityId, { exists }) => {
+      if (writer.role !== 'child' || !exists) return true;
+      return canWriteEvent(writer, { createdByActor: await createdBy(client, entityId, writer) });
+    },
+    required: ['title', 'all_day', 'timezone', 'participant_ids', 'group_ids', 'tag_ids'],
+    creation: ['title'],
+    defaults: async (_client, values) => {
+      values.all_day ??= false;
+      values.timezone ??= HOME_TIMEZONE;
+      values.participant_ids ??= [];
+      values.group_ids ??= [];
+      values.tag_ids ??= [];
+    },
+    prune: async (client, values) => {
+      const adjusted: string[] = [];
+      const set = (field: string, value: Value) => {
+        values[field] = value;
+        adjusted.push(field);
+      };
+      // Dia todo guarda datas; com horário, instantes. O outro par é anulado.
+      if (values.all_day === true) {
+        set('starts_at', null);
+        set('ends_at', null);
+      } else if (values.all_day === false) {
+        set('start_date', null);
+        set('end_date', null);
+      }
+      await keepAlive(client, values, 'participant_ids', 'person', set);
+      await keepAlive(client, values, 'group_ids', '"group"', set);
+      await keepAlive(client, values, 'tag_ids', 'tag', set);
+      const rule = values.recurrence as Recurrence | null | undefined;
+      if (rule) {
+        const kept = canonical(rule);
+        if (!isDeepStrictEqual(kept, rule)) set('recurrence', kept);
+      }
+      return adjusted;
+    },
+    // As regras valem para a linha como vai ficar.
+    check: async (client, entityId, values) => {
+      const { rows } = await client.query<EventTimes>(`select ${TIME_COLUMNS} from event where id = $1`, [entityId]);
+      const row = rows[0];
+      const after = <K extends keyof EventTimes>(field: K) =>
+        (values[field] === undefined ? (row?.[field] ?? null) : values[field]) as EventTimes[K] | null;
+      const zone = after('timezone') ?? HOME_TIMEZONE;
+      if (!validZone(zone)) return false;
+      const allDay = after('all_day') ?? false;
+      const start = allDay ? after('start_date') : after('starts_at');
+      const end = allDay ? after('end_date') : after('ends_at');
+      if (!start || !end) return false;
+      // Quem manda o par do outro tipo, sem trocar `all_day`, é recusado.
+      const other = allDay ? [after('starts_at'), after('ends_at')] : [after('start_date'), after('end_date')];
+      if (other.some((value) => value !== null)) return false;
+      if (allDay ? String(end) < String(start) : new Date(end) <= new Date(start)) return false;
+      const rule = (values.recurrence === undefined ? row?.recurrence : values.recurrence) as Recurrence | null;
+      if (!rule) return true;
+      return validRule(rule, allDay ? String(start) : localDate(new Date(start), zone));
+    },
+    canBeDeleted: async () => true,
+    blank: `title = '', all_day = false, starts_at = null, ends_at = null, start_date = null, end_date = null,
+      location = null, notes = null, participant_ids = '{}', group_ids = '{}', tag_ids = '{}', recurrence = null`,
+    // As exceções vão junto, cada uma com a própria marca.
+    afterDelete: async (client, writer, entityId, now) => {
+      const { rows } = await client.query<{ id: string }>(
+        'select id from event_exception where event_id = $1 and deleted_at is null order by id',
+        [entityId],
+      );
+      for (const { id } of rows) await erase(client, writer, 'event_exception', id, now);
+    },
+  },
+  event_exception: {
+    table: 'event_exception',
+    fields: EXCEPTION_FIELDS,
+    canWrite: () => true,
+    canDelete: () => true,
+    authorize: async (client, writer, entityId, { exists, values }) => {
+      if (writer.role !== 'child') return true;
+      const { rows } = exists
+        ? await client.query<{ event_id: string }>('select event_id from event_exception where id = $1', [entityId])
+        : await client.query<{ event_id: string }>(
+            'select id as event_id from event where id = $1 and deleted_at is null',
+            [values.event_id ?? null],
+          );
+      // Sem evento vivo, quem recusa é o `check`.
+      if (!rows[0]) return true;
+      return canWriteEvent(writer, { createdByActor: await createdBy(client, rows[0].event_id, writer) });
+    },
+    required: ['event_id', 'occurrence_date', 'cancelled'],
+    creation: ['event_id', 'occurrence_date'],
+    defaults: async (_client, values) => {
+      values.cancelled ??= false;
+    },
+    prune: async () => [],
+    // Uma por evento e data; o evento e a data não mudam.
+    check: async (client, entityId, values) => {
+      const { rows } = await client.query<ExceptionRow>(
+        `select event_id, occurrence_date::text as occurrence_date, starts_at, ends_at,
+           start_date::text as start_date, end_date::text as end_date from event_exception where id = $1`,
+        [entityId],
+      );
+      const row = rows[0];
+      const sentEvent = values.event_id as string | undefined;
+      if (row && sentEvent !== undefined && sentEvent.toLowerCase() !== row.event_id) return false;
+      if (row && values.occurrence_date !== undefined && values.occurrence_date !== row.occurrence_date) return false;
+      const eventId = row?.event_id ?? sentEvent;
+      const event = await client.query<{ deleted_at: Date | null; recurrence: Recurrence | null }>(
+        'select deleted_at, recurrence from event where id = $1',
+        [eventId],
+      );
+      if (!event.rows[0]) return false;
+      if (event.rows[0].deleted_at) return 'deleted';
+      // A série pode ter deixado de repetir: a exceção que já existe fica, uma nova não entra.
+      if (!row && !event.rows[0].recurrence) return false;
+      const after = <K extends keyof ExceptionRow>(field: K) =>
+        (values[field] === undefined ? (row?.[field] ?? null) : values[field]) as ExceptionRow[K] | null;
+      // O horário sobreposto vem em par.
+      const [start, end] = [after('starts_at'), after('ends_at')];
+      const [first, last] = [after('start_date'), after('end_date')];
+      if (!start !== !end || !first !== !last) return false;
+      if (start && (first || new Date(end!) <= new Date(start))) return false;
+      if (first && String(last) < String(first)) return false;
+      if (row) return true;
+      const clash = await client.query(
+        'select 1 from event_exception where event_id = $1 and occurrence_date = $2 and deleted_at is null',
+        [eventId, values.occurrence_date],
+      );
+      return !clash.rowCount;
+    },
+    canBeDeleted: async () => true,
+    // O evento e a data ficam na marca.
+    blank: `cancelled = false, title = null, starts_at = null, ends_at = null, start_date = null, end_date = null,
+      location = null, notes = null`,
+    afterDelete: async () => {},
+  },
 };
+
+const HOME_TIMEZONE = 'America/Sao_Paulo';
+
+const TIME_COLUMNS = `all_day, starts_at, ends_at, start_date::text as start_date, end_date::text as end_date,
+  timezone, recurrence`;
+
+interface EventTimes {
+  all_day: boolean;
+  starts_at: Date | null;
+  ends_at: Date | null;
+  start_date: string | null;
+  end_date: string | null;
+  timezone: string;
+  recurrence: Recurrence | null;
+}
+
+interface ExceptionRow {
+  event_id: string;
+  occurrence_date: string;
+  starts_at: Date | null;
+  ends_at: Date | null;
+  start_date: string | null;
+  end_date: string | null;
+}
+
+/** Fuso conhecido pela base oficial (tzdb). */
+function validZone(zone: string): boolean {
+  try {
+    new Intl.DateTimeFormat('en-CA', { timeZone: zone });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** A data do instante no fuso: é a base da repetição. A casa não calcula ocorrências. */
+const localDate = (instant: Date, timeZone: string): string =>
+  new Intl.DateTimeFormat('en-CA', { timeZone }).format(instant);
+
+async function createdBy(client: pg.PoolClient, eventId: string, writer: Writer): Promise<boolean> {
+  const { rowCount } = await client.query('select 1 from event where id = $1 and created_by = $2', [
+    eventId,
+    writer.userId,
+  ]);
+  return Boolean(rowCount);
+}
+
+/** O que não existe, ou foi apagado enquanto a mudança esperava, sai da lista de ids. */
+async function keepAlive(
+  client: pg.PoolClient,
+  values: Values,
+  field: string,
+  table: 'tag' | 'person' | '"group"',
+  set: (field: string, value: Value) => void,
+): Promise<void> {
+  const ids = values[field] as string[] | undefined;
+  if (!ids?.length) return;
+  const { rows } = await client.query<{ id: string }>(
+    `select id from ${table} where id = any($1::uuid[]) and deleted_at is null`,
+    [ids],
+  );
+  const alive = new Set(rows.map((row) => row.id));
+  // Em minúsculas e sem repetir, como a casa guarda.
+  const kept = [...new Set(ids.map((id) => id.toLowerCase()))].filter((id) => alive.has(id));
+  if (kept.join() !== ids.join()) set(field, kept);
+}
+
+type ListField = 'tag_ids' | 'group_ids' | 'participant_ids';
+
+/** Tira um id de uma lista numa linha, registrando a mudança para chegar aos celulares. */
+async function removeFrom(
+  client: pg.PoolClient,
+  writer: Writer,
+  entity: 'task' | 'event',
+  field: ListField,
+  rowId: string,
+  gone: string,
+  now: Date,
+): Promise<void> {
+  const seq = await record(client, writer, entity, rowId, 'upsert', [field], now);
+  await client.query(
+    `update ${entity} set ${field} = array_remove(${field}, $2::uuid),
+       versions = versions || jsonb_build_object('${field}', $3::bigint), updated_at = $4
+     where id = $1`,
+    [rowId, gone, seq, now],
+  );
+}
+
+async function removeFromAll(
+  client: pg.PoolClient,
+  writer: Writer,
+  entity: 'task' | 'event',
+  field: ListField,
+  gone: string,
+  now: Date,
+): Promise<void> {
+  const { rows } = await client.query<{ id: string }>(
+    `select id from ${entity} where $1::uuid = any(${field}) and deleted_at is null order by id`,
+    [gone],
+  );
+  for (const { id } of rows) await removeFrom(client, writer, entity, field, id, gone, now);
+}
 
 const WEEKDAYS = ['mo', 'tu', 'we', 'th', 'fr', 'sa', 'su'];
 
@@ -688,7 +980,7 @@ async function erase(client: pg.PoolClient, writer: Writer, entity: EntityName, 
 
 /** Lista que não é de compras não chega a criança. */
 async function audienceOf(client: pg.PoolClient, entity: EntityName, entityId: string): Promise<Audience> {
-  if (entity === 'person' || entity === 'group') return 'all';
+  if (['person', 'group', 'tag', 'event', 'event_exception'].includes(entity)) return 'all';
   if (entity === 'task') return childrenOf(client, entityId);
   if (entity === 'task_completion') {
     const { rows } = await client.query<{ task_id: string }>('select task_id from task_completion where id = $1', [
@@ -779,7 +1071,8 @@ export async function applyChange(
        union all select 1 from "user" where id = $1 union all select 1 from list where id = $1
        union all select 1 from list_item where id = $1 union all select 1 from list_favorite where id = $1
        union all select 1 from tag where id = $1 union all select 1 from task where id = $1
-       union all select 1 from task_completion where id = $1`,
+       union all select 1 from task_completion where id = $1 union all select 1 from event where id = $1
+       union all select 1 from event_exception where id = $1`,
       [entityId],
     );
     if (taken.rowCount) return rejected('invalid');

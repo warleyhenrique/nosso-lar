@@ -176,12 +176,6 @@ describe('matriz de permissões', () => {
     expect(tags[1]).toMatchObject({ color: 'pastel-peach', builtin: true });
   });
 
-  it('etiquetas: até a F1.4 ninguém grava', async () => {
-    const phone = await house.phone(house.ana);
-    phone.client.create({ name: 'viagem' }, 'tag');
-    phone.client.change(TAGS.home, { name: 'lar' }, 'tag');
-    expect((await phone.client.push()).map((result) => result.reason)).toEqual(['forbidden', 'forbidden']);
-  });
 });
 
 describe('regras da tarefa', () => {

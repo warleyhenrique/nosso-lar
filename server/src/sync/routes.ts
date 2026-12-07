@@ -5,6 +5,7 @@ import type { Contract } from '../contract.js';
 import { transaction } from '../db/pool.js';
 import { discardFiles } from '../files/cleanup.js';
 import type { Db } from '../db/pool.js';
+import { EVENT_FIELDS, EXCEPTION_FIELDS } from '../permissions/events.js';
 import { GROUP_FIELDS } from '../permissions/groups.js';
 import { canSeeList, FAVORITE_FIELDS, ITEM_FIELDS, LIST_FIELDS } from '../permissions/lists.js';
 import type { ListKind } from '../permissions/lists.js';
@@ -67,6 +68,11 @@ export async function syncRoutes(app: FastifyInstance, { db, now, contract }: Op
         ),
         task: request.compileValidationSchema(requestSchema(contract, '/tasks/{task_id}', 'patch')),
         task_completion: request.compileValidationSchema(requestSchema(contract, '/task-completions', 'post')),
+        tag: request.compileValidationSchema(requestSchema(contract, '/tags/{tag_id}', 'patch')),
+        event: request.compileValidationSchema(requestSchema(contract, '/events/{event_id}', 'patch')),
+        event_exception: request.compileValidationSchema(
+          requestSchema(contract, '/event-exceptions/{exception_id}', 'patch'),
+        ),
       };
 
       let wrote = false;
@@ -90,9 +96,8 @@ export async function syncRoutes(app: FastifyInstance, { db, now, contract }: Op
               : { change_id: id, status: 'rejected', reason: 'invalid' };
           }
           const { entity } = change;
-          // A cópia de usuário é só para ler: quem muda usuário é a rota própria. Etiqueta também,
-          // até a F1.4.
-          if (entity === 'user' || entity === 'tag') return { change_id: id, status: 'rejected', reason: 'forbidden' };
+          // A cópia de usuário é só para ler: quem muda usuário é a rota própria.
+          if (entity === 'user') return { change_id: id, status: 'rejected', reason: 'forbidden' };
           const fieldsOk =
             change.op === 'delete'
               ? Object.keys(change.fields).length === 0
@@ -179,6 +184,8 @@ export async function syncRoutes(app: FastifyInstance, { db, now, contract }: Op
         tag: TAG_FIELDS as readonly string[],
         task: TASK_FIELDS as readonly string[],
         task_completion: COMPLETION_FIELDS as readonly string[],
+        event: EVENT_FIELDS as readonly string[],
+        event_exception: EXCEPTION_FIELDS as readonly string[],
       };
 
       // Um a mais só para saber se há outra página.
