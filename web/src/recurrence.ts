@@ -36,7 +36,8 @@ export const weekdayOf = (date: string): number => (utc(date).getUTCDay() + 6) %
 
 /** Como a casa guarda: sem chaves vazias, e os dias na ordem da semana. */
 export function canonical({ freq, interval, byweekday, until, count }: Recurrence): Recurrence {
-  const days = WEEKDAY_CODES.filter((code) => byweekday?.includes(code));
+  // Ao trocar de semanal para outra unidade, os dias escolhidos não vão: a casa recusaria.
+  const days = freq === 'weekly' ? WEEKDAY_CODES.filter((code) => byweekday?.includes(code)) : [];
   return {
     freq,
     interval,

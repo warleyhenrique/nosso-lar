@@ -35,7 +35,8 @@ export function RepeatFields({
   onChange: (rule: Recurrence | null) => void;
 }) {
   const [custom, setCustom] = useState(() => isCustom(value));
-  const [end, setEnd] = useState<End>(value?.until ? 'until' : value?.count ? 'count' : 'never');
+  // Sai da própria regra, para a tela nunca mostrar um fim que não vai ser salvo.
+  const end: End = value?.until != null ? 'until' : value?.count != null ? 'count' : 'never';
 
   function choose(choice: string) {
     if (!choice) {
@@ -47,7 +48,6 @@ export function RepeatFields({
       return onChange(value ?? { freq: 'weekly', interval: 1 });
     }
     setCustom(false);
-    setEnd('never');
     onChange({ freq: choice as Freq, interval: 1, ...(choice === 'weekly' && { byweekday: value?.byweekday }) });
   }
 
@@ -116,7 +116,6 @@ export function RepeatFields({
             value={end}
             onChange={(event) => {
               const next = event.target.value as End;
-              setEnd(next);
               change({ until: next === 'until' ? base : undefined, count: next === 'count' ? 10 : undefined });
             }}
           >
@@ -130,7 +129,7 @@ export function RepeatFields({
               type="date"
               required
               value={value.until ?? ''}
-              onChange={(event) => change({ until: event.target.value || undefined })}
+              onChange={(event) => change({ until: event.target.value })}
             />
           )}
           {end === 'count' && (

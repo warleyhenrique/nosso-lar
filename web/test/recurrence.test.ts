@@ -54,6 +54,10 @@ describe('datas da repetição', () => {
     expect(canonical(rule)).toEqual(rule);
   });
 
+  it('dias da semana não vão numa regra que não é semanal', () => {
+    expect(canonical({ freq: 'monthly', interval: 1, byweekday: ['mo'] })).toEqual({ freq: 'monthly', interval: 1 });
+  });
+
   it.each(cases.jumps)('salto: $name', ({ rule, from, today, date }) => {
     expect(jumpDate(rule, from, today)).toBe(date);
   });

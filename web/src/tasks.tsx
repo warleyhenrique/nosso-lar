@@ -105,7 +105,7 @@ export function TasksScreen({ onExpired }: { onExpired: () => void }) {
   /** Só a resposta do último pedido vale. */
   const wanted = useRef(0);
   /** Dois cliques seguidos não marcam a mesma ocorrência duas vezes. */
-  const marking = useRef(false);
+  const marking = useRef(new Set<string>());
 
   const fail = useCallback(
     (problem: ApiError, message = errorMessage(problem)) => {
@@ -205,21 +205,23 @@ export function TasksScreen({ onExpired }: { onExpired: () => void }) {
   const group = new Map(groups.map((item) => [item.id, item]));
   const tag = new Map(tags.map((item) => [item.id, item]));
 
-  async function once(action: () => Promise<ApiError | null>, invalid?: string) {
-    if (marking.current) return;
-    marking.current = true;
+  /** A trava é de cada tarefa ou conclusão: marcar uma não segura as outras. */
+  async function once(key: string, action: () => Promise<ApiError | null>, invalid?: string) {
+    if (marking.current.has(key)) return;
+    marking.current.add(key);
     await run(action, invalid);
-    marking.current = false;
+    marking.current.delete(key);
   }
 
   const complete = (task: Task, skipped: boolean) =>
     void once(
+      task.id,
       () => createTaskCompletion({ task_id: task.id, occurrence_date: task.due_date!, skipped }),
       TAKEN,
     );
 
   const unmark = (completion: TaskCompletion) =>
-    void once(async () => {
+    void once(completion.id, async () => {
       const problem = await deleteTaskCompletion(completion.id);
       // Já desfeita em outro aparelho: é o que se queria.
       if (problem?.error !== 'not_found') return problem;
@@ -230,6 +232,7 @@ export function TasksScreen({ onExpired }: { onExpired: () => void }) {
     if (task.recurrence) complete(task, false);
     else
       void once(
+        task.id,
         () => updateTask(task.id, markFields(!task.done_at, new Date())),
         task.done_at ? NOT_TODAY : undefined,
       );
@@ -273,10 +276,11 @@ export function TasksScreen({ onExpired }: { onExpired: () => void }) {
     );
   };
 
-  const due = (task: Task) => {
+  /** `over`: a série acabou, e o prazo guardado não está atrasado. */
+  const due = (task: Task, over = false) => {
     if (!task.due_date) return <span className="text-on-surface-variant">Sem data</span>;
     const text = dueText(task.due_date, task.due_time, now);
-    if (!overdue(task, now)) return text;
+    if (over || !overdue(task, now)) return text;
     return (
       <span className="inline-flex items-center gap-1 text-error">
         <Icon name="attention" size={16} />
@@ -437,7 +441,7 @@ export function TasksScreen({ onExpired }: { onExpired: () => void }) {
       <DescriptionList
         items={[
           { term: 'Quem faz', detail: who(task) },
-          { term: 'Prazo', detail: due(task) },
+          { term: 'Prazo', detail: due(task, over) },
           ...(task.recurrence
             ? [{ term: 'Repetição', detail: repeatDetail(task.recurrence, task.due_date) }]
             : []),

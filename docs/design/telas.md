@@ -15,7 +15,7 @@ As telas usam nomes de exemplo (Ana, Bruno, Clara, Vovó Lúcia). Ao implementar
 | Aparelhos | `stitch/aparelhos.html` | F1.1 | Os celulares pareados: no glossário são **Celular pareado** e ficam dentro de Família, em cada pessoa | O desenho das linhas entra no detalhe da pessoa |
 | Hoje | `stitch/hoje.html` | F1.7 | `../modulos/hoje.md` | Referência de fase futura |
 | Agenda | `stitch/agenda.html` | F1.4 | `../modulos/agenda.md` | Referência de fase futura |
-| Tarefas | `stitch/tarefas.html` | F1.3 | `../modulos/tarefas.md` | Feita (F1.3a, sem repetição) |
+| Tarefas | `stitch/tarefas.html` | F1.3 | `../modulos/tarefas.md` | Feita (F1.3a e F1.3b) |
 | Ajustes | `stitch/ajustes.html` | F1.5 e F1.8 | Notificações, aparência, estado do servidor e do backup | Referência de fase futura |
 
 Fica sem tela de referência: Documentos (F1.6), Saúde (F2) e Lembretes (F1.5). Quando a fatia chegar, a tela é pedida ao Stitch com o mesmo sistema. As telas do PIN são derivadas de Entrar.
