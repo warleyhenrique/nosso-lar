@@ -62,7 +62,8 @@ Notas:
 - **Lembrete** é visto por quem o criou e pelos seus avisados. Um adulto pode criar lembrete com qualquer avisado; a criança só para si.
 - **Tarefa de grupo**: aparece para todas as pessoas do grupo e conta como feita quando uma delas marca.
 - **Tarefa e criança**: ela marca as que vê, desmarca só o que ela mesma marcou, no mesmo dia, e não pula ocorrência. Não cria, não edita e não apaga.
-- **Etiquetas**: até a F1.4 ninguém cria, muda ou apaga; existem as de fábrica.
+- **Etiquetas** (F1.4a): admin e membro criam, mudam e apagam; a criança só vê. "escola" e "saúde" ninguém apaga nem renomeia.
+- **Exceção de evento**: segue o evento. A criança só grava exceção em evento que ela criou.
 - **Evento de saúde** segue a regra de mascaramento abaixo, a partir da fase 2.
 
 ## Regra da saúde (fase 2 em diante)

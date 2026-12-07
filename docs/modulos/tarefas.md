@@ -25,7 +25,7 @@ Saber o que precisa ser feito em casa, por quem e até quando, inclusive o que s
 ### Tarefa
 
 - Campos: título (obrigatório), notas, quem faz (uma pessoa **ou** um grupo, ou ninguém), prazo (data e hora opcional), etiquetas, repetição, avisar (F1.5).
-- Etiquetas: na F1.3 só as quatro de fábrica (escola, saúde, casa, trabalho). Criar outras vem na F1.4.
+- Etiquetas: as quatro de fábrica (escola, saúde, casa, trabalho) e as que os adultos criam (F1.4a, regras em `agenda.md`, "Etiquetas").
 - Sem prazo: fica em "Sem data", aparece na lista mas não no Hoje.
 - Quem faz pode ser qualquer pessoa, inclusive sem login (Davi) ou de fora da casa.
 - Atrasada: não feita, com a data antes de hoje, ou hoje com a hora já passada. "Hoje" é a data em `America/Sao_Paulo`.

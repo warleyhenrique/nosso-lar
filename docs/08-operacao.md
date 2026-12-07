@@ -530,6 +530,20 @@ Há migração (`0009_task_recurrence.sql`): o backup vem antes. O servidor e o 
 
 A fatia fica pronta depois de uma semana de uso na casa, sem marcação perdida nem em dobro. Não conta como perda marcar sem rede uma tarefa que, enquanto isso, deixou de repetir: essa marcação é descartada.
 
+### F1.4a Eventos e etiquetas
+
+Há migração (`0010_agenda.sql`): o backup vem antes. O servidor e o APK dos dois celulares são atualizados juntos.
+
+| # | Fazer | Esperado |
+|---|---|---|
+| E1 | Criar no app a natação quarta e sexta, 17:00 às 18:00, até uma data (critério 1) | Aparece nos dois celulares e na web, nos dois dias, com a cor de quem participa |
+| E2 | Cancelar "Só este" numa sexta (critério 2) | Some só aquele dia, em todos |
+| E3 | "Este e os próximos" mudando o horário para 17:30 (critério 3) | Antes fica 17:00, daí em diante 17:30 |
+| E4 | Criar a etiqueta "natação", usar num evento e numa tarefa, depois apagar | Some do evento e da tarefa, que ficam |
+| E5 | Filtrar a semana por "escola" (critério 7) | Só o que tem a etiqueta |
+| E6 | Os dois celulares sem rede: um cria um evento, o outro muda o local de outro; voltar a rede (critério 8) | As duas mudanças nos dois e na web |
+| E7 | Mudar o fuso de um celular para Lisboa e abrir um evento (critério 9) | Hora convertida e "em São Paulo" com o horário original |
+
 ## Atualizar
 
 ### Servidor
