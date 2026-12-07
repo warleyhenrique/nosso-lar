@@ -15,6 +15,8 @@ import {
   LarCard,
   LarCheckbox,
   LarChip,
+  MarkButton,
+  TagChip,
   LarSelect,
   LarTextField,
   ListPickerItem,
@@ -26,6 +28,7 @@ import {
   Snackbar,
   StatusBadge,
   Table,
+  TableGroup,
   TableRow,
   Td,
   Th,
@@ -100,6 +103,7 @@ export function Catalog() {
           <StatusBadge>Ativo</StatusBadge>
           <StatusBadge tone="neutral">Desativado</StatusBadge>
           <LarChip>Agenda</LarChip>
+          <TagChip color="pastel-sage">casa</TagChip>
           <LarChip tone="lists">Compras</LarChip>
           <LarChip tone="documents">Escola</LarChip>
           <LarChip tone="health">Saúde</LarChip>
@@ -176,6 +180,16 @@ export function Catalog() {
               </Td>
             </TableRow>
           ))}
+        </Table>
+        <Table label="Tarefas por etiqueta" grouped head={<Th>Tarefa</Th>}>
+          <TableGroup title="escola" columns={1}>
+            <TableRow>
+              <Td>
+                <MarkButton checked label="Feita: Assinar a agenda escolar" />
+                Assinar a agenda escolar
+              </Td>
+            </TableRow>
+          </TableGroup>
         </Table>
         <DescriptionList
           items={[

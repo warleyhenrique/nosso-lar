@@ -75,7 +75,8 @@ Saber o que precisa ser feito em casa, por quem e até quando, inclusive o que s
 
 ### Web — Tarefas e Semana
 
-- Tarefas: tabela agrupada com as mesmas colunas e o detalhe ao lado.
+- Tarefas: tabela agrupada com as mesmas colunas e o detalhe ao lado. As etiquetas ficam embaixo do título, e o grupo aparece com um ícone de família. O detalhe só mostra; para mudar há "Editar".
+- Subtítulo: "Combinados e rotinas da casa, com quem faz e prazo."
 - Semana: tarefas aparecem no dia do prazo, na linha de quem faz; as sem ninguém em "Sem dono". A Semana é da F1.4. Arrastar para outro dia ou pessoa fica para depois (`../roadmap.md`).
 
 ## Estados vazios e de erro

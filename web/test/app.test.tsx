@@ -250,8 +250,21 @@ describe('barra lateral', () => {
     expect(screen.getByRole('heading', { name: 'Família' })).toBeTruthy();
   });
 
+  it('Tarefas tem tela e endereço próprios', async () => {
+    for (const path of ['tasks', 'tags', 'people', 'groups', 'users']) routes[`GET /api/v1/${path}`] = json([]);
+    render(<App />);
+    await screen.findByRole('heading', { name: 'Listas' });
+    fireEvent.click(screen.getByRole('link', { name: 'Tarefas' }));
+    expect(await screen.findByRole('heading', { name: 'Tarefas' })).toBeTruthy();
+    expect(window.location.pathname).toBe('/tarefas');
+    expect(document.title).toBe('Tarefas · Nosso Lar');
+    expect(screen.getByRole('link', { name: 'Listas' }).getAttribute('aria-current')).toBeNull();
+  });
+
   it('avisa quando a casa para de responder', async () => {
     render(<App />);
+    // Só depois das listas: uma resposta atrasada delas repõe "Conectado à casa" por cima do erro.
+    await screen.findByRole('heading', { name: 'Listas' });
     await screen.findByText('Conectado à casa');
     expect(screen.getByText('Ana')).toBeTruthy();
     routes['DELETE /api/v1/session'] = () => new Response(null, { status: 502 });

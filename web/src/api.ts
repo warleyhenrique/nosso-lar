@@ -25,6 +25,10 @@ export type UserCreate = components['schemas']['UserCreate'];
 export type UserFields = components['schemas']['UserFields'];
 export type UserAccess = components['schemas']['UserAccess'];
 export type TemporaryPassword = components['schemas']['TemporaryPassword'];
+export type Tag = components['schemas']['Tag'];
+export type Task = components['schemas']['Task'];
+export type TaskCreate = components['schemas']['TaskCreate'];
+export type TaskFields = components['schemas']['TaskFields'];
 
 export const IDLE_MS = 15 * 60_000;
 export const ACTIVITY_KEY = 'lar.lastCall';
@@ -291,5 +295,30 @@ export async function revokeDevice(id: string): Promise<ApiError | null> {
   const { response, error } = await client().DELETE('/devices/{device_id}', {
     params: { path: { device_id: id } },
   });
+  return response.ok ? null : failure(error).error;
+}
+
+export async function listTags(): Promise<Result<Tag[]>> {
+  const { data, error } = await client().GET('/tags');
+  return data ? { data } : failure(error);
+}
+
+export async function listTasks(): Promise<Result<Task[]>> {
+  const { data, error } = await client().GET('/tasks');
+  return data ? { data } : failure(error);
+}
+
+export async function createTask(body: TaskCreate): Promise<Result<Task>> {
+  const { data, error } = await client().POST('/tasks', { body });
+  return data ? { data } : failure(error);
+}
+
+export async function updateTask(id: string, body: TaskFields): Promise<ApiError | null> {
+  const { response, error } = await client().PATCH('/tasks/{task_id}', { params: { path: { task_id: id } }, body });
+  return response.ok ? null : failure(error).error;
+}
+
+export async function deleteTask(id: string): Promise<ApiError | null> {
+  const { response, error } = await client().DELETE('/tasks/{task_id}', { params: { path: { task_id: id } } });
   return response.ok ? null : failure(error).error;
 }

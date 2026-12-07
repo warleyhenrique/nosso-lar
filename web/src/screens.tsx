@@ -9,6 +9,7 @@ import { PrintList } from './list-print';
 import { errorMessage, MISMATCH, OFFLINE } from './messages';
 import { PeopleSection } from './people';
 import { Shell } from './shell';
+import { TASKS_PATH, TasksScreen } from './tasks';
 
 /** Moldura das telas de entrada: um cartão no meio, com a marca e o nome da casa (quadro "Entrar"). */
 export function Frame({ homeName, children }: { homeName: string; children: ReactNode }) {
@@ -169,7 +170,7 @@ const PRINT_PATH = /^\/listas\/([0-9a-fA-F-]+)\/imprimir$/;
 // Feito na leitura do endereço, e não num efeito, para não desfazer um clique que chegue antes dele.
 function currentPath(): string {
   const path = window.location.pathname;
-  if (path === LISTS_PATH || path === DEVICES_PATH || PRINT_PATH.test(path)) return path;
+  if (path === LISTS_PATH || path === TASKS_PATH || path === DEVICES_PATH || PRINT_PATH.test(path)) return path;
   window.history.replaceState(null, '', LISTS_PATH);
   return LISTS_PATH;
 }
@@ -201,16 +202,18 @@ export function HomeScreen({
 
   const printing = PRINT_PATH.exec(path)?.[1];
   const family = path === DEVICES_PATH;
+  const tasks = path === TASKS_PATH;
+  const title = family ? 'Família' : tasks ? 'Tarefas' : 'Listas';
 
   // A aba do navegador diz onde se está.
   useEffect(() => {
     // No papel o título pode sair no cabeçalho: fica só o nome da casa.
     if (printing) return;
-    document.title = `${family ? 'Família' : 'Listas'} · Nosso Lar`;
+    document.title = `${title} · Nosso Lar`;
     return () => {
       document.title = 'Nosso Lar';
     };
-  }, [family, printing]);
+  }, [title, printing]);
 
   // Sem o menu: só o que vai para o papel.
   if (printing) return <PrintList listId={printing} onExpired={onExpired} />;
@@ -221,8 +224,8 @@ export function HomeScreen({
       items={[
         { label: 'Hoje', icon: 'today' },
         { label: 'Agenda', icon: 'agenda' },
-        { to: LISTS_PATH, label: 'Listas', icon: 'lists', current: !family },
-        { label: 'Tarefas', icon: 'tasks' },
+        { to: LISTS_PATH, label: 'Listas', icon: 'lists', current: !family && !tasks },
+        { to: TASKS_PATH, label: 'Tarefas', icon: 'tasks', current: tasks },
         { to: DEVICES_PATH, label: 'Família', icon: 'family', current: family },
         { label: 'Documentos', icon: 'document' },
         { label: 'Saúde', icon: 'health' },
@@ -232,10 +235,12 @@ export function HomeScreen({
       onLogout={onLogout}
     >
       {error && <Notice kind="error">{error}</Notice>}
-      {!family ? (
-        <ListsScreen onExpired={onExpired} />
-      ) : (
+      {family ? (
         <PeopleSection me={me} onExpired={onExpired} onSelfChanged={onSelfChanged} />
+      ) : tasks ? (
+        <TasksScreen onExpired={onExpired} />
+      ) : (
+        <ListsScreen onExpired={onExpired} />
       )}
     </Shell>
   );

@@ -15,7 +15,7 @@ As telas usam nomes de exemplo (Ana, Bruno, Clara, Vovó Lúcia). Ao implementar
 | Aparelhos | `stitch/aparelhos.html` | F1.1 | Os celulares pareados: no glossário são **Celular pareado** e ficam dentro de Família, em cada pessoa | O desenho das linhas entra no detalhe da pessoa |
 | Hoje | `stitch/hoje.html` | F1.7 | `../modulos/hoje.md` | Referência de fase futura |
 | Agenda | `stitch/agenda.html` | F1.4 | `../modulos/agenda.md` | Referência de fase futura |
-| Tarefas | `stitch/tarefas.html` | F1.3 | `../modulos/tarefas.md` | Referência de fase futura |
+| Tarefas | `stitch/tarefas.html` | F1.3 | `../modulos/tarefas.md` | Feita (F1.3a, sem repetição) |
 | Ajustes | `stitch/ajustes.html` | F1.5 e F1.8 | Notificações, aparência, estado do servidor e do backup | Referência de fase futura |
 
 Fica sem tela de referência: Documentos (F1.6), Saúde (F2) e Lembretes (F1.5). Quando a fatia chegar, a tela é pedida ao Stitch com o mesmo sistema. As telas do PIN são derivadas de Entrar.
@@ -33,7 +33,7 @@ Quando a tela do Stitch for implementada, estas frases e escolhas **não** passa
 - Valores preenchidos em Entrar (usuário e nome da casa): o campo começa vazio.
 - Título "Bem-vindo de volta": fica o título atual da tela, "Quem está entrando?" (`web/src/screens.tsx`).
 
-Do `tarefas.html` não passam: "Criar" (fica "Nova tarefa"); "Concluídas" ("Feitas"); "Responsável" como quem faz a tarefa ("Quem faz"); as abas "Da família", "Minhas" e "Atrasadas" (fica o seletor de agrupamento Por pessoa, Por etiqueta, Por data); "Mensal" na linha (os textos são os da repetição, como "Todo mês"); a etiqueta "Manutenção", que não é de fábrica.
+Do `tarefas.html` não passam: "Criar" (fica "Nova tarefa"); "Concluídas" ("Feitas"); "Responsável" como quem faz a tarefa ("Quem faz"); as abas "Da família", "Minhas" e "Atrasadas" (fica o seletor de agrupamento Por pessoa, Por etiqueta, Por data); "Mensal" na linha (os textos são os da repetição, como "Todo mês"); a etiqueta "Manutenção", que não é de fábrica. Também não passam o campo "Adicionar tarefa rápida" (fica o botão "Nova tarefa") e "responsável" no subtítulo.
 
 ## App Android (390 × 844)
 
