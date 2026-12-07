@@ -21,7 +21,7 @@ Decisões por trás: ADR 0008, 0009, 0010, 0026. Modelo em `03-modelo-de-dados.m
 | `expiry` | A **API**, quando muda uma validade | "O RG de Clara vence em 30 dias" |
 | `medication` | O app, a partir dos horários de um remédio (F2) | Antibiótico de Davi às 08:00, 14:00, 20:00 |
 
-Lembretes `event`, `task` e `medication` são criados no celular junto com o item de origem, na mesma gravação, e sincronizam como qualquer dado. Mudar o item de origem (o horário do evento, os horários do remédio) atualiza o lembrete. Apagar o item apaga o lembrete.
+Lembretes `event`, `task` e `medication` são criados junto com o item de origem (no app ou na web) e sincronizam como qualquer dado. Eles não guardam hora: o horário sai do item na hora de calcular (`03-modelo-de-dados.md`), então um "Só este" cancelado não toca, o movido toca na hora nova e a ocorrência de tarefa já feita ou pulada não toca. Apagar o item apaga o lembrete.
 
 Lembretes `expiry` são só da API, porque dependem de uma regra comum a todos (ADR 0010):
 
@@ -39,8 +39,9 @@ Lembretes `expiry` são só da API, porque dependem de uma regra comum a todos (
 | Caso | Avisados padrão |
 |---|---|
 | Lembrete manual | Quem criou |
-| Evento ou tarefa de uma pessoa | Quem criou e, se diferente, a pessoa (se tiver usuário) |
-| Tarefa de um grupo | Os usuários do grupo |
+| Evento | Quem criou e os participantes com usuário. Sem participantes (a família toda), só quem criou |
+| Tarefa de uma pessoa | Quem criou e quem faz. Se quem faz não tem usuário, os responsáveis |
+| Tarefa de um grupo | Quem criou e os usuários do grupo; por quem não tem usuário, os responsáveis |
 | Remédio de criança | Os responsáveis (e a criança, quando tiver login, na F4) |
 | Remédio de adulto | O próprio |
 | Validade | O próprio adulto, ou os responsáveis da criança |
@@ -52,9 +53,14 @@ Lembretes `expiry` são só da API, porque dependem de uma regra comum a todos (
 
 - O app mantém uma tabela local de alarmes agendados: lembrete, instante da ocorrência e id do alarme do Android.
 - Agenda com `AlarmManager.setExactAndAllowWhileIdle`, com a permissão `USE_EXACT_ALARM` (o app é de lembretes e alarmes, o que a regra do Android permite).
+- Um alarme por instante: o que vence junto toca junto.
 - Mantém agendadas as ocorrências das próximas **48 h**. Um trabalho do WorkManager a cada 6 h (e todo sync que muda lembretes) completa a janela.
 - No `BOOT_COMPLETED`, na troca de fuso e na troca de hora do sistema, reagenda tudo.
-- O horário é calculado no fuso do lembrete (`timezone`). Lembrete repetido "às 08:00" toca às 08:00 do lugar, inclusive em viagem com outro fuso. O fuso padrão é `America/Sao_Paulo`.
+- O fuso padrão é `America/Sao_Paulo`. O lembrete manual repetido toca na hora local do celular: "às 08:00" toca às 08:00 do lugar, inclusive em viagem. O manual de uma vez e os de evento e tarefa tocam no instante certo, em qualquer lugar. A chave da ocorrência (`occurrence_at`) é sempre calculada no fuso do lembrete, para o "Feito" de um valer no outro.
+- Celular desligado na hora: ao voltar, toca uma vez se passaram menos de 2 h; depois disso, só aparece na lista.
+- Depois de reiniciar, nada toca até o primeiro desbloqueio do celular, porque o banco só abre depois dele.
+- Desconectar o celular cancela os alarmes e apaga as notificações.
+- Aniversários (`modulos/agenda.md`): o celular calcula, sem lembrete gravado; a notificação não tem ações.
 - Repetição: mesmo formato do evento (ADR 0009), calculada no celular.
 
 ### O que toca
@@ -65,7 +71,7 @@ Lembretes `expiry` são só da API, porque dependem de uma regra comum a todos (
 | Outros lembretes | "Lembretes" (prioridade padrão) | Som curto, uma vez | Não |
 | Aviso de validade | "Avisos" (prioridade baixa) | Sem som | Não |
 
-As três categorias ficam como canais separados no Android, para que a pessoa possa ajustar no sistema. O app avisa em Ajustes se o canal "Remédios" estiver mudo ou se a permissão de notificação estiver negada.
+Na F1.5 existe só o canal "Lembretes"; "Avisos" entra com os documentos (F1.6) e "Remédios" na F2. As três categorias ficam como canais separados no Android, para que a pessoa possa ajustar no sistema. O app avisa em Ajustes se o canal "Remédios" estiver mudo ou se a permissão de notificação estiver negada.
 
 ### Ações na notificação
 

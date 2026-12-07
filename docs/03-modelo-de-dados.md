@@ -252,23 +252,32 @@ Para tarefa com repetição (F1.3b): `task_id`, `occurrence_date`, `done_by`, `d
 
 | Campo | Tipo | Obrig. | Notas |
 |---|---|---|---|
-| `title` | texto | sim | |
+| `title` | texto | no `manual` | Nulo nos de origem: o título é o do item |
 | `subject_person_id` | id | não | Sobre quem |
 | `recipient_user_ids` | ids de usuário | sim, ≥ 1 | Avisados (ADR 0008) |
-| `fires_at` | instante | sim, se não repete | |
-| `time_of_day` | hora | se repete | |
-| `timezone` | texto | sim | |
-| `recurrence` | objeto | não | Mesmo formato |
-| `origin` | `manual` \| `event` \| `task` \| `expiry` \| `medication` | sim | |
-| `linked_kind`, `linked_id` | texto, id | não | O item de origem |
-| `followup_minutes` | inteiro | não | Reforço; padrão 30 para `medication`, nulo para os outros |
-| `active` | booleano | sim | |
+| `origin` | `manual` \| `event` \| `task` \| `expiry` \| `medication` | sim | Não muda. Na F1.5 só `manual`, `event` e `task` |
+| `linked_kind`, `linked_id` | `event` \| `task`, id | nos de origem | O item de origem. Não mudam |
+| `fires_at` | instante | manual de uma vez | |
+| `time_of_day`, `start_date`, `recurrence` | hora, data, objeto | manual repetido | Os três juntos. `start_date` é a data de onde a regra conta; `recurrence` tem o formato do evento |
+| `lead_minutes` | inteiro | nos de origem | Antecedência em relação à âncora do item (abaixo) |
+| `timezone` | texto | sim | `America/Sao_Paulo` na F1 |
+| `active` | booleano | sim | Falso = pausado |
+
+- **Os de origem não guardam hora.** As ocorrências saem do item (evento com as exceções, tarefa com as conclusões). Mudar o item muda o toque sem regravar o lembrete.
+- **Âncora:** o início da ocorrência do evento; no evento de dia todo, 00:00 da data no fuso dele; na tarefa, o prazo na hora dele, ou às 09:00 se não tiver hora. Toca em âncora menos `lead_minutes`. Evento de dia todo: no dia às 08:00 é `-480`, e 1 dia antes às 18:00 é `360`.
+- Antecedências válidas: evento com horário `0, 10, 30, 60, 1440, 2880`; de dia todo `-480, 360`; tarefa `0, 1440`. Se o evento passou de um tipo para o outro e o lembrete ficou com um valor do outro, os clientes usam: no de dia todo, menos de 1440 vira `-480` e o resto `360`; no com horário, `-480` vira `0` e `360` vira `1440`.
+- **Forma:** quem manda `fires_at` anula os três campos da repetição, e quem manda `recurrence` anula `fires_at`. A casa recusa a linha que não fecha.
+- **Um lembrete por item e por quem criou.** Cada adulto pode ter o seu aviso de um evento ou tarefa, porque só vê os que criou ou em que é avisado.
+- Avisado que não existe mais sai da lista; sem nenhum, a mudança é recusada. Avisado novo precisa ser usuário ativo e poder ver o item.
+- Apagar o evento, a tarefa ou a pessoa de "sobre quem" apaga o lembrete e as marcas dele. Apagar uma pessoa a tira também dos avisados, e o lembrete que fica sem avisado é apagado.
+- `followup_minutes` (reforço de dose) entra na F2.
+- No celular há ainda `scheduled_alarm`, só local: o que foi agendado ou já tocou.
 
 Lembretes `expiry` são criados e atualizados pela API quando muda uma validade. Detalhes em `07-lembretes.md`.
 
 ### `reminder_ack` (só acréscimo)
 
-`reminder_id`, `occurrence_at` (o instante daquela ocorrência), `user_id`, `action` (`done` \| `dismissed`), `at`. Um `done` de qualquer avisado encerra a ocorrência em todos os celulares.
+`reminder_id`, `occurrence_at` (o instante daquela ocorrência, calculado no fuso do lembrete, igual na web e no app), `user_id`, `action` (`done` \| `dismissed`), `at`. `user_id` e `at` quem preenche é a casa. Um `done` de qualquer avisado encerra a ocorrência em todos os celulares.
 
 ## Só no servidor
 

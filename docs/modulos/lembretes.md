@@ -5,7 +5,8 @@
 - **Modelo:** `reminder`, `reminder_ack` (`../03-modelo-de-dados.md`)
 - **Como funciona por baixo:** `../07-lembretes.md` (alarmes locais, push, reforço). Este documento cobre só o que o usuário vê e faz.
 - **Permissões:** linha "Lembretes" de `../02-permissoes.md`
-- **Telas:** ainda sem tela do Stitch: pedir ao Stitch na F1.5; as notificações moram em [Ajustes](../design/stitch/ajustes.html)
+- **Telas:** sem tela do Stitch: derivadas de Tarefas e Agenda; as notificações moram em [Ajustes](../design/stitch/ajustes.html)
+- **Na F1.5:** manuais, de evento e de tarefa. Os de validade vêm na F1.6, com os critérios 4 e 5; o aviso no Hoje (critério 6) vem na F1.7
 
 ## Objetivo
 
@@ -24,7 +25,7 @@ Que o aviso toque no celular certo, na hora certa, mesmo sem internet. E que dê
 - Campos do lembrete manual: título, sobre quem (opcional), quando (uma vez: data e hora; repetido: hora e repetição), avisados (pelo menos um).
 - Avisados padrão do manual: quem criou. Pode adicionar qualquer adulto; a criança (F4) cria só para si.
 - Lembretes que nascem de evento, tarefa ou validade aparecem nesta tela com a origem ("da agenda", "da tarefa", "validade do documento") e só se editam no item de origem. Tocar abre o item.
-- Quem vê um lembrete: quem criou e os avisados.
+- Quem vê um lembrete: quem criou e os avisados. O adulto que vê pode mudar e apagar. Nos de origem, aqui só mudam os avisados e a pausa.
 - "Feito" de qualquer avisado encerra a ocorrência para todos. "Dispensar" vale só para quem dispensou.
 - "Adiar 10 min" só neste celular.
 - Lembrete de uma vez que já passou e foi feito ou dispensado sai da lista depois de 1 dia. O histórico fica no filtro "Passados" por 30 dias.
@@ -38,6 +39,10 @@ Que o aviso toque no celular certo, na hora certa, mesmo sem internet. E que dê
 - Filtro "Só os meus" (padrão) e "Todos que posso ver".
 - (+) "Novo lembrete".
 - Em Ajustes > Lembretes: estado dos canais de notificação do Android e da permissão de alarme exato, com o atalho para corrigir (`../07-lembretes.md`).
+
+### App — menu Mais
+
+"Mais", na barra de baixo, abre Família, Lembretes e Ajustes.
 
 ### Web — Lembretes
 
