@@ -79,13 +79,14 @@ Ter num lugar só as pessoas da família, as que moram na casa e as de fora, e d
 
 - Cabeçalho com avatar grande, nome, apelido e idade.
 - Seções: Dados (nascimento, parentesco, telefone com botão de ligar), Responsáveis, Grupos, Documentos (atalho para os documentos dela), Próximos eventos (3), Tarefas abertas (3), Acesso (só admin: login, papel, celulares, redefinir senha, desativar).
+- Próximos eventos: até 3, de agora em diante e até um ano à frente. Entram os eventos em que a pessoa é participante (os da família toda, não) e o aniversário dela; o que já terminou não entra. Cada linha diz o título, o dia e a hora ("qua, 16/06 · 17:00" ou "qua, 16/06 · Dia todo"). Sem nenhum: "Nada marcado." No app, tocar abre a Agenda no Dia daquela data.
 - Editar abre o formulário com os mesmos campos.
 
 ### Web — Família
 
 - Uma página só, na ordem do quadro: cabeçalho com "Adicionar pessoa", chips de grupos, tabela e, abaixo, o detalhe da pessoa selecionada (de início, quem está usando).
 - Colunas: Pessoa (avatar, nome e, abaixo, "você", idade, "de fora da casa"), Parentesco, Papel ("Admin", "Membro" ou "Sem login"; para quem não é admin a coluna se chama "Acesso" e diz "Com login" ou "Sem login"), Responsável por, Entra pelo ("celular e web"; "web" para quem é de fora), Situação ("ativo", "desativado", "só cadastro"). A linha inteira é clicável.
-- Detalhe: no alto, nome, papel (admin), nascimento e se mora na casa; depois cor, login (admin), telefone, responsável por, responsáveis, grupos, notas, celulares (admin: os da pessoa; os outros: só os próprios) e "Editar pessoa". Só o admin dá, muda, desativa acesso, redefine senha e apaga.
+- Detalhe: no alto, nome, papel (admin), nascimento e se mora na casa; depois cor, login (admin), telefone, responsável por, responsáveis, grupos, notas, próximos eventos (3, como no app; na web só mostra), celulares (admin: os da pessoa; os outros: só os próprios) e "Editar pessoa". Só o admin dá, muda, desativa acesso, redefine senha e apaga.
 - O formulário de pessoa abre no lugar do detalhe.
 - O cartão "Quem vê o quê" do quadro, a linha "Saúde" e a linha "Web" ficam para quando existir o que mostram.
 

@@ -60,8 +60,12 @@ Valem para eventos e tarefas. Admin e membro criam, renomeiam, mudam a cor e apa
 
 ### Aniversários (F1.4b)
 
-- Calculados do nascimento de cada pessoa (inclusive as de fora). Evento de dia todo "Aniversário de Clara · 10 anos" (sem artigo: o cadastro não diz o gênero), com a cor da pessoa e um ícone de bolo. A idade aparece a partir de 1 ano. Com filtro de etiqueta, os aniversários somem.
-- Não podem ser editados nem apagados pela agenda; mudam com a data de nascimento.
+- Calculados do nascimento de cada pessoa (inclusive as de fora), só no cliente. Evento de dia todo "Aniversário de Clara · 10 anos" (apelido ou primeiro nome, sem artigo: o cadastro não diz o gênero), com a cor da pessoa e um ícone de bolo.
+- O primeiro aparece quando a pessoa faz 1 ano ("1 ano"). No ano em que ela nasceu, ou antes, não há aniversário. Quem nasceu em 29/02 faz em 28/02 nos anos que não têm o dia.
+- Sem data de nascimento, nada aparece. Apagada a pessoa, os aniversários dela somem.
+- Filtro de pessoa: só o dela. Filtro de etiqueta: os aniversários somem.
+- Não podem ser editados nem apagados pela agenda; mudam com a data de nascimento. Tocar abre um detalhe só de leitura: "Calculado do nascimento. Para mudar, edite Clara em Família."
+- Aparecem primeiro no dia, e a agenda sem nenhum evento gravado também os mostra.
 - Lembrete de aniversário (F1.5): na F1, um interruptor em Ajustes "Avisar aniversários" (padrão ligado, 1 dia antes às 09:00, para os adultos).
 
 ### Avisar antes (F1.5)
@@ -89,15 +93,21 @@ Valem para eventos e tarefas. Admin e membro criam, renomeiam, mudam a cor e apa
 
 ### Web — Agenda e Semana
 
-- Agenda com um seletor **Mês | Semana**, de segunda a domingo, com o detalhe do evento ao lado. Na F1.4a a vista Semana lista os eventos de cada dia; a grade abaixo é da F1.4b.
-- Semana (F1.4b): grade de 7 dias × pessoas, com eventos e tarefas do dia. Linhas: quem mora aqui; quem é de fora, só se tiver algo; os grupos, com as tarefas do grupo; "Família toda", para eventos sem participantes; "Sem dono", para tarefas sem quem faça. A tarefa com repetição mostra cada ocorrência da semana, com a marca de feita ou pulada. Arrastar tarefa para um dia e uma pessoa é da fase seguinte (`../roadmap.md`); na F1 a Semana só mostra e abre.
+- Agenda com um seletor **Mês | Semana**, de segunda a domingo, com o detalhe ao lado.
+- Semana: grade de 7 dias × linhas, com aniversários, eventos e tarefas do dia. Linhas, nesta ordem: quem mora aqui (sempre); quem é de fora, só se tiver algo; os grupos, só com tarefa do grupo; "Família toda", para eventos sem participantes; "Sem dono", para tarefas sem quem faça. As duas últimas só aparecem se tiverem algo.
+- Evento com participantes aparece na linha de cada um; o grupo guardado no evento não cria linha. Evento de vários dias aparece em cada dia.
+- Na célula: aniversários, eventos de dia todo, eventos pela hora e tarefas (pela hora, as sem hora por último, depois pelo título).
+- Tarefa com repetição mostra cada ocorrência da semana, com a marca de feita ou pulada. A feita sem repetição aparece no dia do prazo, com a marca. Sem prazo, não aparece.
+- Filtro de pessoa: a linha dela, "Família toda" e os grupos de que ela faz parte. Filtro de etiqueta: vale para eventos e tarefas e esconde os aniversários. Com qualquer filtro, linha sem nada some.
+- Tocar num evento abre o detalhe; numa tarefa, um resumo só de leitura com "Abrir em Tarefas". Arrastar tarefa para um dia e uma pessoa é da fase seguinte (`../roadmap.md`); na F1 a Semana só mostra e abre, e o número do dia no alto cria um evento nele.
 
 ## Estados vazios e de erro
 
 | Situação | O que aparece |
 |---|---|
 | Dia sem eventos | "Nada marcado. Aproveite." + "Novo evento" |
-| Semana sem eventos | "Semana livre por enquanto." |
+| Semana sem nada (eventos, aniversários e, na grade da web, tarefas) | "Semana livre por enquanto." |
+| Nenhum evento gravado e ninguém com nascimento | "Comece pelo que se repete: aulas, consultas, reuniões." + "Novo evento" |
 | Filtro sem resultado | "Nada de escola nesta semana." (o nome do filtro, sem artigo; com pessoa e etiqueta, "Nada de Clara e escola nesta semana.") + "Tirar filtro" |
 | Fim antes do início | No campo: "O fim precisa ser depois do início." |
 | Editar evento de outro (criança, F4) | Botões de editar não aparecem; a API recusa com `403` |
