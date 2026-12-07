@@ -1,0 +1,312 @@
+package lar.app.reminders
+
+import android.Manifest
+import android.annotation.SuppressLint
+import android.app.AlarmManager
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.net.Uri
+import android.util.Log
+import androidx.work.CoroutineWorker
+import androidx.work.ExistingPeriodicWorkPolicy
+import androidx.work.ExistingWorkPolicy
+import androidx.work.OneTimeWorkRequestBuilder
+import androidx.work.PeriodicWorkRequestBuilder
+import androidx.work.WorkManager
+import androidx.work.WorkerParameters
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import lar.app.MainActivity
+import lar.app.R
+import lar.app.data.LarDatabase
+import lar.app.data.Local
+import lar.app.data.MetaKeys
+import lar.app.data.RoomSyncStore
+import lar.app.data.reminderData
+import lar.app.people.shownName
+import lar.app.sync.SyncEngine
+import lar.app.sync.SyncScheduler
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.util.concurrent.TimeUnit
+
+// O lado Android dos lembretes: alarmes exatos, notificação e as ações dela. Nada aqui pede o PIN:
+// o banco abre pela chave do Keystore, como no sync (docs/06-seguranca.md).
+
+const val REMINDER_CHANNEL = "reminders"
+const val ACTION_DONE = "lar.reminder.DONE"
+const val ACTION_DISMISS = "lar.reminder.DISMISS"
+const val ACTION_SNOOZE = "lar.reminder.SNOOZE"
+const val EXTRA_TAG = "tag"
+const val EXTRA_OPEN_REMINDERS = "open_reminders"
+private const val NOTIFICATION_ID = 1
+private val TIME = DateTimeFormatter.ofPattern("HH:mm")
+
+object Notifications {
+    private fun manager(context: Context) = context.getSystemService(NotificationManager::class.java)
+
+    /** Criado já na primeira vez, para a pessoa poder ajustá-lo no Android. */
+    fun channel(context: Context): NotificationChannel {
+        val channel = NotificationChannel(REMINDER_CHANNEL, "Lembretes", NotificationManager.IMPORTANCE_DEFAULT)
+        manager(context).createNotificationChannel(channel)
+        return manager(context).getNotificationChannel(REMINDER_CHANNEL)
+    }
+
+    fun allowed(context: Context): Boolean =
+        context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED &&
+            manager(context).areNotificationsEnabled()
+
+    fun channelOn(context: Context): Boolean = channel(context).importance != NotificationManager.IMPORTANCE_NONE
+
+    fun show(
+        context: Context,
+        firing: Firing,
+        subject: String?,
+    ) {
+        if (!allowed(context)) return
+        channel(context)
+        val time = TIME.format(firing.at.atZone(ZoneId.systemDefault()))
+        val builder =
+            Notification
+                .Builder(context, REMINDER_CHANNEL)
+                .setSmallIcon(R.drawable.ms_notifications)
+                .setContentTitle(firing.title)
+                .setContentText(listOfNotNull(subject, time.takeIf { firing.origin != BIRTHDAY }).joinToString(" · "))
+                .setCategory(Notification.CATEGORY_REMINDER)
+                .setOnlyAlertOnce(true)
+                .setAutoCancel(firing.origin == BIRTHDAY)
+                .setContentIntent(open(context))
+        if (firing.origin != BIRTHDAY) {
+            builder
+                .addAction(action(context, ACTION_DONE, "Feito", firing.tag))
+                .addAction(action(context, ACTION_DISMISS, "Dispensar", firing.tag))
+                .addAction(action(context, ACTION_SNOOZE, "Adiar 10 min", firing.tag))
+        }
+        manager(context).notify(firing.tag, NOTIFICATION_ID, builder.build())
+    }
+
+    fun cancel(
+        context: Context,
+        tag: String,
+    ) = manager(context).cancel(tag, NOTIFICATION_ID)
+
+    fun cancelAll(context: Context) = manager(context).cancelAll()
+
+    private fun open(context: Context): PendingIntent {
+        val intent =
+            Intent(context, MainActivity::class.java)
+                .putExtra(EXTRA_OPEN_REMINDERS, true)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+        return PendingIntent.getActivity(context, 0, intent, FLAGS)
+    }
+
+    private fun action(
+        context: Context,
+        name: String,
+        label: String,
+        tag: String,
+    ): Notification.Action {
+        val intent =
+            Intent(context, ReminderActionReceiver::class.java)
+                .setAction(name)
+                // O endereço diferencia um PendingIntent do outro.
+                .setData(Uri.fromParts("lar", tag, name))
+                .putExtra(EXTRA_TAG, tag)
+        val pending = PendingIntent.getBroadcast(context, 0, intent, FLAGS)
+        return Notification.Action.Builder(null, label, pending).build()
+    }
+}
+
+private const val FLAGS = PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+
+object AlarmCenter {
+    private const val REFILL = "alarm-refill"
+    private const val REFILL_NOW = "alarm-refill-now"
+
+    /** Depois do sync: uma falha nos alarmes não é falha do sync. */
+    fun after(
+        context: Context,
+        database: LarDatabase,
+    ) = safely { apply(context, database) }
+
+    /** Põe os alarmes e as notificações em dia. Fora da thread principal. */
+    fun refresh(context: Context) {
+        val (_, database) = Local.store(context).openPaired() ?: return
+        apply(context.applicationContext, database)
+    }
+
+    @Synchronized
+    fun apply(
+        context: Context,
+        database: LarDatabase,
+        now: Instant = Instant.now(),
+    ) {
+        val dao = database.sync()
+        val userId = dao.meta(MetaKeys.USER_ID) ?: return
+        val data = dao.reminderData()
+        val birthdays = dao.meta(MetaKeys.BIRTHDAYS) != "0" && dao.meta(MetaKeys.ROLE) != "child"
+        val planned =
+            plan(data, userId, now.minus(WINDOW), now.plus(WINDOW), ZoneId.systemDefault(), birthdays)
+        val result = reconcile(planned, dao.alarms(), now)
+        database.runInTransaction {
+            result.remove.forEach(dao::deleteAlarm)
+            result.save.forEach(dao::save)
+        }
+        result.cancel.forEach { Notifications.cancel(context, it) }
+        val names = data.people.associate { it.id to shownName(it) }
+        result.ring.forEach { Notifications.show(context, it, names[it.subjectId]) }
+        result.wake.forEach { schedule(context, it) }
+    }
+
+    /**
+     * Um alarme por instante. O que sobrar de um lembrete apagado acorda o app, que não acha nada
+     * para tocar.
+     */
+    @SuppressLint("ScheduleExactAlarm") // USE_EXACT_ALARM: é um app de lembretes (docs/07-lembretes.md).
+    private fun schedule(
+        context: Context,
+        at: Instant,
+    ) {
+        val alarms = context.getSystemService(AlarmManager::class.java)
+        val intent = Intent(context, AlarmReceiver::class.java).setData(Uri.parse("lar:alarm/${at.toEpochMilli()}"))
+        val pending = PendingIntent.getBroadcast(context, 0, intent, FLAGS)
+        if (alarms.canScheduleExactAlarms()) {
+            alarms.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at.toEpochMilli(), pending)
+        } else {
+            alarms.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at.toEpochMilli(), pending)
+        }
+    }
+
+    /** A ação de uma notificação. */
+    fun act(
+        context: Context,
+        action: String,
+        tag: String,
+        now: Instant = Instant.now(),
+    ) {
+        val (_, database) = Local.store(context).openPaired() ?: return
+        act(context.applicationContext, database, action, tag, now)
+        SyncScheduler.afterWrite(context)
+    }
+
+    @Synchronized
+    fun act(
+        context: Context,
+        database: LarDatabase,
+        action: String,
+        tag: String,
+        now: Instant,
+    ) {
+        val dao = database.sync()
+        val userId = dao.meta(MetaKeys.USER_ID) ?: return
+        val reminderId = tag.substringBefore('|')
+        val key = runCatching { Instant.parse(tag.substringAfter('|')) }.getOrNull() ?: return
+        val engine = SyncEngine(RoomSyncStore(database))
+        when (action) {
+            ACTION_DONE -> markDone(engine, dao.reminderData(), reminderId, key, userId, now, ZoneId.systemDefault())
+            ACTION_DISMISS -> dismiss(engine, reminderId, key, userId, now)
+            ACTION_SNOOZE ->
+                dao.alarm(tag)?.let {
+                    dao.save(it.copy(fireAt = now.plus(SNOOZE).toEpochMilli(), fired = false, snoozed = true))
+                }
+        }
+        Notifications.cancel(context, tag)
+        apply(context, database, now)
+    }
+
+    /** A cada 6 h, sem depender de rede, a janela de alarmes é completada. */
+    fun periodic(context: Context) {
+        val request = PeriodicWorkRequestBuilder<AlarmWorker>(6, TimeUnit.HOURS).build()
+        WorkManager
+            .getInstance(context)
+            .enqueueUniquePeriodicWork(REFILL, ExistingPeriodicWorkPolicy.KEEP, request)
+    }
+
+    /** Depois de uma gravação neste celular. */
+    fun soon(context: Context) {
+        val request = OneTimeWorkRequestBuilder<AlarmWorker>().build()
+        WorkManager.getInstance(context).enqueueUniqueWork(REFILL_NOW, ExistingWorkPolicy.APPEND_OR_REPLACE, request)
+    }
+
+    fun stop(context: Context) {
+        WorkManager.getInstance(context).cancelUniqueWork(REFILL)
+        WorkManager.getInstance(context).cancelUniqueWork(REFILL_NOW)
+        Notifications.cancelAll(context)
+    }
+}
+
+/** Sem a mensagem do erro: ela pode trazer dado da família. */
+private fun safely(block: () -> Unit) {
+    try {
+        block()
+    } catch (error: Exception) {
+        Log.e("NossoLar", "lembrete falhou: ${error.javaClass.name}")
+    }
+}
+
+private fun BroadcastReceiver.inBackground(block: () -> Unit) {
+    val pending = goAsync()
+    CoroutineScope(Dispatchers.IO).launch {
+        try {
+            safely(block)
+        } finally {
+            pending.finish()
+        }
+    }
+}
+
+/** Chegou a hora de um alarme. */
+class AlarmReceiver : BroadcastReceiver() {
+    override fun onReceive(
+        context: Context,
+        intent: Intent,
+    ) = inBackground { AlarmCenter.refresh(context) }
+}
+
+/** Reiniciou, trocou a hora, o fuso ou a versão do app: os alarmes são postos de novo. */
+class RescheduleReceiver : BroadcastReceiver() {
+    private val expected =
+        setOf(
+            Intent.ACTION_BOOT_COMPLETED,
+            Intent.ACTION_MY_PACKAGE_REPLACED,
+            Intent.ACTION_TIME_CHANGED,
+            Intent.ACTION_TIMEZONE_CHANGED,
+        )
+
+    override fun onReceive(
+        context: Context,
+        intent: Intent,
+    ) {
+        if (intent.action !in expected) return
+        inBackground { AlarmCenter.refresh(context) }
+    }
+}
+
+class ReminderActionReceiver : BroadcastReceiver() {
+    override fun onReceive(
+        context: Context,
+        intent: Intent,
+    ) {
+        val action = intent.action ?: return
+        val tag = intent.getStringExtra(EXTRA_TAG) ?: return
+        inBackground { AlarmCenter.act(context, action, tag) }
+    }
+}
+
+class AlarmWorker(
+    context: Context,
+    parameters: WorkerParameters,
+) : CoroutineWorker(context, parameters) {
+    override suspend fun doWork(): Result {
+        safely { AlarmCenter.refresh(applicationContext) }
+        return Result.success()
+    }
+}

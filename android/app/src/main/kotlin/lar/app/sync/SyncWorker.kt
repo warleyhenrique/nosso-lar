@@ -12,6 +12,7 @@ import androidx.work.OutOfQuotaPolicy
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
+import lar.app.reminders.AlarmCenter
 import java.util.concurrent.TimeUnit
 
 private const val BACKOFF_SECONDS = 30L
@@ -47,6 +48,8 @@ object SyncScheduler {
 
     /** Depois de uma gravação. Os 2 s juntam gravações seguidas. */
     fun afterWrite(context: Context) {
+        // Os alarmes não esperam a rede.
+        AlarmCenter.soon(context)
         val request =
             OneTimeWorkRequestBuilder<SyncWorker>()
                 .setInitialDelay(2, TimeUnit.SECONDS)
@@ -71,6 +74,7 @@ object SyncScheduler {
     }
 
     fun periodic(context: Context) {
+        AlarmCenter.periodic(context)
         val request =
             PeriodicWorkRequestBuilder<SyncWorker>(15, TimeUnit.MINUTES)
                 .setConstraints(connected)

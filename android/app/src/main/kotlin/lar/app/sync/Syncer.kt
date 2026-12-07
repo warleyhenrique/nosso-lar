@@ -21,6 +21,7 @@ import lar.app.network.HouseException
 import lar.app.network.HttpHouse
 import lar.app.push.RoomPushMeta
 import lar.app.push.reportPush
+import lar.app.reminders.AlarmCenter
 
 enum class SyncOutcome { Done, Failed, Revoked, NotPaired }
 
@@ -70,6 +71,8 @@ object Syncer {
                 }
                 dao.put(LocalMeta(MetaKeys.LAST_OK, System.currentTimeMillis().toString()))
                 dao.clear(MetaKeys.FAILED)
+                // O que chegou pode ter encerrado, mudado ou criado um alarme.
+                AlarmCenter.after(context, database)
                 SyncOutcome.Done
             } catch (error: HouseException) {
                 val revokedByHouse = (error as? HouseException.Refused)?.code == "device_revoked"
@@ -82,6 +85,8 @@ object Syncer {
                     SyncOutcome.Revoked
                 } else {
                     dao.put(LocalMeta(MetaKeys.FAILED, "1"))
+                    // Um pull pela metade também conta.
+                    AlarmCenter.after(context, database)
                     SyncOutcome.Failed
                 }
             }

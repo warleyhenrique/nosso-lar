@@ -71,6 +71,9 @@ tasks.withType<Test>().configureEach {
     val recurrence = rootProject.projectDir.resolve("../contract/fixtures/recurrence.json")
     systemProperty("lar.recurrence", recurrence.path)
     inputs.file(recurrence)
+    val reminders = rootProject.projectDir.resolve("../contract/fixtures/reminders.json")
+    systemProperty("lar.reminders", reminders.path)
+    inputs.file(reminders)
     inputs.dir("src/main/res")
     inputs.dir("src/main/assets")
 }
