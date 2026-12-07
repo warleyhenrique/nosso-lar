@@ -514,6 +514,22 @@ Depois do merge: `git checkout main && git pull` e o mesmo `build` e `up`.
 
 Resultados: em 07/12/2026, com o servidor na branch da web, o Warley testou e autorizou o merge, sem relatar falhas.
 
+### F1.3b Repetição de tarefas
+
+Há migração (`0009_task_recurrence.sql`): o backup vem antes. O servidor e o APK dos dois celulares são atualizados juntos, porque o app anterior não marca tarefa com repetição.
+
+| # | Fazer | Esperado |
+|---|---|---|
+| R1 | Criar as tarefas da casa que se repetem (o lixo toda quinta, a mochila de segunda a sexta, a comida do cachorro todo dia para "filhos") | Chegam ao outro celular, com o ícone e o texto da repetição |
+| R2 | Criar uma semanal com o prazo de uma semana atrás e tocar em "Pular esta" (critério 2) | Aparece atrasada; sai a mais antiga e vem a seguinte |
+| R3 | Marcar a de hoje (critérios 1 e 3) | A linha passa para a próxima, e "Feitas" mostra quem fez |
+| R4 | Os dois celulares sem rede marcam a mesma ocorrência; voltar a rede | Fica uma só, sem aviso, igual nos dois e na web |
+| R5 | Um celular sem rede marca; na web, mudar o título; voltar a rede (critério 7) | Nos três: marcada e com o título novo |
+| R6 | No dia seguinte, tentar desmarcar uma conclusão de ontem | Não dá para desmarcar |
+| R7 | Mudar a repetição de uma tarefa que já tem conclusões | O prazo salta para hoje ou depois, e as "Feitas" ficam |
+
+A fatia fica pronta depois de uma semana de uso na casa, sem marcação perdida nem em dobro.
+
 ## Atualizar
 
 ### Servidor

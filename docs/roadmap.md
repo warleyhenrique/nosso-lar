@@ -48,7 +48,7 @@ Objetivo: a família usa agenda, listas e tarefas no lugar do que usa hoje.
 | A4 | **Entrar no app.** Desbloquear (PIN e digital) e celular desconectado no visual do Stitch, com a moldura de entrada | `design/`, `06-seguranca.md` | Os PNGs saem no CI e o Warley abre o app com PIN e digital no celular | Pronta em 2026-12-06 |
 | A5 | **Pareamento no app.** Endereço da casa, quem usa, senha e criação do PIN no visual do Stitch | `design/`, `06-seguranca.md` | Os PNGs saem no CI e o Warley pareia um celular do começo ao fim | Pronta em 2026-12-06 |
 | F1.3a | **Tarefas.** Quem faz, prazo, etiquetas de fábrica, feita, agrupamentos, regra da criança, na web e no app | `modulos/tarefas.md` | Tarefas criadas na web chegam ao celular do Bruno; marcar sem rede enquanto o título muda na web termina igual nos três; critérios 6, 7, 8 e o 3 sem repetição passam | Pronta em 2026-12-07 |
-| F1.3b | **Repetição de tarefas.** Repetição, conclusão por ocorrência, "Pular esta" | `modulos/tarefas.md` | As tarefas que se repetem na casa estão no app e são marcadas por uma semana; critérios 1, 2, 3 e 7 com repetição passam | Pendente |
+| F1.3b | **Repetição de tarefas.** Repetição, conclusão por ocorrência, "Pular esta" | `modulos/tarefas.md` | As tarefas que se repetem na casa estão no app e são marcadas por uma semana; critérios 1, 2, 3 e 7 com repetição passam | Em andamento |
 | F1.4 | **Agenda.** Eventos, repetição com exceções, etiquetas (criar, mudar e apagar), aniversários, Semana na web | `modulos/agenda.md` | A agenda da semana da família está só no app | Pendente |
 | F1.5 | **Lembretes.** Alarmes locais, avisados, manuais, de evento e de tarefa, ações na notificação, Ajustes de notificação | `modulos/lembretes.md`, `07-lembretes.md` | Um lembrete com Ana e Bruno toca nos dois com os celulares em modo avião, e o "Feito" de um para o do outro com a VPN ligada; critérios 4 e 5 de `modulos/tarefas.md` passam | Pendente |
 | F1.6 | **Documentos.** Tipos, documentos, arquivos, miniaturas, manter offline, validade, versão anterior, histórico de acesso | `modulos/documentos.md` | Os documentos da casa estão no app, e a carteirinha do plano abre no celular sem conexão | Pendente |
@@ -94,6 +94,7 @@ Funções que apareceram nas telas sem requisito (C10) e outras ideias, com a fa
 | Imprimir carteira de vacinação | C10 | F2 |
 | Remédio "se precisar" | C10 | F2 |
 | Criar tarefa a partir de um aviso | C10 | F2 |
+| Pular todas as atrasadas de uma tarefa de uma vez | F1.3b | Sem fase |
 | Aviso de choque de horário na agenda | C10 | Depois da F1, quando a F1 estiver em uso |
 | Arrastar tarefas e eventos na Semana (web) | C10 | Depois da F1 |
 | Imprimir a semana | C10 | Depois da F1 |

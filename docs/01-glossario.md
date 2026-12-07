@@ -45,6 +45,7 @@ Um termo, um significado. Se um termo mudar aqui, muda no código, nos testes, n
 | **Aniversário** | `birthday` | Evento anual gerado a partir da data de nascimento de uma pessoa. Não é gravado como evento; é calculado. |
 | **Repetição** | `recurrence` | Regra simples que faz um evento ou tarefa voltar: diária, semanal, mensal ou anual, com fim opcional (ADR 0009). |
 | **Ocorrência** | `occurrence` | Uma das datas em que um evento ou tarefa com repetição acontece. |
+| **Ocorrência aberta** | `open_occurrence` | A primeira ocorrência de uma tarefa com repetição, desde o prazo, ainda sem conclusão. É a que a tela mostra. |
 | **Exceção** | `exception` | Ocorrência mudada ou cancelada só naquela data ("só esta"). |
 | **Etiqueta** | `tag` | Marcador livre em evento ou tarefa ("escola", "saúde", "casa"). Serve para filtrar. Escola é uma etiqueta, não um módulo (ADR 0005). |
 | **Lista** | `list` | Coleção de itens para marcar: compras, farmácia, presentes, mala de viagem. Não guarda tarefas (ADR 0011). |

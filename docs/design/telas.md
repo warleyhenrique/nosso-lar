@@ -35,6 +35,8 @@ Quando a tela do Stitch for implementada, estas frases e escolhas **não** passa
 
 Do `tarefas.html` não passam: "Criar" (fica "Nova tarefa"); "Concluídas" ("Feitas"); "Responsável" como quem faz a tarefa ("Quem faz"); as abas "Da família", "Minhas" e "Atrasadas" (fica o seletor de agrupamento Por pessoa, Por etiqueta, Por data); "Mensal" na linha (os textos são os da repetição, como "Todo mês"); a etiqueta "Manutenção", que não é de fábrica. Também não passam o campo "Adicionar tarefa rápida" (fica o botão "Nova tarefa") e "responsável" no subtítulo.
 
+O seletor de repetição do formulário não tem tela no Stitch: é montado só com os componentes que já existem (seleção, chips e campo de texto).
+
 ## App Android (390 × 844)
 
 O app usa **os mesmos tokens e componentes** (`tokens.md`, `componentes.md`) em Compose, nas fatias A1 a A5 (`../roadmap.md`): tema, depois Listas, Família, Entrar e pareamento. Cada tela do app pode ser pedida ao Stitch em formato de celular quando chegar a hora (prompt em `prompt-stitch.md`); as que não foram são derivadas da web.

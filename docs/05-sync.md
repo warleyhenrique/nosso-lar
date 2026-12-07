@@ -82,7 +82,7 @@ O envio vem antes para que o pull já traga o resultado do que o próprio celula
 - Guarda só os nomes dos campos mudados, nunca os valores (ADR 0028).
 - As gravações são feitas uma de cada vez, para a ordem do `seq` ser a ordem em que ficam visíveis. Sem isso, um pull poderia pular uma mudança.
 
-Num grupo, um membro que foi apagado enquanto a mudança esperava sai da lista e o resto é aceito; a resposta não traz a versão desse campo, para o valor da casa chegar pelo pull. O mesmo vale para `checked_by` e `checked_at`, que a casa preenche a partir de `checked`; para `done_by`, que ela preenche a partir de `done_at`; para `done_at`, cuja hora é a da casa; para a hora, quando o prazo é anulado; para o campo de quem faz que a casa anula quando chega só o outro; e para a etiqueta que não existe.
+Num grupo, um membro que foi apagado enquanto a mudança esperava sai da lista e o resto é aceito; a resposta não traz a versão desse campo, para o valor da casa chegar pelo pull. O mesmo vale para `checked_by` e `checked_at`, que a casa preenche a partir de `checked`; para `done_by`, que ela preenche a partir de `done_at`; para `done_by` e `done_at` da conclusão; para `done_at`, cuja hora é a da casa; para a hora, quando o prazo é anulado; para o campo de quem faz que a casa anula quando chega só o outro; e para a etiqueta que não existe.
 
 O pull filtra também linha a linha: entrada de um item que o usuário não pode ver não vai, e o cursor avança assim mesmo. Apagar uma lista apaga os itens e favoritos dela, cada um com a própria entrada.
 
@@ -113,7 +113,7 @@ Casos especiais:
 | Edita um item que o usuário não pode mais ver | Rejeitada com `forbidden`; o app recebe `revoke` no pull |
 | Lista: dois marcam o mesmo item | Campo `checked` comum: último vence. Resultado igual para os dois. O uso do favorito soma uma vez só (ADR 0038); reenviar a mesma mudança não soma |
 | Criança marca um item ou mexe no que não é pedido dela | Rejeitada com `forbidden`; o app desfaz |
-| Tarefa com repetição: dois concluem a mesma ocorrência | `task_completion` é só acréscimo; a API aceita a primeira e recusa a segunda (mesma tarefa e data) como `invalid`. O app descarta a recusada sem aviso, e a que valeu chega pelo pull |
+| Tarefa com repetição: dois concluem a mesma ocorrência | `task_completion` é só acréscimo; a API aceita a primeira e recusa a segunda (mesma tarefa e data) como `invalid`. O app descarta sem aviso a conclusão nova recusada como `invalid` (inclusive a de uma tarefa que deixou de repetir), e a que valeu chega pelo pull. As outras recusas seguem a tabela de rejeições |
 | Dose: dois marcam "Tomei" | Os dois `dose` ficam registrados; a tela mostra o primeiro (`07-lembretes.md`) |
 
 ### Registros só de acréscimo
@@ -149,6 +149,7 @@ O servidor só manda a cada celular o que o usuário daquele celular pode ver. A
 - Usuário (F1.1b): quando um papel muda, a API reescreve no `change_log` o `login` e o `role` de todos os usuários, e o pull manda `null` nos campos que quem pede não pode ver. Assim quem vira admin recebe e quem deixa de ser apaga a cópia, no sync seguinte.
 - Para a saúde (F2), quando a permissão muda (alguém vira responsável, deixa de ser, muda de papel), a API escreve no `change_log` um registro de `grant` ou `revoke` para o usuário afetado. No `grant`, o pull seguinte manda os itens que passaram a ser visíveis como `upsert`.
 - Tarefas (F1.3): quando muda quem faz uma tarefa, ou os membros de um grupo, a casa grava um registro `grant` para as tarefas afetadas. No pull da criança, esse registro (ou o que mexe em quem faz) vira `upsert` com a linha inteira, se ela vê a tarefa, ou `revoke`, se não vê. Ela recebe assim o id de uma tarefa que mudou de dono, sem conteúdo nenhum. Para adultos o `grant` não muda nada. A marca de exclusão de uma tarefa vai também para o celular de criança, mesmo que ela não a visse: ela pode ter visto antes, e a marca não leva conteúdo.
+- Conclusões (F1.3b): vão ao celular da criança só se ela vê a tarefa. O registro `grant` de uma tarefa vale também para as conclusões vivas dela. Quando o app apaga uma tarefa por `revoke`, apaga junto as conclusões. A marca de exclusão de uma conclusão vai sempre.
 - Teste obrigatório: para cada linha da matriz de permissões, um teste de pull que confirma que o item vai ou não vai.
 
 ## Arquivos
@@ -227,6 +228,7 @@ Cada um vira um teste automatizado (dois clientes simulados contra a API) e um r
 12. **Dose dupla.** Ana e Bruno marcam "Tomei" para a mesma dose. Os dois registros ficam; os dois celulares param o alarme.
 13. **Relógio errado.** Celular com o relógio 2 h adiantado. A ordem das mudanças segue o servidor, não o relógio.
 14. **Foto offline.** A escolhe a foto de uma pessoa sem rede. Ao voltar, a imagem sobe antes da mudança, e B a recebe.
+15. **Mesma ocorrência.** A e B marcam sem rede a mesma ocorrência de uma tarefa. Ao voltar, fica uma conclusão só, sem aviso, igual nos dois.
 
 ## Limites
 
