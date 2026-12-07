@@ -1,8 +1,20 @@
 // Regras de docs/modulos/agenda.md, as mesmas do app (AgendaRules.kt). A tela só desenha o que sai daqui.
-import type { Event, EventCreate, EventException, EventExceptionFields, EventFields } from './api';
+import type {
+  Event,
+  EventCreate,
+  EventException,
+  EventExceptionFields,
+  EventFields,
+  Group,
+  Person,
+  Task,
+  TaskCompletion,
+} from './api';
+import { shownName } from './people';
 import {
   addDays,
   baseDate,
+  birthdaysBetween,
   canonical,
   expand,
   instantOf,
@@ -14,6 +26,8 @@ import {
   weekdayOf,
 } from './recurrence';
 import type { Instance, Recurrence } from './recurrence';
+import { weekOccurrences, withTag } from './task-rules';
+import type { WeekTask } from './task-rules';
 
 export const HOME_ZONE = 'America/Sao_Paulo';
 
@@ -33,6 +47,33 @@ export const matches = (event: Event, { personId, tagId }: Filter): boolean =>
   (!personId || !event.participant_ids?.length || event.participant_ids.includes(personId)) &&
   (!tagId || !!event.tag_ids?.includes(tagId));
 
+/** O aniversário de uma pessoa num dia. Calculado do nascimento: não é um evento gravado. */
+export type Birthday = { key: string; person: Person; date: string; age: number; title: string };
+
+/** Os aniversários do intervalo. Com filtro de etiqueta não há; com filtro de pessoa, só o dela. */
+export function birthdaysOf(
+  people: Person[],
+  from: string,
+  to: string,
+  { personId, tagId }: Filter = { personId: '', tagId: '' },
+): Birthday[] {
+  if (tagId) return [];
+  return people
+    .filter((person) => !personId || person.id === personId)
+    .flatMap((person) =>
+      (person.birth_date ? birthdaysBetween(person.birth_date, from, to) : []).map(({ date, age }) => ({
+        key: `birthday:${person.id}:${date}`,
+        person,
+        date,
+        age,
+        title: `Aniversário de ${shownName(person)} · ${age === 1 ? '1 ano' : `${age} anos`}`,
+      })),
+    )
+    .sort((a, b) => a.date.localeCompare(b.date) || a.title.localeCompare(b.title, 'pt-BR'));
+}
+
+export type AgendaDay = { date: string; items: AgendaItem[]; birthdays: Birthday[] };
+
 /** Os dias (de quem olha) em que a ocorrência acontece. */
 function daysOf(instance: Instance, zone: string): [string, string] {
   if (instance.allDay) return [instance.start, instance.end];
@@ -48,14 +89,16 @@ export function agendaDays(
   to: string,
   zone: string,
   filter: Filter = { personId: '', tagId: '' },
-): { date: string; items: AgendaItem[] }[] {
+  people: Person[] = [],
+): AgendaDay[] {
+  const born = birthdaysOf(people, from, to, filter);
   // Um dia de folga de cada lado: o fuso de quem olha pode empurrar a hora para outro dia.
   const found = events
     .filter((event) => matches(event, filter))
     .flatMap((event) =>
       expand(event, exceptions, addDays(from, -1), addDays(to, 1)).map((instance) => ({ event, instance })),
     );
-  const days: { date: string; items: AgendaItem[] }[] = [];
+  const days: AgendaDay[] = [];
   for (let date = from; date <= to; date = addDays(date, 1)) {
     const items = found
       .flatMap(({ event, instance }): AgendaItem[] => {
@@ -65,9 +108,134 @@ export function agendaDays(
         return [{ key: `${event.id}:${instance.date}`, event, instance, time }];
       })
       .sort((a, b) => a.time.localeCompare(b.time) || a.instance.title.localeCompare(b.instance.title, 'pt-BR'));
-    days.push({ date, items });
+    days.push({ date, items, birthdays: born.filter((one) => one.date === date) });
   }
   return days;
+}
+
+/** Uma linha de "Próximos eventos" na tela de uma pessoa. `time` vazio é o dia todo. */
+export type Upcoming = { key: string; title: string; date: string; time: string; birthday: boolean };
+
+/**
+ * Os próximos da pessoa: os eventos em que ela é participante (os da família toda, não) e o
+ * aniversário dela, de agora até um ano à frente.
+ */
+export function upcoming(
+  events: Event[],
+  exceptions: EventException[],
+  person: Person,
+  now: Date,
+  zone: string,
+  limit = 3,
+): Upcoming[] {
+  const today = wallOf(now.toISOString(), HOME_ZONE).date;
+  const last = addDays(`${Number(today.slice(0, 4)) + 1}${today.slice(4)}`, -1);
+  const found = events
+    .filter((event) => event.participant_ids?.includes(person.id))
+    .flatMap((event) =>
+      // Um dia de folga: o que começou ontem em outro fuso pode não ter terminado.
+      expand(event, exceptions, addDays(today, -1), last).flatMap((instance): Upcoming[] => {
+        const over = instance.allDay ? instance.end < today : Date.parse(instance.end) <= now.getTime();
+        if (over) return [];
+        const start = instance.allDay ? { date: instance.start, time: '' } : wallOf(instance.start, zone);
+        const key = `${event.id}:${instance.date}`;
+        return [{ key, title: instance.title, date: start.date, time: start.time, birthday: false }];
+      }),
+    );
+  const born = birthdaysOf([person], today, last).map((one) => ({
+    key: one.key,
+    title: one.title,
+    date: one.date,
+    time: '',
+    birthday: true,
+  }));
+  return [...born, ...found]
+    .sort(
+      (a, b) =>
+        a.date.localeCompare(b.date) ||
+        Number(b.birthday) - Number(a.birthday) ||
+        a.time.localeCompare(b.time) ||
+        a.title.localeCompare(b.title, 'pt-BR'),
+    )
+    .slice(0, limit);
+}
+
+/** "qua, 16/06 · 17:00". */
+export const upcomingText = ({ date, time }: Upcoming): string =>
+  `${WEEKDAYS[weekdayOf(date)]!.slice(0, 3)}, ${date.slice(8)}/${date.slice(5, 7)} · ${time || 'Dia todo'}`;
+
+export type GridCell = { date: string; birthdays: Birthday[]; items: AgendaItem[]; tasks: WeekTask[] };
+export type GridRow = { key: string; title: string; person?: Person; group?: Group; cells: GridCell[] };
+
+type WeekData = {
+  events: Event[];
+  exceptions: EventException[];
+  people: Person[];
+  groups: Group[];
+  tasks: Task[];
+  completions: TaskCompletion[];
+};
+
+export const emptyRow = (row: GridRow): boolean =>
+  row.cells.every((cell) => !cell.birthdays.length && !cell.items.length && !cell.tasks.length);
+
+/** A grade Semana: 7 dias × quem mora aqui, quem é de fora, os grupos, "Família toda" e "Sem dono". */
+export function weekGrid(data: WeekData, monday: string, zone: string, filter: Filter): GridRow[] {
+  const { events, exceptions, people, groups, tasks, completions } = data;
+  const sunday = addDays(monday, 6);
+  const days = agendaDays(events, exceptions, monday, sunday, zone, filter, people);
+  const marked = withTag(tasks, filter.tagId)
+    .flatMap((task) => weekOccurrences(task, completions, monday, sunday))
+    .sort(
+      (a, b) =>
+        (a.task.due_time ?? '99').localeCompare(b.task.due_time ?? '99') ||
+        a.task.title.localeCompare(b.task.title, 'pt-BR'),
+    );
+  const known = new Set(people.map((person) => person.id));
+  const grouped = new Set(groups.map((group) => group.id));
+  const family = (item: AgendaItem) => !item.event.participant_ids?.some((id) => known.has(id));
+  const row = (
+    head: Omit<GridRow, 'cells'>,
+    item: (one: AgendaItem) => boolean,
+    task: (one: Task) => boolean,
+    birthday: (one: Birthday) => boolean = () => false,
+  ): GridRow => ({
+    ...head,
+    cells: days.map((day) => ({
+      date: day.date,
+      birthdays: day.birthdays.filter(birthday),
+      items: day.items.filter(item),
+      tasks: marked.filter((one) => one.date === day.date && task(one.task)),
+    })),
+  });
+  const none = () => false;
+  const filtered = !!(filter.personId || filter.tagId);
+  const livesHere = (person: Person) => person.lives_here ?? true;
+
+  const ofPeople = [...people]
+    .sort((a, b) => Number(!livesHere(a)) - Number(!livesHere(b)) || shownName(a).localeCompare(shownName(b), 'pt-BR'))
+    .filter((person) => !filter.personId || person.id === filter.personId)
+    .map((person) =>
+      row(
+        { key: person.id, title: shownName(person), person },
+        (one) => !!one.event.participant_ids?.includes(person.id),
+        (one) => one.assignee_person_id === person.id,
+        (one) => one.person.id === person.id,
+      ),
+    )
+    .filter((one) => !emptyRow(one) || (!filtered && livesHere(one.person!)));
+  const ofGroups = groups
+    .filter((group) => !filter.personId || group.member_person_ids?.includes(filter.personId))
+    .map((group) => row({ key: group.id, title: group.name, group }, none, (one) => one.assignee_group_id === group.id));
+  const everyone = row({ key: 'family', title: 'Família toda' }, family, none);
+  // Com filtro de pessoa, o que não é de ninguém não é dela.
+  const nobody = row(
+    { key: 'none', title: 'Sem dono' },
+    none,
+    (one) =>
+      !filter.personId && !known.has(one.assignee_person_id ?? '') && !grouped.has(one.assignee_group_id ?? ''),
+  );
+  return [...ofPeople, ...[...ofGroups, everyone, nobody].filter((one) => !emptyRow(one))];
 }
 
 export const mondayOf = (date: string): string => addDays(date, -weekdayOf(date));

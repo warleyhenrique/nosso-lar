@@ -118,6 +118,31 @@ export function allDoneToday(tasks: Task[], now: Date, completions: TaskCompleti
   return !waiting && done.some((mark) => doneDate(mark) === today);
 }
 
+/** Uma tarefa num dia da grade Semana. `completion` é a da ocorrência da que repete. */
+export type WeekTask = { key: string; task: Task; date: string; completion?: TaskCompletion };
+
+/**
+ * A tarefa nos dias do intervalo: a sem repetição no prazo, a que repete em cada ocorrência, feita,
+ * pulada ou aberta (a lista, ao contrário, só mostra a ocorrência aberta).
+ */
+export function weekOccurrences(task: Task, completions: TaskCompletion[], from: string, to: string): WeekTask[] {
+  if (!task.due_date) return [];
+  const entry = (date: string, completion?: TaskCompletion) => ({
+    key: `${task.id}:${date}`,
+    task,
+    date,
+    completion,
+  });
+  if (!task.recurrence) return task.due_date >= from && task.due_date <= to ? [entry(task.due_date)] : [];
+  const found: WeekTask[] = [];
+  for (const date of occurrences(task.recurrence, task.due_date)) {
+    if (date > to) break;
+    if (date < from) continue;
+    found.push(entry(date, completions.find((one) => one.task_id === task.id && one.occurrence_date === date)));
+  }
+  return found;
+}
+
 export const withTag = (tasks: Task[], tagId: string): Task[] =>
   tagId ? tasks.filter((task) => task.tag_ids?.includes(tagId)) : tasks;
 

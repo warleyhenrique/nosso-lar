@@ -91,13 +91,13 @@ type Data = {
 };
 
 /** Web "Tarefas": a tabela agrupada e, ao lado, a tarefa escolhida ou o formulário. */
-export function TasksScreen({ onExpired }: { onExpired: () => void }) {
+export function TasksScreen({ onExpired, taskId = '' }: { onExpired: () => void; taskId?: string }) {
   const [data, setData] = useState<Data | null>(null);
   const [error, setError] = useState('');
   const [grouping, setGrouping] = useState<Grouping>('person');
   const [tagId, setTagId] = useState('');
   const [onlyDone, setOnlyDone] = useState(false);
-  const [selectedId, setSelectedId] = useState('');
+  const [selectedId, setSelectedId] = useState(taskId);
   /** A tarefa como estava ao abrir o formulário: só o que a pessoa mudar vai. */
   const [form, setForm] = useState<Task | 'new' | null>(null);
   const [removing, setRemoving] = useState<Task | null>(null);

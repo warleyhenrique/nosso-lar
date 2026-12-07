@@ -196,7 +196,11 @@ export function HomeScreen({
     return () => window.removeEventListener('popstate', back);
   }, []);
 
+  /** A tarefa que a Agenda pediu para abrir em Tarefas. */
+  const [taskId, setTaskId] = useState('');
+
   function navigate(to: string) {
+    setTaskId('');
     window.history.pushState(null, '', to);
     setPath(to);
   }
@@ -240,9 +244,15 @@ export function HomeScreen({
       {family ? (
         <PeopleSection me={me} onExpired={onExpired} onSelfChanged={onSelfChanged} />
       ) : tasks ? (
-        <TasksScreen onExpired={onExpired} />
+        <TasksScreen onExpired={onExpired} taskId={taskId} />
       ) : agenda ? (
-        <AgendaScreen onExpired={onExpired} />
+        <AgendaScreen
+          onExpired={onExpired}
+          onOpenTask={(id) => {
+            navigate(TASKS_PATH);
+            setTaskId(id);
+          }}
+        />
       ) : (
         <ListsScreen onExpired={onExpired} />
       )}

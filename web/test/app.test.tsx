@@ -34,6 +34,8 @@ beforeEach(() => {
     'GET /api/v1/groups': json([]),
     'GET /api/v1/users': json([]),
     'GET /api/v1/lists': json([]),
+    'GET /api/v1/events': json([]),
+    'GET /api/v1/event-exceptions': json([]),
   };
   vi.stubGlobal('fetch', async (request: Request) => {
     calls.push(request.clone());

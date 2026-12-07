@@ -98,6 +98,24 @@ export function jumpDate(rule: Recurrence, from: string, today: string): string 
   return first(unbounded, from, (date) => date >= today && (!sameDay || date.slice(8) === from.slice(8)));
 }
 
+// Aniversários (docs/modulos/agenda.md): calculados do nascimento, nunca gravados.
+
+/** A data do aniversário no ano. Nulo no ano do nascimento e antes: o primeiro é o de 1 ano. */
+export function birthdayIn(birthDate: string, year: number): string | null {
+  if (year <= Number(birthDate.slice(0, 4))) return null;
+  return first({ freq: 'yearly', interval: 1 }, birthDate, (date) => Number(date.slice(0, 4)) >= year);
+}
+
+/** Os aniversários dentro do intervalo (datas inclusivas), com a idade que a pessoa faz. */
+export function birthdaysBetween(birthDate: string, from: string, to: string): { date: string; age: number }[] {
+  const found: { date: string; age: number }[] = [];
+  for (let year = Number(from.slice(0, 4)); year <= Number(to.slice(0, 4)); year++) {
+    const date = birthdayIn(birthDate, year);
+    if (date && date >= from && date <= to) found.push({ date, age: year - Number(birthDate.slice(0, 4)) });
+  }
+  return found;
+}
+
 // Eventos (docs/modulos/agenda.md): o instante de cada ocorrência, as exceções e a divisão da série.
 
 const formats = new Map<string, Intl.DateTimeFormat>();
