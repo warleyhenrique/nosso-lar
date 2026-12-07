@@ -23,20 +23,37 @@ Este repositório é o gerenciador familiar de uma família só: um servidor em 
 
 ## Ciclo de cada fatia
 
-1. **Planejar com o Opus 5.5.** Antes de escrever código, um agente de planejamento (`Plan`, com `model: "opus"`) lê as specs e os ADRs da fatia e devolve o plano, incluindo como testar. O plano é mostrado ao Warley, e o código só começa com o ok dele.
-2. **Escrever com o Sonnet.** A implementação segue o plano aprovado, na sessão com o modelo Sonnet.
-3. **Testar a fatia.** Testes automatizados e o "Pronta quando" de `docs/roadmap.md`. A próxima fatia só começa depois disso.
+1. **Planejar com o Opus 5.5.** Antes de escrever código, um agente de planejamento (`Plan`, com `model: "opus"`) lê as specs e os ADRs da fatia e devolve o plano, incluindo como testar. O resumo do plano é mandado ao Warley, e o código começa sem esperar resposta, salvo nos casos de "Quando parar e chamar o Warley".
+2. **Escrever com o Sonnet.** A implementação segue o plano, na sessão com o modelo Sonnet.
+3. **Testar a fatia.** Testes automatizados e o "Pronta quando" de `docs/roadmap.md`. O que depender do Warley (celular, casa, semana de uso) deixa a fatia em `Aguardando teste`.
+
+## O que é automático e o que é do Warley
+
+Sem pedir nada: planejar, criar a branch, escrever, testar, commitar, fazer o push, chamar o revisor, corrigir, abrir o PR, corrigir o CI (com o Auto-fix do app ligado, sem ficar consultando o CI) e mandar o APK e os PNGs.
+
+Só com o ok dele, a cada vez: mesclar na `main`, atualizar o servidor da casa e marcar a fatia como `Pronta`. A visibilidade do repositório e o crédito no GitHub, só ele muda.
+
+### Quando parar e chamar o Warley
+
+- o plano contraria um ADR ou pede um novo;
+- há dúvida sobre saúde, permissões ou segurança;
+- há risco de perder dados (migração destrutiva, apagar o que não volta);
+- envolve custo ou serviço de terceiros;
+- falta uma decisão de comportamento que as specs não respondem e que seria cara de desfazer.
+
+Dúvida menor não para o trabalho: siga a recomendação do plano e anote no PR.
 
 ## Ao terminar uma fatia
 
 1. Cada fatia é trabalhada numa branch própria, com o nome da fatia (ex.: `f0-1-repositorio-e-contrato`). A branch é criada antes do primeiro arquivo.
 2. Ao terminar, rode os testes e confira o "Pronta quando" da fatia em `docs/roadmap.md`.
-3. Atualize a coluna "Situação" da fatia em `docs/roadmap.md`: `Pendente`, `Em andamento` ou `Pronta em AAAA-MM-DD`.
+3. Atualize a coluna "Situação" da fatia em `docs/roadmap.md`: `Pendente`, `Em andamento`, `Aguardando teste` ou `Pronta em AAAA-MM-DD`.
 4. Chame o subagente revisor, corrija o que ele apontar de grave e cite no PR o que ficou de fora e por quê. Antes de chamar, faça o commit, salve `git diff main...HEAD` num arquivo temporário fora do repositório e informe o caminho a ele. CI verde não dispensa a revisão: o CI só confere o que já tem teste.
    - **Pode pular** só quando o PR muda apenas docs, textos de tela ou visual (cor, espaço, ícone), sem mudar comportamento; diga no PR que não houve revisão. Mexeu em regra, formulário, sync, permissão, saúde ou banco, revise.
    - **Fatia grande se revisa por partes** (servidor, depois app e web), cada chamada com o diff só da sua parte.
 5. Abra um pull request com o nome da fatia no título (ex.: "F0.1 Repositório e contrato") e, na descrição, o que foi feito e como verificar o "Pronta quando".
 6. Termine sempre dizendo ao Warley, em poucas linhas: qual fatia foi feita, o link do PR, o que ele precisa testar ou aprovar e qual é a próxima fatia segundo o roadmap.
+7. Proponha a próxima fatia numa sessão nova (cartão de nova sessão). Ela não começa na mesma sessão, nem antes do teste da anterior, a não ser que o roadmap diga que podem andar juntas ou que o Warley libere.
 
 ## Mapa do repositório
 
