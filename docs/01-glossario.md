@@ -45,6 +45,7 @@ Um termo, um significado. Se um termo mudar aqui, muda no código, nos testes, n
 | **Aniversário** | `birthday` | Evento anual gerado a partir da data de nascimento de uma pessoa. Não é gravado como evento; é calculado. |
 | **Repetição** | `recurrence` | Regra simples que faz um evento ou tarefa voltar: diária, semanal, mensal ou anual, com fim opcional (ADR 0009). |
 | **Ocorrência** | `occurrence` | Uma das datas em que um evento ou tarefa com repetição acontece. |
+| **Ocorrência aberta** | `open_occurrence` | A primeira ocorrência de uma tarefa com repetição, desde o prazo, ainda sem conclusão. É a que a tela mostra. |
 | **Exceção** | `exception` | Ocorrência mudada ou cancelada só naquela data ("só esta"). |
 | **Etiqueta** | `tag` | Marcador livre em evento ou tarefa ("escola", "saúde", "casa"). Serve para filtrar. Escola é uma etiqueta, não um módulo (ADR 0005). |
 | **Lista** | `list` | Coleção de itens para marcar: compras, farmácia, presentes, mala de viagem. Não guarda tarefas (ADR 0011). |
@@ -58,7 +59,7 @@ Um termo, um significado. Se um termo mudar aqui, muda no código, nos testes, n
 | **Quem faz** | `assignee` | A pessoa ou o grupo que a tarefa espera que a faça. Um ou outro, ou ninguém ("Sem dono"). Não é o Responsável. |
 | **Prazo** | `due_date`, `due_time` | O dia, e a hora se houver, até quando a tarefa deve ser feita. |
 | **Atrasada** | `overdue` | Tarefa não feita cujo prazo passou. |
-| **Feita** | `done` | Tarefa ou ocorrência marcada. As recentes ficam na seção "Feitas". |
+| **Feita** | `done` | Tarefa ou ocorrência marcada. As recentes ficam na seção "Feitas", que mostra também as puladas. |
 | **Conclusão** | `task_completion` | O registro de que uma ocorrência de uma tarefa com repetição foi feita ou pulada. |
 | **Pulada** | `skipped` | Ocorrência tirada da frente sem ter sido feita ("Pular esta"). |
 | **Lembrete** | `reminder` | Aviso com data e hora, sobre uma pessoa, que toca no celular de cada avisado. Pode estar ligado a um evento, tarefa, documento ou remédio. |

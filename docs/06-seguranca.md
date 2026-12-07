@@ -155,7 +155,7 @@ restic cifra tudo antes de sair (AES-256). A senha do repositório fica no servi
 
 ## Apagar de verdade (ADR 0028)
 
-- Apagar um item marca `deleted_at` e limpa no servidor os campos de conteúdo (título, notas, números, valores). Sobram só o id, as datas e quem apagou.
+- Apagar um item marca `deleted_at` e limpa no servidor os campos de conteúdo (título, notas, números, valores). Sobram só o id, as datas e quem apagou (e, na conclusão de tarefa, de qual tarefa ela era e a data da ocorrência).
 - O arquivo sai do disco quando nada vivo aponta para ele: nenhum anexo e nenhuma foto de perfil.
 - A foto de perfil com metadados (onde e quando foi tirada) é recusada pelo servidor (ADR 0037).
 - Os celulares recebem a exclusão e apagam a linha e os arquivos locais.

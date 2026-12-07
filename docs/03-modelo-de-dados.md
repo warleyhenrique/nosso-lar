@@ -35,7 +35,7 @@ Entidades, campos e relações. Nomes de tabela e coluna em inglês, como no glo
 | Editável | quase todas | Conflito por campo |
 | Só acréscimo | `dose`, `task_completion`, `reminder_ack`, `measurement`, `access_log` | Nunca editado; só criado (e apagado por quem pode) |
 | Só servidor | `change_log`, `web_session`, `device_token`, `blob` | Não vai para o celular |
-| Calculado | aniversário, ocorrências de repetição, aviso de validade | Não é gravado; calculado no cliente e na API |
+| Calculado | aniversário, ocorrências de repetição, aviso de validade | Não é gravado; calculado no cliente e na API (as ocorrências de tarefa, só no cliente) |
 
 ## Diagrama (fase 0 e 1)
 
@@ -160,6 +160,7 @@ No celular, cada attachment tem ainda um estado local, que não sincroniza: `not
 - `interval`: a cada N.
 - `byweekday`: só em `weekly`.
 - `until` (data) ou `count`, ou nenhum.
+- Limites: `interval` de 1 a 99, `count` de 1 a 999. Regra com `byweekday` fora da semanal, com `until` e `count` juntos, ou com `until` antes da data base, é recusada.
 
 Contas só com datas, iguais para tarefa e evento (F1.3b e F1.4):
 
@@ -222,7 +223,8 @@ No servidor há também `text_key`: o texto sem acento, caixa e espaços repetid
 
 - **Quem faz** vai sempre em par: quem muda manda os dois campos, um deles nulo. Se chegar só um, a casa anula o outro. A linha com os dois é recusada.
 - `due_time` só existe com `due_date`, e `recurrence` exige `due_date`. Anular o prazo anula a hora e a repetição.
-- `done_at`: o cliente manda um instante para marcar e `null` para desmarcar; a casa grava a hora dela e o usuário.
+- `done_at`: o cliente manda um instante para marcar e `null` para desmarcar; a casa grava a hora dela e o usuário. Com `recurrence`, um instante é recusado, e pôr a repetição limpa `done_at` e `done_by`.
+- `recurrence` é um campo só para conflito, como as listas de ids: fica o objeto inteiro que chegou por último.
 - Etiqueta que não existe sai de `tag_ids`, e o resto é aceito.
 - Apagar uma pessoa apaga as tarefas dela (`modulos/familia-e-pessoas.md`). Apagar um grupo deixa as tarefas dele sem dono. Se quem faz foi apagado enquanto a mudança esperava (mesmo numa tarefa criada sem rede), a mudança entra e a tarefa fica sem dono.
 - Limites de tela: título 120 caracteres, notas 4000.
@@ -230,6 +232,10 @@ No servidor há também `text_key`: o texto sem acento, caixa e espaços repetid
 ### `task_completion` (só acréscimo)
 
 Para tarefa com repetição (F1.3b): `task_id`, `occurrence_date`, `done_by`, `done_at`, `skipped` (booleano, para "Pular esta"). Desmarcar apaga o registro. `done_by` e `done_at` quem preenche é a casa. Há no máximo uma conclusão viva por tarefa e data.
+
+- A casa não confere se a data é uma ocorrência da regra: a ocorrência aberta ignora datas que não são (`modulos/tarefas.md`). Ao criar, confere que a tarefa existe (apagada, a recusa é `deleted`), tem repetição e não tem conclusão viva naquela data.
+- Tirar a repetição não apaga as conclusões; elas ainda podem ser desmarcadas no mesmo dia.
+- Apagar a tarefa apaga as conclusões dela. A conclusão apagada guarda só `task_id` e a data (ADR 0028).
 
 ## Lembretes
 

@@ -62,10 +62,10 @@ Números inventados.
 
 | Tarefa | Quem faz | Prazo | Repetição | Etiqueta |
 |---|---|---|---|---|
-| Levar o lixo reciclável | Bruno | quintas | semanal | casa |
+| Levar o lixo reciclável | Bruno | 10/06/2027 | semanal (quinta) | casa |
 | Assinar a agenda escolar | Ana | 11/06/2027 | — | escola |
-| Arrumar a mochila | Clara | segunda a sexta | semanal | escola |
-| Dar comida ao cachorro | grupo "filhos" | todo dia | diária | casa |
+| Arrumar a mochila | Clara | 10/06/2027 | semanal (segunda a sexta) | escola |
+| Dar comida ao cachorro | grupo "filhos" | 10/06/2027 | diária | casa |
 | Renovar a CNH | Ana | 15/07/2027 | — | — |
 
 ## Lembretes
