@@ -208,7 +208,7 @@ internal fun TodayContent(
                 }
                 AlertsCard(state, today, now, actions)
                 AdminCard(admin, state, now)
-                AgendaCard(state, today, now, actions)
+                AgendaCard(state, today, now, zone, actions)
                 TasksCard(state, today, now, actions) { task ->
                     actions.done(task)
                     marked = task
@@ -366,6 +366,7 @@ private fun AdminCard(
             @Composable {
                 ListRow(
                     title = text,
+                    modifier = Modifier.padding(horizontal = LarTheme.spacing.md),
                     support = age,
                     leading = { LarIcon(R.drawable.ms_dns, null) },
                 )
@@ -380,6 +381,7 @@ private fun AgendaCard(
     state: HomeState,
     today: Today,
     now: Instant,
+    zone: ZoneId,
     actions: TodayActions,
 ) {
     val date = homeNow(now).toLocalDate().toString()
@@ -410,7 +412,29 @@ private fun AgendaCard(
             }
         }
     val lines = parties + events
-    TodayCard("Agenda de hoje", lines.take(CARD_LINES), open.takeIf { lines.isNotEmpty() })
+    val shown = lines.take(CARD_LINES).toMutableList()
+    // "Agora" vai antes do próximo compromisso com horário, e não gasta uma das linhas do cartão.
+    if (today.events.any { it.time != null }) {
+        // A hora dos eventos vem no fuso do aparelho.
+        val time = now.atZone(zone).toLocalTime()
+        val next = today.events.indexOfFirst { item -> item.time?.let { !it.isBefore(time) } == true }
+        val at = parties.size + if (next == -1) today.events.size else next
+        val marker: @Composable () -> Unit = { NowMarker() }
+        if (at <= shown.size) shown.add(at, marker)
+    }
+    TodayCard("Agenda de hoje", shown, open.takeIf { lines.isNotEmpty() })
+}
+
+@Composable
+private fun NowMarker() {
+    Row(
+        Modifier.fillMaxWidth().padding(horizontal = LarTheme.spacing.md, vertical = LarTheme.spacing.sm),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(LarTheme.spacing.sm),
+    ) {
+        Text("Agora", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+        HorizontalDivider(Modifier.weight(1f), color = MaterialTheme.colorScheme.primary.copy(alpha = 0.45f))
+    }
 }
 
 @Composable
@@ -500,7 +524,10 @@ private fun ShoppingCard(
             @Composable {
                 ListRow(
                     title = line.text,
-                    modifier = Modifier.clickable(role = Role.Button) { actions.openList(line.listId) },
+                    modifier =
+                        Modifier
+                            .clickable(role = Role.Button) { actions.openList(line.listId) }
+                            .padding(horizontal = LarTheme.spacing.md),
                     leading = { LarIcon(R.drawable.ms_shopping_cart, null) },
                     trailing = { LarIcon(R.drawable.ms_chevron_right, null) },
                 )
