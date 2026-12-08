@@ -4,7 +4,8 @@
 - **Decisões:** ADR 0006, 0010, 0018, 0028
 - **Modelo:** `document_type`, `document`, `attachment`, `blob` (`../03-modelo-de-dados.md`)
 - **Permissões:** linhas "Tipos de documento" e "Documentos e seus arquivos" de `../02-permissoes.md`. Adultos veem os documentos de todos; a criança não vê documentos.
-- **Telas:** ainda sem tela do Stitch: pedir ao Stitch na F1.6 (`../design/telas.md`)
+- **Telas:** sem tela do Stitch: derivadas das outras e do kit (`../design/telas.md`)
+- **Em duas partes:** F1.6a, os dados e o aviso de validade (critérios 2, 3, 8 e o 7 sem arquivo); F1.6b, os arquivos (1, 4, 5, 6, 9 e o 7 completo)
 
 ## Objetivo
 
@@ -24,6 +25,7 @@ Guardar os documentos de cada pessoa (dados e arquivo) e avisar antes de vencere
 ### Tipo de documento
 
 - Carga inicial (`../03-modelo-de-dados.md`): RG, CPF, CNH (aviso 60 dias), Passaporte (60), Certidão de nascimento, Título de eleitor, Carteirinha do plano de saúde, Outro. Os demais avisam com 30 dias.
+- O nome é único (sem contar acento e caixa). Os da carga inicial mudam a antecedência, não o nome.
 - Admin e membro criam tipos novos ("Carteira de vacinação do pet", "Contrato de aluguel") e mudam a antecedência. Só o admin apaga um tipo, e só se nenhum documento o usa. Tipos da carga inicial não se apagam.
 
 ### Documento
@@ -35,13 +37,13 @@ Guardar os documentos de cada pessoa (dados e arquivo) e avisar antes de vencere
 
 ### Validade e aviso
 
-- Com validade preenchida, a API cria o lembrete de validade (`../07-lembretes.md`): N dias antes, às 09:00, avisando o próprio (adulto) ou os responsáveis (criança).
+- Com validade preenchida, a API cria o lembrete de validade (`../07-lembretes.md`): N dias antes e no dia, às 09:00, avisando o próprio (adulto) ou os responsáveis (criança).
 - Situação calculada e mostrada como chip:
 
 | Situação | Quando | Chip |
 |---|---|---|
 | Válido | Validade além do aviso | "válido" (sucesso) |
-| Vence em X dias | Dentro do aviso | "vence em 20 dias" (atenção) |
+| Vence em X dias | De N dias antes até o próprio dia | "vence em 20 dias", "vence amanhã", "vence hoje" (atenção) |
 | Vencido | Validade passou | "vencido" (erro) |
 | Sem validade | Campo vazio | nenhum chip |
 
@@ -62,6 +64,8 @@ Guardar os documentos de cada pessoa (dados e arquivo) e avisar antes de vencere
 ## Telas
 
 ### App — Documentos
+
+- Entra em "Mais", na barra de baixo.
 
 - Agrupado por pessoa (avatar e nome), cada documento numa linha com placa de ícone, tipo ou título, número abreviado e chip de situação.
 - No topo, um cartão "Vencendo" com os que estão dentro do aviso ou vencidos, se houver.
@@ -100,7 +104,7 @@ Guardar os documentos de cada pessoa (dados e arquivo) e avisar antes de vencere
 4. **Dado** a carteirinha de Davi marcada "manter offline" no celular da Ana, **quando** o limite de espaço é atingido, **então** ela continua no celular.
 5. **Dado** o arquivo da CNH da Ana, **quando** Bruno o abre, **então** fica registrado no histórico de acesso que Bruno abriu, de qual celular e quando.
 6. **Dado** a CNH da Ana com arquivo, **quando** Ana troca o arquivo, **então** o novo vira o principal e o antigo aparece em "Versão anterior"; trocando de novo, sobra só a versão imediatamente anterior.
-7. **Dado** Ana apaga o RG de Bruno, **quando** confirma, **então** o documento e o arquivo somem do servidor e dos dois celulares, e o lembrete de validade dele é desativado.
+7. **Dado** Ana apaga o RG de Bruno, **quando** confirma, **então** o documento e o arquivo somem do servidor e dos dois celulares, junto com o lembrete de validade dele.
 8. **Dado** um usuário `child` (teste), **quando** pede a lista de documentos, **então** recebe uma lista vazia e `404` ao pedir um documento pelo id.
 9. **Dado** dois documentos com o mesmo PDF, **quando** os dois sobem, **então** o servidor guarda um só arquivo.
 

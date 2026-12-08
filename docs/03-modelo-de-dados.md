@@ -97,7 +97,7 @@ O celular recebe uma cópia só de leitura. O do admin recebe `id`, `person_id`,
 
 ### `document_type`
 
-`name`, `notice_days` (antecedência padrão do aviso de validade), `builtin` (vem na carga inicial e não se apaga). Carga inicial: RG, CPF, CNH (60), Passaporte (60), Certidão de nascimento, Título de eleitor, Carteirinha do plano de saúde, Outro. Os não indicados usam 30.
+`name` (1 a 40 caracteres, único sem acento nem caixa), `notice_days` (1 a 365, antecedência padrão do aviso de validade), `builtin` (vem na carga inicial e não se apaga nem se renomeia; só a casa grava). Carga inicial: RG, CPF, CNH (60), Passaporte (60), Certidão de nascimento, Título de eleitor, Carteirinha do plano de saúde, Outro. Os não indicados usam 30.
 
 ### `document`
 
@@ -105,12 +105,15 @@ O celular recebe uma cópia só de leitura. O do admin recebe `id`, `person_id`,
 |---|---|---|---|
 | `person_id` | id | sim | De quem é |
 | `type_id` | id | sim | |
-| `title` | texto | não | Se vazio, a tela mostra o nome do tipo |
-| `number` | texto | não | |
+| `title` | texto | não | Até 80 caracteres. Se vazio, a tela mostra o nome do tipo |
+| `number` | texto | não | Até 60 caracteres |
 | `issued_on` | data | não | |
 | `expires_on` | data | não | Gera o aviso de validade |
-| `notice_days` | inteiro | não | Sobrepõe o do tipo |
-| `notes` | texto | não | |
+| `notice_days` | inteiro | não | 1 a 365. Sobrepõe o do tipo |
+| `notes` | texto | não | Até 2.000 caracteres |
+
+- Se o tipo escolhido foi apagado enquanto a mudança esperava, a casa troca para "Outro" em vez de recusar, para o documento não se perder.
+- Apagar o documento apaga os anexos e o lembrete de validade dele. Apagar uma pessoa apaga os documentos dela.
 
 ### `blob` (só servidor)
 
@@ -255,11 +258,11 @@ Para tarefa com repetição (F1.3b): `task_id`, `occurrence_date`, `done_by`, `d
 | `title` | texto | no `manual` | Nulo nos de origem: o título é o do item |
 | `subject_person_id` | id | não | Sobre quem |
 | `recipient_user_ids` | ids de usuário | sim, ≥ 1 | Avisados (ADR 0008) |
-| `origin` | `manual` \| `event` \| `task` \| `expiry` \| `medication` | sim | Não muda. Na F1.5 só `manual`, `event` e `task` |
-| `linked_kind`, `linked_id` | `event` \| `task`, id | nos de origem | O item de origem. Não mudam |
+| `origin` | `manual` \| `event` \| `task` \| `expiry` \| `medication` | sim | Não muda. `expiry` desde a F1.6; `medication` na F2 |
+| `linked_kind`, `linked_id` | `event` \| `task` \| `document`, id | nos de origem | O item de origem. Não mudam |
 | `fires_at` | instante | manual de uma vez | |
 | `time_of_day`, `start_date`, `recurrence` | hora, data, objeto | manual repetido | Os três juntos. `start_date` é a data de onde a regra conta; `recurrence` tem o formato do evento |
-| `lead_minutes` | inteiro | nos de origem | Antecedência em relação à âncora do item (abaixo) |
+| `lead_minutes` | inteiro | de evento e tarefa | Antecedência em relação à âncora do item (abaixo) |
 | `timezone` | texto | sim | `America/Sao_Paulo` na F1 |
 | `active` | booleano | sim | Falso = pausado |
 
@@ -273,7 +276,7 @@ Para tarefa com repetição (F1.3b): `task_id`, `occurrence_date`, `done_by`, `d
 - `followup_minutes` (reforço de dose) entra na F2.
 - No celular há ainda `scheduled_alarm`, só local: o que foi agendado ou já tocou.
 
-Lembretes `expiry` são criados e atualizados pela API quando muda uma validade. Detalhes em `07-lembretes.md`.
+Lembretes `expiry` são criados pela API quando um documento ganha validade, um por documento, sem `created_by` e sem `lead_minutes`: a hora sai da validade e da antecedência. Detalhes em `07-lembretes.md`.
 
 ### `reminder_ack` (só acréscimo)
 

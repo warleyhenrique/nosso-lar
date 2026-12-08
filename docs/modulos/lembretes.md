@@ -25,7 +25,7 @@ Que o aviso toque no celular certo, na hora certa, mesmo sem internet. E que dê
 - Campos do lembrete manual: título, sobre quem (opcional), quando (uma vez: data e hora; repetido: hora e repetição), avisados (pelo menos um).
 - Avisados padrão do manual: quem criou. Pode adicionar qualquer adulto; a criança (F4) cria só para si.
 - Lembretes que nascem de evento, tarefa ou validade aparecem nesta tela com a origem ("da agenda", "da tarefa", "validade do documento") e só se editam no item de origem. Tocar abre o item.
-- Quem vê um lembrete: quem criou e os avisados. O adulto que vê pode mudar e apagar. Nos de origem, aqui só mudam os avisados e a pausa.
+- Quem vê um lembrete: quem criou e os avisados. O adulto que vê pode mudar e apagar. Nos de origem, aqui só mudam os avisados e a pausa. O de validade não se apaga ali: sai junto com o documento.
 - "Feito" de qualquer avisado encerra a ocorrência para todos. "Dispensar" vale só para quem dispensou.
 - "Adiar 10 min" só neste celular.
 - "Este e os próximos" num evento cria outra série: o aviso de quem edita vai para ela, e o evento antigo fica com o seu. O aviso criado por outra pessoa não acompanha, e a tela diz a quem dividiu (quando enxerga esse aviso): "O aviso criado por Bruno não passou para a série nova. Se precisar, crie o aviso de novo."
