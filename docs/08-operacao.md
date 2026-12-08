@@ -620,7 +620,7 @@ Antes: o servidor atualizado (backup à mão primeiro) e a versão A (a primeira
 | # | O que fazer | O que esperar |
 |---|---|---|
 | U1 | Gerar a versão B ("Run workflow" na `main`) e publicar | "Publicada a versão X (N)" |
-| U2 | Publicar o mesmo arquivo de novo | Recusa: essa versão já está publicada |
+| U2 | Publicar o mesmo arquivo de novo | Recusa: "A versão N não é mais nova que a publicada (N)." |
 | U3 | No celular da Ana, abrir o app com a VPN ligada | No Hoje, "Tem uma versão nova do app" com "Atualizar" |
 | U4 | Tocar em "Atualizar" e permitir a instalação | O instalador do Android atualiza o app; ele pede o PIN e os dados continuam lá |
 | U5 | Repetir no celular do Bruno | O mesmo |
@@ -714,6 +714,8 @@ O script grava `/srv/lar/backup-status/status.json` ao fim de cada execução:
 A partir da F1.7, a API só lê esse arquivo: monta a pasta `backup-status` como somente leitura (`LAR_STATUS_DIR`) e responde `GET /server/status`, só para admin, com os avisos do cartão Administração do Hoje. Em Ajustes (F1.8), o mesmo dado mostra o último backup, o tamanho no B2, o último teste de restauração e o uso do disco. Até lá, olhar com `cat /srv/lar/backup-status/status.json`. O app nunca faz backup.
 
 ## Restaurar
+
+Se, depois de restaurar, o download do app responder que não achou o arquivo, publicar de novo o mesmo APK (`publish-apk`): ele repõe o arquivo.
 
 ### Teste trimestral (obrigatório)
 

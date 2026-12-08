@@ -42,6 +42,12 @@ describe('leitura do APK', () => {
     expect(() => readApk(changed)).toThrow('não é o que foi assinado');
   });
 
+  it('recusa id repetido no bloco de assinatura e o v3.1', () => {
+    expect(() => readApk(buildApk({ extraBlock: 0xf05368c0 }))).toThrow('id repetido');
+    expect(() => readApk(buildApk({ extraBlock: 0x1b93ad61 }))).toThrow('v3.1');
+    expect(readApk(buildApk({ extraBlock: 0x42726577 })).versionCode).toBe(200);
+  });
+
   it('um byte trocado em qualquer lugar nunca passa com outra versão', () => {
     const apk = buildApk();
     const good = JSON.stringify(readApk(apk));
@@ -106,6 +112,30 @@ describe('publicar e baixar', () => {
     const next = buildApk({ versionCode: 201 });
     await publish(next);
     expect(await stored()).toEqual([`${sha256(next)}.apk`]);
+  });
+
+  it('com o arquivo perdido, publicar o mesmo APK o repõe', async () => {
+    const apk = buildApk();
+    await publish(apk);
+    await rm(join(filesDir, 'app'), { recursive: true });
+    await publish(apk);
+    expect(await stored()).toEqual([`${sha256(apk)}.apk`]);
+  });
+
+  // Linha "Publicar versão nova do app" de docs/02-permissoes.md: não há rota, só o CLI.
+  it.each(['admin', 'member', 'child'])('%s não publica pela API', async (role) => {
+    const userId = await addUser(database.db, 'clara', { role });
+    const { auth } = await house.phone(userId);
+    for (const url of ['/app/release', '/app/latest.apk']) {
+      for (const method of ['POST', 'PUT'] as const) {
+        const response = await house.app.inject({
+          method,
+          url: `/api/v1${url}`,
+          headers: { ...auth, ...csrf },
+        });
+        expect(response.statusCode).toBe(404);
+      }
+    }
   });
 
   it('a limpeza de arquivos não apaga o APK', async () => {
@@ -176,6 +206,6 @@ describe('publicar e baixar', () => {
     expect((await get('/sync/changes?after=0', { ...auth, 'x-lar-app-version': 'x (150)' })).statusCode).toBe(200);
     expect((await get('/sync/changes?after=0', { ...auth, 'x-lar-app-version': 'local' })).statusCode).toBe(200);
     const web = { ...(await house.web('ana')), 'x-lar-app-version': 'x (1)' };
-    expect((await get('/app/release', web)).statusCode).toBe(200);
+    expect((await get('/devices', web)).statusCode).toBe(200);
   });
 });

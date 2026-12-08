@@ -65,7 +65,10 @@ object Syncer {
                 val attachments = house.attachments(vault.host, vault.token)
                 val files = AttachmentSync(local, Attachments.store(context), attachments)
                 try {
+                    // Primeiro: se o resto falhar por um defeito deste app, o aviso ainda chega.
+                    checkRelease(database, house, vault.host, vault.token)
                     SyncEngine(local).sync(transport, files, photos::upload)
+                    dao.clear(MetaKeys.UPDATE_REQUIRED)
                 } finally {
                     // O que chegou conta mesmo se o resto falhar: um "Feito" tira a notificação.
                     AlarmCenter.after(context, database)
@@ -104,8 +107,6 @@ object Syncer {
                     Log.w("NossoLar", "endereço de push não enviado: ${error.javaClass.simpleName}")
                 }
                 settleFiles(context, database, attachments)
-                checkRelease(database, house, vault.host, vault.token)
-                dao.clear(MetaKeys.UPDATE_REQUIRED)
                 dao.put(LocalMeta(MetaKeys.LAST_OK, System.currentTimeMillis().toString()))
                 dao.clear(MetaKeys.FAILED)
                 // O que chegou pode ter encerrado, mudado ou criado um alarme.
@@ -115,7 +116,6 @@ object Syncer {
                 if ((error as? HouseException.Refused)?.code == "app_outdated") {
                     // Nada se perde: as pendências vão depois de atualizar (docs/05-sync.md).
                     dao.put(LocalMeta(MetaKeys.UPDATE_REQUIRED, BuildConfig.VERSION_CODE.toString()))
-                    checkRelease(database, HttpHouse(appVersion), vault.host, vault.token)
                 }
                 val revokedByHouse = (error as? HouseException.Refused)?.code == "device_revoked"
                 // Se já pareou de novo, a recusa é do token antigo: não apaga o novo.
@@ -154,7 +154,8 @@ object Syncer {
                 dao.put(LocalMeta(MetaKeys.APP_RELEASE, packRelease(release)))
             }
         } catch (error: HouseException) {
-            // Os dados já foram; a versão se vê no próximo sync.
+            // Sem a casa, o sync para aqui, em vez de esperar o mesmo tempo outra vez.
+            if (error is HouseException.Offline) throw error
             Log.w("NossoLar", "versão do app não lida: ${error.javaClass.simpleName}")
         }
     }

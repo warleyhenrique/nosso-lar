@@ -159,7 +159,7 @@ class TodayScreenSampleTest {
     @Test
     fun atualizeOApp() {
         compose.setContent {
-            LarTheme { Surface(Modifier.fillMaxSize()) { UpdateRequired(UpdateStatus.Idle) {} } }
+            LarTheme { Surface(Modifier.fillMaxSize()) { UpdateRequired(UpdateStatus.Idle, {}, {}) } }
         }
         compose.onNodeWithText("Atualize o app").assertIsDisplayed()
         png("atualize-o-app.png")

@@ -27,6 +27,11 @@ sealed interface UpdateStatus {
 
     data object Downloading : UpdateStatus
 
+    /** Baixada. `confirm` abre o instalador de novo, se o Android não o mostrou. */
+    data class Ready(
+        val confirm: Intent,
+    ) : UpdateStatus
+
     data class Failed(
         val message: String,
     ) : UpdateStatus
@@ -42,7 +47,12 @@ object Updater {
 
     fun start(context: Context) {
         val app = context.applicationContext
-        if (state.value == UpdateStatus.Downloading) return
+        val current = state.value
+        if (current == UpdateStatus.Downloading) return
+        if (current is UpdateStatus.Ready) {
+            app.startActivity(current.confirm)
+            return
+        }
         // "Instalar apps desconhecidos": o Android pede uma vez, numa tela dele.
         if (!app.packageManager.canRequestPackageInstalls()) {
             val settings =
@@ -54,37 +64,42 @@ object Updater {
         state.value = UpdateStatus.Downloading
         scope.launch {
             val file = File(app.cacheDir, "nosso-lar.apk")
-            state.value =
-                try {
-                    download(app, file)
-                } catch (error: CancellationException) {
-                    throw error
-                } catch (error: HouseException.Offline) {
-                    UpdateStatus.Failed("Sem conexão com a casa. Ligue a VPN e tente de novo.")
-                } catch (error: Exception) {
-                    Log.w("NossoLar", "atualização falhou: ${error.javaClass.name}")
-                    UpdateStatus.Failed("Não deu para baixar a versão nova. Tente de novo.")
-                } finally {
-                    // O instalador já tem a cópia dele.
-                    file.delete()
-                }
+            try {
+                download(app, file)
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: HouseException.Offline) {
+                state.value = UpdateStatus.Failed("Não deu para baixar. Confira a VPN e o espaço no celular.")
+            } catch (error: Exception) {
+                Log.w("NossoLar", "atualização falhou: ${error.javaClass.name}")
+                state.value = UpdateStatus.Failed("Não deu para baixar a versão nova. Tente de novo.")
+            } finally {
+                // O instalador já tem a cópia dele.
+                file.delete()
+            }
         }
     }
 
     private suspend fun download(
         context: Context,
         file: File,
-    ): UpdateStatus {
-        val vault = Local.store(context).peek() ?: return UpdateStatus.Idle
+    ) {
+        val vault = Local.store(context).peek()
+        if (vault == null) {
+            state.value = UpdateStatus.Idle
+            return
+        }
         val house = HttpHouse(appVersion)
         // Pergunta de novo: outra versão pode ter sido publicada desde o último sync.
         val release = house.release(vault.host, vault.token)
         if (release == null || release.versionCode <= BuildConfig.VERSION_CODE) {
-            return UpdateStatus.Failed("Não há versão nova publicada na casa.")
+            state.value = UpdateStatus.Failed("Não há versão nova publicada na casa.")
+            return
         }
         house.downloadApk(vault.host, vault.token, release.sha256, file)
+        // Antes de entregar: o que o instalador responder vale mais.
+        state.value = UpdateStatus.Idle
         install(context, file)
-        return UpdateStatus.Idle
     }
 
     private fun install(
@@ -96,7 +111,21 @@ object Updater {
         params.setAppPackageName(context.packageName)
         params.setSize(file.length())
         val id = installer.createSession(params)
-        installer.openSession(id).use { session ->
+        try {
+            write(context, installer.openSession(id), id, file)
+        } catch (error: Exception) {
+            installer.abandonSession(id)
+            throw error
+        }
+    }
+
+    private fun write(
+        context: Context,
+        opened: PackageInstaller.Session,
+        id: Int,
+        file: File,
+    ) {
+        opened.use { session ->
             session.openWrite("nosso-lar.apk", 0, file.length()).use { output ->
                 file.inputStream().use { it.copyTo(output) }
                 session.fsync(output)
@@ -113,6 +142,20 @@ object Updater {
         }
     }
 
+    internal fun confirm(
+        context: Context,
+        intent: Intent,
+    ) {
+        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        state.value = UpdateStatus.Ready(intent)
+        // Com o app fora da frente o Android não abre: aí o botão "Atualizar" abre.
+        context.startActivity(intent)
+    }
+
+    internal fun installCancelled() {
+        state.value = UpdateStatus.Idle
+    }
+
     internal fun installFailed() {
         state.value = UpdateStatus.Failed(FAILED_INSTALL)
     }
@@ -127,10 +170,11 @@ class InstallReceiver : BroadcastReceiver() {
         when (intent.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE)) {
             PackageInstaller.STATUS_PENDING_USER_ACTION ->
                 intent.getParcelableExtra(Intent.EXTRA_INTENT, Intent::class.java)?.let {
-                    context.startActivity(it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                    Updater.confirm(context, it)
                 }
             // Deu certo, ou a pessoa cancelou.
-            PackageInstaller.STATUS_SUCCESS, PackageInstaller.STATUS_FAILURE_ABORTED -> Unit
+            PackageInstaller.STATUS_SUCCESS, PackageInstaller.STATUS_FAILURE_ABORTED ->
+                Updater.installCancelled()
             else -> Updater.installFailed()
         }
     }

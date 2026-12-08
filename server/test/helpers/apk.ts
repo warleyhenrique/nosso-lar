@@ -110,6 +110,8 @@ export function buildApk({
   versionName = '0.14.0-teste',
   scheme = 3 as 2 | 3,
   utf8 = false,
+  /** Um par a mais no bloco de assinatura, com este id. */
+  extraBlock = 0,
 } = {}): Buffer {
   const { local, central, end } = zip('AndroidManifest.xml', manifest(packageName, versionCode, versionName, utf8));
   const algorithm = u32(0x0103); // RSA PKCS#1 com SHA-256
@@ -128,8 +130,9 @@ export function buildApk({
   );
   const value = prefixed(signer);
   const pair = Buffer.concat([u64(4 + value.length), u32(scheme === 3 ? 0xf05368c0 : 0x7109871a), value]);
-  const size = pair.length + 24;
-  const block = Buffer.concat([u64(size), pair, u64(size), Buffer.from('APK Sig Block 42')]);
+  const extra = extraBlock ? Buffer.concat([u64(4), u32(extraBlock)]) : Buffer.alloc(0);
+  const size = pair.length + extra.length + 24;
+  const block = Buffer.concat([u64(size), pair, extra, u64(size), Buffer.from('APK Sig Block 42')]);
   const last = Buffer.from(end);
   last.writeUInt32LE(local.length + block.length, 16);
   return Buffer.concat([local, block, central, last]);

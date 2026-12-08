@@ -45,7 +45,7 @@ fun MainScreen(
     val context = LocalContext.current
     if (state.updateRequired) {
         val status by Updater.status.collectAsStateWithLifecycle()
-        Surface(Modifier.fillMaxSize()) { UpdateRequired(status) { Updater.start(context) } }
+        Surface(Modifier.fillMaxSize()) { UpdateRequired(status, { Updater.start(context) }, model::refresh) }
         return
     }
     var tab by rememberSaveable { mutableStateOf("today") }

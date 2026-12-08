@@ -5,7 +5,8 @@ info:
     Contrato da API. É a fonte da verdade; os tipos da web e o cliente Kotlin são gerados daqui.
     Toda chamada que muda dados leva o cabeçalho `X-Requested-With: lar`; sem ele a resposta é
     403 `csrf`. Com a senha temporária ainda não trocada, as rotas que não são de sessão nem de
-    troca de senha respondem 403 `password_change_required`.
+    troca de senha respondem 403 `password_change_required`. Com o token de um celular cujo app é
+    antigo demais, toda rota menos as de `/app` responde 426 `app_outdated`.
   version: 0.13.0
 servers:
   - url: /api/v1

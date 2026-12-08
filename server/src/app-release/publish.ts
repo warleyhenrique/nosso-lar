@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { mkdir, open, readdir, rename, unlink } from 'node:fs/promises';
+import { mkdir, open, readdir, rename, stat, unlink } from 'node:fs/promises';
 import { join } from 'node:path';
 import { transaction } from '../db/pool.js';
 import type { Db } from '../db/pool.js';
@@ -58,7 +58,10 @@ export async function publishApk(
     // Duas publicações ao mesmo tempo não se atravessam.
     await client.query('lock table app_release in exclusive mode');
     const current = await latestRelease(client);
-    if (current && info.versionCode <= current.version_code) {
+    // O mesmo APK de novo só serve para repor um arquivo que sumiu (uma restauração, por exemplo).
+    const missing =
+      current?.sha256 === sha256 && !(await stat(apkPath(filesDir, sha256)).catch(() => null));
+    if (current && info.versionCode <= current.version_code && !missing) {
       throw new ApkError(
         `A versão ${info.versionCode} não é mais nova que a publicada (${current.version_code}).`,
       );
@@ -73,15 +76,33 @@ export async function publishApk(
       await file.close();
     }
     await rename(temporary, apkPath(filesDir, sha256));
-    await client.query(
-      `insert into app_release (version_code, version_name, sha256, size_bytes, cert_sha256, published_at)
-       values ($1, $2, $3, $4, $5, $6)`,
-      [info.versionCode, info.versionName, sha256, apk.length, info.certSha256, now],
-    );
+    if (!missing) {
+      await client.query(
+        `insert into app_release (version_code, version_name, sha256, size_bytes, cert_sha256, published_at)
+         values ($1, $2, $3, $4, $5, $6)`,
+        [info.versionCode, info.versionName, sha256, apk.length, info.certSha256, now],
+      );
+    }
   });
-  // Só depois de gravado: até aqui o anterior ainda era o que os celulares baixavam.
-  for (const name of await readdir(folder)) {
-    if (name !== `${sha256}.apk`) await unlink(join(folder, name));
-  }
+  await dropOld(db, filesDir);
   return info;
+}
+
+/**
+ * Só depois de gravado: até aqui o anterior ainda era o que os celulares baixavam. Com a mesma
+ * trava, para não apagar o de uma publicação que veio logo atrás. Falhar aqui não desfaz nada.
+ */
+async function dropOld(db: Db, filesDir: string): Promise<void> {
+  const folder = join(filesDir, 'app');
+  try {
+    await transaction(db, async (client) => {
+      await client.query('lock table app_release in exclusive mode');
+      const keep = `${(await latestRelease(client))?.sha256}.apk`;
+      for (const name of await readdir(folder)) {
+        if (name !== keep) await unlink(join(folder, name));
+      }
+    });
+  } catch (error) {
+    console.warn(`Não deu para apagar o APK anterior (${(error as NodeJS.ErrnoException).code}).`);
+  }
 }

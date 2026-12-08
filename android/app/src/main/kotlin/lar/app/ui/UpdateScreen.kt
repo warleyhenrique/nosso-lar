@@ -16,6 +16,7 @@ import androidx.compose.ui.text.style.TextAlign
 import lar.app.R
 import lar.app.ui.kit.EmptyState
 import lar.app.ui.kit.LarButton
+import lar.app.ui.kit.LarButtonVariant
 import lar.app.ui.theme.LarTheme
 import lar.app.update.UpdateStatus
 
@@ -24,6 +25,7 @@ import lar.app.update.UpdateStatus
 internal fun UpdateRequired(
     status: UpdateStatus,
     update: () -> Unit,
+    retry: () -> Unit,
 ) {
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(LarTheme.spacing.md),
@@ -41,6 +43,7 @@ internal fun UpdateRequired(
             enabled = status != UpdateStatus.Downloading,
             icon = R.drawable.ms_download,
         )
+        LarButton("Tentar de novo", retry, Modifier.fillMaxWidth(), variant = LarButtonVariant.Ghost)
         updateText(status)?.let {
             Text(
                 it,
@@ -56,5 +59,6 @@ internal fun updateText(status: UpdateStatus): String? =
     when (status) {
         UpdateStatus.Idle -> null
         UpdateStatus.Downloading -> "Baixando a versão nova…"
+        is UpdateStatus.Ready -> "Toque em Atualizar para instalar."
         is UpdateStatus.Failed -> status.message
     }

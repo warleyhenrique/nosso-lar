@@ -19,6 +19,7 @@ const CENTRAL = 0x02014b50;
 const MAGIC = 'APK Sig Block 42';
 const V3 = 0xf05368c0;
 const V2 = 0x7109871a;
+const V31 = 0x1b93ad61;
 const CHUNK = 1024 * 1024;
 
 type Hash = 'sha256' | 'sha512';
@@ -104,7 +105,10 @@ function signingBlock(apk: Buffer, zip: Zip): { start: number; blocks: Map<numbe
   while (at + 12 <= footer) {
     const length = Number(apk.readBigUInt64LE(at));
     if (length < 4 || at + 8 + length > footer) throw new ApkError('O bloco de assinatura está cortado.');
-    blocks.set(apk.readUInt32LE(at + 8), apk.subarray(at + 12, at + 8 + length));
+    const id = apk.readUInt32LE(at + 8);
+    // Com um id repetido, a casa e o Android poderiam ler blocos diferentes.
+    if (blocks.has(id)) throw new ApkError('O bloco de assinatura tem um id repetido.');
+    blocks.set(id, apk.subarray(at + 12, at + 8 + length));
     at += 8 + length;
   }
   return { start, blocks };
@@ -132,6 +136,8 @@ function contentDigest(apk: Buffer, zip: Zip, blockStart: number, hash: Hash): B
 /** Confere a assinatura e o conteúdo, e devolve o SHA-256 do certificado. */
 function verifySignature(apk: Buffer, zip: Zip): string {
   const { start, blocks } = signingBlock(apk, zip);
+  // O Android lê o v3.1 antes do v3. A casa não troca de chave, então não o aceita.
+  if (blocks.has(V31)) throw new ApkError('O APK tem troca de chave (v3.1), que a casa não aceita.');
   const v3 = blocks.get(V3);
   const value = v3 ?? blocks.get(V2);
   if (!value) throw new ApkError('O APK não tem a assinatura v2 ou v3.');

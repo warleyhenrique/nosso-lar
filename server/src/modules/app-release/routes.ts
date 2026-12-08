@@ -30,10 +30,11 @@ export async function appReleaseRoutes(app: FastifyInstance, { db, contract }: O
     const release = await latestRelease(db);
     if (!release) return notFound(reply);
     const path = apkPath(app.files.directory, release.sha256);
-    if (!(await stat(path).catch(() => null))) return notFound(reply);
+    const file = await stat(path).catch(() => null);
+    if (!file) return notFound(reply);
     return reply
       .header('content-type', 'application/vnd.android.package-archive')
-      .header('content-length', release.size_bytes)
+      .header('content-length', file.size)
       .header('content-disposition', `attachment; filename="nosso-lar-${release.version_code}.apk"`)
       .send(createReadStream(path));
   });
