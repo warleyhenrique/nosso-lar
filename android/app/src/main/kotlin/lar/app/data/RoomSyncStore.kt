@@ -65,6 +65,12 @@ object MetaKeys {
     /** Os avisos do servidor que o admin viu por último, e quando. */
     const val SERVER_STATUS = "server.alerts"
     const val SERVER_STATUS_AT = "server.alerts_at"
+
+    /** A versão do app publicada na casa, como `packRelease` guarda. */
+    const val APP_RELEASE = "app.release"
+
+    /** O número da versão que a casa recusou por ser antiga. */
+    const val UPDATE_REQUIRED = "app.refused_code"
 }
 
 private val TEXT_FIELDS =

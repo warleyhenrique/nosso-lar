@@ -86,6 +86,7 @@ import lar.app.tasks.doneFields
 import lar.app.tasks.dueDate
 import lar.app.tasks.recurrence
 import lar.app.ui.AccessApi
+import lar.app.update.newerRelease
 import java.time.Instant
 import java.time.ZoneId
 
@@ -136,6 +137,10 @@ data class HomeState(
     /** Os avisos do servidor (só o admin tem), como `packAlerts` guarda. */
     val serverStatus: String? = null,
     val serverStatusAt: Long? = null,
+    /** O nome da versão nova publicada na casa, se for mais nova que esta. */
+    val update: String? = null,
+    /** A casa não aceita mais esta versão. */
+    val updateRequired: Boolean = false,
 )
 
 private class HomeFiles(
@@ -239,6 +244,9 @@ private fun watchHome(database: LarDatabase): Flow<HomeState> {
                 todayOnlyMine = meta[MetaKeys.TODAY_ONLY_ME] == "1",
                 serverStatus = meta[MetaKeys.SERVER_STATUS],
                 serverStatusAt = meta[MetaKeys.SERVER_STATUS_AT]?.toLongOrNull(),
+                update = newerRelease(meta[MetaKeys.APP_RELEASE], BuildConfig.VERSION_CODE.toLong())?.versionName,
+                // Depois de atualizar, o número guardado já não é o desta versão.
+                updateRequired = meta[MetaKeys.UPDATE_REQUIRED] == BuildConfig.VERSION_CODE.toString(),
             )
         }
     val warnings =

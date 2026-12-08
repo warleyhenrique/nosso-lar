@@ -51,7 +51,8 @@ V = vê, C = cria, E = edita, A = apaga, — = nada.
 | Lembretes | V C E A (todos em que é avisado ou que criou) | Idem | V os próprios; cria só para si; marca como feito |
 | Hoje | Sim, com cartões de administração | Sim | Sim, só com o que ela vê |
 | Ajustes do servidor: último backup, disco, versão; cartão Administração do Hoje (`GET /server/status`) | V | — | — |
-| Publicar versão nova do app (APK) | Sim | — | — |
+| Publicar versão nova do app (APK), só pela linha de comando do servidor | Sim | — | — |
+| Ver e baixar a versão do app (`GET /app/release`, `GET /app/latest.apk`) | Sim | Sim | Sim |
 
 Notas:
 

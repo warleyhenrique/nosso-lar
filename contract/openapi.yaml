@@ -5,8 +5,9 @@ info:
     Contrato da API. É a fonte da verdade; os tipos da web e o cliente Kotlin são gerados daqui.
     Toda chamada que muda dados leva o cabeçalho `X-Requested-With: lar`; sem ele a resposta é
     403 `csrf`. Com a senha temporária ainda não trocada, as rotas que não são de sessão nem de
-    troca de senha respondem 403 `password_change_required`.
-  version: 0.12.0
+    troca de senha respondem 403 `password_change_required`. Com o token de um celular cujo app é
+    antigo demais, toda rota menos as de `/app` responde 426 `app_outdated`.
+  version: 0.13.0
 servers:
   - url: /api/v1
 tags:
@@ -42,6 +43,8 @@ tags:
     description: Troca de mudanças entre o celular e o servidor (docs/05-sync.md).
   - name: server
     description: A situação do servidor, para o admin
+  - name: app
+    description: A versão do app publicada na casa (ADR 0029).
 paths:
   /hello:
     get:
@@ -2366,6 +2369,12 @@ paths:
           $ref: '#/components/responses/Error'
         '413':
           $ref: '#/components/responses/Error'
+        '426':
+          description: O app é antigo demais (`app_outdated`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
   /sync/changes:
     get:
       tags: [sync]
@@ -2398,6 +2407,51 @@ paths:
         '400':
           $ref: '#/components/responses/Error'
         '401':
+          $ref: '#/components/responses/Error'
+        '426':
+          description: O app é antigo demais (`app_outdated`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /app/release:
+    get:
+      tags: [app]
+      operationId: getAppRelease
+      summary: A versão do app publicada na casa
+      security:
+        - webSession: []
+        - deviceToken: []
+      responses:
+        '200':
+          description: A versão mais nova publicada.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AppRelease'
+        '401':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+  /app/latest.apk:
+    get:
+      tags: [app]
+      operationId: downloadApp
+      summary: Baixar o APK publicado
+      security:
+        - webSession: []
+        - deviceToken: []
+      responses:
+        '200':
+          description: O arquivo.
+          content:
+            application/vnd.android.package-archive:
+              schema:
+                type: string
+                format: binary
+        '401':
+          $ref: '#/components/responses/Error'
+        '404':
           $ref: '#/components/responses/Error'
   /server/status:
     get:
@@ -2438,6 +2492,25 @@ components:
           schema:
             $ref: '#/components/schemas/Error'
   schemas:
+    AppRelease:
+      type: object
+      additionalProperties: false
+      required: [version_code, version_name, sha256, size_bytes, published_at]
+      properties:
+        version_code:
+          type: integer
+          format: int64
+        version_name:
+          type: string
+        sha256:
+          type: string
+          description: SHA-256 do arquivo, em hexadecimal.
+        size_bytes:
+          type: integer
+          format: int64
+        published_at:
+          type: string
+          format: date-time
     ServerStatus:
       type: object
       additionalProperties: false
