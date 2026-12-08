@@ -643,8 +643,7 @@ private fun WeekDays(
                                         go.select(freeDay.date)
                                         go.view(AgendaView.Day)
                                     },
-                                )
-                                .semantics {
+                                ).semantics {
                                     contentDescription = "${dayTitle(freeDay.date)}, sem eventos"
                                 },
                             contentAlignment = Alignment.Center,
