@@ -12,6 +12,7 @@ import androidx.work.OutOfQuotaPolicy
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
+import lar.app.files.FileWorker
 import lar.app.reminders.AlarmCenter
 import java.util.concurrent.TimeUnit
 
@@ -89,5 +90,6 @@ object SyncScheduler {
         manager.cancelUniqueWork(ONCE)
         manager.cancelUniqueWork(PERIODIC)
         manager.cancelUniqueWork(PUSH)
+        FileWorker.cancel(context)
     }
 }

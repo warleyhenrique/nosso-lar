@@ -7,6 +7,7 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.long
+import lar.api.client.AttachmentsApi
 import lar.api.client.DevicesApi
 import lar.api.client.HelloApi
 import lar.api.client.SyncApi
@@ -14,6 +15,8 @@ import lar.api.client.UsersApi
 import lar.api.infrastructure.ClientError
 import lar.api.infrastructure.ClientException
 import lar.api.infrastructure.ServerException
+import lar.api.model.AccessLogOpening
+import lar.api.model.AccessLogUpload
 import lar.api.model.AdultRole
 import lar.api.model.Device
 import lar.api.model.Error
@@ -26,9 +29,13 @@ import lar.api.model.SyncChangeOut
 import lar.api.model.SyncEntity
 import lar.api.model.SyncPushRequest
 import lar.api.model.UserCreate
+import lar.app.files.AccessEntry
+import lar.app.files.AttachmentTransport
 import lar.app.files.BlobTransport
+import lar.app.files.Opening
 import lar.app.push.PushAddress
 import lar.app.push.PushTransport
+import lar.app.sync.ATTACHMENT
 import lar.app.sync.DELETE
 import lar.app.sync.DOCUMENT
 import lar.app.sync.DOCUMENT_TYPE
@@ -36,6 +43,7 @@ import lar.app.sync.EVENT
 import lar.app.sync.EVENT_EXCEPTION
 import lar.app.sync.GROUP
 import lar.app.sync.Incoming
+import lar.app.sync.KEEP_OFFLINE
 import lar.app.sync.LIST
 import lar.app.sync.LIST_FAVORITE
 import lar.app.sync.LIST_ITEM
@@ -56,6 +64,7 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import java.io.IOException
+import java.time.OffsetDateTime
 import java.util.UUID
 import java.util.concurrent.TimeUnit
 import javax.net.ssl.SSLException
@@ -122,6 +131,8 @@ private val ENTITIES =
         REMINDER_ACK,
         DOCUMENT_TYPE,
         DOCUMENT,
+        ATTACHMENT,
+        KEEP_OFFLINE,
     )
 private val OPS = setOf(UPSERT, DELETE, "revoke")
 
@@ -284,6 +295,71 @@ class HttpHouse(
                             else -> throw refusedBody(it.body.string())
                         }
                     }
+                }
+        }
+
+    /**
+     * Os arquivos dos documentos. Saem só pelo anexo, e pelo OkHttp direto, como as fotos: nada vai
+     * para o disco sem cifra.
+     */
+    fun attachments(
+        host: String,
+        token: String,
+    ): AttachmentTransport =
+        object : AttachmentTransport, BlobTransport by blobs(host, token) {
+            private val http = client(token)
+            private val api = AttachmentsApi(baseUrl(host), client(token))
+
+            private suspend fun fetch(path: String): ByteArray? =
+                call {
+                    http.newCall(Request.Builder().url("${baseUrl(host)}$path").build()).execute().use {
+                        when {
+                            it.isSuccessful -> it.body.bytes()
+                            it.code == 404 -> null
+                            else -> throw refusedBody(it.body.string())
+                        }
+                    }
+                }
+
+            private fun version(previous: Boolean) = if (previous) "previous" else "current"
+
+            override suspend fun file(
+                attachmentId: String,
+                previous: Boolean,
+                keepOffline: Boolean,
+            ): ByteArray? {
+                val purpose = if (keepOffline) "keep_offline" else "open"
+                return fetch("/attachments/$attachmentId/file?version=${version(previous)}&purpose=$purpose")
+            }
+
+            override suspend fun thumb(
+                attachmentId: String,
+                previous: Boolean,
+            ): ByteArray? = fetch("/attachments/$attachmentId/thumb?version=${version(previous)}")
+
+            override suspend fun send(openings: List<Opening>): List<String> {
+                val entries =
+                    openings.map { opening ->
+                        AccessLogOpening(
+                            UUID.fromString(opening.id),
+                            UUID.fromString(opening.attachmentId),
+                            AccessLogOpening.Version.entries.first { it.value == opening.version },
+                            OffsetDateTime.parse(opening.at),
+                        )
+                    }
+                return call { api.sendAccessLog(AccessLogUpload(entries)) }.results.map { it.id.toString() }
+            }
+
+            override suspend fun accessLog(documentId: String): List<AccessEntry> =
+                call { api.getDocumentAccessLog(UUID.fromString(documentId)) }.map {
+                    AccessEntry(
+                        userId = it.userId.toString(),
+                        deviceName = it.deviceName,
+                        attachmentName = it.attachmentName,
+                        downloaded = it.action.value == "downloaded",
+                        previous = it.version.value == "previous",
+                        at = it.at.toInstant(),
+                    )
                 }
         }
 

@@ -1,6 +1,7 @@
 package lar.app
 
 import kotlinx.coroutines.test.runTest
+import lar.app.files.Opening
 import lar.app.network.HouseException
 import lar.app.network.HttpHouse
 import lar.app.push.PushAddress
@@ -131,6 +132,36 @@ class HttpHouseTest {
 
                 assertEquals(listOf("person"), page.changes.map { it.entity })
                 assertEquals(3L, page.nextCursor)
+            }
+        }
+
+    @Test
+    fun `o arquivo sai pelo anexo e o historico vai em JSON`() =
+        runTest {
+            MockWebServer().use { server ->
+                server.enqueue(MockResponse().setBody("pdf"))
+                server.enqueue(MockResponse().setResponseCode(404))
+                server.enqueue(
+                    MockResponse()
+                        .setHeader("Content-Type", "application/json")
+                        .setBody("""{"results":[{"id":"$ID","status":"rejected"}]}"""),
+                )
+                server.start()
+                val files = HttpHouse("0.11.0 (7)") { server.url("/api/v1").toString() }.attachments("casa", "segredo")
+
+                assertEquals("pdf", files.file(ID, previous = false, keepOffline = true)?.decodeToString())
+                assertNull(files.thumb(ID, previous = true))
+                val done = files.send(listOf(Opening(ID, ID, "current", "2027-06-10T10:00:00Z")))
+
+                assertEquals(listOf(ID), done)
+                assertEquals(
+                    "/api/v1/attachments/$ID/file?version=current&purpose=keep_offline",
+                    server.takeRequest().path,
+                )
+                assertEquals("/api/v1/attachments/$ID/thumb?version=previous", server.takeRequest().path)
+                val sent = server.takeRequest()
+                assertEquals("/api/v1/access-log", sent.path)
+                assertEquals("Bearer segredo", sent.getHeader("Authorization"))
             }
         }
 }
