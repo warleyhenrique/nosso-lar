@@ -337,7 +337,6 @@ private fun LocalRow.toAck() =
         rejection = rejection,
     )
 
-/** O que os lembretes olham. O que está para ser apagado já não conta. */
 /**
  * Guarda o papel que a casa disse. A criança não vê documentos, e a casa não manda apagar os que já
  * estavam aqui: saem agora. Quem deixa de ser criança pede a casa toda de novo, porque o cursor
@@ -362,6 +361,7 @@ fun LarDatabase.keepRole(role: String) =
         }
     }
 
+/** O que os lembretes olham. O que está para ser apagado já não conta. */
 fun SyncDao.reminderData(): ReminderData {
     val gone = deleting().toSet()
 
