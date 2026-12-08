@@ -154,18 +154,20 @@ internal fun SettingsContent(
         Text("Lembretes", style = MaterialTheme.typography.titleMedium)
         AlarmWarnings(health)
         LarCard {
-            ListRow("Notificações", support = if (health.notifications) "Ligadas" else "Desligadas")
+            ListRow("Notificações", inset(), support = if (health.notifications) "Ligadas" else "Desligadas")
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-            ListRow("Alarmes exatos", support = if (health.exact) "Liberados" else "Bloqueados")
+            ListRow("Alarmes exatos", inset(), support = if (health.exact) "Liberados" else "Bloqueados")
             if (!isChild(state.role)) {
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                ListRow("Avisos de validade", support = "Sem som, no canal Avisos do Android")
+                ListRow("Avisos de validade", inset(), support = "Sem som, no canal Avisos do Android")
             }
             if (!isChild(state.role)) {
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                 ListRow(
                     "Avisar aniversários",
-                    Modifier.toggleable(state.birthdaysOn, role = Role.Checkbox, onValueChange = birthdays),
+                    Modifier
+                        .toggleable(state.birthdaysOn, role = Role.Checkbox, onValueChange = birthdays)
+                        .then(inset()),
                     support = "1 dia antes, às 09:00, neste celular",
                     trailing = { LarCheckbox(state.birthdaysOn, birthdays) },
                 )
@@ -181,6 +183,10 @@ internal fun SettingsContent(
     }
 }
 
+/** A folga das linhas dentro dos cartões, que não têm espaço por dentro. */
+@Composable
+private fun inset(): Modifier = Modifier.padding(horizontal = LarTheme.spacing.md)
+
 @Composable
 private fun ThisPhone(
     state: HomeState,
@@ -190,13 +196,14 @@ private fun ThisPhone(
     Text("Este celular", style = MaterialTheme.typography.titleMedium)
     if (state.failed && state.pending > 0) Notice(waiting(state.pending), tone = NoticeTone.Offline)
     LarCard {
-        ListRow("Versão do app", support = appVersion)
+        ListRow("Versão do app", inset(), support = appVersion)
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-        ListRow(state.lastOk?.let { "Sincronizado às ${clockTime(it)}" } ?: "Ainda não sincronizou")
+        ListRow(state.lastOk?.let { "Sincronizado às ${clockTime(it)}" } ?: "Ainda não sincronizou", inset())
         if (state.update != null) {
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
             ListRow(
                 "Tem uma versão nova do app",
+                inset(),
                 support = updateText(updating),
                 trailing = {
                     LarButton(
@@ -230,27 +237,28 @@ private fun HomeServer(
     val backup = unpackBackup(state.serverBackup)
     alerts.forEach { Notice(it, tone = NoticeTone.Attention) }
     LarCard {
-        ListRow("Situação", support = if (alerts.isEmpty()) "Em dia" else "Precisa de atenção")
+        ListRow("Situação", inset(), support = if (alerts.isEmpty()) "Em dia" else "Precisa de atenção")
         host?.let {
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
             ListRow(
                 "Endereço",
+                inset(),
                 extra = { Text(it, style = LarTheme.mono, color = MaterialTheme.colorScheme.onSurfaceVariant) },
             )
         }
         backup?.let { diskText(it, now) }?.let {
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-            ListRow("Disco de dados", support = it)
+            ListRow("Disco de dados", inset(), support = it)
         }
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-        ListRow("Versão do app publicada", support = state.published ?: "Nenhuma versão publicada ainda")
+        ListRow("Versão do app publicada", inset(), support = state.published ?: "Nenhuma versão publicada ainda")
     }
     if (backup != null) {
         Text("Backup", style = MaterialTheme.typography.titleMedium)
         LarCard {
             backupLines(backup, now).forEachIndexed { index, (name, detail) ->
                 if (index > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                ListRow(name, support = detail)
+                ListRow(name, inset(), support = detail)
             }
         }
     }
