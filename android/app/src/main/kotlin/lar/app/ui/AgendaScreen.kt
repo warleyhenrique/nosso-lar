@@ -38,6 +38,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
@@ -508,12 +509,20 @@ private fun Home(
                 }
                 AgendaView.Week -> {
                     if (empty && !filter.active) Muted("Semana livre por enquanto.")
-                    days.forEach { WeekDay(state, it, today, go) }
+                    WeekDays(state, days, today, go)
                 }
                 AgendaView.Month -> {
                     MonthGrid(state, days, day, today, go.select)
-                    Text(dayTitle(day), style = MaterialTheme.typography.titleMedium)
                     val chosen = days.find { it.date == day }
+                    val count = chosen?.let { it.items.size + it.birthdays.size } ?: 0
+                    Text(
+                        when (count) {
+                            0 -> dayTitle(day)
+                            1 -> "${dayTitle(day)} · 1 evento"
+                            else -> "${dayTitle(day)} · $count eventos"
+                        },
+                        style = MaterialTheme.typography.titleMedium,
+                    )
                     if (chosen == null || chosen.empty) Muted("Nada marcado.") else Items(state, chosen, go)
                 }
             }
@@ -599,6 +608,53 @@ private fun Filters(
     if (editingTags) TagsDialog(state.tags, actions.saveTag, actions.deleteTag) { editingTags = false }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun WeekDays(
+    state: HomeState,
+    days: List<AgendaDay>,
+    today: LocalDate,
+    go: Navigation,
+) {
+    var index = 0
+    Column(verticalArrangement = Arrangement.spacedBy(LarTheme.spacing.sm)) {
+        while (index < days.size) {
+            val day = days[index]
+            if (!day.empty) {
+                WeekDay(state, day, today, go)
+                index++
+            } else {
+                val empty = days.drop(index).takeWhile { it.empty }
+                FlowRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(LarTheme.spacing.sm),
+                    verticalArrangement = Arrangement.spacedBy(LarTheme.spacing.xs),
+                ) {
+                    empty.forEach { freeDay ->
+                        Box(
+                            Modifier
+                                .clip(CircleShape)
+                                .background(MaterialTheme.colorScheme.surfaceContainer)
+                                .heightIn(min = 48.dp)
+                                .clickable(role = Role.Button) {
+                                    go.select(freeDay.date)
+                                    go.view(AgendaView.Day)
+                                }
+                                .semantics {
+                                    contentDescription = "${dayTitle(freeDay.date)}, sem eventos"
+                                }.padding(horizontal = LarTheme.spacing.sm),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(dayTitle(freeDay.date), style = MaterialTheme.typography.labelLarge)
+                        }
+                    }
+                }
+                index += empty.size
+            }
+        }
+    }
+}
+
 @Composable
 private fun WeekDay(
     state: HomeState,
@@ -606,20 +662,25 @@ private fun WeekDay(
     today: LocalDate,
     go: Navigation,
 ) {
-    Column(verticalArrangement = Arrangement.spacedBy(LarTheme.spacing.sm)) {
-        Text(
-            dayTitle(day.date),
+    Column(verticalArrangement = Arrangement.spacedBy(LarTheme.spacing.xs)) {
+        Row(
             Modifier
                 .fillMaxWidth()
+                .heightIn(min = 48.dp)
                 // Tocar no dia o abre, e o (+) passa a criar nele.
                 .clickable(role = Role.Button) {
                     go.select(day.date)
                     go.view(AgendaView.Day)
                 },
-            style = MaterialTheme.typography.titleMedium,
-            color =
-                if (day.date == today) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
-        )
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                dayTitle(day.date),
+                style = MaterialTheme.typography.titleMedium,
+                color =
+                    if (day.date == today) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+            )
+        }
         if (!day.empty) Items(state, day, go)
     }
 }

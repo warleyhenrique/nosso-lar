@@ -48,9 +48,9 @@ import lar.app.documents.ExpiryTone
 import lar.app.documents.PickedFile
 import lar.app.documents.byPerson
 import lar.app.documents.documentName
+import lar.app.documents.expiryOf
 import lar.app.documents.expiresOn
 import lar.app.documents.expiring
-import lar.app.documents.expiryOf
 import lar.app.documents.filesOf
 import lar.app.documents.matches
 import lar.app.documents.noticeOf
@@ -299,14 +299,45 @@ private fun Listed(
     val urgent = expiring(found, state.documentTypes, today)
     if (urgent.isNotEmpty()) {
         Column(verticalArrangement = Arrangement.spacedBy(LarTheme.spacing.sm)) {
-            Text("Vencendo", style = MaterialTheme.typography.titleMedium)
-            Rows(state, urgent, today, named = true, open)
+            Text("Vencendo (${urgent.size})", style = MaterialTheme.typography.titleMedium)
+            ExpiringRows(state, urgent, today, open)
         }
     }
     byPerson(found, state.people, state.documentTypes).forEach { (owner, documents) ->
         Column(verticalArrangement = Arrangement.spacedBy(LarTheme.spacing.sm)) {
             Owner(owner)
-            Rows(state, documents, today, named = false, open)
+            Rows(state, documents, today, open)
+        }
+    }
+}
+
+/** O destaque de validade é compacto; os detalhes completos continuam agrupados por pessoa abaixo. */
+@Composable
+private fun ExpiringRows(
+    state: HomeState,
+    documents: List<LocalRow>,
+    today: LocalDate,
+    open: (String) -> Unit,
+) {
+    LarCard {
+        documents.forEachIndexed { index, document ->
+            if (index > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            val owner = state.people.find { it.id == document.text("person_id") }?.let(::shownName)
+            val status = expiryOf(document, state.documentTypes, today)?.text
+            ListRow(
+                title = documentName(document, state.documentTypes),
+                modifier = Modifier.fillMaxWidth().clickable { open(document.id) },
+                support = listOfNotNull(owner, status).joinToString(" · ").ifEmpty { null },
+                leading = {
+                    LarIcon(
+                        R.drawable.ms_warning,
+                        null,
+                        Modifier.padding(LarTheme.spacing.sm).size(24.dp),
+                        MaterialTheme.colorScheme.secondary,
+                    )
+                },
+                extra = { document.rejection?.let { Rejection(it) } },
+            )
         }
     }
 }
@@ -323,24 +354,21 @@ private fun Owner(person: LocalRow) {
     }
 }
 
-/** `named`: no "Vencendo" os documentos vêm misturados, e cada linha diz de quem é. */
 @Composable
 private fun Rows(
     state: HomeState,
     documents: List<LocalRow>,
     today: LocalDate,
-    named: Boolean,
     open: (String) -> Unit,
 ) {
     LarCard {
         documents.forEachIndexed { index, document ->
             if (index > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-            val whose = state.people.find { it.id == document.text("person_id") }?.let(::shownName)
-            val support = listOfNotNull(whose.takeIf { named }, document.text("number")?.let(::shortNumber))
+            val support = document.text("number")?.let(::shortNumber)
             ListRow(
                 documentName(document, state.documentTypes),
                 Modifier.fillMaxWidth().clickable { open(document.id) },
-                support = support.joinToString(" · ").ifEmpty { null },
+                support = support,
                 leading = {
                     LarIcon(
                         R.drawable.ms_description,

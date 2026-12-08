@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
@@ -736,6 +737,8 @@ private fun TaskForm(
     val own = ownReminder(state.reminders, task?.id, state.userId)
     val warn = rememberWarnState(own)
     val lead = warn.lead?.let(::taskLead)?.takeIf { day != null }
+    val rule = repeat.rule().takeIf { day != null }
+    val problem = repeatProblem(rule, day, before, today)
     val usual =
         taskRecipients(state.userId.orEmpty(), personId, groupId, state.people, state.groups, state.users)
             .filter { it.isNotEmpty() }
@@ -748,94 +751,101 @@ private fun TaskForm(
         groupId = group
     }
 
+    fun saveTask() {
+        val after = TaskDraft(title, notes, personId, groupId, day, hour, chosen, rule)
+        val fields = draftFields(before, after, today)
+        val saved = if (fields.isEmpty()) null else Operation(TASK, task?.id, fields)
+        val warning = warnOperation(own, FROM_TASK, task?.id ?: NEW_EVENT, lead, warn.recipients(usual))
+        val all = listOfNotNull(saved, warning)
+        if (all.isNotEmpty()) actions.saveAll(all)
+        close()
+    }
+
     Column(
-        Modifier
-            .safeDrawingPadding()
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(LarTheme.spacing.md),
-        verticalArrangement = Arrangement.spacedBy(LarTheme.spacing.md),
+        Modifier.safeDrawingPadding().imePadding().fillMaxSize(),
     ) {
-        Text(if (task == null) "Nova tarefa" else "Editar tarefa", style = MaterialTheme.typography.headlineLarge)
-        LarTextField(
-            value = title,
-            onValueChange = { title = it.take(120) },
-            label = "O que fazer",
-            modifier = Modifier.fillMaxWidth(),
-            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
-        )
-        Text("Quem faz", style = MaterialTheme.typography.labelLarge)
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(LarTheme.spacing.sm)) {
-            LarFilterChip("Ninguém", personId == null && groupId == null, { assign(null, null) })
-            state.people.sortedBy { !livesHere(it) }.forEach { person ->
-                LarFilterChip(shownName(person), personId == person.id, { assign(person.id, null) })
-            }
-            state.groups.forEach { group ->
-                LarFilterChip(group.text("name").orEmpty(), groupId == group.id, { assign(null, group.id) })
-            }
-        }
-        Text("Prazo", style = MaterialTheme.typography.labelLarge)
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(LarTheme.spacing.sm)) {
-            LarButton(
-                day?.let { dueText(it, null, today) } ?: "Escolher data",
-                { pickingDate = true },
-                variant = LarButtonVariant.Secondary,
-                icon = R.drawable.ms_calendar_month,
+        Column(
+            Modifier
+                .weight(1f)
+                .verticalScroll(rememberScrollState())
+                .padding(LarTheme.spacing.md),
+            verticalArrangement = Arrangement.spacedBy(LarTheme.spacing.md),
+        ) {
+            Text(if (task == null) "Nova tarefa" else "Editar tarefa", style = MaterialTheme.typography.headlineLarge)
+            LarTextField(
+                value = title,
+                onValueChange = { title = it.take(120) },
+                label = "O que fazer",
+                modifier = Modifier.fillMaxWidth(),
+                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
             )
-            if (day != null) {
-                LarButton(
-                    hour?.toString() ?: "Escolher hora",
-                    { pickingTime = true },
-                    variant = LarButtonVariant.Secondary,
-                    icon = R.drawable.ms_schedule,
-                )
-                LarButton(
-                    "Sem data",
-                    {
-                        date = null
-                        time = null
-                        repeat.clear()
-                    },
-                    variant = LarButtonVariant.Ghost,
-                )
-                if (hour != null) LarButton("Sem hora", { time = null }, variant = LarButtonVariant.Ghost)
+            Text("Quem faz", style = MaterialTheme.typography.labelLarge)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(LarTheme.spacing.sm)) {
+                LarFilterChip("Ninguém", personId == null && groupId == null, { assign(null, null) })
+                state.people.sortedBy { !livesHere(it) }.forEach { person ->
+                    LarFilterChip(shownName(person), personId == person.id, { assign(person.id, null) })
+                }
+                state.groups.forEach { group ->
+                    LarFilterChip(group.text("name").orEmpty(), groupId == group.id, { assign(null, group.id) })
+                }
             }
+            Text("Prazo", style = MaterialTheme.typography.labelLarge)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(LarTheme.spacing.sm)) {
+                LarButton(
+                    day?.let { dueText(it, null, today) } ?: "Escolher data",
+                    { pickingDate = true },
+                    variant = LarButtonVariant.Secondary,
+                    icon = R.drawable.ms_calendar_month,
+                )
+                if (day != null) {
+                    LarButton(
+                        hour?.toString() ?: "Escolher hora",
+                        { pickingTime = true },
+                        variant = LarButtonVariant.Secondary,
+                        icon = R.drawable.ms_schedule,
+                    )
+                    LarButton(
+                        "Sem data",
+                        {
+                            date = null
+                            time = null
+                            repeat.clear()
+                        },
+                        variant = LarButtonVariant.Ghost,
+                    )
+                    if (hour != null) LarButton("Sem hora", { time = null }, variant = LarButtonVariant.Ghost)
+                }
+            }
+            // Escolher uma repetição sem prazo põe o prazo de hoje.
+            RepeatPicker(repeat, day ?: today) { if (date == null) date = today.toString() }
+            if (problem != null) Notice(problem)
+            // Sem prazo não há quando avisar.
+            if (day != null && state.userId != null) {
+                WarnPicker(state, warn, "Avisar", TASK_LEAD_OPTIONS, lead, usual)
+            }
+            TagSelector(state, chosen, actions.save, actions.delete) { tags = it.joinToString(",") }
+            LarTextField(
+                value = notes,
+                onValueChange = { notes = it.take(4000) },
+                label = "Notas",
+                modifier = Modifier.fillMaxWidth(),
+                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+                singleLine = false,
+                minLines = 3,
+            )
         }
-        // Escolher uma repetição sem prazo põe o prazo de hoje.
-        RepeatPicker(repeat, day ?: today) { if (date == null) date = today.toString() }
-        val rule = repeat.rule().takeIf { day != null }
-        val problem = repeatProblem(rule, day, before, today)
-        if (problem != null) Notice(problem)
-        // Sem prazo não há quando avisar.
-        if (day != null && state.userId != null) {
-            WarnPicker(state, warn, "Avisar", TASK_LEAD_OPTIONS, lead, usual)
-        }
-        TagSelector(state, chosen, actions.save, actions.delete) { tags = it.joinToString(",") }
-        LarTextField(
-            value = notes,
-            onValueChange = { notes = it.take(4000) },
-            label = "Notas",
-            modifier = Modifier.fillMaxWidth(),
-            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
-            singleLine = false,
-            minLines = 3,
-        )
-        Row(horizontalArrangement = Arrangement.spacedBy(LarTheme.spacing.sm)) {
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = LarTheme.spacing.md, vertical = LarTheme.spacing.sm),
+            horizontalArrangement = Arrangement.spacedBy(LarTheme.spacing.sm),
+        ) {
             LarButton(
                 "Salvar",
-                {
-                    val after = TaskDraft(title, notes, personId, groupId, day, hour, chosen, rule)
-                    val fields = draftFields(before, after, today)
-                    val saved = if (fields.isEmpty()) null else Operation(TASK, task?.id, fields)
-                    val warning =
-                        warnOperation(own, FROM_TASK, task?.id ?: NEW_EVENT, lead, warn.recipients(usual))
-                    val all = listOfNotNull(saved, warning)
-                    if (all.isNotEmpty()) actions.saveAll(all)
-                    close()
-                },
+                ::saveTask,
+                modifier = Modifier.weight(1f),
                 enabled = title.isNotBlank() && problem == null,
             )
-            LarButton("Cancelar", close, variant = LarButtonVariant.Ghost)
+            LarButton("Cancelar", close, modifier = Modifier.weight(1f), variant = LarButtonVariant.Ghost)
         }
     }
 
