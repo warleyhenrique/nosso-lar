@@ -25,6 +25,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import lar.app.HomeState
 import lar.app.LarViewModel
 import lar.app.R
+import lar.app.reminders.FROM_DOCUMENT
 import lar.app.reminders.FROM_EVENT
 import lar.app.reminders.Firing
 import lar.app.ui.kit.BottomBar
@@ -54,10 +55,27 @@ fun MainScreen(
             model.remindersOpened()
         }
     }
+    // O documento que um aviso de validade pediu.
+    var document by rememberSaveable { mutableStateOf<String?>(null) }
+
+    fun showDocument(id: String) {
+        document = id
+        more = "documents"
+        tab = "more"
+    }
+    val askedDocument by model.openDocument.collectAsStateWithLifecycle()
+    LaunchedEffect(askedDocument) {
+        askedDocument?.let {
+            showDocument(it)
+            model.documentOpened()
+        }
+    }
     AskNotifications(model)
 
     fun openItem(firing: Firing) {
-        if (firing.origin == FROM_EVENT) {
+        if (firing.origin == FROM_DOCUMENT) {
+            firing.itemId?.let(::showDocument)
+        } else if (firing.origin == FROM_EVENT) {
             agendaDay = firing.itemDate?.toString()
             tab = "agenda"
         } else {
@@ -81,10 +99,13 @@ fun MainScreen(
                                         agendaDay = date.toString()
                                         tab = "agenda"
                                     }
-                                "reminders" -> RemindersScreen(state, refreshing, model, ::openItem)
+                                "reminders" ->
+                                    RemindersScreen(state, refreshing, model, ::openItem, ::showDocument)
+                                "documents" ->
+                                    DocumentsScreen(state, refreshing, model, document) { document = null }
                                 "settings" ->
                                     SettingsContent(state, rememberAlarmHealth(), model::birthdayWarnings)
-                                else -> MoreContent { more = it }
+                                else -> MoreContent(state.role) { more = it }
                             }
                         }
                     }

@@ -2,6 +2,7 @@ package lar.app
 
 import android.content.Intent
 import android.os.Bundle
+import android.view.WindowManager
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -9,13 +10,16 @@ import androidx.activity.viewModels
 import androidx.biometric.BiometricManager
 import androidx.biometric.BiometricManager.Authenticators.BIOMETRIC_STRONG
 import androidx.biometric.BiometricPrompt
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.core.content.ContextCompat
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import lar.app.flow.Screen
+import lar.app.reminders.EXTRA_OPEN_DOCUMENT
 import lar.app.reminders.EXTRA_OPEN_REMINDERS
 import lar.app.ui.LarScreen
+import lar.app.ui.LocalScreenGuard
 import lar.app.ui.theme.LarTheme
 
 class MainActivity : FragmentActivity() {
@@ -35,7 +39,9 @@ class MainActivity : FragmentActivity() {
             val refreshing by model.refreshing.collectAsStateWithLifecycle()
             BackHandler(enabled = screen is Screen.Who || screen is Screen.Password) { model.flow.back() }
             LarTheme {
-                LarScreen(screen, busy, model, canUseBiometric, ::askBiometric, home, refreshing)
+                CompositionLocalProvider(LocalScreenGuard provides ::guardScreen) {
+                    LarScreen(screen, busy, model, canUseBiometric, ::askBiometric, home, refreshing)
+                }
             }
         }
     }
@@ -47,6 +53,16 @@ class MainActivity : FragmentActivity() {
 
     private fun openFrom(intent: Intent) {
         if (intent.getBooleanExtra(EXTRA_OPEN_REMINDERS, false)) model.askReminders()
+        intent.getStringExtra(EXTRA_OPEN_DOCUMENT)?.let(model::askDocument)
+    }
+
+    /** Sem captura de tela nem prévia nos apps recentes enquanto um documento está à vista. */
+    private fun guardScreen(on: Boolean) {
+        if (on) {
+            window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        } else {
+            window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        }
     }
 
     /** A digital só destrava a tela; cancelar volta para o PIN. */

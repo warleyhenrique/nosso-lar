@@ -40,6 +40,9 @@ export type ReminderFields = components['schemas']['ReminderFields'];
 export type ReminderAck = components['schemas']['ReminderAck'];
 export type ReminderAckFields = components['schemas']['ReminderAckFields'];
 export type Event = components['schemas']['Event'];
+// `Document` é o do navegador.
+export type FamilyDocument = components['schemas']['Document'];
+export type DocumentType = components['schemas']['DocumentType'];
 export type EventCreate = components['schemas']['EventCreate'];
 export type EventFields = components['schemas']['EventFields'];
 export type EventException = components['schemas']['EventException'];

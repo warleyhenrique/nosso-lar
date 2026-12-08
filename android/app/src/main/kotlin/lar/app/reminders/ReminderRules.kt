@@ -11,6 +11,10 @@ import lar.app.agenda.agendaException
 import lar.app.agenda.expand
 import lar.app.agenda.instantOf
 import lar.app.agenda.wire
+import lar.app.documents.documentName
+import lar.app.documents.expiresOn
+import lar.app.documents.expiringText
+import lar.app.documents.noticeOf
 import lar.app.people.ids
 import lar.app.people.shownName
 import lar.app.sync.LocalRow
@@ -37,6 +41,7 @@ const val MANUAL = "manual"
 const val FROM_EVENT = "event"
 const val FROM_TASK = "task"
 const val BIRTHDAY = "birthday"
+const val FROM_DOCUMENT = "expiry"
 const val DONE = "done"
 const val DISMISSED = "dismissed"
 
@@ -45,6 +50,9 @@ private val TASK_TIME: LocalTime = LocalTime.of(9, 0)
 
 /** O aniversário avisa 1 dia antes, a esta hora. */
 private val BIRTHDAY_TIME: LocalTime = LocalTime.of(9, 0)
+
+/** A validade avisa N dias antes e no dia, a esta hora. */
+private val EXPIRY_TIME: LocalTime = LocalTime.of(9, 0)
 
 const val DAY_MINUTES = 1440
 val TIMED_LEADS = listOf(0, 10, 30, 60, DAY_MINUTES, 2 * DAY_MINUTES)
@@ -92,6 +100,8 @@ data class ReminderData(
     val tasks: List<LocalRow> = emptyList(),
     val completions: List<LocalRow> = emptyList(),
     val people: List<LocalRow> = emptyList(),
+    val documents: List<LocalRow> = emptyList(),
+    val documentTypes: List<LocalRow> = emptyList(),
 )
 
 /** Uma ocorrência de um lembrete. */
@@ -104,7 +114,7 @@ data class Firing(
     /** Quando este celular toca. */
     val at: Instant,
     val title: String,
-    /** O evento ou a tarefa. */
+    /** O evento, a tarefa ou o documento. */
     val itemId: String? = null,
     /** A data da ocorrência no item. */
     val itemDate: LocalDate? = null,
@@ -135,6 +145,7 @@ fun firingsOf(
         when (origin) {
             FROM_EVENT -> eventMoments(reminder, data, from, to)
             FROM_TASK -> taskMoments(reminder, data, to)
+            FROM_DOCUMENT -> expiryMoments(reminder, data)
             else -> manualMoments(reminder, from, to, phoneZone)
         }
     return moments
@@ -225,6 +236,21 @@ private fun taskMoments(
     return dates.map { date ->
         val at = instantOf(date, task.dueTime() ?: TASK_TIME, zone).minus(lead)
         Moment(at, at, task.text("title").orEmpty(), date)
+    }
+}
+
+private fun expiryMoments(
+    reminder: LocalRow,
+    data: ReminderData,
+): List<Moment> {
+    val document = data.documents.find { it.id == reminder.text("linked_id") } ?: return emptyList()
+    val expires = document.expiresOn() ?: return emptyList()
+    val person = data.people.find { it.id == document.text("person_id") }
+    val whose = person?.let { " de ${shownName(it)}" }.orEmpty()
+    val name = documentName(document, data.documentTypes) + whose
+    return listOf(noticeOf(document, data.documentTypes), 0).map { before ->
+        val at = instantOf(expires.minusDays(before.toLong()), EXPIRY_TIME, reminder.zone())
+        Moment(at, at, "$name ${expiringText(before.toLong())}", expires)
     }
 }
 

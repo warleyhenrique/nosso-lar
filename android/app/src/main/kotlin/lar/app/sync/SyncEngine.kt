@@ -26,6 +26,8 @@ const val EVENT = "event"
 const val EVENT_EXCEPTION = "event_exception"
 const val REMINDER = "reminder"
 const val REMINDER_ACK = "reminder_ack"
+const val DOCUMENT_TYPE = "document_type"
+const val DOCUMENT = "document"
 
 /** Sem este campo ainda não há o que mostrar. */
 private fun mainField(entity: String) =
@@ -36,6 +38,7 @@ private fun mainField(entity: String) =
         TASK_COMPLETION, EVENT_EXCEPTION -> "occurrence_date"
         REMINDER -> "origin"
         REMINDER_ACK -> "occurrence_at"
+        DOCUMENT -> "person_id"
         else -> "name"
     }
 
@@ -59,6 +62,9 @@ private fun refusedNew(
             } else {
                 "Um aviso não entrou na casa: confira em Lembretes quem vai ser avisado."
             }
+        DOCUMENT_TYPE -> "O tipo “$name” não entrou na casa: confira se já existe um com esse nome."
+        // O nome aqui seria o id da pessoa.
+        DOCUMENT -> "Um documento não entrou na casa."
         // Quem saiu dos avisados não marca mais: não há o que dizer.
         REMINDER_ACK -> null
         // Outro celular já tinha dado a estrela: o favorito dele chega pelo pull.

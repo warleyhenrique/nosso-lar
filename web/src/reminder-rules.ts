@@ -2,8 +2,10 @@
 // (ReminderRules.kt); os casos de contract/fixtures/reminders.json testam os dois.
 import { HOME_ZONE } from './agenda-rules';
 import type {
+  DocumentType,
   Event,
   EventException,
+  FamilyDocument,
   Group,
   Person,
   Reminder,
@@ -23,6 +25,8 @@ const ALL_DAY_MORNING = -480;
 const ALL_DAY_EVE = 360;
 /** A hora do aviso de uma tarefa sem hora. */
 const TASK_TIME = '09:00';
+/** A validade avisa N dias antes e no dia, a esta hora. */
+const EXPIRY_TIME = '09:00';
 const PAST_DAYS = 30;
 export const PAST_TIME = 'Esse horário já passou. Escolha outro.';
 
@@ -33,6 +37,9 @@ export type ReminderData = {
   exceptions: EventException[];
   tasks: Task[];
   completions: TaskCompletion[];
+  documents?: FamilyDocument[];
+  documentTypes?: DocumentType[];
+  people?: Person[];
 };
 
 /** Uma ocorrência: `key` é o `occurrence_at`, e `at` a hora em que o celular toca. */
@@ -132,6 +139,22 @@ function taskMoments(reminder: Reminder, data: ReminderData, to: string): Moment
   });
 }
 
+function expiryMoments(reminder: Reminder, data: ReminderData): Moment[] {
+  const document = data.documents?.find((one) => one.id === reminder.linked_id);
+  if (!document?.expires_on) return [];
+  const expires = document.expires_on;
+  const type = data.documentTypes?.find((one) => one.id === document.type_id);
+  const person = data.people?.find((one) => one.id === document.person_id);
+  const name = (document.title ?? type?.name ?? 'Documento') + (person ? ` de ${shownName(person)}` : '');
+  return [document.notice_days ?? type?.notice_days ?? 30, 0].map((before) => {
+    const at = instantOf(addDays(expires, -before), EXPIRY_TIME, reminder.timezone);
+    return { key: at, at, title: `${name} ${expiringText(before)}`, date: expires };
+  });
+}
+
+export const expiringText = (days: number): string =>
+  days === 0 ? 'vence hoje' : days === 1 ? 'vence amanhã' : `vence em ${days} dias`;
+
 /** As ocorrências de um lembrete que tocam entre `from` e `to`, pausado ou não. */
 export function firingsOf(
   reminder: Reminder,
@@ -145,7 +168,9 @@ export function firingsOf(
       ? eventMoments(reminder, data, from, to)
       : reminder.origin === 'task'
         ? taskMoments(reminder, data, to)
-        : manualMoments(reminder, from, to, phoneZone);
+        : reminder.origin === 'expiry'
+          ? expiryMoments(reminder, data)
+          : manualMoments(reminder, from, to, phoneZone);
   const [start, end] = [Date.parse(from), Date.parse(to)];
   return moments
     .filter(({ at }) => Date.parse(at) >= start && Date.parse(at) <= end)
@@ -206,7 +231,7 @@ export function listing(data: ReminderData, userId: string, now: Date, zone: str
     .filter((one) => one.active && one.origin === 'manual' && !here.has(one.id))
     .flatMap((reminder) => firingsOf(reminder, data, to, far, zone).slice(0, 1))
     .sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
-  const items = new Set([...data.events, ...data.tasks].map((one) => one.id));
+  const items = new Set([...data.events, ...data.tasks, ...(data.documents ?? [])].map((one) => one.id));
   return {
     today: all.filter((line) => day(line) === today),
     tomorrow: all.filter((line) => day(line) === addDays(today, 1)),

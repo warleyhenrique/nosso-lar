@@ -56,6 +56,11 @@ ksp {
     arg("room.schemaLocation", "$projectDir/schemas")
 }
 
+// As duas variantes gravam o mesmo esquema. Em paralelo, num esquema novo, uma o lê pela metade.
+tasks.matching { it.name == "kspReleaseKotlin" }.configureEach {
+    mustRunAfter("kspDebugKotlin")
+}
+
 ktlint {
     filter {
         exclude { it.file.path.contains("generated") }

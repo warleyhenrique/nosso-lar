@@ -115,6 +115,8 @@ data class HomeState(
     val acks: List<LocalRow> = emptyList(),
     /** O aviso de aniversário deste celular. */
     val birthdaysOn: Boolean = true,
+    val documents: List<LocalRow> = emptyList(),
+    val documentTypes: List<LocalRow> = emptyList(),
 )
 
 private fun watchHome(database: LarDatabase): Flow<HomeState> {
@@ -215,8 +217,33 @@ private fun watchHome(database: LarDatabase): Flow<HomeState> {
             reminders.map { it.toLocal() }.filterNot { it.id in deleting } to
                 acks.map { it.toLocal() }.filterNot { it.id in deleting }
         }
-    return combine(home, agenda, warnings) { state, (events, exceptions), (reminders, acks) ->
-        state.copy(events = events, exceptions = exceptions, reminders = reminders, acks = acks)
+    val papers =
+        combine(
+            dao.watchDocuments(),
+            dao.watchDocumentTypes(),
+            dao.watchDeleting(),
+        ) { documents, types, deleting ->
+            // Apagar a pessoa apaga os documentos dela: já somem junto.
+            val kept =
+                documents
+                    .map { it.toLocal() }
+                    .filterNot { it.id in deleting || it.text("person_id") in deleting }
+            kept to types.map { it.toLocal() }.filterNot { it.id in deleting }
+        }
+    return combine(
+        home,
+        agenda,
+        warnings,
+        papers,
+    ) { state, (events, exceptions), (reminders, acks), (documents, types) ->
+        state.copy(
+            events = events,
+            exceptions = exceptions,
+            reminders = reminders,
+            acks = acks,
+            documents = documents,
+            documentTypes = types,
+        )
     }
 }
 
@@ -415,6 +442,19 @@ class LarViewModel(
 
     /** O toque numa notificação pede a tela de Lembretes. */
     val openReminders = askedReminders.asStateFlow()
+
+    private val askedDocument = MutableStateFlow<String?>(null)
+
+    /** O toque num aviso de validade pede o documento. */
+    val openDocument = askedDocument.asStateFlow()
+
+    fun askDocument(id: String) {
+        askedDocument.value = id
+    }
+
+    fun documentOpened() {
+        askedDocument.value = null
+    }
 
     fun askReminders() {
         askedReminders.value = true

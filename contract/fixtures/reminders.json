@@ -134,6 +134,33 @@
       "from": "2027-06-10T00:00:00.000Z",
       "to": "2027-06-12T00:00:00.000Z",
       "expected": []
+    },
+    {
+      "name": "validade avisa antes e no dia, às 09:00",
+      "reminder": { "origin": "expiry" },
+      "document": { "type_id": "cnh", "expires_on": "2027-07-20" },
+      "types": [{ "id": "cnh", "name": "CNH", "notice_days": 60 }],
+      "from": "2027-05-01T00:00:00.000Z",
+      "to": "2027-08-01T00:00:00.000Z",
+      "expected": [{ "key": "2027-05-21T12:00:00.000Z", "at": "2027-05-21T12:00:00.000Z" }, { "key": "2027-07-20T12:00:00.000Z", "at": "2027-07-20T12:00:00.000Z" }]
+    },
+    {
+      "name": "a antecedência do documento vale mais que a do tipo",
+      "reminder": { "origin": "expiry" },
+      "document": { "type_id": "cnh", "expires_on": "2027-07-20", "notice_days": 10 },
+      "types": [{ "id": "cnh", "name": "CNH", "notice_days": 60 }],
+      "from": "2027-05-01T00:00:00.000Z",
+      "to": "2027-08-01T00:00:00.000Z",
+      "expected": [{ "key": "2027-07-10T12:00:00.000Z", "at": "2027-07-10T12:00:00.000Z" }, { "key": "2027-07-20T12:00:00.000Z", "at": "2027-07-20T12:00:00.000Z" }]
+    },
+    {
+      "name": "documento sem validade não toca",
+      "reminder": { "origin": "expiry" },
+      "document": { "type_id": "cnh" },
+      "types": [{ "id": "cnh", "name": "CNH", "notice_days": 60 }],
+      "from": "2027-05-01T00:00:00.000Z",
+      "to": "2027-08-01T00:00:00.000Z",
+      "expected": []
     }
   ]
 }

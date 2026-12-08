@@ -30,9 +30,12 @@ import lar.app.ui.kit.ListRow
 import lar.app.ui.theme.LarIcon
 import lar.app.ui.theme.LarTheme
 
-/** O menu "Mais": Família, Lembretes e Ajustes. */
+/** O menu "Mais": Família, Documentos, Lembretes e Ajustes. A criança não vê Documentos. */
 @Composable
-internal fun MoreContent(open: (String) -> Unit) {
+internal fun MoreContent(
+    role: String? = null,
+    open: (String) -> Unit,
+) {
     Column(
         Modifier.safeDrawingPadding().fillMaxSize().padding(LarTheme.spacing.md),
         verticalArrangement = Arrangement.spacedBy(LarTheme.spacing.md),
@@ -40,6 +43,10 @@ internal fun MoreContent(open: (String) -> Unit) {
         Text("Mais", style = MaterialTheme.typography.headlineLarge)
         LarCard {
             Entry(R.drawable.ms_group, "Família") { open("family") }
+            if (!isChild(role)) {
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                Entry(R.drawable.ms_description, "Documentos") { open("documents") }
+            }
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
             Entry(R.drawable.ms_notifications, "Lembretes") { open("reminders") }
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
@@ -89,6 +96,10 @@ internal fun SettingsContent(
             ListRow("Notificações", support = if (health.notifications) "Ligadas" else "Desligadas")
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
             ListRow("Alarmes exatos", support = if (health.exact) "Liberados" else "Bloqueados")
+            if (!isChild(state.role)) {
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                ListRow("Avisos de validade", support = "Sem som, no canal Avisos do Android")
+            }
             if (!isChild(state.role)) {
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                 ListRow(
