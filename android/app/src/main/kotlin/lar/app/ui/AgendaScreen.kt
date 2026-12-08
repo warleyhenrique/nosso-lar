@@ -636,11 +636,14 @@ private fun WeekDays(
                                 .clip(CircleShape)
                                 .background(MaterialTheme.colorScheme.surfaceContainer)
                                 .heightIn(min = 48.dp)
-                                .clickable(role = Role.Button) {
-                                    go.select(freeDay.date)
-                                    go.view(AgendaView.Day)
-                                }
                                 .padding(horizontal = LarTheme.spacing.sm)
+                                .clickable(
+                                    role = Role.Button,
+                                    onClick = {
+                                        go.select(freeDay.date)
+                                        go.view(AgendaView.Day)
+                                    },
+                                )
                                 .semantics {
                                     contentDescription = "${dayTitle(freeDay.date)}, sem eventos"
                                 },
