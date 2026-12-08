@@ -9,6 +9,7 @@ import {
   createFields,
   eventLead,
   firingsOf,
+  leftBehind,
   listing,
   manualProblem,
   PAST_TIME,
@@ -128,6 +129,14 @@ describe('regras da tela', () => {
       fields: { linked_id: 'new-series' },
     });
     expect(warnChange(own, 'event', 'new-series', { ...same, lead: null }, true)).toBeNull();
+  });
+
+  it('série dividida: diz de quem é o aviso que não passou', () => {
+    const of = (creator: string) => reminder({ origin: 'event', linked_id: 'e', created_by: creator });
+    expect(leftBehind([of(anaUser.id), of(brunoUser.id)], 'e', anaUser.id, users, [ana, bruno])).toBe(
+      'O aviso criado por Bruno não passou para a série nova. Se precisar, crie o aviso de novo.',
+    );
+    expect(leftBehind([of(anaUser.id)], 'e', anaUser.id, users, [ana, bruno])).toBe('');
   });
 
   it('avisados de partida, textos e o dia inteiro', () => {

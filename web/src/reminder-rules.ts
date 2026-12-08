@@ -318,6 +318,27 @@ export function ringsText(recipients: string[], me: string, users: User[], peopl
     : `Toca no celular de ${joined(others)}`;
 }
 
+/**
+ * "Este e os próximos" cria outro evento, e o aviso criado por outra pessoa fica no antigo. O que
+ * dizer a quem dividiu a série; vazio quando não há o que dizer.
+ */
+export function leftBehind(
+  reminders: Reminder[],
+  eventId: string,
+  me: string,
+  users: User[],
+  people: Person[],
+): string {
+  const others = reminders
+    .filter((one) => one.linked_id === eventId && one.active && one.created_by && one.created_by !== me)
+    .map((one) => one.created_by!);
+  const names = [...new Set(others)].map((id) => nameOf(id, me, users, people));
+  if (!names.length) return '';
+  const [subject, verb] =
+    names.length === 1 ? ['O aviso criado por', 'não passou'] : ['Os avisos criados por', 'não passaram'];
+  return `${subject} ${joined(names)} ${verb} para a série nova. Se precisar, crie o aviso de novo.`;
+}
+
 /** O formulário do lembrete manual. Horários de São Paulo. */
 export type ManualDraft = {
   title: string;

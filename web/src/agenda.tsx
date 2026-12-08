@@ -75,7 +75,14 @@ import { Icon } from './icons';
 import { errorMessage, OFFLINE } from './messages';
 import { Avatar, shownName } from './people';
 import { addDays, baseDate } from './recurrence';
-import { eventLead, eventLeadOptions, eventRecipients, ownReminder, warnChange } from './reminder-rules';
+import {
+  eventLead,
+  eventLeadOptions,
+  eventRecipients,
+  leftBehind,
+  ownReminder,
+  warnChange,
+} from './reminder-rules';
 import type { Warn, WarnChange } from './reminder-rules';
 import { RepeatFields } from './repeat';
 import { TagsPanel } from './tags';
@@ -162,6 +169,8 @@ export function AgendaScreen({
 }) {
   const [data, setData] = useState<Data | null>(null);
   const [error, setError] = useState('');
+  /** Um recado que fica até a pessoa fechar. */
+  const [notice, setNotice] = useState('');
   const [view, setView] = useState<View>('month');
   const [day, setDay] = useState(() => openEvent?.date || homeToday(new Date()));
   const [personId, setPersonId] = useState('');
@@ -270,8 +279,11 @@ export function AgendaScreen({
   const exception = open && exceptions.find((one) => one.event_id === open.id && one.occurrence_date === picked!.date);
   const instance = open && picked ? instanceOf(open, exceptions, picked.date) : undefined;
 
-  /** Grava, recarrega e fecha o formulário. `warning` grava o aviso, já com o id do evento. */
-  async function run(operations: Operation[], warning?: (createdId: string) => WarnChange | null) {
+  /**
+   * Grava, recarrega e fecha o formulário. `warning` grava o aviso, já com o id do evento; `left` é o
+   * recado para quando a gravação cria outro evento.
+   */
+  async function run(operations: Operation[], warning?: (createdId: string) => WarnChange | null, left = '') {
     setSaving(true);
     try {
       let created = '';
@@ -280,6 +292,7 @@ export function AgendaScreen({
       // O evento já foi: com o aviso recusado, o formulário fecha, senão salvar de novo o duplicaria.
       const refused = change ? await applyWarn(change) : null;
       await load();
+      if (created && left) setNotice(left);
       if (refused) {
         setPanel(null);
         setChosen(null);
@@ -323,7 +336,7 @@ export function AgendaScreen({
       run: (scope) => {
         // Mudando a data, a ocorrência aberta deixa de existir.
         if (before.startDate !== after.startDate) setChosen(null);
-        void run(plan(scope), warning);
+        void run(plan(scope), warning, leftBehind(data!.reminders, event.id, userId, data!.users, data!.people));
       },
     });
   }
@@ -693,6 +706,18 @@ export function AgendaScreen({
     <>
       <PageHeader title="Agenda" description="Os eventos da família, com quem participa." actions={newButton} />
       {error && <Notice kind="error">{error}</Notice>}
+      {notice && (
+        <Notice
+          kind="attention"
+          action={
+            <LarButton variant="ghost" onClick={() => setNotice('')}>
+              Entendi
+            </LarButton>
+          }
+        >
+          {notice}
+        </Notice>
+      )}
       <div className="flex flex-wrap items-center gap-3">
         <Segmented label="Vista" options={VIEWS} value={view} onChange={setView} />
         <LarButton variant="ghost" onClick={() => step(-1)}>
