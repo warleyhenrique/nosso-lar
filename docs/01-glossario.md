@@ -38,7 +38,11 @@ Um termo, um significado. Se um termo mudar aqui, muda no código, nos testes, n
 | **Documento** | `document` | Registro de um documento de uma pessoa: tipo, número, validade e, opcionalmente, arquivos. |
 | **Tipo de documento** | `document_type` | Categoria editável (RG, CPF, CNH, passaporte, certidão, carteirinha do plano). Define a antecedência padrão do aviso de validade. |
 | **Arquivo** | `blob` | Conteúdo binário (PDF, JPG, PNG) anexado a um documento, consulta, exame, vacina ou receita. Guardado em disco no servidor (na pasta `files`), identificado pelo hash. |
-| **Manter offline** | `keep_offline` | Marca, por arquivo e por celular, que o arquivo fica baixado mesmo sem ser aberto. |
+| **Anexo** | `attachment` | Liga um Arquivo a um item, com nome e posição. O RG de frente e verso tem dois anexos. |
+| **Miniatura** | `thumb_sha256` | Imagem pequena de um anexo (a foto reduzida ou a primeira página do PDF). Abrir a miniatura não conta como abrir o arquivo. |
+| **Versão anterior** | `previous_blob_id` | O arquivo que um anexo tinha antes da última troca. Só um por anexo. |
+| **Manter offline** | `keep_offline` | Marca, por arquivo e por pessoa, guardada na casa: os celulares dessa pessoa mantêm o arquivo baixado mesmo sem ser aberto (ADR 0040). |
+| **Limite de espaço** | `file_cache_limit` | Quanto os arquivos podem ocupar num celular. É de cada celular. |
 | **Validade** | `expires_on` | Data em que um documento, receita ou vacina vence. |
 | **Aviso de validade** | `expiry_notice` | Lembrete criado sozinho N dias antes da validade (ADR 0010). |
 | **Evento** | `event` | Item da agenda com data, e hora ou dia todo. |
@@ -89,7 +93,7 @@ Um termo, um significado. Se um termo mudar aqui, muda no código, nos testes, n
 | **Dose** | `dose` | Um horário de tomar um remédio e o que aconteceu: tomada, pulada ou esquecida. Só se acrescenta. |
 | **Tomei** | `taken` | Ação que registra a dose como tomada e para o alarme em todos os celulares avisados. |
 | **Reforço** | `dose_followup` | Novo toque para todos os avisados quando uma dose não foi marcada em 30 minutos. |
-| **Histórico de acesso** | `access_log` | Registro de quem abriu qual exame ou arquivo de documento, e quando. |
+| **Histórico de acesso** | `access_log` | Registro de quem abriu (ou baixou para manter offline) qual exame ou arquivo de documento, de qual celular ou da web, e quando. Aparece como "Quem abriu". |
 
 ## Medições e alimentação (fase 3)
 

@@ -1,6 +1,6 @@
 # Modelo de dados
 
-Status: v1.0 (04/12/2026). Base: glossário, ADRs 0002, 0006, 0009, 0011, 0012, 0014, 0018, 0019, 0027.
+Status: v1.0 (04/12/2026). Base: glossário, ADRs 0002, 0009, 0011, 0012, 0014, 0018, 0019, 0027, 0040.
 
 Entidades, campos e relações. Nomes de tabela e coluna em inglês, como no glossário. As entidades da fase 2 e 3 estão no fim, em menos detalhe: são revistas quando a fase anterior estiver em uso.
 
@@ -33,8 +33,8 @@ Entidades, campos e relações. Nomes de tabela e coluna em inglês, como no glo
 | Tipo | Entidades | Sync |
 |---|---|---|
 | Editável | quase todas | Conflito por campo |
-| Só acréscimo | `dose`, `task_completion`, `reminder_ack`, `measurement`, `access_log` | Nunca editado; só criado (e apagado por quem pode) |
-| Só servidor | `change_log`, `web_session`, `device_token`, `blob` | Não vai para o celular |
+| Só acréscimo | `dose`, `task_completion`, `reminder_ack`, `measurement` | Nunca editado; só criado (e apagado por quem pode) |
+| Só servidor | `change_log`, `web_session`, `device_token`, `blob`, `access_log` | Não vai para o celular |
 | Calculado | aniversário, ocorrências de repetição, aviso de validade | Não é gravado; calculado no cliente e na API (as ocorrências de repetição e os aniversários, só no cliente) |
 
 ## Diagrama (fase 0 e 1)
@@ -118,15 +118,34 @@ O celular recebe uma cópia só de leitura. O do admin recebe `id`, `person_id`,
 
 ### `blob` (só servidor)
 
-O arquivo em si. `sha256` (chave e nome no disco), `mime`, `size`, `width`, `height`, `has_metadata`, `thumb_sha256` (só de anexo, F1.6), `created_at`, `created_by`. Imutável. Aceita PDF, JPG e PNG até 20 MB (ADR 0018); o PDF entra na F1.6, com os documentos.
+O arquivo em si. `sha256` (chave e nome no disco), `mime`, `size`, `width`, `height`, `has_metadata`, `thumb_sha256` (só de anexo), `created_at`, `created_by`. O conteúdo não muda. Aceita PDF, JPG e PNG até 20 MB (ADR 0018); no PDF, `width` e `height` ficam nulos.
 
-Blob sem referência viva (a foto de uma pessoa; a partir da F1.6, um `attachment`) sai do disco: na hora em que deixa de ser referenciado, ou depois de 24 h se nunca foi.
+A miniatura é um arquivo no mesmo depósito, sem linha em `blob`: é gerada no primeiro pedido, guardada em `thumb_sha256` e sai junto com o blob dela. A foto de perfil não ganha miniatura (ADR 0037).
+
+Blob sem referência viva (a foto de uma pessoa, ou o arquivo atual ou a versão anterior de um `attachment`) sai do disco: na hora em que deixa de ser referenciado, ou depois de 24 h se nunca foi.
 
 ### `attachment`
 
-Liga um blob a um item. `owner_kind` (`document`, `appointment`, `exam`, `vaccination`, `medication`), `owner_id`, `blob_id`, `name`, `position`, `previous_blob_id` (a versão anterior, só uma, para documentos).
+Liga um blob a um item.
 
-No celular, cada attachment tem ainda um estado local, que não sincroniza: `not_downloaded`, `downloaded`, `keep_offline`.
+| Campo | Tipo | Notas |
+|---|---|---|
+| `owner_kind`, `owner_id` | texto, id | `document` na F1; `appointment`, `exam`, `vaccination` e `medication` na F2. Não mudam |
+| `blob_id` | texto | O hash do arquivo atual. Trocar o valor é "Trocar arquivo" |
+| `name` | texto | 1 a 120 caracteres. O nome do arquivo escolhido; na câmera, "Foto de DD/MM/AAAA" |
+| `position` | inteiro | Ordem dentro do item. Sem valor, a casa põe no fim |
+| `mime`, `size` | texto, inteiro | Só a casa grava, a partir do blob |
+| `previous_blob_id` | texto | A versão anterior, só uma. Só a casa grava; o cliente só manda `null`, para apagá-la |
+| `replaced_at` | instante | Quando a troca foi aceita. Só a casa grava |
+
+- Ao chegar um `blob_id` diferente, a casa guarda o atual em `previous_blob_id` e descarta a anterior antiga.
+- Apagar o anexo apaga as marcas de manter offline dele.
+
+### `keep_offline`
+
+`attachment_id`, `user_id` (ADR 0040). Uma marca viva por usuário e anexo; a segunda é recusada como `invalid`. Nenhum dos dois campos muda. A marca de exclusão guarda `user_id`, para chegar só aos celulares dessa pessoa.
+
+No celular, o estado de cada anexo (`not_downloaded`, `downloaded`, `keep_offline`) é calculado da marca e dos arquivos que ele tem.
 
 ## Agenda
 
@@ -294,6 +313,7 @@ Lembretes `expiry` são criados pela API quando um documento ganha validade, um 
 | `schema_migration` | Quais migrações já rodaram |
 | `device_token` | Hash do token de cada celular |
 | `app_release` | APK publicado: `version_code`, `version_name`, `sha256`, `published_at` (ADR 0029) |
+| `access_log` | Histórico de acesso, só acréscimo: `id`, `user_id`, `device_id` (nulo na web), `kind` (`document_file`; exames na F2), `item_id` (o anexo), `owner_id` e `person_id` (documento e pessoa na hora do acesso), `version` (`current` \| `previous`), `action` (`opened` \| `downloaded`), `at`, `received_at`. Por 2 anos (`06-seguranca.md`) |
 
 ## Só no celular
 
@@ -303,7 +323,10 @@ Lembretes `expiry` são criados pela API quando um documento ganha validade, um 
 | `list`, `list_item`, `list_favorite` | Cópias locais, como a de `person` |
 | `list_mark_count` | Quantas vezes cada texto foi marcado neste celular, por lista, para a sugestão de favorito (F1.2b). Não sincroniza |
 | `pending_change` | Fila do envio: `ordinal` (a ordem de envio), `change_id`, `entity`, `entity_id`, `op`, `fields`, `base_versions` |
-| `local_meta` | Chave e valor: cursor e situação do último sync |
+| `local_meta` | Chave e valor: cursor, situação do último sync e limite de espaço |
+| `attachment`, `keep_offline` | Cópias locais, como a de `person` |
+| `local_file` | Os arquivos que o celular tem (cifrados numa pasta do app): hash, tamanho, quando baixou e quando abriu. Não sincroniza |
+| `access_outbox` | Aberturas feitas no arquivo local, esperando ir para a casa |
 
 ## Fase 2: saúde (resumo, revisar antes da fase)
 
@@ -316,7 +339,6 @@ Lembretes `expiry` são criados pela API quando um documento ganha validade, um 
 | `vaccination` | `person_id`, `vaccine`, `dose_label`, `applied_on`, `place`, `lot`, `next_due_on` |
 | `medication` | `person_id`, `name`, `dose`, `times` (horas do dia), `as_needed`, `starts_on`, `ends_on`, `continuous`, `prescribed_by_id`, `prescription_expires_on` |
 | `dose` (só acréscimo) | `medication_id`, `scheduled_at`, `status` (`taken`, `skipped`, `missed`), `by_user_id`, `at` |
-| `access_log` (só acréscimo) | `user_id`, `kind`, `item_id`, `at` |
 
 ## Fase 3: medições e alimentação (resumo, revisar antes da fase)
 

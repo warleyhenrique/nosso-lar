@@ -2,7 +2,7 @@
 
 Como o app Android e o servidor ficam iguais. A web não sincroniza: ela é só online e fala direto com a API (ADR 0017).
 
-Decisões por trás: ADR 0006, 0012, 0018, 0027. Termos no `01-glossario.md`.
+Decisões por trás: ADR 0012, 0018, 0027, 0040. Termos no `01-glossario.md`.
 
 ## Ideia geral
 
@@ -120,7 +120,7 @@ Casos especiais:
 
 ### Registros só de acréscimo
 
-`dose`, `task_completion`, `reminder_ack`, `measurement` e `access_log` nunca são editados e não entram em conflito (por dentro, o `task_completion` leva `versions` com o mesmo número em todos os campos, para usar o mesmo mecanismo). Apagar um deles (quem pode) é uma marca de exclusão comum.
+`dose`, `task_completion`, `reminder_ack` e `measurement` nunca são editados e não entram em conflito (por dentro, o `task_completion` leva `versions` com o mesmo número em todos os campos, para usar o mesmo mecanismo). Apagar um deles (quem pode) é uma marca de exclusão comum.
 
 ## Rejeições
 
@@ -153,6 +153,7 @@ O servidor só manda a cada celular o que o usuário daquele celular pode ver. A
 - Tarefas (F1.3): quando muda quem faz uma tarefa, ou os membros de um grupo, a casa grava um registro `grant` para as tarefas afetadas. No pull da criança, esse registro (ou o que mexe em quem faz) vira `upsert` com a linha inteira, se ela vê a tarefa, ou `revoke`, se não vê. Ela recebe assim o id de uma tarefa que mudou de dono, sem conteúdo nenhum. Para adultos o `grant` não muda nada. A marca de exclusão de uma tarefa vai também para o celular de criança, mesmo que ela não a visse: ela pode ter visto antes, e a marca não leva conteúdo.
 - Conclusões (F1.3b): vão ao celular da criança só se ela vê a tarefa. Sempre que muda quem faz uma tarefa, ou os membros de um grupo, a casa grava também um registro `grant` para cada conclusão viva das tarefas afetadas, para as antigas chegarem de novo. Quando o app apaga uma tarefa por `revoke`, apaga junto as conclusões. A marca de exclusão de uma conclusão vai sempre.
 - Lembretes (F1.5): vão ao celular de quem criou e dos avisados, inclusive entre adultos. Quando mudam os avisados, a casa grava `grant` do lembrete e das marcas vivas dele; no pull, quem vê recebe a linha inteira e quem não vê recebe `revoke`, que apaga também as marcas e os alarmes. "Dispensar" vai só ao celular de quem dispensou. As marcas de exclusão vão sempre.
+- Anexos (F1.6b): vão aos celulares dos adultos, como os documentos. A marca de manter offline vai só aos celulares de quem a fez, inclusive a exclusão dela (ADR 0040). O histórico de acesso não vai a celular nenhum.
 - Push dos lembretes: acorda os celulares de quem criou e dos avisados, inclusive dos que saíram. "Dispensar" acorda só os outros celulares de quem dispensou.
 - Teste obrigatório: para cada linha da matriz de permissões, um teste de pull que confirma que o item vai ou não vai.
 
@@ -168,35 +169,41 @@ O servidor só manda a cada celular o que o usuário daquele celular pode ver. A
 
 ### Anexos (F1.6)
 
-Dados de documentos e anexos (nome, tipo, tamanho, miniatura) vêm no sync. O arquivo em si não.
+Dados de documentos e anexos (nome, tipo, tamanho) vêm no sync. O arquivo e a miniatura, não.
 
-### Estados no celular (ADR 0006)
+### Estados no celular (ADR 0040)
 
 | Estado | Quando |
 |---|---|
 | `not_downloaded` | Padrão |
 | `downloaded` | Alguém abriu o arquivo. Pode ser apagado do celular para liberar espaço |
-| `keep_offline` | O usuário marcou "manter offline". Baixa assim que puder e não sai do celular |
+| `keep_offline` | O usuário marcou "manter offline", aqui, em outro celular dele ou na web. Baixa assim que puder e não sai do celular |
 
 ### Subir um arquivo
 
-1. O app reduz fotos para no máximo 2.560 px no lado maior, JPG qualidade 85. PDFs vão como estão.
-2. Calcula o SHA-256 e pergunta à API se o blob já existe (`HEAD /api/v1/blobs/<sha256>`). Se existir, pula o envio.
-3. Envia o arquivo (`PUT /api/v1/blobs/<sha256>`). A API confere o hash, o tipo (pelo conteúdo, não pela extensão) e o tamanho (até 20 MB).
-4. Só depois do blob aceito, o app manda a mudança do `attachment` no envio.
+1. O app reduz fotos para no máximo 2.560 px no lado maior, JPG qualidade 85, sem metadados. PDFs vão como estão.
+2. Calcula o SHA-256 e guarda o arquivo cifrado. O anexo aparece na hora.
+3. Envia o arquivo (`HEAD /api/v1/blobs/<sha256>` e, se faltar, `PUT`). A API confere o hash, o tipo (pelo conteúdo, não pela extensão) e o tamanho (até 20 MB).
+4. Antes de cada lote, o sync pergunta (`HEAD`) se a casa tem o arquivo de cada anexo do lote; o `HEAD` renova o prazo de 24 h do arquivo ainda sem uso. Se faltar, **só** as mudanças daquele anexo (e a marca de manter offline dele) esperam; o resto vai, inclusive os dados do documento.
 5. Envio de arquivo é um trabalho próprio do WorkManager, separado do sync de dados, e retoma do zero se cair.
+6. O arquivo de uma mudança que ainda não foi aceita nunca sai do celular, nem pelo limite de espaço.
 
 ### Baixar um arquivo
 
-- `GET /api/v1/blobs/<sha256>`, com o token do celular. A API confere se o usuário pode ver o item dono do anexo, e registra no `access_log` quando é exame ou arquivo de documento.
-- Miniaturas: `GET /api/v1/blobs/<sha256>/thumb`, sem registro de acesso. Ficam num cache de 50 MB.
+- Pelo anexo, nunca pelo hash: `GET /api/v1/attachments/<id>/file?version=current|previous&purpose=open|keep_offline`, com o token do celular. A API confere se o usuário pode ver o item dono do anexo e grava o histórico de acesso. Dois documentos com o mesmo arquivo têm cada um o seu histórico.
+- `GET /api/v1/blobs/<sha256>` continua só para a foto de perfil.
+- Miniaturas: `GET /api/v1/attachments/<id>/thumb?version=…`, sem registro de acesso. Ficam num cache de 50 MB.
 - Arquivos são guardados criptografados na pasta interna do app (`06-seguranca.md`).
+
+### Abrir um arquivo que já está no celular
+
+O celular anota quem abriu e quando, com ou sem rede, e manda no sync seguinte (`POST /api/v1/access-log`, até 200 por vez; reenviar não duplica). O que a casa serve ela mesma anota, então nada conta duas vezes. A anotação de um anexo ainda não aceito espera. A faixa de mudanças esperando não conta essas anotações.
 
 ### Limite de espaço
 
 - Limite padrão de 1 GB para arquivos baixados e mantidos offline, mudável em Ajustes (250 MB a 5 GB).
 - Passou do limite: o app apaga os `downloaded` abertos há mais tempo. Nunca apaga `keep_offline`.
-- Se só os `keep_offline` já passam do limite, o app não apaga nada e mostra um aviso em Ajustes.
+- Se só os `keep_offline` já passam do limite, eles ficam todos e Ajustes mostra um aviso.
 
 ## Primeiro sync de um celular
 
@@ -249,6 +256,17 @@ Cada um vira um teste automatizado (dois clientes simulados contra a API) e um r
 29. **Mesmo nome de tipo.** Dois criam "contrato" sem rede. Fica um; o outro recebe aviso, e o documento que usava o recusado entra como "Outro".
 30. **Validade sem rede.** A muda a validade offline: o alarme dele já usa a data nova, e B passa a usar depois do sync.
 31. **Apagar contra editar um documento.** A apaga, B muda o número offline. B recebe `deleted` e o documento some dos dois, com o lembrete.
+32. **Documento com foto sem rede.** Os dados e o anexo aparecem na hora; o arquivo sobe antes do anexo; o outro celular e a web recebem os dois, e o outro baixa o arquivo.
+33. **Arquivo que não sobe.** O documento chega à casa; o anexo espera e entra quando o arquivo subir.
+34. **Mais de 24 h entre o arquivo e o anexo.** O `HEAD` renova o prazo e nada se perde.
+35. **Abrir sem rede.** A anotação chega no sync seguinte, com o celular e a hora do celular.
+36. **Manter offline pela web.** Os celulares de quem marcou recebem a marca e baixam; o de outro adulto não recebe nada.
+37. **Duas marcas.** Os dois celulares da mesma pessoa ligam manter offline sem rede. Fica uma marca, sem aviso.
+38. **Duas trocas.** Dois trocam o mesmo arquivo sem rede. Fica o último a chegar; a versão anterior é a do primeiro; o original sai do disco.
+39. **Apagar documento com arquivo.** Anexos, marcas, arquivo e miniatura somem da casa; os celulares apagam as linhas e os arquivos.
+40. **Apagar contra anexar.** O anexo que esperava recebe `deleted` e o arquivo sai do celular.
+41. **Mesmo arquivo em dois documentos.** Um arquivo só na casa; apagar um documento mantém o do outro.
+42. **App atualizado com anexos.** A migração do banco local zera o cursor e os anexos que já existiam chegam.
 
 ### Limites de "Este e os próximos"
 

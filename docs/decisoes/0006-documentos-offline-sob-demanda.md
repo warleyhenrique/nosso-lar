@@ -1,6 +1,6 @@
 # 0006. Documentos offline: dados sempre, arquivo sob demanda
 
-- **Status:** aceita
+- **Status:** substituída por 0040
 - **Data:** 30/11/2026
 - **Origem:** Decidido por Warley (Q6).
 
