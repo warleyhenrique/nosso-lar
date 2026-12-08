@@ -373,22 +373,40 @@ private fun AgendaCard(
             }
         }
     val events: List<@Composable () -> Unit> =
-        today.events.map { item ->
-            @Composable {
-                val who = item.event.participantIds.mapNotNull { id -> state.people.find { it.id == id } }
-                ListRow(
-                    title = item.instance.title,
-                    modifier =
-                        Modifier.clickable(role = Role.Button) {
-                            actions.openAgenda(date, "${item.event.id}|${item.instance.date}")
-                        },
-                    support = item.time?.let(::clock) ?: "Dia todo",
-                    trailing = { who.forEach { Face(it) } },
-                )
+        buildList<@Composable () -> Unit> {
+            val currentTime = homeNow(now).toLocalTime()
+            val nextIndex = today.events.indexOfFirst { item -> item.time?.let { !it.isBefore(currentTime) } == true }
+            today.events.forEachIndexed { index, item ->
+                if (index == nextIndex) add { NowMarker() }
+                add {
+                    val who = item.event.participantIds.mapNotNull { id -> state.people.find { it.id == id } }
+                    ListRow(
+                        title = item.instance.title,
+                        modifier =
+                            Modifier.clickable(role = Role.Button) {
+                                actions.openAgenda(date, "${item.event.id}|${item.instance.date}")
+                            },
+                        support = item.time?.let(::clock) ?: "Dia todo",
+                        trailing = { who.forEach { Face(it) } },
+                    )
+                }
             }
+            if (nextIndex == -1) add { NowMarker() }
         }
     val lines = parties + events
     TodayCard("Agenda de hoje", lines.take(CARD_LINES), open.takeIf { lines.isNotEmpty() })
+}
+
+@Composable
+private fun NowMarker() {
+    Row(
+        Modifier.fillMaxWidth().padding(horizontal = LarTheme.spacing.md, vertical = LarTheme.spacing.sm),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(LarTheme.spacing.sm),
+    ) {
+        Text("Agora", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+        HorizontalDivider(Modifier.weight(1f), color = MaterialTheme.colorScheme.primary.copy(alpha = 0.45f))
+    }
 }
 
 @Composable
