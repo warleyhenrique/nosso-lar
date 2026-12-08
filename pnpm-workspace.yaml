@@ -13,3 +13,6 @@ allowBuilds:
   '@embedded-postgres/linux-ppc64': false
   '@embedded-postgres/linux-x64': false
   '@embedded-postgres/windows-x64': false
+# Só serve para desenhar PDF no Node; no navegador não é usado.
+ignoredOptionalDependencies:
+  - '@napi-rs/canvas'

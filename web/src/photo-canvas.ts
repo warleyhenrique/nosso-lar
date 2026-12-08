@@ -21,8 +21,24 @@ export async function draw(image: ImageBitmap, { x, y, side, size }: Crop): Prom
   context.fillRect(0, 0, size, size);
   context.imageSmoothingQuality = 'high';
   context.drawImage(image, x, y, side, side, 0, 0, size, size);
-  const blob = await new Promise<Blob>((resolve, reject) =>
+  const blob = await jpeg(canvas);
+  return { blob, preview: canvas.toDataURL('image/jpeg', 0.85) };
+}
+
+const jpeg = (canvas: HTMLCanvasElement): Promise<Blob> =>
+  new Promise((resolve, reject) =>
     canvas.toBlob((made) => (made ? resolve(made) : reject(new Error('sem imagem'))), 'image/jpeg', 0.85),
   );
-  return { blob, preview: canvas.toDataURL('image/jpeg', 0.85) };
+
+/** A foto de um documento, menor e sem os metadados do original. */
+export function shrink(image: ImageBitmap, width: number, height: number): Promise<Blob> {
+  const canvas = document.createElement('canvas');
+  canvas.width = width;
+  canvas.height = height;
+  const context = canvas.getContext('2d')!;
+  context.fillStyle = '#fff';
+  context.fillRect(0, 0, width, height);
+  context.imageSmoothingQuality = 'high';
+  context.drawImage(image, 0, 0, width, height);
+  return jpeg(canvas);
 }

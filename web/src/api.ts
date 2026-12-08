@@ -47,6 +47,12 @@ export type DocumentTypeCreate = components['schemas']['DocumentTypeCreate'];
 export type DocumentTypeFields = components['schemas']['DocumentTypeFields'];
 export type DocumentCreate = components['schemas']['DocumentCreate'];
 export type DocumentFields = components['schemas']['DocumentFields'];
+export type Attachment = components['schemas']['Attachment'];
+export type AttachmentCreate = components['schemas']['AttachmentCreate'];
+export type AttachmentFields = components['schemas']['AttachmentFields'];
+export type KeepOffline = components['schemas']['KeepOffline'];
+export type KeepOfflineCreate = components['schemas']['KeepOfflineCreate'];
+export type AccessLogEntry = components['schemas']['AccessLogEntry'];
 export type EventCreate = components['schemas']['EventCreate'];
 export type EventFields = components['schemas']['EventFields'];
 export type EventException = components['schemas']['EventException'];
@@ -426,6 +432,67 @@ export async function deleteDocument(id: string): Promise<ApiError | null> {
     params: { path: { document_id: id } },
   });
   return response.ok ? null : failure(error).error;
+}
+
+export async function listAttachments(): Promise<Result<Attachment[]>> {
+  const { data, error } = await client().GET('/attachments');
+  return data ? { data } : failure(error);
+}
+
+export async function createAttachment(body: AttachmentCreate): Promise<Result<Attachment>> {
+  const { data, error } = await client().POST('/attachments', { body });
+  return data ? { data } : failure(error);
+}
+
+export async function updateAttachment(id: string, body: AttachmentFields): Promise<ApiError | null> {
+  const { response, error } = await client().PATCH('/attachments/{attachment_id}', {
+    params: { path: { attachment_id: id } },
+    body,
+  });
+  return response.ok ? null : failure(error).error;
+}
+
+export async function deleteAttachment(id: string): Promise<ApiError | null> {
+  const { response, error } = await client().DELETE('/attachments/{attachment_id}', {
+    params: { path: { attachment_id: id } },
+  });
+  return response.ok ? null : failure(error).error;
+}
+
+/** Os bytes de um arquivo. Cada chamada entra no "Quem abriu". */
+export async function readAttachment(id: string, previous: boolean): Promise<Result<ArrayBuffer>> {
+  const { data, error } = await client().GET('/attachments/{attachment_id}/file', {
+    params: { path: { attachment_id: id }, query: { version: previous ? 'previous' : 'current', purpose: 'open' } },
+    parseAs: 'arrayBuffer',
+  });
+  return data ? { data: data as unknown as ArrayBuffer } : failure(error);
+}
+
+/** `blobId` só muda o endereço quando o arquivo é trocado, para a miniatura ser pedida de novo. */
+export const attachmentThumbUrl = (id: string, blobId: string) => `/api/v1/attachments/${id}/thumb#${blobId}`;
+
+export async function listKeepOffline(): Promise<Result<KeepOffline[]>> {
+  const { data, error } = await client().GET('/keep-offline');
+  return data ? { data } : failure(error);
+}
+
+export async function createKeepOffline(body: KeepOfflineCreate): Promise<Result<KeepOffline>> {
+  const { data, error } = await client().POST('/keep-offline', { body });
+  return data ? { data } : failure(error);
+}
+
+export async function deleteKeepOffline(id: string): Promise<ApiError | null> {
+  const { response, error } = await client().DELETE('/keep-offline/{keep_offline_id}', {
+    params: { path: { keep_offline_id: id } },
+  });
+  return response.ok ? null : failure(error).error;
+}
+
+export async function getAccessLog(documentId: string): Promise<Result<AccessLogEntry[]>> {
+  const { data, error } = await client().GET('/documents/{document_id}/access-log', {
+    params: { path: { document_id: documentId } },
+  });
+  return data ? { data } : failure(error);
 }
 
 export async function listEvents(): Promise<Result<Event[]>> {
