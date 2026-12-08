@@ -66,12 +66,13 @@ object Notifications {
 
     fun channelOn(context: Context): Boolean = channel(context).importance != NotificationManager.IMPORTANCE_NONE
 
+    /** `false`: não apareceu, e fica para a próxima vez que os alarmes forem postos em dia. */
     fun show(
         context: Context,
         firing: Firing,
         subject: String?,
-    ) {
-        if (!allowed(context)) return
+    ): Boolean {
+        if (!allowed(context)) return false
         channel(context)
         val time = TIME.format(firing.at.atZone(ZoneId.systemDefault()))
         val builder =
@@ -91,6 +92,7 @@ object Notifications {
                 .addAction(action(context, ACTION_SNOOZE, "Adiar 10 min", firing.tag))
         }
         manager(context).notify(firing.tag, NOTIFICATION_ID, builder.build())
+        return true
     }
 
     fun cancel(
@@ -156,14 +158,22 @@ object AlarmCenter {
         val planned =
             plan(data, userId, now.minus(WINDOW), now.plus(WINDOW), ZoneId.systemDefault(), birthdays)
         val result = reconcile(planned, dao.alarms(), now)
-        database.runInTransaction {
-            result.remove.forEach(dao::deleteAlarm)
-            result.save.forEach(dao::save)
-        }
+        // Os próximos alarmes primeiro: uma falha ao mostrar não pode deixar o celular sem eles.
+        result.wake.forEach { schedule(context, it) }
         result.cancel.forEach { Notifications.cancel(context, it) }
         val names = data.people.associate { it.id to shownName(it) }
-        result.ring.forEach { Notifications.show(context, it, names[it.subjectId]) }
-        result.wake.forEach { schedule(context, it) }
+        val silent =
+            result.ring
+                .filterNot { firing ->
+                    var shown = false
+                    safely { shown = Notifications.show(context, firing, names[firing.subjectId]) }
+                    shown
+                }.map { it.tag }
+                .toSet()
+        database.runInTransaction {
+            result.remove.forEach(dao::deleteAlarm)
+            result.save.forEach { dao.save(if (it.tag in silent) it.copy(fired = false) else it) }
+        }
     }
 
     /**
@@ -195,6 +205,8 @@ object AlarmCenter {
         val (_, database) = Local.store(context).openPaired() ?: return
         act(context.applicationContext, database, action, tag, now)
         SyncScheduler.afterWrite(context)
+        // O "Feito" tem de parar o do outro em segundos, mesmo com o app fechado.
+        if (action != ACTION_SNOOZE) SyncScheduler.now(context)
     }
 
     @Synchronized
@@ -236,6 +248,7 @@ object AlarmCenter {
         WorkManager.getInstance(context).enqueueUniqueWork(REFILL_NOW, ExistingWorkPolicy.APPEND_OR_REPLACE, request)
     }
 
+    @Synchronized
     fun stop(context: Context) {
         WorkManager.getInstance(context).cancelUniqueWork(REFILL)
         WorkManager.getInstance(context).cancelUniqueWork(REFILL_NOW)
@@ -286,7 +299,11 @@ class RescheduleReceiver : BroadcastReceiver() {
         intent: Intent,
     ) {
         if (intent.action !in expected) return
-        inBackground { AlarmCenter.refresh(context) }
+        inBackground {
+            // Sem esperar o app ser aberto.
+            AlarmCenter.periodic(context)
+            AlarmCenter.refresh(context)
+        }
     }
 }
 

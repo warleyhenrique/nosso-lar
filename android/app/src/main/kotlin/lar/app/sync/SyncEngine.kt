@@ -52,12 +52,12 @@ private fun refusedNew(
         TAG -> "A etiqueta “$name” não entrou na casa: confira se já existe uma com esse nome."
         EVENT -> "O evento “$name” não entrou na casa."
         EVENT_EXCEPTION -> "A mudança de um dia do evento não entrou: outra mudança desse dia chegou antes."
-        // O de evento ou tarefa repetido já existe na casa e chega pelo pull.
+        // O de evento ou tarefa não tem título. A casa também recusa quem não pode ser avisado.
         REMINDER ->
-            if (row.text("origin") != "manual" && reason == "invalid") {
-                null
-            } else {
+            if (row.text("origin") == "manual") {
                 "O lembrete “${row.text("title").orEmpty()}” não entrou na casa."
+            } else {
+                "Um aviso não entrou na casa: confira em Lembretes quem vai ser avisado."
             }
         // Quem saiu dos avisados não marca mais: não há o que dizer.
         REMINDER_ACK -> null

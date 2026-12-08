@@ -549,14 +549,16 @@ fun perform(
 ) = store.transaction {
     var created = NEW_EVENT
     operations.forEach { operation ->
-        var fields = operation.fields
-        if (fields == null) {
+        val given = operation.fields
+        if (given == null) {
             engine.delete(operation.entity, requireNotNull(operation.id))
             return@forEach
         }
-        listOf("event_id", "linked_id").forEach { field ->
-            if (fields[field] == JsonPrimitive(NEW_EVENT)) fields = fields + (field to JsonPrimitive(created))
-        }
+        val fields =
+            given.mapValues { (field, value) ->
+                val linked = field == "event_id" || field == "linked_id"
+                if (linked && value == JsonPrimitive(NEW_EVENT)) JsonPrimitive(created) else value
+            }
         val id = engine.write(operation.id, fields, operation.entity)
         if ((operation.entity == EVENT || operation.entity == TASK) && operation.id == null) created = id
     }
