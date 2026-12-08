@@ -344,6 +344,7 @@ private fun AdminCard(
             @Composable {
                 ListRow(
                     title = text,
+                    modifier = Modifier.padding(horizontal = LarTheme.spacing.md),
                     support = age,
                     leading = { LarIcon(R.drawable.ms_dns, null) },
                 )
@@ -496,7 +497,9 @@ private fun ShoppingCard(
             @Composable {
                 ListRow(
                     title = line.text,
-                    modifier = Modifier.clickable(role = Role.Button) { actions.openList(line.listId) },
+                    modifier =
+                        Modifier.clickable(role = Role.Button) { actions.openList(line.listId) }
+                            .padding(horizontal = LarTheme.spacing.md),
                     leading = { LarIcon(R.drawable.ms_shopping_cart, null) },
                     trailing = { LarIcon(R.drawable.ms_chevron_right, null) },
                 )
