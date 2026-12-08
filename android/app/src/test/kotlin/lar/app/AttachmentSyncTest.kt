@@ -149,9 +149,13 @@ private class FileHouse :
         sent.add(changes.map { it.entityId })
         return changes.map { change ->
             val blob = (change.fields["blob_id"] as? JsonPrimitive)?.content
+            // `reason` primeiro: um teste usa a chamada para tirar o arquivo da casa.
             // Como a de verdade, não apaga o que nunca teve.
-            val missing = (blob != null && blob !in blobs) || (change.op == DELETE && change.entityId !in known)
-            val why = reason(change) ?: if (missing) "invalid" else null
+            val why =
+                reason(change)
+                    ?: "invalid".takeIf {
+                        (blob != null && blob !in blobs) || (change.op == DELETE && change.entityId !in known)
+                    }
             if (why == null) known.add(change.entityId)
             Outcome(change.changeId, accepted = why == null, reason = why)
         }
