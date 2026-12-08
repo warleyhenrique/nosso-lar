@@ -13,6 +13,7 @@ import lar.app.data.Local
 import lar.app.data.LocalMeta
 import lar.app.data.MetaKeys
 import lar.app.data.RoomSyncStore
+import lar.app.data.keepRole
 import lar.app.data.toLocal
 import lar.app.files.PhotoSync
 import lar.app.files.Photos
@@ -63,7 +64,7 @@ object Syncer {
                 Photos.dropStaleCapture(context)
                 try {
                     val me = house.me(vault.host, vault.token)
-                    dao.put(LocalMeta(MetaKeys.ROLE, me.role.value))
+                    database.keepRole(me.role.value)
                     dao.put(LocalMeta(MetaKeys.USER_ID, me.userId.toString()))
                 } catch (error: HouseException) {
                     Log.w("NossoLar", "papel não conferido: ${error.javaClass.simpleName}")

@@ -138,6 +138,21 @@ class DocumentRulesTest {
     }
 
     @Test
+    fun `cenario 30 - mudar a validade sem rede muda o aviso na hora`() {
+        val renewed = license.copy(values = license.values + ("expires_on" to text("2027-09-20")))
+        val firings =
+            plan(
+                data.copy(documents = listOf(renewed)),
+                "u-ana",
+                Instant.parse("2027-05-01T00:00:00Z"),
+                Instant.parse("2027-08-01T00:00:00Z"),
+                HOME,
+                birthdays = false,
+            )
+        assertEquals(listOf(Instant.parse("2027-07-22T12:00:00Z")), firings.map { it.at })
+    }
+
+    @Test
     fun `o aviso pausado continua na tela`() {
         val paused = warning.copy(values = warning.values + ("active" to JsonPrimitive(false)))
         val shown =

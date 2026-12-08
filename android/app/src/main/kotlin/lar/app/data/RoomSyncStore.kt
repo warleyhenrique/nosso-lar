@@ -182,13 +182,13 @@ fun DocumentEntity.toLocal(): LocalRow {
     return LocalRow(id, values, versionsOf(versions), parse(confirmed), isNew, rejection, DOCUMENT)
 }
 
-private fun LocalRow.number(field: String): Long? = (values[field] as? JsonPrimitive)?.longOrNull
+private fun LocalRow.days(field: String): Long? = (values[field] as? JsonPrimitive)?.longOrNull
 
 private fun LocalRow.toDocumentType() =
     DocumentTypeEntity(
         id = id,
         name = text("name").orEmpty(),
-        noticeDays = number("notice_days"),
+        noticeDays = days("notice_days"),
         builtin = flag("builtin", false),
         versions = versionsJson(versions),
         confirmed = JsonObject(confirmed).toString(),
@@ -205,7 +205,7 @@ private fun LocalRow.toDocument() =
         number = text("number"),
         issuedOn = text("issued_on"),
         expiresOn = text("expires_on"),
-        noticeDays = number("notice_days"),
+        noticeDays = days("notice_days"),
         notes = text("notes"),
         versions = versionsJson(versions),
         confirmed = JsonObject(confirmed).toString(),
@@ -336,6 +336,30 @@ private fun LocalRow.toAck() =
         isNew = isNew,
         rejection = rejection,
     )
+
+/**
+ * Guarda o papel que a casa disse. A criança não vê documentos, e a casa não manda apagar os que já
+ * estavam aqui: saem agora. Quem deixa de ser criança pede a casa toda de novo, porque o cursor
+ * passou por cima deles.
+ */
+fun LarDatabase.keepRole(role: String) =
+    runInTransaction {
+        val dao = sync()
+        val before = dao.meta(MetaKeys.ROLE)
+        dao.put(LocalMeta(MetaKeys.ROLE, role))
+        if (role == "child") {
+            dao.documents().forEach {
+                dao.removeFor(it.id)
+                dao.deleteDocument(it.id)
+            }
+            dao.documentTypes().forEach {
+                dao.removeFor(it.id)
+                dao.deleteDocumentType(it.id)
+            }
+        } else if (before == "child") {
+            dao.clear(MetaKeys.CURSOR)
+        }
+    }
 
 /** O que os lembretes olham. O que está para ser apagado já não conta. */
 fun SyncDao.reminderData(): ReminderData {
