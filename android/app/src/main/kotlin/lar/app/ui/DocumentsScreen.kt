@@ -299,7 +299,13 @@ private fun Listed(
     val urgent = expiring(found, state.documentTypes, today)
     if (urgent.isNotEmpty()) {
         Column(verticalArrangement = Arrangement.spacedBy(LarTheme.spacing.sm)) {
-            Text("Vencendo (${urgent.size})", style = MaterialTheme.typography.titleMedium)
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(LarTheme.spacing.sm),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text("Vencendo", style = MaterialTheme.typography.titleMedium)
+                Badge(urgent.size.toString())
+            }
             ExpiringRows(state, urgent, today, open)
         }
     }
