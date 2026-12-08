@@ -641,7 +641,7 @@ docker compose up -d --force-recreate traefik
 
 - As migrações rodam ao subir a API. Toda migração é só para frente e testada com uma cópia do banco de exemplo.
 - Antes de atualizar, rodar um backup à mão (`docker compose exec backup /backup.sh`).
-- A API mantém compatível o contrato do app da versão anterior. Quando não der, sobe `min_app_version` e o app velho mostra a tela de atualizar (`05-sync.md`).
+- A API mantém compatível o contrato do app da versão anterior. Quando não der, sobe a constante `MIN_APP_VERSION_CODE` (`server/src/app-release/signer.ts`) e o app velho mostra a tela de atualizar (`05-sync.md`).
 
 ### App (ADR 0029)
 
