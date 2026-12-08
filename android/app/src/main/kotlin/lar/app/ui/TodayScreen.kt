@@ -498,7 +498,8 @@ private fun ShoppingCard(
                 ListRow(
                     title = line.text,
                     modifier =
-                        Modifier.clickable(role = Role.Button) { actions.openList(line.listId) }
+                        Modifier
+                            .clickable(role = Role.Button) { actions.openList(line.listId) }
                             .padding(horizontal = LarTheme.spacing.md),
                     leading = { LarIcon(R.drawable.ms_shopping_cart, null) },
                     trailing = { LarIcon(R.drawable.ms_chevron_right, null) },
