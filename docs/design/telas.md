@@ -16,7 +16,7 @@ As telas usam nomes de exemplo (Ana, Bruno, Clara, Vovó Lúcia). Ao implementar
 | Hoje | `stitch/hoje.html` | F1.7 | `../modulos/hoje.md` | Aguardando teste |
 | Agenda | `stitch/agenda.html` | F1.4 | `../modulos/agenda.md` | Feita (F1.4a e F1.4b) |
 | Tarefas | `stitch/tarefas.html` | F1.3 | `../modulos/tarefas.md` | Feita (F1.3a e F1.3b) |
-| Ajustes | `stitch/ajustes.html` | F1.8b (e F1.8c, aparência) | `../modulos/ajustes.md` | Feita na F1.8b, sem aparência |
+| Ajustes | `stitch/ajustes.html` | F1.8b (e F1.8c, aparência) | `../modulos/ajustes.md` | Aguardando teste (F1.8b, sem aparência) |
 
 Ficam sem tela de referência Documentos, Saúde (F2) e Lembretes. As de Documentos e Lembretes são derivadas das outras e do kit; a de Saúde é pedida ao Stitch quando a fase chegar. As telas do PIN são derivadas de Entrar.
 

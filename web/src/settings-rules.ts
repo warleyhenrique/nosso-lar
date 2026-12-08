@@ -1,5 +1,6 @@
 // Regras de docs/modulos/ajustes.md, as mesmas do app (SettingsRules.kt). A tela só desenha o que sai daqui.
 import type { components } from '@lar/contract/types';
+import type { AppRelease } from './api';
 import { homeToday } from './task-rules';
 
 export type ServerBackup = components['schemas']['ServerBackup'];
@@ -56,4 +57,10 @@ export function backupLines(backup: ServerBackup, now: Date): { term: string; de
 export function diskText(backup: ServerBackup, now: Date): string | undefined {
   if (backup.disk_used_pct === undefined) return undefined;
   return `${backup.disk_used_pct}% usado (no backup de ${moment(backup.finished_at, now)})`;
+}
+
+export function publishedText(release: AppRelease | null): string {
+  if (!release) return 'Nenhuma versão publicada ainda';
+  const day = shortDay(homeToday(new Date(release.published_at)));
+  return `${release.version_name} (${release.version_code}), em ${day}`;
 }

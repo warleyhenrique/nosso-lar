@@ -48,6 +48,7 @@ Um lugar para ver como está o app deste celular e, para o admin, se o servidor 
 
 - Tamanhos em GB decimal (1 GB = 1.000.000.000 bytes), como o B2 cobra e o aviso conta. Abaixo de 1 GB, em MB; abaixo de 1 MB, em KB.
 - Datas e horas no fuso da casa.
+- "falhou" no último backup vale também quando a conferência semanal do B2 falhou, mesmo com a cópia feita (`../08-operacao.md`, `ok`).
 - Dado que não veio no arquivo de situação não aparece como zero: mostra o texto de "sem" da linha, ou a linha some (disco).
 
 ### Este celular

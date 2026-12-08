@@ -4,9 +4,8 @@ import type { ApiError, AppRelease, Device, Me, ServerStatus } from './api';
 import { DescriptionList, IconTile, LarButton, LarCard, Notice, PageHeader, StatusBadge } from './components';
 import { formatSeen } from './dates';
 import { errorMessage, OFFLINE } from './messages';
-import { backupLines, diskText } from './settings-rules';
+import { backupLines, diskText, publishedText } from './settings-rules';
 import { adminText } from './today-rules';
-import { homeToday } from './task-rules';
 
 export const SETTINGS_PATH = '/ajustes';
 
@@ -40,13 +39,15 @@ export function SettingsScreen({ me, onExpired }: { me: Me; onExpired: () => voi
         isAdmin ? getServerStatus() : null,
         isAdmin ? getAppRelease() : null,
       ]);
-      const problem = devices.error ?? status?.error ?? release?.error;
-      if (problem) return fail(problem);
+      if (devices.error) return fail(devices.error);
+      // Sem o que é do servidor (deixou de ser admin, por exemplo), os celulares continuam na tela.
+      const problem = status?.error ?? release?.error;
       setLoaded({
-        devices: devices.data!.filter((device) => device.user_id === me.user_id),
-        server: status ? { status: status.data!, release: release!.data! } : undefined,
+        devices: devices.data.filter((device) => device.user_id === me.user_id),
+        server: status && !problem ? { status: status.data!, release: release!.data! } : undefined,
       });
-      setError('');
+      if (problem) fail(problem);
+      else setError('');
     } catch {
       setError(OFFLINE);
     }
@@ -86,13 +87,7 @@ function ServerCards({ status, release }: { status: ServerStatus; release: AppRe
   const alerts = status.alerts.flatMap((alert) => adminText(alert) ?? []);
   const backup = status.backup;
   const disk = backup && diskText(backup, now);
-  const published = release
-    ? `${release.version_name} (${release.version_code}), em ${homeToday(new Date(release.published_at))
-        .split('-')
-        .reverse()
-        .slice(0, 2)
-        .join('/')}`
-    : 'Nenhuma versão publicada ainda';
+  const published = publishedText(release);
 
   return (
     <div className="grid items-start gap-6 md:grid-cols-2">

@@ -43,6 +43,7 @@ const phone = (user: string, name: string) => ({
 
 let status: ServerStatus;
 let published: boolean;
+let demoted: boolean;
 let paths: string[];
 
 beforeEach(() => {
@@ -51,11 +52,13 @@ beforeEach(() => {
   vi.setSystemTime(NOW);
   status = example;
   published = true;
+  demoted = false;
   paths = [];
   vi.stubGlobal('fetch', async (request: Request) => {
     const path = new URL(request.url).pathname;
     paths.push(path);
-    if (path.endsWith('/server/status')) return Response.json(status);
+    if (path.endsWith('/server/status'))
+      return demoted ? Response.json({ error: 'forbidden' }, { status: 403 }) : Response.json(status);
     if (path.endsWith('/app/release'))
       return published ? Response.json(release) : Response.json({ error: 'not_found' }, { status: 404 });
     return Response.json([phone('u-ana', 'Celular da Ana'), phone('u-bruno', 'Celular do Bruno')]);
@@ -95,6 +98,14 @@ describe('Ajustes', () => {
     expect(screen.queryByText('Backup')).toBeNull();
     expect(screen.queryByText('Celular da Ana')).toBeNull();
     expect(paths.filter((path) => /server\/status|app\/release/.test(path))).toEqual([]);
+  });
+
+  it('quem deixa de ser admin com a tela aberta perde os cartões e mantém os celulares', async () => {
+    demoted = true;
+    render(<SettingsScreen me={anaMe} onExpired={() => {}} />);
+    await screen.findByText('Celular da Ana');
+    expect(screen.queryByText('Servidor da casa')).toBeNull();
+    expect(screen.getByRole('alert')).toBeTruthy();
   });
 
   it('sem versão publicada e sem arquivo de situação, não inventa dado', async () => {
