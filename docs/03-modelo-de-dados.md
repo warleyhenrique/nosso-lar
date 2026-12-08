@@ -112,7 +112,8 @@ O celular recebe uma cópia só de leitura. O do admin recebe `id`, `person_id`,
 | `notice_days` | inteiro | não | 1 a 365. Sobrepõe o do tipo |
 | `notes` | texto | não | Até 2.000 caracteres |
 
-- Se o tipo escolhido foi apagado enquanto a mudança esperava, a casa troca para "Outro" em vez de recusar, para o documento não se perder.
+- Se o tipo escolhido foi apagado enquanto a mudança esperava (ou, vindo do celular, nunca chegou à casa porque o nome já existia), a casa troca para "Outro" em vez de recusar, para o documento não se perder.
+- O lembrete de validade nunca fica sem avisado: apagado o único, os avisados são refeitos.
 - Apagar o documento apaga os anexos e o lembrete de validade dele. Apagar uma pessoa apaga os documentos dela.
 
 ### `blob` (só servidor)

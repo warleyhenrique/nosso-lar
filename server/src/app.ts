@@ -15,6 +15,7 @@ import { fileRoutes } from './files/routes.js';
 import { FileStore } from './files/store.js';
 import { secure } from './http/security.js';
 import { deviceRoutes } from './modules/devices/routes.js';
+import { documentRoutes } from './modules/documents/routes.js';
 import { groupRoutes } from './modules/groups/routes.js';
 import { helloRoutes } from './modules/hello/routes.js';
 import { listRoutes } from './modules/lists/routes.js';
@@ -104,6 +105,7 @@ export async function buildApp({
   await app.register(taskRoutes, { prefix: '/api/v1', db, now, contract });
   await app.register(eventRoutes, { prefix: '/api/v1', db, now, contract });
   await app.register(reminderRoutes, { prefix: '/api/v1', db, now, contract });
+  await app.register(documentRoutes, { prefix: '/api/v1', db, now, contract });
   await app.register(userRoutes, { prefix: '/api/v1', db, now, hashParams, contract });
   await app.register(syncRoutes, { prefix: '/api/v1', db, now, contract });
   await app.register(fileRoutes, { prefix: '/api/v1', db, now });

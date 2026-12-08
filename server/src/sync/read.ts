@@ -1,4 +1,5 @@
 import type { components } from '@lar/contract/types';
+import type { DocumentField, DocumentTypeField } from '../permissions/documents.js';
 import type { EventField, ExceptionField } from '../permissions/events.js';
 import type { GroupField } from '../permissions/groups.js';
 import type { FAVORITE_FIELDS, ITEM_FIELDS, LIST_FIELDS } from '../permissions/lists.js';
@@ -87,7 +88,13 @@ export const ACK_COLUMNS = `id, reminder_id, ${instant('occurrence_at')}, action
   to_char(reminder_ack.at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') as at, versions, deleted_at,
   ${ofReminder('created_by')}, ${ofReminder('recipient_user_ids')}`;
 
+export const DOCUMENT_TYPE_COLUMNS = 'id, name, notice_days, builtin, versions, deleted_at';
+export const DOCUMENT_COLUMNS = `id, person_id, type_id, title, number, issued_on::text as issued_on,
+  expires_on::text as expires_on, notice_days, notes, versions, deleted_at`;
+
 export const SYNC_SELECT = {
+  document_type: `select ${DOCUMENT_TYPE_COLUMNS} from document_type`,
+  document: `select ${DOCUMENT_COLUMNS} from document`,
   reminder: `select ${REMINDER_COLUMNS} from reminder`,
   reminder_ack: `select ${ACK_COLUMNS} from reminder_ack`,
   event: `select ${EVENT_COLUMNS} from event`,
@@ -145,6 +152,12 @@ export const toReminder = (row: SyncRow, visible: readonly ReminderField[]) =>
 
 export const toAck = (row: SyncRow, visible: readonly AckField[]) =>
   pick<components['schemas']['ReminderAck']>(row, visible);
+
+export const toDocumentType = (row: SyncRow, visible: readonly DocumentTypeField[]) =>
+  pick<components['schemas']['DocumentType']>(row, visible);
+
+export const toDocument = (row: SyncRow, visible: readonly DocumentField[]) =>
+  pick<components['schemas']['Document']>(row, visible);
 
 export const toUser = (row: UserCopyRow, visible: readonly UserField[]) =>
   pick<components['schemas']['User']>(row, visible);

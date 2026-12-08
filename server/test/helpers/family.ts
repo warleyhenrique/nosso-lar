@@ -43,6 +43,18 @@ export async function seedTags(db: Db): Promise<void> {
   await db.query(sql.slice(sql.indexOf('-- As etiquetas de fábrica')));
 }
 
+/** Os tipos de documento de fábrica, que o `truncate` da casa de teste leva. */
+export async function seedDocumentTypes(db: Db): Promise<void> {
+  const sql = await readFile(new URL('../../src/db/migrations/0012_documents.sql', import.meta.url), 'utf8');
+  await db.query(sql.slice(sql.indexOf('-- Os tipos de fábrica')));
+}
+
+export const TYPES = {
+  rg: '019c0000-0000-7000-8000-00000000d001',
+  cnh: '019c0000-0000-7000-8000-00000000d003',
+  other: '019c0000-0000-7000-8000-00000000d008',
+} as const;
+
 export const TAGS = {
   school: '019c0000-0000-7000-8000-00000000e001',
   home: '019c0000-0000-7000-8000-00000000e003',

@@ -58,6 +58,7 @@ const GONE = 'Esse lembrete foi apagado em outro aparelho.';
 type Data = ReminderData & { people: Person[]; users: User[] };
 
 const ORIGINS: Record<Reminder['origin'], { text: string; icon: IconName }> = {
+  expiry: { text: 'da validade do documento', icon: 'document' },
   manual: { text: '', icon: 'reminder' },
   event: { text: 'da agenda', icon: 'agenda' },
   task: { text: 'da tarefa', icon: 'tasks' },

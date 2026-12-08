@@ -5,6 +5,7 @@ import type { Contract } from '../contract.js';
 import { transaction } from '../db/pool.js';
 import { discardFiles } from '../files/cleanup.js';
 import type { Db } from '../db/pool.js';
+import { canSeeDocuments, DOCUMENT_FIELDS, DOCUMENT_TYPE_FIELDS } from '../permissions/documents.js';
 import { EVENT_FIELDS, EXCEPTION_FIELDS } from '../permissions/events.js';
 import { GROUP_FIELDS } from '../permissions/groups.js';
 import { canSeeList, FAVORITE_FIELDS, ITEM_FIELDS, LIST_FIELDS } from '../permissions/lists.js';
@@ -77,6 +78,8 @@ export async function syncRoutes(app: FastifyInstance, { db, now, contract }: Op
         ),
         reminder: request.compileValidationSchema(requestSchema(contract, '/reminders/{reminder_id}', 'patch')),
         reminder_ack: request.compileValidationSchema(requestSchema(contract, '/reminder-acks', 'post')),
+        document_type: request.compileValidationSchema(requestSchema(contract, '/document-types/{type_id}', 'patch')),
+        document: request.compileValidationSchema(requestSchema(contract, '/documents/{document_id}', 'patch')),
       };
 
       // Quem vê cada mudança aceita, para o push.
@@ -188,6 +191,8 @@ export async function syncRoutes(app: FastifyInstance, { db, now, contract }: Op
         event_exception: EXCEPTION_FIELDS as readonly string[],
         reminder: REMINDER_FIELDS as readonly string[],
         reminder_ack: ACK_FIELDS as readonly string[],
+        document_type: DOCUMENT_TYPE_FIELDS as readonly string[],
+        document: DOCUMENT_FIELDS as readonly string[],
       };
 
       // Um a mais só para saber se há outra página.
@@ -218,6 +223,8 @@ export async function syncRoutes(app: FastifyInstance, { db, now, contract }: Op
         const { kind, list_kind: listKind } = row as SyncRow & { kind?: ListKind; list_kind?: ListKind };
         const ofList = entry.entity === 'list' ? kind : listKind;
         if (ofList && !canSeeList(me, ofList)) return [];
+        const ofDocuments = entry.entity === 'document' || entry.entity === 'document_type';
+        if (ofDocuments && !canSeeDocuments(me)) return [];
         // Fora os lembretes, `grant` só existe para o celular de criança.
         const reminding = entry.entity === 'reminder' || entry.entity === 'reminder_ack';
         if (entry.op === 'grant' && !mine && !reminding) return [];

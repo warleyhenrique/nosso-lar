@@ -30,6 +30,8 @@ tags:
     description: Eventos e exceções (docs/modulos/agenda.md).
   - name: reminders
     description: Lembretes (docs/modulos/lembretes.md).
+  - name: documents
+    description: Documentos e tipos de documento (docs/modulos/documentos.md).
   - name: users
     description: Quem entra no sistema.
   - name: blobs
@@ -1411,6 +1413,255 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ReminderAck'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+  /document-types:
+    get:
+      tags: [documents]
+      operationId: listDocumentTypes
+      summary: Tipos de documento
+      security:
+        - webSession: []
+        - deviceToken: []
+      responses:
+        '200':
+          description: Todos os não apagados. Para a criança, lista vazia.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/DocumentType'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+    post:
+      tags: [documents]
+      operationId: createDocumentType
+      summary: Criar um tipo de documento pela web
+      security:
+        - webSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DocumentTypeCreate'
+      responses:
+        '201':
+          description: Criado.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DocumentType'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+  /document-types/{type_id}:
+    patch:
+      tags: [documents]
+      operationId: updateDocumentType
+      summary: Mudar um tipo de documento
+      security:
+        - webSession: []
+      parameters:
+        - name: type_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DocumentTypeFields'
+      responses:
+        '200':
+          description: Gravado. Só os campos enviados mudam.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DocumentType'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+    delete:
+      tags: [documents]
+      operationId: deleteDocumentType
+      summary: Apagar um tipo de documento
+      security:
+        - webSession: []
+      parameters:
+        - name: type_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '204':
+          description: Apagado.
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+  /documents:
+    get:
+      tags: [documents]
+      operationId: listDocuments
+      summary: Documentos
+      security:
+        - webSession: []
+        - deviceToken: []
+      responses:
+        '200':
+          description: Todos os não apagados. Para a criança, lista vazia.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Document'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+    post:
+      tags: [documents]
+      operationId: createDocument
+      summary: Criar um documento pela web
+      security:
+        - webSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DocumentCreate'
+      responses:
+        '201':
+          description: Criado.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Document'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+  /documents/{document_id}:
+    get:
+      tags: [documents]
+      operationId: getDocument
+      summary: Um documento
+      security:
+        - webSession: []
+        - deviceToken: []
+      parameters:
+        - name: document_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: O documento.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Document'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+    patch:
+      tags: [documents]
+      operationId: updateDocument
+      summary: Mudar um documento
+      security:
+        - webSession: []
+      parameters:
+        - name: document_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DocumentFields'
+      responses:
+        '200':
+          description: Gravado. Só os campos enviados mudam.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Document'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+    delete:
+      tags: [documents]
+      operationId: deleteDocument
+      summary: Apagar um documento
+      security:
+        - webSession: []
+      parameters:
+        - name: document_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '204':
+          description: Apagado.
         '400':
           $ref: '#/components/responses/Error'
         '401':
@@ -2991,10 +3242,10 @@ components:
             format: uuid
         origin:
           type: string
-          enum: [manual, event, task]
+          enum: [manual, event, task, expiry]
         linked_kind:
           type: string
-          enum: [event, task]
+          enum: [event, task, document]
         linked_id:
           type: string
           format: uuid
@@ -3050,11 +3301,11 @@ components:
             format: uuid
         origin:
           type: string
-          enum: [manual, event, task]
+          enum: [manual, event, task, expiry]
         linked_kind:
           type: string
           nullable: true
-          pattern: '^(event|task)$'
+          pattern: '^(event|task|document)$'
         linked_id:
           type: string
           nullable: true
@@ -3268,9 +3519,183 @@ components:
         type: integer
         format: int64
       description: Para cada campo, o número do registro de mudanças que o gravou por último.
+    DocumentType:
+      type: object
+      additionalProperties: false
+      required: [id, name, notice_days, builtin]
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+          minLength: 1
+          maxLength: 40
+          pattern: '^\S(.*\S)?$'
+        notice_days:
+          type: integer
+          minimum: 1
+          maximum: 365
+        builtin:
+          type: boolean
+    DocumentTypeFields:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      description: Ausente não muda. `builtin` o celular manda com o valor local; a casa ignora.
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 40
+          pattern: '^\S(.*\S)?$'
+        notice_days:
+          type: integer
+          minimum: 1
+          maximum: 365
+        builtin:
+          type: boolean
+    DocumentTypeCreate:
+      type: object
+      additionalProperties: false
+      required: [name]
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 40
+          pattern: '^\S(.*\S)?$'
+        notice_days:
+          type: integer
+          minimum: 1
+          maximum: 365
+    Document:
+      type: object
+      additionalProperties: false
+      required: [id, person_id, type_id]
+      properties:
+        id:
+          type: string
+          format: uuid
+        person_id:
+          type: string
+          format: uuid
+        type_id:
+          type: string
+          format: uuid
+        title:
+          type: string
+          minLength: 1
+          maxLength: 80
+          pattern: '^\S(.*\S)?$'
+        number:
+          type: string
+          minLength: 1
+          maxLength: 60
+          pattern: '^\S(.*\S)?$'
+        issued_on:
+          type: string
+          format: date
+          pattern: '^[12]'
+        expires_on:
+          type: string
+          format: date
+          pattern: '^[12]'
+        notice_days:
+          type: integer
+          minimum: 1
+          maximum: 365
+        notes:
+          type: string
+          maxLength: 2000
+    DocumentFields:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      description: Ausente não muda; `null` apaga o valor. `person_id` e `type_id` não se apagam.
+      properties:
+        person_id:
+          type: string
+          format: uuid
+        type_id:
+          type: string
+          format: uuid
+        title:
+          type: string
+          nullable: true
+          minLength: 1
+          maxLength: 80
+          pattern: '^\S(.*\S)?$'
+        number:
+          type: string
+          nullable: true
+          minLength: 1
+          maxLength: 60
+          pattern: '^\S(.*\S)?$'
+        issued_on:
+          type: string
+          nullable: true
+          format: date
+          pattern: '^[12]'
+        expires_on:
+          type: string
+          nullable: true
+          format: date
+          pattern: '^[12]'
+        notice_days:
+          type: integer
+          nullable: true
+          minimum: 1
+          maximum: 365
+        notes:
+          type: string
+          nullable: true
+          maxLength: 2000
+    DocumentCreate:
+      type: object
+      additionalProperties: false
+      required: [person_id, type_id]
+      properties:
+        person_id:
+          type: string
+          format: uuid
+        type_id:
+          type: string
+          format: uuid
+        title:
+          type: string
+          nullable: true
+          minLength: 1
+          maxLength: 80
+          pattern: '^\S(.*\S)?$'
+        number:
+          type: string
+          nullable: true
+          minLength: 1
+          maxLength: 60
+          pattern: '^\S(.*\S)?$'
+        issued_on:
+          type: string
+          nullable: true
+          format: date
+          pattern: '^[12]'
+        expires_on:
+          type: string
+          nullable: true
+          format: date
+          pattern: '^[12]'
+        notice_days:
+          type: integer
+          nullable: true
+          minimum: 1
+          maximum: 365
+        notes:
+          type: string
+          nullable: true
+          maxLength: 2000
     SyncEntity:
       type: string
-      enum: [person, group, user, list, list_item, list_favorite, tag, task, task_completion, event, event_exception, reminder, reminder_ack]
+      enum: [person, group, user, list, list_item, list_favorite, tag, task, task_completion, event, event_exception, reminder, reminder_ack, document_type, document]
     SyncPushRequest:
       type: object
       additionalProperties: false
