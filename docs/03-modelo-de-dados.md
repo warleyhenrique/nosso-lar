@@ -140,7 +140,7 @@ Liga um blob a um item.
 
 - Ao chegar um `blob_id` diferente, a casa guarda o atual em `previous_blob_id` e descarta a anterior antiga.
 - Apagar o anexo apaga as marcas de manter offline dele. A marca de exclusão guarda só `owner_kind` e `owner_id`, para uma abertura feita antes ainda entrar no histórico do documento.
-- Do celular, apagar a versão anterior é recusado se outro aparelho a trocou depois do que ele viu.
+- Do celular, apagar a versão anterior é recusado se ela mudou depois do que ele viu, mesmo por uma troca dele.
 
 ### `keep_offline`
 
