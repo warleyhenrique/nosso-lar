@@ -49,6 +49,8 @@ fun MainScreen(
     val tabs = rememberSaveableStateHolder()
     // O dia que a tela de uma pessoa pediu para a Agenda abrir.
     var agendaDay by rememberSaveable { mutableStateOf<String?>(null) }
+    // "id do evento|data da ocorrência", quando o Hoje pede um evento aberto.
+    var agendaEventKey by rememberSaveable { mutableStateOf<String?>(null) }
     // A tela aberta em "Mais"; nulo é o menu.
     var more by rememberSaveable { mutableStateOf<String?>(null) }
     // O toque na notificação abre os Lembretes.
@@ -121,8 +123,9 @@ fun MainScreen(
                 task = it
                 tab = "tasks"
             },
-            openAgenda = {
-                agendaDay = it
+            openAgenda = { day, event ->
+                agendaDay = day
+                agendaEventKey = event
                 tab = "agenda"
             },
             openReminders = { openMore("reminders") },
@@ -146,7 +149,11 @@ fun MainScreen(
                                 refreshing,
                                 model,
                                 jumpTo = agendaDay,
-                                jumped = { agendaDay = null },
+                                jumped = {
+                                    agendaDay = null
+                                    agendaEventKey = null
+                                },
+                                jumpEvent = agendaEventKey,
                                 startNew = create == ADD_EVENT,
                                 started = { create = null },
                             )

@@ -183,8 +183,8 @@ internal fun DocumentsContent(
     var logged by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(jumpTo) {
         if (jumpTo != null) {
+            // Um formulário aberto continua como estava: o documento aparece quando ele fechar.
             opened = jumpTo
-            editing = null
             viewing = null
             jumped()
         }
@@ -207,7 +207,10 @@ internal fun DocumentsContent(
             LaunchedEffect(id) { editing = null }
         } else {
             BackHandler { editing = null }
-            DocumentForm(state, row, person, today, actions) { editing = null }
+            // Trocar de item com o formulário aberto começa outro, sem herdar os campos.
+            key(id) {
+                DocumentForm(state, row, person, today, actions) { editing = null }
+            }
         }
         return
     }

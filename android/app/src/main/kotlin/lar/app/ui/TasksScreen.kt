@@ -193,8 +193,8 @@ internal fun TasksContent(
         )
 
     LaunchedEffect(jumpTo) {
+        // Um formulário aberto continua como estava: a tarefa aparece quando ele fechar.
         if (jumpTo != null) {
-            editing = null
             opened = jumpTo
             jumped()
         }
@@ -216,7 +216,10 @@ internal fun TasksContent(
             LaunchedEffect(id) { editing = null }
         } else {
             BackHandler { editing = null }
-            TaskForm(state, task, now, actions) { editing = null }
+            // Trocar de item com o formulário aberto começa outro, sem herdar os campos.
+            key(id) {
+                TaskForm(state, task, now, actions) { editing = null }
+            }
         }
         return
     }

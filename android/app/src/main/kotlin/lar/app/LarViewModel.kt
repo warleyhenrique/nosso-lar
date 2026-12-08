@@ -85,7 +85,6 @@ import lar.app.tasks.completionFields
 import lar.app.tasks.doneFields
 import lar.app.tasks.dueDate
 import lar.app.tasks.recurrence
-import lar.app.today.completionToUndo
 import lar.app.ui.AccessApi
 import java.time.Instant
 import java.time.ZoneId
@@ -483,8 +482,21 @@ class LarViewModel(
     fun undoTask(task: LocalRow) {
         if (task.recurrence() == null) {
             markTask(task, false)
-        } else {
-            completionToUndo(home.value?.completions.orEmpty(), task)?.let(::unmark)
+            return
+        }
+        val database = store.current() ?: return
+        val date = task.dueDate()?.toString() ?: return
+        // Lê o banco: a conclusão recém-gravada pode ainda não ter chegado à tela.
+        change { engine ->
+            val rows = RoomSyncStore(database)
+            rows.transaction {
+                database
+                    .sync()
+                    .completionsOf(task.id)
+                    .filter { mark ->
+                        mark.occurrenceDate == date && rows.pendingFor(mark.id).none { it.op == DELETE }
+                    }.forEach { engine.delete(TASK_COMPLETION, it.id) }
+            }
         }
     }
 

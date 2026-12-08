@@ -30,6 +30,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -140,6 +141,7 @@ internal fun AgendaScreen(
     /** O dia pedido de outra tela (`AAAA-MM-DD`); `jumped` avisa que já foi aberto. */
     jumpTo: String? = null,
     jumped: () -> Unit = {},
+    jumpEvent: String? = null,
     /** O Hoje pediu um formulário novo; `started` avisa que já abriu. */
     startNew: Boolean = false,
     started: () -> Unit = {},
@@ -171,6 +173,7 @@ internal fun AgendaScreen(
         actions,
         jumpTo = jumpTo,
         jumped = jumped,
+        jumpEvent = jumpEvent,
         startNew = startNew,
         started = started,
     )
@@ -189,6 +192,7 @@ internal fun AgendaContent(
     start: AgendaView = AgendaView.Week,
     jumpTo: String? = null,
     jumped: () -> Unit = {},
+    jumpEvent: String? = null,
     startNew: Boolean = false,
     started: () -> Unit = {},
 ) {
@@ -212,7 +216,7 @@ internal fun AgendaContent(
         if (jumpTo != null) {
             selected = jumpTo
             view = AgendaView.Day
-            opened = null
+            opened = jumpEvent
             party = null
             // O filtro podia esconder justamente o que foi tocado.
             actions.filter(AgendaFilter())
@@ -295,17 +299,20 @@ internal fun AgendaContent(
                         editing = null
                     }
             }
-            EventForm(
-                state = state,
-                title = if (event == null) "Novo evento" else "Editar evento",
-                before = before,
-                zone = zone,
-                saveTag = actions.saveTag,
-                deleteTag = actions.deleteTag,
-                save = ::save,
-                cancel = { editing = null },
-                own = own,
-            )
+            // Trocar de item com o formulário aberto começa outro, sem herdar os campos.
+            key(key) {
+                EventForm(
+                    state = state,
+                    title = if (event == null) "Novo evento" else "Editar evento",
+                    before = before,
+                    zone = zone,
+                    saveTag = actions.saveTag,
+                    deleteTag = actions.deleteTag,
+                    save = ::save,
+                    cancel = { editing = null },
+                    own = own,
+                )
+            }
         }
     } else {
         Home(

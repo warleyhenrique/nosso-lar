@@ -9,7 +9,6 @@ import lar.app.today.AdminAlert
 import lar.app.today.Alert
 import lar.app.today.TodayData
 import lar.app.today.adminText
-import lar.app.today.completionToUndo
 import lar.app.today.greeting
 import lar.app.today.longDate
 import lar.app.today.nothingToday
@@ -159,14 +158,24 @@ class TodayRulesTest {
     }
 
     @Test
-    fun `criterio 5, desfazer acha a conclusao da ocorrencia marcada`() {
-        val open = todayOf(bruno, THURSDAY, ZONE, onlyMine = false).tasks.single()
+    fun `criterio 5, a que repete marcada sai de hoje`() {
+        // Quem apaga a conclusão no "Desfazer" é o ViewModel, no banco.
         val done = row("c-1", "task_id" to "t-lixo", "occurrence_date" to "2027-06-10")
-        assertEquals("c-1", completionToUndo(listOf(done), open)?.id)
-        // Marcada, ela sai de "hoje": a próxima é na outra quinta.
         val after = todayOf(bruno.copy(completions = listOf(done)), THURSDAY, ZONE, onlyMine = false)
         assertEquals(emptyList(), after.tasks)
-        assertNull(completionToUndo(listOf(done), row("t-agenda", "due_date" to "2027-06-10")))
+    }
+
+    @Test
+    fun `So eu mostra o evento da familia toda`() {
+        val party =
+            localRow(
+                "e-churrasco",
+                "title" to text("Churrasco"),
+                "starts_at" to text("2027-06-10T22:00:00Z"),
+                "ends_at" to text("2027-06-10T23:00:00Z"),
+            )
+        val mine = todayOf(house.copy(events = listOf(party)), THURSDAY, ZONE, onlyMine = true)
+        assertEquals(listOf("Churrasco"), mine.events.map { it.instance.title })
     }
 
     @Test
