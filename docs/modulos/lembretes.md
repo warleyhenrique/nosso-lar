@@ -51,6 +51,8 @@ Que o aviso toque no celular certo, na hora certa, mesmo sem internet. E que dê
 
 - Mesma lista, com a linha "O alarme toca no celular. Aqui você vê e marca, se esquecerem." no topo.
 - Marcar "Feito" pela web vale como o "Feito" do celular.
+- A linha abre o mesmo detalhe do app, ao lado da lista. "Abrir na Agenda" leva à agenda, e "Abrir em Tarefas", à tarefa.
+- "Avisar antes" (evento) e "Avisar" (tarefa com prazo) estão nos formulários da web como nos do app.
 
 ## Estados vazios e de erro
 

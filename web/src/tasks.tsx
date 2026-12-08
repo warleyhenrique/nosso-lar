@@ -7,13 +7,25 @@ import {
   deleteTaskCompletion,
   listGroups,
   listPeople,
+  listReminders,
   listTags,
   listTaskCompletions,
   listTasks,
   listUsers,
   updateTask,
 } from './api';
-import type { ApiError, Group, Person, Tag, Task, TaskCompletion, TaskCreate } from './api';
+import type {
+  ApiError,
+  Group,
+  Me,
+  Person,
+  Reminder,
+  Tag,
+  Task,
+  TaskCompletion,
+  TaskCreate,
+  User,
+} from './api';
 import {
   ConfirmDialog,
   DescriptionList,
@@ -40,6 +52,8 @@ import {
 import { Icon } from './icons';
 import { errorMessage, OFFLINE } from './messages';
 import { Avatar, shownName } from './people';
+import { ownReminder, TASK_LEAD_OPTIONS, taskLead, taskRecipients, warnChange } from './reminder-rules';
+import type { Warn } from './reminder-rules';
 import { RepeatFields } from './repeat';
 import { TagsPanel } from './tags';
 import {
@@ -66,6 +80,7 @@ import {
 } from './task-rules';
 import type { DoneEntry, Grouping, TaskDraft } from './task-rules';
 import { cx, FOCUS } from './ui/cx';
+import { applyWarn, useWarn, WarnFields } from './warn-fields';
 
 export const TASKS_PATH = '/tarefas';
 
@@ -88,10 +103,20 @@ type Data = {
   people: Person[];
   groups: Group[];
   names: Map<string, string>;
+  users: User[];
+  reminders: Reminder[];
 };
 
 /** Web "Tarefas": a tabela agrupada e, ao lado, a tarefa escolhida ou o formulário. */
-export function TasksScreen({ onExpired, taskId = '' }: { onExpired: () => void; taskId?: string }) {
+export function TasksScreen({
+  me,
+  onExpired,
+  taskId = '',
+}: {
+  me?: Me;
+  onExpired: () => void;
+  taskId?: string;
+}) {
   const [data, setData] = useState<Data | null>(null);
   const [error, setError] = useState('');
   const [grouping, setGrouping] = useState<Grouping>('person');
@@ -120,16 +145,24 @@ export function TasksScreen({ onExpired, taskId = '' }: { onExpired: () => void;
   const load = useCallback(async () => {
     const mine = ++wanted.current;
     try {
-      const [tasks, completions, tags, people, groups, users] = await Promise.all([
+      const [tasks, completions, tags, people, groups, users, reminders] = await Promise.all([
         listTasks(),
         listTaskCompletions(),
         listTags(),
         listPeople(),
         listGroups(),
         listUsers(),
+        listReminders(),
       ]);
       if (wanted.current !== mine) return;
-      const problem = tasks.error ?? completions.error ?? tags.error ?? people.error ?? groups.error ?? users.error;
+      const problem =
+        tasks.error ??
+        completions.error ??
+        tags.error ??
+        people.error ??
+        groups.error ??
+        users.error ??
+        reminders.error;
       if (problem) return fail(problem);
       const person = new Map(people.data!.map((item) => [item.id, item]));
       const names = new Map<string, string>();
@@ -144,6 +177,8 @@ export function TasksScreen({ onExpired, taskId = '' }: { onExpired: () => void;
         people: people.data!,
         groups: groups.data!,
         names,
+        users: users.data!,
+        reminders: reminders.data!,
       });
       setError('');
     } catch {
@@ -241,20 +276,31 @@ export function TasksScreen({ onExpired, taskId = '' }: { onExpired: () => void;
       );
   };
 
-  async function save(opened: Task | 'new', draft: TaskDraft) {
+  const userId = me?.user_id ?? '';
+  const own = (taskId: string | undefined) => ownReminder(data.reminders, taskId, userId);
+
+  async function save(opened: Task | 'new', draft: TaskDraft, warn: Warn) {
     const before = opened === 'new' ? null : draftOf(opened);
     const today = homeToday(new Date());
     const fields = draftFields(before, draft, today);
     if (!draft.title.trim() || repeatProblem(before, draft, today)) return;
-    if (opened !== 'new' && !Object.keys(fields).length) return setForm(null);
+    const existing = opened === 'new' ? undefined : own(opened.id);
+    const changed = opened === 'new' || Object.keys(fields).length > 0;
+    if (!changed && !warnChange(existing, 'task', (opened as Task).id, warn)) return setForm(null);
     setSaving(true);
     let created = '';
     const ok = await run(async () => {
-      if (opened !== 'new') return updateTask(opened.id, fields);
-      const result = await createTask(fields as TaskCreate);
-      if (result.error) return result.error;
-      created = result.data.id;
-      return null;
+      let id = opened === 'new' ? '' : opened.id;
+      if (opened === 'new') {
+        const result = await createTask(fields as TaskCreate);
+        if (result.error) return result.error;
+        id = created = result.data.id;
+      } else if (changed) {
+        const problem = await updateTask(opened.id, fields);
+        if (problem) return problem;
+      }
+      const change = warnChange(existing, 'task', id, warn);
+      return change ? applyWarn(change) : null;
     });
     setSaving(false);
     if (!ok) return;
@@ -491,8 +537,10 @@ export function TasksScreen({ onExpired, taskId = '' }: { onExpired: () => void;
         key={form === 'new' ? 'new' : form.id}
         opened={form}
         data={data}
+        me={userId}
+        own={form === 'new' ? undefined : own(form.id)}
         saving={saving}
-        onSave={(draft) => void save(form, draft)}
+        onSave={(draft, warn) => void save(form, draft, warn)}
         onTags={() => setEditingTags(true)}
         onCancel={() => setForm(null)}
       />
@@ -568,6 +616,8 @@ export function TasksScreen({ onExpired, taskId = '' }: { onExpired: () => void;
 function TaskForm({
   opened,
   data,
+  me,
+  own,
   saving,
   onSave,
   onTags,
@@ -575,8 +625,11 @@ function TaskForm({
 }: {
   opened: Task | 'new';
   data: Data;
+  me: string;
+  /** O aviso que este usuário já tem para a tarefa. */
+  own?: Reminder;
   saving: boolean;
-  onSave: (draft: TaskDraft) => void;
+  onSave: (draft: TaskDraft, warn: Warn) => void;
   onTags: () => void;
   onCancel: () => void;
 }) {
@@ -586,6 +639,23 @@ function TaskForm({
   const [problem, setProblem] = useState('');
   const today = homeToday(new Date());
   const known = new Set(data.tags.map((tag) => tag.id));
+  const [who, setWho] = useState(
+    before.personId ? `person:${before.personId}` : before.groupId ? `group:${before.groupId}` : '',
+  );
+  const [whoKind, whoId = ''] = who.split(':');
+  const warn = useWarn(
+    own,
+    taskRecipients(
+      me,
+      whoKind === 'person' ? whoId : '',
+      whoKind === 'group' ? whoId : '',
+      data.people,
+      data.groups,
+      data.users,
+    ),
+  );
+  // Sem prazo não há quando avisar.
+  const lead = !date || warn.lead === null ? null : taskLead(warn.lead);
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -604,7 +674,7 @@ function TaskForm({
     };
     const wrong = repeatProblem(opened === 'new' ? null : before, draft, today);
     setProblem(wrong);
-    if (!wrong) onSave(draft);
+    if (!wrong) onSave(draft, { lead, recipients: warn.recipients });
   }
 
   return (
@@ -626,9 +696,8 @@ function TaskForm({
         <LarSelect
           label="Quem faz"
           name="who"
-          defaultValue={
-            before.personId ? `person:${before.personId}` : before.groupId ? `group:${before.groupId}` : ''
-          }
+          value={who}
+          onChange={(event) => setWho(event.target.value)}
         >
           <option value="">Ninguém</option>
           <optgroup label="Pessoas">
@@ -687,6 +756,19 @@ function TaskForm({
             </LarButton>
           </div>
         </fieldset>
+        {me && date && (
+          <WarnFields
+            label="Avisar"
+            options={TASK_LEAD_OPTIONS}
+            lead={lead}
+            onLead={warn.setLead}
+            recipients={warn.recipients}
+            onRecipients={warn.setRecipients}
+            users={data.users}
+            people={data.people}
+            me={me}
+          />
+        )}
         <LarTextArea label="Notas" name="notes" defaultValue={before.notes} maxLength={4000} rows={3} />
         <div className="flex items-center gap-2">
           <LarButton type="submit" disabled={saving}>
