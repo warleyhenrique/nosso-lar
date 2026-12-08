@@ -37,12 +37,25 @@ import {
   listPeople,
   listTags,
   listTaskCompletions,
+  listReminders,
   listTasks,
   listUsers,
   updateEvent,
   updateEventException,
 } from './api';
-import type { ApiError, Event, EventException, Group, Person, Tag, Task, TaskCompletion } from './api';
+import type {
+  ApiError,
+  Event,
+  EventException,
+  Group,
+  Me,
+  Person,
+  Reminder,
+  Tag,
+  Task,
+  TaskCompletion,
+  User,
+} from './api';
 import {
   ConfirmDialog,
   DescriptionList,
@@ -62,14 +75,26 @@ import { Icon } from './icons';
 import { errorMessage, OFFLINE } from './messages';
 import { Avatar, shownName } from './people';
 import { addDays, baseDate } from './recurrence';
+import {
+  eventLead,
+  eventLeadOptions,
+  eventRecipients,
+  leftBehind,
+  ownReminder,
+  warnChange,
+} from './reminder-rules';
+import type { Warn, WarnChange } from './reminder-rules';
 import { RepeatFields } from './repeat';
 import { TagsPanel } from './tags';
 import { dueText, homeToday, markedText, repeatDetail, weekOccurrences } from './task-rules';
 import type { WeekTask } from './task-rules';
 import { cx, FOCUS } from './ui/cx';
 import { personColor } from './ui/person';
+import { applyWarn, useWarn, WarnFields } from './warn-fields';
 
 export const AGENDA_PATH = '/agenda';
+
+const EVENT_WITHOUT_WARN = 'O evento foi salvo, mas o aviso não. Confira em Lembretes.';
 
 type View = 'month' | 'week';
 type Data = {
@@ -82,6 +107,8 @@ type Data = {
   completions: TaskCompletion[];
   /** Para cada usuário, o nome de quem ele é: é quem marcou a tarefa. */
   names: Map<string, string>;
+  users: User[];
+  reminders: Reminder[];
 };
 /** O que está aberto ao lado. No evento, `date` é a data original da ocorrência. */
 type Chosen =
@@ -104,14 +131,17 @@ const WEEK_HEAD = ['seg', 'ter', 'qua', 'qui', 'sex', 'sáb', 'dom'];
 const myZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone || HOME_ZONE;
 
 /** Aplica as gravações em ordem; `NEW_EVENT` vira o id do evento recém-criado. */
-async function apply(operations: Operation[]): Promise<ApiError | null> {
+async function apply(operations: Operation[], onCreated: (id: string) => void): Promise<ApiError | null> {
   let created = '';
   for (const one of operations) {
     let problem: ApiError | null | undefined = null;
     if (one.kind === 'createEvent') {
       const result = await createEvent(one.fields);
       if (result.error) problem = result.error;
-      else created = result.data.id;
+      else {
+        created = result.data.id;
+        onCreated(created);
+      }
     } else if (one.kind === 'createException') {
       const eventId = one.fields.event_id === NEW_EVENT ? created : one.fields.event_id;
       problem = (await createEventException({ ...one.fields, event_id: eventId })).error;
@@ -126,19 +156,28 @@ async function apply(operations: Operation[]): Promise<ApiError | null> {
 
 /** Web "Agenda": mês ou semana e, ao lado, o que foi escolhido, o formulário ou as etiquetas. */
 export function AgendaScreen({
+  me,
   onExpired,
   onOpenTask = () => {},
+  openEvent,
 }: {
+  /** O evento a abrir, vindo de Lembretes. */
+  openEvent?: { eventId: string; date: string };
+  me?: Me;
   onExpired: () => void;
   onOpenTask?: (taskId: string) => void;
 }) {
   const [data, setData] = useState<Data | null>(null);
   const [error, setError] = useState('');
+  /** Um recado que fica até a pessoa fechar. */
+  const [notice, setNotice] = useState('');
   const [view, setView] = useState<View>('month');
-  const [day, setDay] = useState(() => homeToday(new Date()));
+  const [day, setDay] = useState(() => openEvent?.date || homeToday(new Date()));
   const [personId, setPersonId] = useState('');
   const [tagId, setTagId] = useState('');
-  const [chosen, setChosen] = useState<Chosen | null>(null);
+  const [chosen, setChosen] = useState<Chosen | null>(
+    openEvent?.date ? { kind: 'event', ...openEvent } : null,
+  );
   const [panel, setPanel] = useState<Panel>(null);
   const [question, setQuestion] = useState<Question | null>(null);
   const [removing, setRemoving] = useState<Event | null>(null);
@@ -159,7 +198,7 @@ export function AgendaScreen({
   const load = useCallback(async () => {
     const mine = ++wanted.current;
     try {
-      const [events, exceptions, tags, people, groups, tasks, completions, users] = await Promise.all([
+      const [events, exceptions, tags, people, groups, tasks, completions, users, reminders] = await Promise.all([
         listEvents(),
         listEventExceptions(),
         listTags(),
@@ -168,6 +207,7 @@ export function AgendaScreen({
         listTasks(),
         listTaskCompletions(),
         listUsers(),
+        listReminders(),
       ]);
       if (wanted.current !== mine) return;
       const problem =
@@ -178,7 +218,8 @@ export function AgendaScreen({
         groups.error ??
         tasks.error ??
         completions.error ??
-        users.error;
+        users.error ??
+        reminders.error;
       if (problem) return fail(problem);
       const names = new Map(
         users.data!.flatMap((user) => {
@@ -195,6 +236,8 @@ export function AgendaScreen({
         tasks: tasks.data!,
         completions: completions.data!,
         names,
+        users: users.data!,
+        reminders: reminders.data!,
       });
       setError('');
     } catch {
@@ -236,13 +279,25 @@ export function AgendaScreen({
   const exception = open && exceptions.find((one) => one.event_id === open.id && one.occurrence_date === picked!.date);
   const instance = open && picked ? instanceOf(open, exceptions, picked.date) : undefined;
 
-  /** Grava, recarrega e fecha o formulário. */
-  async function run(operations: Operation[]) {
+  /**
+   * Grava, recarrega e fecha o formulário. `warning` grava o aviso, já com o id do evento; `left` é o
+   * recado para quando a gravação cria outro evento.
+   */
+  async function run(operations: Operation[], warning?: (createdId: string) => WarnChange | null, left = '') {
     setSaving(true);
     try {
-      const problem = await apply(operations);
+      let created = '';
+      const problem = await apply(operations, (id) => (created = id));
+      const change = !problem && warning?.(created);
+      // O evento já foi: com o aviso recusado, o formulário fecha, senão salvar de novo o duplicaria.
+      const refused = change ? await applyWarn(change) : null;
       await load();
-      if (!problem) {
+      if (created && left) setNotice(left);
+      if (refused) {
+        setPanel(null);
+        setChosen(null);
+        fail(refused, EVENT_WITHOUT_WARN);
+      } else if (!problem) {
         setPanel(null);
         // O que foi apagado ou movido para outra série deixa de estar aberto.
         if (operations.some((one) => one.kind !== 'updateEvent' && one.kind !== 'updateException')) setChosen(null);
@@ -256,14 +311,24 @@ export function AgendaScreen({
     setSaving(false);
   }
 
-  function create(draft: EventDraft) {
-    void run([{ kind: 'createEvent', fields: createFields(draft) }]);
+  const userId = me?.user_id ?? '';
+  const own = (eventId: string | undefined) => ownReminder(data.reminders, eventId, userId);
+
+  function create(draft: EventDraft, warn: Warn) {
+    void run([{ kind: 'createEvent', fields: createFields(draft) }], (id) =>
+      warnChange(undefined, 'event', id, warn),
+    );
   }
 
-  function save(event: Event, date: string, before: EventDraft, after: EventDraft) {
+  function save(event: Event, date: string, before: EventDraft, after: EventDraft, warn: Warn) {
     const plan = (scope: Scope) => savePlan(event, exceptions, date, before, after, scope);
-    if (!plan('all').length) return setPanel(null);
-    if (!event.recurrence) return void run(plan('all'));
+    // "Este e os próximos" cria outro evento: o aviso vai para ele, e o antigo fica.
+    const warning = (created: string) =>
+      created || warn.touched ? warnChange(own(event.id), 'event', created || event.id, warn, !!created) : null;
+    if (!plan('all').length) {
+      return warning('') ? void run([], warning) : setPanel(null);
+    }
+    if (!event.recurrence) return void run(plan('all'), warning);
     setQuestion({
       title: 'Mudar quais?',
       options: scopes(event, date, before, after),
@@ -271,7 +336,7 @@ export function AgendaScreen({
       run: (scope) => {
         // Mudando a data, a ocorrência aberta deixa de existir.
         if (before.startDate !== after.startDate) setChosen(null);
-        void run(plan(scope));
+        void run(plan(scope), warning, leftBehind(data!.reminders, event.id, userId, data!.users, data!.people));
       },
     });
   }
@@ -586,6 +651,8 @@ export function AgendaScreen({
           key={`new:${panel.date}`}
           before={newDraft(panel.date)}
           title="Novo evento"
+          users={data.users}
+          me={userId}
           people={people}
           groups={groups}
           tags={tags}
@@ -615,11 +682,14 @@ export function AgendaScreen({
         key={`${open.id}:${picked!.date}:${exception?.id ?? ''}`}
         before={before}
         title="Editar evento"
+        users={data.users}
+        me={userId}
+        own={own(open.id)}
         people={people}
         groups={groups}
         tags={tags}
         saving={saving}
-        onSave={(after) => save(open, picked!.date, before, after)}
+        onSave={(after, warn) => save(open, picked!.date, before, after, warn)}
         onTags={() => setFormTags(true)}
         onCancel={() => setPanel(null)}
       />,
@@ -636,6 +706,18 @@ export function AgendaScreen({
     <>
       <PageHeader title="Agenda" description="Os eventos da família, com quem participa." actions={newButton} />
       {error && <Notice kind="error">{error}</Notice>}
+      {notice && (
+        <Notice
+          kind="attention"
+          action={
+            <LarButton variant="ghost" onClick={() => setNotice('')}>
+              Entendi
+            </LarButton>
+          }
+        >
+          {notice}
+        </Notice>
+      )}
       <div className="flex flex-wrap items-center gap-3">
         <Segmented label="Vista" options={VIEWS} value={view} onChange={setView} />
         <LarButton variant="ghost" onClick={() => step(-1)}>
@@ -766,19 +848,28 @@ function EventForm({
   onSave,
   onTags,
   onCancel,
+  users,
+  me,
+  own,
 }: {
+  users: User[];
+  me: string;
+  /** O aviso que este usuário já tem para o evento. */
+  own?: Reminder;
   before: EventDraft;
   title: string;
   people: Person[];
   groups: Group[];
   tags: Tag[];
   saving: boolean;
-  onSave: (draft: EventDraft) => void;
+  onSave: (draft: EventDraft, warn: Warn) => void;
   onTags: () => void;
   onCancel: () => void;
 }) {
   const [draft, setDraft] = useState(before);
   const [problem, setProblem] = useState('');
+  const warn = useWarn(own, eventRecipients(me, draft.participantIds, users), users);
+  const lead = warn.lead === null ? null : eventLead(warn.lead, draft.allDay);
   const change = (fields: Partial<EventDraft>) => {
     setDraft((old) => ({ ...old, ...fields }));
     setProblem('');
@@ -810,7 +901,7 @@ function EventForm({
     event.preventDefault();
     const wrong = draftProblem(draft);
     setProblem(wrong);
-    if (!wrong) onSave(draft);
+    if (!wrong) onSave(draft, { lead, recipients: warn.recipients, touched: warn.touched });
   }
 
   return (
@@ -916,6 +1007,19 @@ function EventForm({
           maxLength={200}
           onChange={(event) => change({ location: event.target.value })}
         />
+        {me && (
+          <WarnFields
+            label="Avisar antes"
+            options={eventLeadOptions(draft.allDay)}
+            lead={lead}
+            onLead={warn.setLead}
+            recipients={warn.recipients}
+            onRecipients={warn.setRecipients}
+            users={users}
+            people={people}
+            me={me}
+          />
+        )}
         <LarTextArea
           label="Notas"
           value={draft.notes}

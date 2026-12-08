@@ -9,6 +9,7 @@ import { BrandMark } from './icons';
 import { PrintList } from './list-print';
 import { errorMessage, MISMATCH, OFFLINE } from './messages';
 import { PeopleSection } from './people';
+import { REMINDERS_PATH, RemindersScreen } from './reminders';
 import { Shell } from './shell';
 import { TASKS_PATH, TasksScreen } from './tasks';
 
@@ -171,7 +172,7 @@ const PRINT_PATH = /^\/listas\/([0-9a-fA-F-]+)\/imprimir$/;
 // Feito na leitura do endereço, e não num efeito, para não desfazer um clique que chegue antes dele.
 function currentPath(): string {
   const path = window.location.pathname;
-  if (path === AGENDA_PATH || path === LISTS_PATH || path === TASKS_PATH || path === DEVICES_PATH || PRINT_PATH.test(path)) return path;
+  if (path === AGENDA_PATH || path === LISTS_PATH || path === TASKS_PATH || path === DEVICES_PATH || path === REMINDERS_PATH || PRINT_PATH.test(path)) return path;
   window.history.replaceState(null, '', LISTS_PATH);
   return LISTS_PATH;
 }
@@ -192,9 +193,11 @@ export function HomeScreen({
   const [path, setPath] = useState(currentPath);
   /** A tarefa que a Agenda pediu para abrir em Tarefas. */
   const [taskId, setTaskId] = useState('');
+  const [openEvent, setOpenEvent] = useState<{ eventId: string; date: string }>();
   useEffect(() => {
     const back = () => {
       setTaskId('');
+      setOpenEvent(undefined);
       setPath(currentPath());
     };
     window.addEventListener('popstate', back);
@@ -203,6 +206,7 @@ export function HomeScreen({
 
   function navigate(to: string) {
     setTaskId('');
+    setOpenEvent(undefined);
     window.history.pushState(null, '', to);
     setPath(to);
   }
@@ -211,7 +215,8 @@ export function HomeScreen({
   const family = path === DEVICES_PATH;
   const tasks = path === TASKS_PATH;
   const agenda = path === AGENDA_PATH;
-  const title = family ? 'Família' : tasks ? 'Tarefas' : agenda ? 'Agenda' : 'Listas';
+  const reminders = path === REMINDERS_PATH;
+  const title = family ? 'Família' : tasks ? 'Tarefas' : agenda ? 'Agenda' : reminders ? 'Lembretes' : 'Listas';
 
   // A aba do navegador diz onde se está.
   useEffect(() => {
@@ -232,8 +237,9 @@ export function HomeScreen({
       items={[
         { label: 'Hoje', icon: 'today' },
         { to: AGENDA_PATH, label: 'Agenda', icon: 'agenda', current: agenda },
-        { to: LISTS_PATH, label: 'Listas', icon: 'lists', current: !family && !tasks && !agenda },
+        { to: LISTS_PATH, label: 'Listas', icon: 'lists', current: !family && !tasks && !agenda && !reminders },
         { to: TASKS_PATH, label: 'Tarefas', icon: 'tasks', current: tasks },
+        { to: REMINDERS_PATH, label: 'Lembretes', icon: 'reminder', current: reminders },
         { to: DEVICES_PATH, label: 'Família', icon: 'family', current: family },
         { label: 'Documentos', icon: 'document' },
         { label: 'Saúde', icon: 'health' },
@@ -246,9 +252,24 @@ export function HomeScreen({
       {family ? (
         <PeopleSection me={me} onExpired={onExpired} onSelfChanged={onSelfChanged} />
       ) : tasks ? (
-        <TasksScreen onExpired={onExpired} taskId={taskId} />
+        <TasksScreen me={me} onExpired={onExpired} taskId={taskId} />
+      ) : reminders ? (
+        <RemindersScreen
+          me={me}
+          onExpired={onExpired}
+          onOpenAgenda={(eventId, date) => {
+            navigate(AGENDA_PATH);
+            setOpenEvent({ eventId, date });
+          }}
+          onOpenTask={(id) => {
+            navigate(TASKS_PATH);
+            setTaskId(id);
+          }}
+        />
       ) : agenda ? (
         <AgendaScreen
+          openEvent={openEvent}
+          me={me}
           onExpired={onExpired}
           onOpenTask={(id) => {
             navigate(TASKS_PATH);

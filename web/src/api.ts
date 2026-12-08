@@ -34,6 +34,11 @@ export type TaskCompletionFields = components['schemas']['TaskCompletionFields']
 export type TagCreate = components['schemas']['TagCreate'];
 export type TagFields = components['schemas']['TagFields'];
 export type Recurrence = components['schemas']['Recurrence'];
+export type Reminder = components['schemas']['Reminder'];
+export type ReminderCreate = components['schemas']['ReminderCreate'];
+export type ReminderFields = components['schemas']['ReminderFields'];
+export type ReminderAck = components['schemas']['ReminderAck'];
+export type ReminderAckFields = components['schemas']['ReminderAckFields'];
 export type Event = components['schemas']['Event'];
 export type EventCreate = components['schemas']['EventCreate'];
 export type EventFields = components['schemas']['EventFields'];
@@ -403,5 +408,41 @@ export async function updateEventException(id: string, body: EventExceptionField
 
 export async function deleteEventException(id: string): Promise<ApiError | null> {
   const { response, error } = await client().DELETE('/event-exceptions/{exception_id}', { params: { path: { exception_id: id } } });
+  return response.ok ? null : failure(error).error;
+}
+
+export async function listReminders(): Promise<Result<Reminder[]>> {
+  const { data, error } = await client().GET('/reminders');
+  return data ? { data } : failure(error);
+}
+
+export async function createReminder(body: ReminderCreate): Promise<Result<Reminder>> {
+  const { data, error } = await client().POST('/reminders', { body });
+  return data ? { data } : failure(error);
+}
+
+export async function updateReminder(id: string, body: ReminderFields): Promise<ApiError | null> {
+  const { response, error } = await client().PATCH('/reminders/{reminder_id}', {
+    params: { path: { reminder_id: id } },
+    body,
+  });
+  return response.ok ? null : failure(error).error;
+}
+
+export async function deleteReminder(id: string): Promise<ApiError | null> {
+  const { response, error } = await client().DELETE('/reminders/{reminder_id}', {
+    params: { path: { reminder_id: id } },
+  });
+  return response.ok ? null : failure(error).error;
+}
+
+export async function listReminderAcks(): Promise<Result<ReminderAck[]>> {
+  const { data, error } = await client().GET('/reminder-acks');
+  return data ? { data } : failure(error);
+}
+
+/** "Feito" ou "Dispensar". */
+export async function createReminderAck(body: ReminderAckFields): Promise<ApiError | null> {
+  const { response, error } = await client().POST('/reminder-acks', { body });
   return response.ok ? null : failure(error).error;
 }
