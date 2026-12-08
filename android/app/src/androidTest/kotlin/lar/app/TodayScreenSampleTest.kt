@@ -169,9 +169,11 @@ class TodayScreenSampleTest {
 
     @Test
     fun agoraSoComCompromissoComHorario() {
-        show(family.copy(events = emptyList()))
+        val holiday = row("e-feriado", "title" to "Feriado", "start_date" to "2027-06-10", "end_date" to "2027-06-10")
+        val allDay = holiday.copy(values = holiday.values + ("all_day" to JsonPrimitive(true)))
+        show(family.copy(events = listOf(allDay)))
+        compose.onNodeWithText("Feriado").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("Agora").assertDoesNotExist()
-        compose.onNodeWithText("Agenda de hoje").assertDoesNotExist()
     }
 
     @Test

@@ -592,6 +592,8 @@ private fun Filters(
             )
         }
     }
+    // Com um filtro de etiqueta ligado, elas ficam sempre à vista.
+    val tagsOpen = showTags || filter.tagId != null
     Row(
         Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(LarTheme.spacing.sm),
@@ -602,11 +604,11 @@ private fun Filters(
             { showTags = !showTags },
             variant = LarButtonVariant.Ghost,
         )
-        if (showTags && !isChild(state.role)) {
+        if (tagsOpen && !isChild(state.role)) {
             LarButton("Gerenciar", { editingTags = true }, variant = LarButtonVariant.Ghost)
         }
     }
-    if (showTags || filter.tagId != null) {
+    if (tagsOpen) {
         ChipRow {
             state.tags.forEach { tag ->
                 val on = filter.tagId == tag.id

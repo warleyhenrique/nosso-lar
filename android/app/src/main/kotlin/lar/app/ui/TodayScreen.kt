@@ -208,7 +208,7 @@ internal fun TodayContent(
                 }
                 AlertsCard(state, today, now, actions)
                 AdminCard(admin, state, now)
-                AgendaCard(state, today, now, actions)
+                AgendaCard(state, today, now, zone, actions)
                 TasksCard(state, today, now, actions) { task ->
                     actions.done(task)
                     marked = task
@@ -381,6 +381,7 @@ private fun AgendaCard(
     state: HomeState,
     today: Today,
     now: Instant,
+    zone: ZoneId,
     actions: TodayActions,
 ) {
     val date = homeNow(now).toLocalDate().toString()
@@ -414,7 +415,8 @@ private fun AgendaCard(
     val shown = lines.take(CARD_LINES).toMutableList()
     // "Agora" vai antes do próximo compromisso com horário, e não gasta uma das linhas do cartão.
     if (today.events.any { it.time != null }) {
-        val time = homeNow(now).toLocalTime()
+        // A hora dos eventos vem no fuso do aparelho.
+        val time = now.atZone(zone).toLocalTime()
         val next = today.events.indexOfFirst { item -> item.time?.let { !it.isBefore(time) } == true }
         val at = parties.size + if (next == -1) today.events.size else next
         val marker: @Composable () -> Unit = { NowMarker() }
