@@ -696,8 +696,12 @@ class DocumentsMigration : AutoMigrationSpec {
         ScheduledAlarm::class,
         DocumentTypeEntity::class,
         DocumentEntity::class,
+        AttachmentEntity::class,
+        KeepOfflineEntity::class,
+        LocalFile::class,
+        AccessOutbox::class,
     ],
-    version = 10,
+    version = 11,
     autoMigrations = [
         AutoMigration(from = 1, to = 2),
         AutoMigration(from = 2, to = 3),
@@ -708,10 +712,13 @@ class DocumentsMigration : AutoMigrationSpec {
         AutoMigration(from = 7, to = 8, spec = AgendaMigration::class),
         AutoMigration(from = 8, to = 9, spec = RemindersMigration::class),
         AutoMigration(from = 9, to = 10, spec = DocumentsMigration::class),
+        AutoMigration(from = 10, to = 11, spec = AttachmentsMigration::class),
     ],
 )
 abstract class LarDatabase : RoomDatabase() {
     abstract fun sync(): SyncDao
+
+    abstract fun attachments(): AttachmentDao
 
     companion object {
         const val NAME = "lar.db"

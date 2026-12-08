@@ -104,7 +104,12 @@ fun MainScreen(
                                 "documents" ->
                                     DocumentsScreen(state, refreshing, model, document) { document = null }
                                 "settings" ->
-                                    SettingsContent(state, rememberAlarmHealth(), model::birthdayWarnings)
+                                    SettingsContent(
+                                        state,
+                                        rememberAlarmHealth(),
+                                        model::fileLimit,
+                                        model::birthdayWarnings,
+                                    )
                                 else -> MoreContent(state.role) { more = it }
                             }
                         }

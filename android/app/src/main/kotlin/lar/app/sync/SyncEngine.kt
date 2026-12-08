@@ -28,6 +28,8 @@ const val REMINDER = "reminder"
 const val REMINDER_ACK = "reminder_ack"
 const val DOCUMENT_TYPE = "document_type"
 const val DOCUMENT = "document"
+const val ATTACHMENT = "attachment"
+const val KEEP_OFFLINE = "keep_offline"
 
 /** Sem este campo ainda não há o que mostrar. */
 private fun mainField(entity: String) =
@@ -39,6 +41,8 @@ private fun mainField(entity: String) =
         REMINDER -> "origin"
         REMINDER_ACK -> "occurrence_at"
         DOCUMENT -> "person_id"
+        ATTACHMENT -> "blob_id"
+        KEEP_OFFLINE -> "attachment_id"
         else -> "name"
     }
 
@@ -65,6 +69,9 @@ private fun refusedNew(
         DOCUMENT_TYPE -> "O tipo “$name” não entrou na casa: confira se já existe um com esse nome."
         // O nome aqui seria o id da pessoa.
         DOCUMENT -> "Um documento não entrou na casa."
+        ATTACHMENT -> "Um arquivo não entrou na casa."
+        // Outro aparelho da mesma pessoa já tinha marcado: a marca dele chega pelo pull.
+        KEEP_OFFLINE -> null
         // Quem saiu dos avisados não marca mais: não há o que dizer.
         REMINDER_ACK -> null
         // Outro celular já tinha dado a estrela: o favorito dele chega pelo pull.
@@ -131,6 +138,22 @@ interface SyncTransport {
 
     suspend fun pull(after: Long): Page
 }
+
+/** O que o envio faz com os arquivos dos anexos, em volta de cada lote (docs/05-sync.md). */
+interface SendFiles {
+    /**
+     * Antes do lote ir: os anexos cujo arquivo ainda não está na casa. As mudanças deles, e as marcas
+     * de manter offline deles, esperam; o resto vai.
+     */
+    suspend fun prepare(batch: List<PendingMutation>): Set<String> = emptySet()
+
+    /** A casa recusou o anexo. True: o arquivo tinha saído de lá, foi de novo e a mudança fica. */
+    suspend fun resend(change: PendingMutation): Boolean = false
+
+    object None : SendFiles
+}
+
+private fun PendingMutation.attachmentId(): String? = (fields["attachment_id"] as? JsonPrimitive)?.contentOrNull
 
 /** O banco do celular, visto pelo sync. */
 interface SyncStore {
@@ -225,21 +248,34 @@ class SyncEngine(
      */
     suspend fun sync(
         transport: SyncTransport,
+        files: SendFiles = SendFiles.None,
         beforeSend: suspend (List<PendingMutation>) -> Unit = {},
     ) {
-        push(transport, beforeSend)
+        push(transport, files, beforeSend)
         pull(transport)
     }
 
     private suspend fun push(
         transport: SyncTransport,
+        files: SendFiles,
         beforeSend: suspend (List<PendingMutation>) -> Unit,
     ) {
         var size = BATCH
+        // Itens que esperam o arquivo. Só cresce: o laço sempre termina.
+        val held = mutableSetOf<String>()
+        val resent = mutableSetOf<String>()
         while (true) {
-            val batch = store.pending(size)
+            // O que espera continua na fila: busca além dele.
+            val waiting = held.sumOf { store.pendingFor(it).size }
+            val batch = store.pending(size + waiting).filter { it.entityId !in held }.take(size)
             if (batch.isEmpty()) return
             beforeSend(batch)
+            val blocked = held + files.prepare(batch)
+            val marks = batch.filter { it.entity == KEEP_OFFLINE && it.attachmentId() in blocked }
+            if (held.addAll(blocked + marks.map { it.entityId })) {
+                // Tira do lote o que passou a esperar, antes de mandar.
+                if (batch.any { it.entityId in held }) continue
+            }
             val outcomes =
                 try {
                     transport.push(batch)
@@ -254,10 +290,35 @@ class SyncEngine(
             val byId = batch.associateBy { it.changeId }
             // Sem resposta para nada do lote, repetir não adianta.
             check(outcomes.any { it.changeId in byId }) { "a casa não respondeu às mudanças" }
+            val again = resend(files, byId, outcomes, resent)
             store.transaction {
-                outcomes.forEach { outcome -> byId[outcome.changeId]?.let { settle(it, outcome) } }
+                outcomes.forEach { outcome ->
+                    val change = byId[outcome.changeId] ?: return@forEach
+                    // Fica na fila, e o que dependia dela também.
+                    val waits = change.entityId in again || change.attachmentId() in again
+                    if (outcome.accepted || !waits) settle(change, outcome)
+                }
             }
         }
+    }
+
+    /** Os anexos cujo arquivo saiu da casa entre a pergunta e o envio, e foi de novo. Uma vez cada. */
+    private suspend fun resend(
+        files: SendFiles,
+        sent: Map<String, PendingMutation>,
+        outcomes: List<Outcome>,
+        resent: MutableSet<String>,
+    ): Set<String> {
+        val again = mutableSetOf<String>()
+        outcomes.filter { !it.accepted && it.reason == "invalid" }.forEach { outcome ->
+            val change = sent[outcome.changeId] ?: return@forEach
+            if (change.entity != ATTACHMENT || change.op != UPSERT || change.changeId in resent) return@forEach
+            if (files.resend(change)) {
+                resent.add(change.changeId)
+                again.add(change.entityId)
+            }
+        }
+        return again
     }
 
     private fun settle(
@@ -308,7 +369,9 @@ class SyncEngine(
             outcome.reason == "deleted" -> store.drop(row.entity, row.id)
 
             row.isNew -> {
-                refusedNew(row, outcome.reason)?.let(store::notify)
+                // Quem já tinha mandado apagar não precisa saber que não entrou.
+                val unwanted = store.pendingFor(row.id).any { it.op == DELETE }
+                if (!unwanted) refusedNew(row, outcome.reason)?.let(store::notify)
                 store.drop(row.entity, row.id)
             }
 

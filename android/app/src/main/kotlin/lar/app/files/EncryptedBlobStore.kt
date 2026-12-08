@@ -2,6 +2,7 @@ package lar.app.files
 
 import lar.app.security.SecretCipher
 import java.io.File
+import javax.crypto.AEADBadTagException
 
 private val SHA = Regex("[0-9a-f]{64}")
 private const val SETTLED_AFTER = 60 * 60_000L
@@ -19,10 +20,16 @@ class EncryptedBlobStore(
 
     override fun read(sha256: String): ByteArray? {
         val file = file(sha256)?.takeIf { it.exists() } ?: return null
-        // Arquivo que não abre é como se não existisse: o próximo sync baixa de novo.
-        return runCatching { cipher.decrypt(file.readBytes()) }
-            .onFailure { file.delete() }
-            .getOrNull()
+        return try {
+            cipher.decrypt(file.readBytes())
+        } catch (error: AEADBadTagException) {
+            // Estragado de vez: o próximo sync baixa de novo.
+            file.delete()
+            null
+        } catch (error: Exception) {
+            // Falha que pode passar (o cofre de chaves, a leitura). Pode ser a única cópia: fica.
+            null
+        }
     }
 
     override fun write(

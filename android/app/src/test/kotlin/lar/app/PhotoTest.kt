@@ -27,6 +27,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 private val PICTURE = "foto".toByteArray()
 private val SHA = sha256(PICTURE)
@@ -180,6 +181,14 @@ class PhotoTest {
         assertContentEquals(PICTURE, store.read(SHA))
         assertFalse(File(directory, SHA).readBytes().contentEquals(PICTURE))
         assertNull(store.read("../fora"))
+
+        // Uma falha que pode passar não apaga o que talvez seja a única cópia.
+        val locked =
+            object : SecretCipher by shift {
+                override fun decrypt(data: ByteArray): ByteArray = error("cofre indisponível")
+            }
+        assertNull(EncryptedBlobStore(directory, locked).read(SHA))
+        assertTrue(store.has(SHA))
         assertFalse(File(directory.parentFile, "fora").exists())
         // Recém-gravado ainda não entra na limpeza.
         assertEquals(emptyList(), store.settled())

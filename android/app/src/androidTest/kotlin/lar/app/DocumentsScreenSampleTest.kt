@@ -1,6 +1,8 @@
 package lar.app
 
 import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Paint
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -8,6 +10,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.isDialog
@@ -21,6 +24,7 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.io.PlatformTestStorageRegistry
 import kotlinx.serialization.json.JsonPrimitive
+import lar.app.data.LocalFile
 import lar.app.sync.LocalRow
 import lar.app.ui.AppBottomBar
 import lar.app.ui.DocumentActions
@@ -87,6 +91,36 @@ private val family =
             ),
     )
 
+/** Uma "folha" desenhada, no lugar da miniatura de um arquivo. */
+private fun sheet() =
+    Bitmap
+        .createBitmap(200, 200, Bitmap.Config.ARGB_8888)
+        .also { bitmap ->
+            val canvas = Canvas(bitmap)
+            canvas.drawColor(android.graphics.Color.LTGRAY)
+            val line = Paint().apply { color = android.graphics.Color.DKGRAY }
+            (1..5).forEach { canvas.drawRect(30f, it * 30f, 170f, it * 30f + 8f, line) }
+        }.asImageBitmap()
+
+private val withFile =
+    family.copy(
+        attachments =
+            listOf(
+                row(
+                    "a-plan",
+                    "owner_id" to "d-plan",
+                    "blob_id" to "abc",
+                    "name" to "Carteirinha, frente",
+                    "mime" to "application/pdf",
+                    "size" to "1258291",
+                    "previous_blob_id" to "def",
+                    "replaced_at" to "2027-06-01T12:00:00Z",
+                ),
+            ),
+        keepOffline = listOf(row("m-plan", "attachment_id" to "a-plan")),
+        localFiles = mapOf("abc" to LocalFile("abc", "application/pdf", 1_258_291, 0, 0)),
+    )
+
 /** Desenha as telas de Documentos num Android de verdade e guarda os PNGs para o Warley conferir. */
 @RunWith(AndroidJUnit4::class)
 class DocumentsScreenSampleTest {
@@ -143,6 +177,21 @@ class DocumentsScreenSampleTest {
         compose.onNodeWithText("Criar ou mudar").performScrollTo().performClick()
         compose.onNodeWithText("Tipos de documento").assertIsDisplayed()
         png("documento-tipos.png", dialog = true)
+    }
+
+    @Test
+    fun documentoComArquivo() {
+        show { DocumentsContent(withFile, false, TODAY, DocumentActions(thumb = { _, _ -> sheet() })) }
+        compose.onNodeWithText("Plano de saúde").performScrollTo().performClick()
+        compose.onNodeWithText("Carteirinha, frente").assertIsDisplayed()
+        compose.onNodeWithText("PDF · 1,2 MB").assertIsDisplayed()
+        compose.onNodeWithText("Manter offline").assertIsDisplayed()
+        compose.onNodeWithText("Versão anterior").performScrollTo().assertIsDisplayed()
+        png("documento-arquivo.png")
+        // Sem a casa e sem o arquivo: o aviso, não um erro.
+        compose.onNodeWithText("Carteirinha, frente").performClick()
+        compose.onNodeWithText("Esse arquivo não está neste celular.", substring = true).assertIsDisplayed()
+        png("documento-arquivo-sem-rede.png")
     }
 
     @Test

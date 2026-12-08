@@ -4,6 +4,7 @@ import android.content.ClipData
 import android.content.ClipDescription
 import android.content.ClipboardManager
 import android.content.Context
+import android.net.Uri
 import android.os.Build
 import android.os.PersistableBundle
 import androidx.activity.compose.BackHandler
@@ -26,6 +27,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -33,6 +35,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import kotlinx.serialization.json.JsonElement
@@ -41,15 +45,23 @@ import lar.app.LarViewModel
 import lar.app.R
 import lar.app.agenda.fullDate
 import lar.app.documents.ExpiryTone
+import lar.app.documents.PickedFile
 import lar.app.documents.byPerson
 import lar.app.documents.documentName
 import lar.app.documents.expiresOn
 import lar.app.documents.expiring
 import lar.app.documents.expiryOf
+import lar.app.documents.filesOf
 import lar.app.documents.matches
 import lar.app.documents.noticeOf
+import lar.app.documents.seesAccessLog
 import lar.app.documents.shortNumber
 import lar.app.documents.typeName
+import lar.app.files.AccessEntry
+import lar.app.files.FileOps
+import lar.app.files.FileProblem
+import lar.app.files.Loaded
+import lar.app.files.NOT_ACCEPTED
 import lar.app.files.PHOTO
 import lar.app.lists.isChild
 import lar.app.people.shownName
@@ -93,6 +105,18 @@ internal class DocumentActions(
     val dismissNotice: () -> Unit = {},
     val save: (String?, Map<String, JsonElement>, String) -> Unit = { _, _, _ -> },
     val delete: (String, String) -> Unit = { _, _ -> },
+    /** Lê o que foi escolhido e guarda cifrado. Lança `FileProblem`. */
+    val pick: suspend (Uri, Boolean) -> PickedFile = { _, _ -> throw FileProblem(NOT_ACCEPTED) },
+    /** Documento novo, com o id já escolhido, e os arquivos dele. */
+    val create: (String, Map<String, JsonElement>, List<PickedFile>) -> Unit = { _, _, _ -> },
+    val attach: (String, List<PickedFile>) -> Unit = { _, _ -> },
+    val replace: (String, PickedFile) -> Unit = { _, _ -> },
+    val keepOffline: (String, Boolean) -> Unit = { _, _ -> },
+    val thumb: suspend (LocalRow, Boolean) -> ImageBitmap? = { _, _ -> null },
+    val load: suspend (LocalRow, Boolean, Boolean) -> Loaded = { _, _, _ -> Loaded.Offline },
+    val share: suspend (Loaded.Ready) -> Boolean = { false },
+    val closeFile: () -> Unit = {},
+    val accessLog: suspend (String) -> List<AccessEntry>? = { null },
 )
 
 @Composable
@@ -103,13 +127,25 @@ internal fun DocumentsScreen(
     jumpTo: String?,
     jumped: () -> Unit,
 ) {
+    val context = LocalContext.current
     val actions =
-        remember(model) {
+        remember(model, context) {
+            val app = context.applicationContext
             DocumentActions(
                 refresh = model::refresh,
                 dismissNotice = model::dismissNotice,
                 save = model::save,
                 delete = model::delete,
+                pick = model::pickFile,
+                create = model::createDocument,
+                attach = model::attachFiles,
+                replace = model::replaceFile,
+                keepOffline = model::keepOffline,
+                thumb = { row, previous -> FileOps.thumb(app, row, previous)?.asImageBitmap() },
+                load = { row, previous, log -> FileOps.load(app, row, previous, log) },
+                share = { FileOps.share(context, it) },
+                closeFile = { FileOps.dropShared(app, everything = true) },
+                accessLog = { FileOps.accessLog(app, it) },
             )
         }
     DocumentsContent(state, refreshing, LocalDate.now(), actions, jumpTo, jumped)
@@ -136,10 +172,15 @@ internal fun DocumentsContent(
     // Nulo: não está no formulário. Vazio: documento novo.
     var editing by rememberSaveable { mutableStateOf<String?>(null) }
     var types by rememberSaveable { mutableStateOf(false) }
+    // O arquivo aberto: o anexo, e se é a versão anterior.
+    var viewing by rememberSaveable { mutableStateOf<String?>(null) }
+    var previous by rememberSaveable { mutableStateOf(false) }
+    var logged by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(jumpTo) {
         if (jumpTo != null) {
             opened = jumpTo
             editing = null
+            viewing = null
             jumped()
         }
     }
@@ -158,8 +199,23 @@ internal fun DocumentsContent(
     }
     val document = state.documents.find { it.id == opened }
     if (document != null) {
+        // Tirado enquanto era visto: a tela volta ao documento.
+        val file = filesOf(state.attachments, document.id).find { it.id == viewing }
+        if (file != null) {
+            BackHandler { viewing = null }
+            FileViewer(file, previous, actions, !logged, { logged = true }) { viewing = null }
+            return
+        }
+        val view: (String, Boolean) -> Unit = { attachment, old ->
+            viewing = attachment
+            previous = old
+            logged = false
+        }
         BackHandler { opened = null }
-        DocumentDetail(state, document, today, actions, { editing = document.id }) { opened = null }
+        // O que está aberto num documento (a renovação, uma confirmação) não passa para outro.
+        key(document.id) {
+            DocumentDetail(state, document, today, actions, view, { editing = document.id }) { opened = null }
+        }
         return
     }
 
@@ -277,7 +333,17 @@ private fun Rows(
                     )
                 },
                 extra = { document.rejection?.let { Rejection(it) } },
-                trailing = { ExpiryChip(state, document, today) },
+                trailing = {
+                    if (filesOf(state.attachments, document.id).any { it.text("blob_id") in state.localFiles }) {
+                        LarIcon(
+                            R.drawable.ms_offline_pin,
+                            "No celular",
+                            Modifier.size(20.dp),
+                            MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    ExpiryChip(state, document, today)
+                },
             )
         }
     }
@@ -332,10 +398,13 @@ private fun DocumentDetail(
     document: LocalRow,
     today: LocalDate,
     actions: DocumentActions,
+    view: (String, Boolean) -> Unit,
     edit: () -> Unit,
     back: () -> Unit,
 ) {
     var deleting by rememberSaveable { mutableStateOf(false) }
+    var renewing by rememberSaveable { mutableStateOf(false) }
+    var history by rememberSaveable { mutableStateOf(false) }
     val context = LocalContext.current
     val name = documentName(document, state.documentTypes)
     val owner = state.people.find { it.id == document.text("person_id") }
@@ -345,6 +414,7 @@ private fun DocumentDetail(
         owner?.let { Owner(it) }
         ExpiryChip(state, document, today)
         document.rejection?.let { Rejection(it) }
+        FilesSection(state, document.id, actions, view)
         // Sem ícone à esquerda, o texto da linha encostaria na borda do cartão.
         val inset = Modifier.padding(start = LarTheme.spacing.sm)
         LarCard {
@@ -374,8 +444,17 @@ private fun DocumentDetail(
             document.text("notes")?.let { ListRow(it, inset, support = "Notas") }
         }
         LarButton("Editar", edit, icon = R.drawable.ms_edit)
+        if (renewing) {
+            RenewPanel(state, document, today, actions) { renewing = false }
+        } else {
+            LarButton("Renovar", { renewing = true }, variant = LarButtonVariant.Secondary, icon = R.drawable.ms_sync)
+        }
+        if (seesAccessLog(state.role, state.userId, state.users, owner)) {
+            LarButton("Quem abriu", { history = true }, variant = LarButtonVariant.Ghost, icon = R.drawable.ms_history)
+        }
         LarButton("Apagar documento", { deleting = true }, variant = LarButtonVariant.Danger)
     }
+    if (history) AccessDialog(state, document.id, actions) { history = false }
     if (deleting) {
         val whose = owner?.let { " de ${shownName(it)}" }.orEmpty()
         ConfirmDialog(

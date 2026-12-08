@@ -29,6 +29,7 @@ import lar.app.R
 import lar.app.agenda.fullDate
 import lar.app.documents.DEFAULT_NOTICE_DAYS
 import lar.app.documents.DocumentDraft
+import lar.app.documents.PickedFile
 import lar.app.documents.builtinType
 import lar.app.documents.documentDraftOf
 import lar.app.documents.documentFields
@@ -36,11 +37,13 @@ import lar.app.documents.documentProblem
 import lar.app.documents.noticeDays
 import lar.app.documents.typeFields
 import lar.app.documents.typeProblem
+import lar.app.files.fileLabel
 import lar.app.people.livesHere
 import lar.app.people.shownName
 import lar.app.sync.DOCUMENT
 import lar.app.sync.DOCUMENT_TYPE
 import lar.app.sync.LocalRow
+import lar.app.sync.uuidV7
 import lar.app.ui.kit.ConfirmDialog
 import lar.app.ui.kit.LarButton
 import lar.app.ui.kit.LarButtonVariant
@@ -76,6 +79,9 @@ internal fun DocumentForm(
     var notes by rememberSaveable { mutableStateOf(start.notes) }
     var tried by rememberSaveable { mutableStateOf(false) }
     var types by rememberSaveable { mutableStateOf(false) }
+    // Os arquivos de um documento novo; os de um que já existe se mexem no detalhe dele.
+    var files by rememberSaveable { mutableStateOf(listOf<String>()) }
+    var preparing by remember { mutableStateOf(false) }
     val draft =
         DocumentDraft(
             owner,
@@ -106,6 +112,20 @@ internal fun DocumentForm(
                 LarFilterChip(it.text("name").orEmpty(), type == it.id, { type = it.id })
             }
             LarButton("Criar ou mudar", { types = true }, variant = LarButtonVariant.Ghost)
+        }
+        if (row == null) {
+            Text("Arquivo", style = MaterialTheme.typography.labelLarge)
+            files.forEach { encoded ->
+                val file = PickedFile.decode(encoded)
+                ListRow(
+                    file.name,
+                    support = fileLabel(file.mime, file.size),
+                    trailing = {
+                        LarButton("Tirar", { files = files - encoded }, variant = LarButtonVariant.Ghost)
+                    },
+                )
+            }
+            FilePicker(actions, { preparing = it }) { files = files + it.encode() }
         }
         LarTextField(
             value = title,
@@ -141,10 +161,14 @@ internal fun DocumentForm(
         )
         if (tried && problem != null) Notice(problem)
         Row(horizontalArrangement = Arrangement.spacedBy(LarTheme.spacing.sm)) {
-            LarButton("Salvar", {
+            LarButton("Salvar", enabled = !preparing, onClick = {
                 if (problem == null) {
                     val fields = documentFields(before, draft)
-                    if (fields.isNotEmpty()) actions.save(row?.id, fields, DOCUMENT)
+                    if (row == null) {
+                        actions.create(uuidV7().toString(), fields, files.map { PickedFile.decode(it) })
+                    } else if (fields.isNotEmpty()) {
+                        actions.save(row.id, fields, DOCUMENT)
+                    }
                     close()
                 } else {
                     tried = true
@@ -158,7 +182,7 @@ internal fun DocumentForm(
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun DateField(
+internal fun DateField(
     label: String,
     value: String?,
     today: LocalDate,

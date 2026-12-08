@@ -10,8 +10,8 @@ import java.security.MessageDigest
 /** O campo da pessoa com o hash da foto de perfil (ADR 0037). */
 const val PHOTO = "photo_sha256"
 
-/** Recusas da imagem em si: repetir não adianta, e o envio da mudança avisa a pessoa. */
-private val FINAL = setOf("unsupported_type", "hash_mismatch", "too_large", "invalid_request", "forbidden")
+/** Recusas do arquivo em si: repetir não adianta, e o envio da mudança avisa a pessoa. */
+internal val FINAL = setOf("unsupported_type", "hash_mismatch", "too_large", "invalid_request", "forbidden")
 
 /** O que se pede à casa sobre arquivos. Lança `HouseException`. */
 interface BlobTransport {

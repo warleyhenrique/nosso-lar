@@ -35,7 +35,7 @@ LETRAS = [
 ]
 ICONES = "material-symbols-outlined-latin-fill-normal.woff2"
 # Símbolos que só o app usa (a web não tem).
-SO_APP = {"drag_indicator"}
+SO_APP = {"drag_indicator", "picture_as_pdf", "image", "offline_pin", "download", "rotate_right", "attach_file", "upload_file", "history"}
 # Símbolos que também vão preenchidos (FILL 1).
 CHEIOS = {"star", "check_box", "cottage"}
 

@@ -14,11 +14,13 @@ import kotlinx.serialization.json.long
 import kotlinx.serialization.json.longOrNull
 import lar.app.files.PHOTO
 import lar.app.reminders.ReminderData
+import lar.app.sync.ATTACHMENT
 import lar.app.sync.DOCUMENT
 import lar.app.sync.DOCUMENT_TYPE
 import lar.app.sync.EVENT
 import lar.app.sync.EVENT_EXCEPTION
 import lar.app.sync.GROUP
+import lar.app.sync.KEEP_OFFLINE
 import lar.app.sync.LIST
 import lar.app.sync.LIST_FAVORITE
 import lar.app.sync.LIST_ITEM
@@ -53,6 +55,9 @@ object MetaKeys {
     /** O filtro da Agenda. */
     const val AGENDA_PERSON = "agenda.person"
     const val AGENDA_TAG = "agenda.tag"
+
+    /** Quanto os arquivos podem ocupar neste celular, em bytes. */
+    const val FILE_LIMIT = "files.limit"
 }
 
 private val TEXT_FIELDS =
@@ -181,6 +186,56 @@ fun DocumentEntity.toLocal(): LocalRow {
     values.putText("notes", notes)
     return LocalRow(id, values, versionsOf(versions), parse(confirmed), isNew, rejection, DOCUMENT)
 }
+
+fun AttachmentEntity.toLocal(): LocalRow {
+    val values = mutableMapOf<String, JsonElement>()
+    values.putText("owner_kind", ownerKind)
+    values.putText("owner_id", ownerId)
+    values.putText("blob_id", blobId)
+    values.putText("name", name)
+    position?.let { values["position"] = JsonPrimitive(it) }
+    values.putText("mime", mime)
+    size?.let { values["size"] = JsonPrimitive(it) }
+    values.putText("previous_blob_id", previousBlobId)
+    values.putText("replaced_at", replacedAt)
+    return LocalRow(id, values, versionsOf(versions), parse(confirmed), isNew, rejection, ATTACHMENT)
+}
+
+fun KeepOfflineEntity.toLocal(): LocalRow {
+    val values = mutableMapOf<String, JsonElement>()
+    values.putText("attachment_id", attachmentId)
+    values.putText("user_id", userId)
+    return LocalRow(id, values, versionsOf(versions), parse(confirmed), isNew, rejection, KEEP_OFFLINE)
+}
+
+private fun LocalRow.toAttachment() =
+    AttachmentEntity(
+        id = id,
+        ownerKind = text("owner_kind") ?: "document",
+        ownerId = text("owner_id").orEmpty(),
+        blobId = text("blob_id").orEmpty(),
+        name = text("name").orEmpty(),
+        position = days("position"),
+        mime = text("mime"),
+        size = days("size"),
+        previousBlobId = text("previous_blob_id"),
+        replacedAt = text("replaced_at"),
+        versions = versionsJson(versions),
+        confirmed = JsonObject(confirmed).toString(),
+        isNew = isNew,
+        rejection = rejection,
+    )
+
+private fun LocalRow.toMark() =
+    KeepOfflineEntity(
+        id = id,
+        attachmentId = text("attachment_id").orEmpty(),
+        userId = text("user_id"),
+        versions = versionsJson(versions),
+        confirmed = JsonObject(confirmed).toString(),
+        isNew = isNew,
+        rejection = rejection,
+    )
 
 private fun LocalRow.days(field: String): Long? = (values[field] as? JsonPrimitive)?.longOrNull
 
@@ -348,6 +403,17 @@ fun LarDatabase.keepRole(role: String) =
         val before = dao.meta(MetaKeys.ROLE)
         dao.put(LocalMeta(MetaKeys.ROLE, role))
         if (role == "child") {
+            val files = attachments()
+            files.marks().forEach {
+                dao.removeFor(it.id)
+                files.deleteMark(it.id)
+            }
+            files.attachments().forEach {
+                dao.removeFor(it.id)
+                files.deleteAttachment(it.id)
+            }
+            files.deleteLocalFiles()
+            files.deleteOpenings()
             dao.documents().forEach {
                 dao.removeFor(it.id)
                 dao.deleteDocument(it.id)
@@ -563,6 +629,16 @@ class RoomSyncStore(
     private val database: LarDatabase,
 ) : SyncStore {
     private val dao = database.sync()
+    private val files = database.attachments()
+
+    /** O anexo leva a marca de manter offline: não chega aviso dela à parte. */
+    private fun dropAttachment(id: String) {
+        files.marksOf(id).forEach {
+            dao.removeFor(it.id)
+            files.deleteMark(it.id)
+        }
+        files.deleteAttachment(id)
+    }
 
     override fun <T> transaction(block: () -> T): T = database.runInTransaction(Callable { block() })
 
@@ -586,6 +662,8 @@ class RoomSyncStore(
             REMINDER_ACK -> dao.ack(id)?.toLocal()
             DOCUMENT_TYPE -> dao.documentType(id)?.toLocal()
             DOCUMENT -> dao.document(id)?.toLocal()
+            ATTACHMENT -> files.attachment(id)?.toLocal()
+            KEEP_OFFLINE -> files.mark(id)?.toLocal()
             else -> error("entidade desconhecida: $entity")
         }
 
@@ -606,6 +684,8 @@ class RoomSyncStore(
             REMINDER_ACK -> dao.save(row.toAck())
             DOCUMENT_TYPE -> dao.save(row.toDocumentType())
             DOCUMENT -> dao.save(row.toDocument())
+            ATTACHMENT -> files.save(row.toAttachment())
+            KEEP_OFFLINE -> files.save(row.toMark())
             else -> error("entidade desconhecida: ${row.entity}")
         }
 
@@ -650,7 +730,15 @@ class RoomSyncStore(
             }
             REMINDER_ACK -> dao.deleteAck(id)
             DOCUMENT_TYPE -> dao.deleteDocumentType(id)
-            DOCUMENT -> dao.deleteDocument(id)
+            DOCUMENT -> {
+                files.attachmentsOf(id).forEach {
+                    dao.removeFor(it.id)
+                    dropAttachment(it.id)
+                }
+                dao.deleteDocument(id)
+            }
+            ATTACHMENT -> dropAttachment(id)
+            KEEP_OFFLINE -> files.deleteMark(id)
             else -> error("entidade desconhecida: $entity")
         }
     }

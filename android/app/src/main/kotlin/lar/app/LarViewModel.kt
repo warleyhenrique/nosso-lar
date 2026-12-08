@@ -1,6 +1,7 @@
 package lar.app
 
 import android.app.Application
+import android.net.Uri
 import android.os.SystemClock
 import android.util.Log
 import androidx.lifecycle.AndroidViewModel
@@ -34,11 +35,16 @@ import lar.app.agenda.perform
 import lar.app.data.LarDatabase
 import lar.app.data.ListMarkCount
 import lar.app.data.Local
+import lar.app.data.LocalFile
 import lar.app.data.LocalMeta
 import lar.app.data.MetaKeys
 import lar.app.data.RoomSyncStore
 import lar.app.data.reminderData
 import lar.app.data.toLocal
+import lar.app.documents.PickedFile
+import lar.app.files.Attachments
+import lar.app.files.DEFAULT_LIMIT
+import lar.app.files.FileOps
 import lar.app.files.PHOTO
 import lar.app.files.Photos
 import lar.app.files.sha256
@@ -63,6 +69,8 @@ import lar.app.reminders.markDone
 import lar.app.security.KeystorePinHasher
 import lar.app.security.LockTimer
 import lar.app.sync.DELETE
+import lar.app.sync.DOCUMENT
+import lar.app.sync.KEEP_OFFLINE
 import lar.app.sync.LIST_FAVORITE
 import lar.app.sync.LIST_ITEM
 import lar.app.sync.LocalRow
@@ -117,6 +125,19 @@ data class HomeState(
     val birthdaysOn: Boolean = true,
     val documents: List<LocalRow> = emptyList(),
     val documentTypes: List<LocalRow> = emptyList(),
+    val attachments: List<LocalRow> = emptyList(),
+    /** As marcas de "manter offline" de quem usa este celular. */
+    val keepOffline: List<LocalRow> = emptyList(),
+    /** Os arquivos que estão neste celular, pelo hash. */
+    val localFiles: Map<String, LocalFile> = emptyMap(),
+    val fileLimit: Long = DEFAULT_LIMIT,
+)
+
+private class HomeFiles(
+    val attachments: List<LocalRow>,
+    val marks: List<LocalRow>,
+    val local: Map<String, LocalFile>,
+    val limit: Long,
 )
 
 private fun watchHome(database: LarDatabase): Flow<HomeState> {
@@ -230,13 +251,35 @@ private fun watchHome(database: LarDatabase): Flow<HomeState> {
                     .filterNot { it.id in deleting || it.text("person_id") in deleting }
             kept to types.map { it.toLocal() }.filterNot { it.id in deleting }
         }
+    val files =
+        combine(
+            database.attachments().watchAttachments(),
+            database.attachments().watchMarks(),
+            database.attachments().watchLocalFiles(),
+            dao.watchDeleting(),
+            dao.watchMeta(),
+        ) { attachments, marks, local, deleting, meta ->
+            HomeFiles(
+                attachments
+                    .map { it.toLocal() }
+                    .filterNot { it.id in deleting || it.text("owner_id") in deleting },
+                marks.map { it.toLocal() }.filterNot { it.id in deleting },
+                local.associateBy { it.sha256 },
+                meta.find { it.key == MetaKeys.FILE_LIMIT }?.value?.toLongOrNull() ?: DEFAULT_LIMIT,
+            )
+        }
     return combine(
         home,
         agenda,
         warnings,
         papers,
-    ) { state, (events, exceptions), (reminders, acks), (documents, types) ->
+        files,
+    ) { state, (events, exceptions), (reminders, acks), (documents, types), stored ->
         state.copy(
+            attachments = stored.attachments,
+            keepOffline = stored.marks,
+            localFiles = stored.local,
+            fileLimit = stored.limit,
             events = events,
             exceptions = exceptions,
             reminders = reminders,
@@ -501,6 +544,8 @@ class LarViewModel(
     }
 
     init {
+        // Uma cópia compartilhada antes de o app ser morto não fica para trás.
+        FileOps.dropShared(application, everything = true)
         flow.start()
         ProcessLifecycleOwner.get().lifecycle.addObserver(this)
         viewModelScope.launch {
@@ -585,6 +630,71 @@ class LarViewModel(
             }
         engine.write(personId, mapOf(PHOTO to value))
         Photos.changed()
+    }
+
+    /** Lê, reduz e cifra o que foi escolhido. Lança `FileProblem`. */
+    suspend fun pickFile(
+        uri: Uri,
+        photo: Boolean,
+    ): PickedFile = withContext(Dispatchers.IO) { FileOps.pick(getApplication(), uri, photo) }
+
+    /** Numa gravação só: o anexo nunca entra na fila antes do documento dele. */
+    fun createDocument(
+        id: String,
+        fields: Map<String, JsonElement>,
+        files: List<PickedFile>,
+    ) {
+        val database = store.current() ?: return
+        change {
+            it.write(id, fields, DOCUMENT)
+            FileOps.attach(getApplication(), database, it, id, files, RoomSyncStore(database)::notify)
+        }
+    }
+
+    fun attachFiles(
+        documentId: String,
+        files: List<PickedFile>,
+    ) {
+        val database = store.current() ?: return
+        change {
+            FileOps.attach(getApplication(), database, it, documentId, files, RoomSyncStore(database)::notify)
+        }
+    }
+
+    fun replaceFile(
+        attachmentId: String,
+        file: PickedFile,
+    ) {
+        val database = store.current() ?: return
+        change {
+            FileOps.replace(getApplication(), database, it, attachmentId, file, RoomSyncStore(database)::notify)
+        }
+    }
+
+    fun keepOffline(
+        attachmentId: String,
+        on: Boolean,
+    ) {
+        val database = store.current() ?: return
+        change { engine ->
+            val deleting = database.sync().deleting().toSet()
+            val marks = database.attachments().marksOf(attachmentId).filterNot { it.id in deleting }
+            if (!on) {
+                marks.forEach { engine.delete(KEEP_OFFLINE, it.id) }
+            } else if (marks.isEmpty()) {
+                engine.write(null, mapOf("attachment_id" to JsonPrimitive(attachmentId)), KEEP_OFFLINE)
+            }
+        }
+    }
+
+    fun fileLimit(bytes: Long) {
+        val database = store.current() ?: return
+        viewModelScope.launch {
+            onDatabase {
+                database.sync().put(LocalMeta(MetaKeys.FILE_LIMIT, bytes.toString()))
+                Attachments.tidy(getApplication(), database)
+            }
+        }
     }
 
     private fun change(write: (SyncEngine) -> Unit) {

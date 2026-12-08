@@ -9,15 +9,23 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import lar.app.BuildConfig
+import lar.app.data.LarDatabase
 import lar.app.data.Local
 import lar.app.data.LocalMeta
 import lar.app.data.MetaKeys
 import lar.app.data.RoomSyncStore
 import lar.app.data.keepRole
 import lar.app.data.toLocal
+import lar.app.files.AttachmentSync
+import lar.app.files.AttachmentTransport
+import lar.app.files.Attachments
+import lar.app.files.FileOps
+import lar.app.files.FileWorker
+import lar.app.files.Opening
 import lar.app.files.PhotoSync
 import lar.app.files.Photos
 import lar.app.files.referencedPhotos
+import lar.app.files.sendOpenings
 import lar.app.network.HouseException
 import lar.app.network.HttpHouse
 import lar.app.push.RoomPushMeta
@@ -44,14 +52,18 @@ object Syncer {
             // Sem apagar nada se o cofre não abrir: quem decide isso é a tela.
             val (vault, database) = store.openPaired() ?: return SyncOutcome.NotPaired
             val dao = database.sync()
+            // Antes da rede: a cópia sem cifra esquecida sai mesmo com a casa longe.
+            FileOps.dropShared(context)
             try {
                 val house = HttpHouse(appVersion)
                 val blobs = house.blobs(vault.host, vault.token)
                 val photos = PhotoSync(Photos.store(context), blobs)
                 val local = RoomSyncStore(database)
                 val transport = house.transport(vault.host, vault.token)
+                val attachments = house.attachments(vault.host, vault.token)
+                val files = AttachmentSync(local, Attachments.store(context), attachments)
                 try {
-                    SyncEngine(local).sync(transport, photos::upload)
+                    SyncEngine(local).sync(transport, files, photos::upload)
                 } finally {
                     // O que chegou conta mesmo se o resto falhar: um "Feito" tira a notificação.
                     AlarmCenter.after(context, database)
@@ -65,6 +77,11 @@ object Syncer {
                 try {
                     val me = house.me(vault.host, vault.token)
                     database.keepRole(me.role.value)
+                    if (me.role.value == "child") {
+                        FileWorker.cancel(context)
+                        Attachments.clear(context)
+                        FileOps.dropShared(context, everything = true)
+                    }
                     dao.put(LocalMeta(MetaKeys.USER_ID, me.userId.toString()))
                 } catch (error: HouseException) {
                     Log.w("NossoLar", "papel não conferido: ${error.javaClass.simpleName}")
@@ -75,6 +92,7 @@ object Syncer {
                     // Os dados já foram; o endereço de push vai no próximo sync.
                     Log.w("NossoLar", "endereço de push não enviado: ${error.javaClass.simpleName}")
                 }
+                settleFiles(context, database, attachments)
                 dao.put(LocalMeta(MetaKeys.LAST_OK, System.currentTimeMillis().toString()))
                 dao.clear(MetaKeys.FAILED)
                 // O que chegou pode ter encerrado, mudado ou criado um alarme.
@@ -101,5 +119,30 @@ object Syncer {
             Log.e("NossoLar", "sync falhou: ${error.javaClass.name}")
             SyncOutcome.Failed
         }
+    }
+
+    /** Depois do pull: o histórico anotado aqui, a limpeza e o que falta enviar ou baixar. */
+    private suspend fun settleFiles(
+        context: Context,
+        database: LarDatabase,
+        house: AttachmentTransport,
+    ) {
+        val dao = database.attachments()
+        try {
+            val openings = dao.openings().map { Opening(it.id, it.attachmentId, it.version, it.at) }
+            val notAccepted =
+                dao
+                    .attachments()
+                    .filter { it.isNew }
+                    .map { it.id }
+                    .toSet()
+            sendOpenings(openings, notAccepted, house, dao::deleteOpening)
+        } catch (error: HouseException) {
+            // Os dados já foram; o histórico vai no próximo sync.
+            Log.w("NossoLar", "histórico não enviado: ${error.javaClass.simpleName}")
+        }
+        Attachments.tidy(context, database)
+        if (Attachments.hasWork(database)) FileWorker.enqueue(context)
+        Attachments.changed()
     }
 }
