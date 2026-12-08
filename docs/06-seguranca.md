@@ -90,6 +90,7 @@ Regras do token:
 
 - O app todo abre com PIN de 6 dígitos ou digital (BiometricPrompt, classe forte). O PIN é do celular, não vai ao servidor.
 - Pede o PIN ao abrir o app e quando ele volta depois de 1 min em segundo plano.
+- Passado o PIN, o app volta à tela em que estava, com o que estava sendo preenchido. Quem sai ou é desconectado não deixa rascunho.
 - A área de Saúde pede de novo (PIN ou digital) após 15 min sem mexer nela.
 - PIN errado 5 vezes: espera de 30 s, que dobra a cada nova série. São, portanto, 30 s no 5º erro, 60 s no 10º, 120 s no 15º e 240 s no 20º. Depois de 20 erros, o app oferece sair da conta (apaga os dados locais; precisa parear de novo).
 - PIN esquecido: sair da conta e parear de novo com a senha.
