@@ -1,0 +1,390 @@
+package lar.app.ui
+
+import android.content.ClipData
+import android.content.ClipDescription
+import android.content.ClipboardManager
+import android.content.Context
+import android.os.Build
+import android.os.PersistableBundle
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
+import kotlinx.serialization.json.JsonElement
+import lar.app.HomeState
+import lar.app.LarViewModel
+import lar.app.R
+import lar.app.agenda.fullDate
+import lar.app.documents.ExpiryTone
+import lar.app.documents.byPerson
+import lar.app.documents.documentName
+import lar.app.documents.expiresOn
+import lar.app.documents.expiring
+import lar.app.documents.expiryOf
+import lar.app.documents.matches
+import lar.app.documents.noticeOf
+import lar.app.documents.shortNumber
+import lar.app.documents.typeName
+import lar.app.files.PHOTO
+import lar.app.lists.isChild
+import lar.app.people.shownName
+import lar.app.sync.DOCUMENT
+import lar.app.sync.LocalRow
+import lar.app.ui.kit.Badge
+import lar.app.ui.kit.ConfirmDialog
+import lar.app.ui.kit.EmptyState
+import lar.app.ui.kit.LarButton
+import lar.app.ui.kit.LarButtonSize
+import lar.app.ui.kit.LarButtonVariant
+import lar.app.ui.kit.LarCard
+import lar.app.ui.kit.LarFilterChip
+import lar.app.ui.kit.LarIconButton
+import lar.app.ui.kit.LarTextField
+import lar.app.ui.kit.ListRow
+import lar.app.ui.theme.LarIcon
+import lar.app.ui.theme.LarTheme
+import java.time.LocalDate
+
+// Documentos (docs/modulos/documentos.md). Sem tela no Stitch: só componentes do kit.
+
+/**
+ * Liga e desliga o bloqueio de captura de tela (docs/06-seguranca.md). Quem liga de verdade é a
+ * `MainActivity`; nos testes fica sem efeito, para as imagens das telas saírem.
+ */
+val LocalScreenGuard = staticCompositionLocalOf<(Boolean) -> Unit> { {} }
+
+@Composable
+private fun GuardScreen() {
+    val guard = LocalScreenGuard.current
+    DisposableEffect(guard) {
+        guard(true)
+        onDispose { guard(false) }
+    }
+}
+
+/** O que a tela pede a quem a usa. Assim ela se desenha num teste, sem o `LarViewModel`. */
+internal class DocumentActions(
+    val refresh: () -> Unit = {},
+    val dismissNotice: () -> Unit = {},
+    val save: (String?, Map<String, JsonElement>, String) -> Unit = { _, _, _ -> },
+    val delete: (String, String) -> Unit = { _, _ -> },
+)
+
+@Composable
+internal fun DocumentsScreen(
+    state: HomeState,
+    refreshing: Boolean,
+    model: LarViewModel,
+    jumpTo: String?,
+    jumped: () -> Unit,
+) {
+    val actions =
+        remember(model) {
+            DocumentActions(
+                refresh = model::refresh,
+                dismissNotice = model::dismissNotice,
+                save = model::save,
+                delete = model::delete,
+            )
+        }
+    DocumentsContent(state, refreshing, LocalDate.now(), actions, jumpTo, jumped)
+}
+
+@Composable
+internal fun DocumentsContent(
+    state: HomeState,
+    refreshing: Boolean,
+    today: LocalDate,
+    actions: DocumentActions,
+    jumpTo: String? = null,
+    jumped: () -> Unit = {},
+) {
+    // A criança não vê documentos, nem os que o celular ainda guardava.
+    if (isChild(state.role)) {
+        EmptyState(R.drawable.ms_lock, "Documentos são só dos adultos.", "")
+        return
+    }
+    GuardScreen()
+    var person by rememberSaveable { mutableStateOf<String?>(null) }
+    var query by rememberSaveable { mutableStateOf("") }
+    var opened by rememberSaveable { mutableStateOf<String?>(null) }
+    // Nulo: não está no formulário. Vazio: documento novo.
+    var editing by rememberSaveable { mutableStateOf<String?>(null) }
+    var types by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(jumpTo) {
+        if (jumpTo != null) {
+            opened = jumpTo
+            editing = null
+            jumped()
+        }
+    }
+
+    val id = editing
+    if (id != null) {
+        val row = state.documents.find { it.id == id }
+        // Apagado por outro enquanto era editado: volta à lista.
+        if (id.isNotEmpty() && row == null) {
+            LaunchedEffect(id) { editing = null }
+        } else {
+            BackHandler { editing = null }
+            DocumentForm(state, row, person, today, actions) { editing = null }
+        }
+        return
+    }
+    val document = state.documents.find { it.id == opened }
+    if (document != null) {
+        BackHandler { opened = null }
+        DocumentDetail(state, document, today, actions, { editing = document.id }) { opened = null }
+        return
+    }
+
+    val open: (String) -> Unit = { opened = it }
+    Refreshable(refreshing, actions.refresh) {
+        Column(
+            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(LarTheme.spacing.md),
+            verticalArrangement = Arrangement.spacedBy(LarTheme.spacing.md),
+        ) {
+            Text("Documentos", style = MaterialTheme.typography.headlineLarge)
+            Banners(state, actions.dismissNotice)
+            Row(horizontalArrangement = Arrangement.spacedBy(LarTheme.spacing.sm)) {
+                LarButton("Novo documento", { editing = "" }, icon = R.drawable.ms_add)
+                LarButton("Tipos", { types = true }, variant = LarButtonVariant.Ghost)
+            }
+            if (state.documents.isEmpty()) {
+                EmptyState(
+                    R.drawable.ms_description,
+                    "Nenhum documento ainda.",
+                    "Comece pelos que você mais procura: RG, CPF e carteirinha do plano.",
+                )
+            } else {
+                Listed(state, today, person, query, { person = it }, { query = it }, { editing = "" }, open)
+            }
+        }
+    }
+    if (types) DocumentTypesDialog(state, actions) { types = false }
+}
+
+@Composable
+private fun Listed(
+    state: HomeState,
+    today: LocalDate,
+    person: String?,
+    query: String,
+    choose: (String?) -> Unit,
+    search: (String) -> Unit,
+    add: () -> Unit,
+    open: (String) -> Unit,
+) {
+    val chosen = state.people.find { it.id == person }
+    ChipRow {
+        LarFilterChip("Todos", chosen == null, { choose(null) })
+        state.people.sortedBy { shownName(it) }.forEach {
+            LarFilterChip(shownName(it), it.id == person, { choose(it.id) })
+        }
+    }
+    LarTextField(
+        value = query,
+        onValueChange = search,
+        label = "Buscar por tipo, título ou número",
+        modifier = Modifier.fillMaxWidth(),
+        leadingIcon = R.drawable.ms_search,
+    )
+    val theirs = state.documents.filter { chosen == null || it.text("person_id") == chosen.id }
+    if (theirs.isEmpty() && chosen != null) {
+        val name = shownName(chosen)
+        EmptyState(R.drawable.ms_description, "Nada de $name por aqui.", "")
+        LarButton("Adicionar para $name", add, variant = LarButtonVariant.Secondary)
+        return
+    }
+    val found = theirs.filter { matches(it, state.documentTypes, query) }
+    if (found.isEmpty()) Muted("Nada com “$query”.")
+    val urgent = expiring(found, state.documentTypes, today)
+    if (urgent.isNotEmpty()) {
+        Column(verticalArrangement = Arrangement.spacedBy(LarTheme.spacing.sm)) {
+            Text("Vencendo", style = MaterialTheme.typography.titleMedium)
+            Rows(state, urgent, today, named = true, open)
+        }
+    }
+    byPerson(found, state.people, state.documentTypes).forEach { (owner, documents) ->
+        Column(verticalArrangement = Arrangement.spacedBy(LarTheme.spacing.sm)) {
+            Owner(owner)
+            Rows(state, documents, today, named = false, open)
+        }
+    }
+}
+
+@Composable
+private fun Owner(person: LocalRow) {
+    val name = shownName(person)
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(LarTheme.spacing.sm),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Avatar(person.text("color"), name.take(1).uppercase(), person.text(PHOTO), 32.dp)
+        Text(name, style = MaterialTheme.typography.titleMedium)
+    }
+}
+
+/** `named`: no "Vencendo" os documentos vêm misturados, e cada linha diz de quem é. */
+@Composable
+private fun Rows(
+    state: HomeState,
+    documents: List<LocalRow>,
+    today: LocalDate,
+    named: Boolean,
+    open: (String) -> Unit,
+) {
+    LarCard {
+        documents.forEachIndexed { index, document ->
+            if (index > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            val whose = state.people.find { it.id == document.text("person_id") }?.let(::shownName)
+            val support = listOfNotNull(whose.takeIf { named }, document.text("number")?.let(::shortNumber))
+            ListRow(
+                documentName(document, state.documentTypes),
+                Modifier.fillMaxWidth().clickable { open(document.id) },
+                support = support.joinToString(" · ").ifEmpty { null },
+                leading = {
+                    LarIcon(
+                        R.drawable.ms_description,
+                        null,
+                        Modifier.padding(LarTheme.spacing.sm).size(24.dp),
+                        MaterialTheme.colorScheme.primary,
+                    )
+                },
+                extra = { document.rejection?.let { Rejection(it) } },
+                trailing = { ExpiryChip(state, document, today) },
+            )
+        }
+    }
+}
+
+@Composable
+private fun ExpiryChip(
+    state: HomeState,
+    document: LocalRow,
+    today: LocalDate,
+) {
+    val expiry = expiryOf(document, state.documentTypes, today) ?: return
+    val colors = LarTheme.colors
+    val scheme = MaterialTheme.colorScheme
+    Badge(
+        expiry.text,
+        when (expiry.tone) {
+            ExpiryTone.Valid -> colors.successContainer to colors.onSuccessContainer
+            ExpiryTone.Soon -> colors.warningContainer to colors.onWarningContainer
+            ExpiryTone.Expired -> scheme.errorContainer to scheme.onErrorContainer
+        },
+    )
+}
+
+/** Uma tela por cima da lista: o documento e o formulário dele. */
+@Composable
+internal fun DocumentColumn(content: @Composable () -> Unit) {
+    Column(
+        Modifier
+            .safeDrawingPadding()
+            .imePadding()
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(LarTheme.spacing.md),
+        verticalArrangement = Arrangement.spacedBy(LarTheme.spacing.md),
+    ) { content() }
+}
+
+/** O número é o dado que se copia: o Android é avisado para não mostrá-lo na prévia. */
+private fun Context.copyNumber(number: String) {
+    val clip = ClipData.newPlainText("Número do documento", number)
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+        clip.description.extras =
+            PersistableBundle().apply { putBoolean(ClipDescription.EXTRA_IS_SENSITIVE, true) }
+    }
+    getSystemService(ClipboardManager::class.java).setPrimaryClip(clip)
+}
+
+@Composable
+private fun DocumentDetail(
+    state: HomeState,
+    document: LocalRow,
+    today: LocalDate,
+    actions: DocumentActions,
+    edit: () -> Unit,
+    back: () -> Unit,
+) {
+    var deleting by rememberSaveable { mutableStateOf(false) }
+    val context = LocalContext.current
+    val name = documentName(document, state.documentTypes)
+    val owner = state.people.find { it.id == document.text("person_id") }
+    DocumentColumn {
+        LarIconButton(R.drawable.ms_arrow_back, "Voltar", back)
+        Text(name, style = MaterialTheme.typography.headlineLarge)
+        owner?.let { Owner(it) }
+        ExpiryChip(state, document, today)
+        document.rejection?.let { Rejection(it) }
+        LarCard {
+            document.text("title")?.let { ListRow(typeName(document, state.documentTypes), support = "Tipo") }
+            document.text("number")?.let { number ->
+                ListRow(
+                    number,
+                    support = "Número",
+                    trailing = {
+                        LarButton(
+                            "Copiar",
+                            { context.copyNumber(number) },
+                            variant = LarButtonVariant.Ghost,
+                            size = LarButtonSize.Sm,
+                            icon = R.drawable.ms_content_copy,
+                        )
+                    },
+                )
+            }
+            dateText(document.text("issued_on"))?.let { ListRow(it, support = "Emissão") }
+            document.expiresOn()?.let {
+                val days = noticeOf(document, state.documentTypes)
+                ListRow(fullDate(it), support = "Validade · avisa $days ${if (days == 1) "dia" else "dias"} antes")
+            }
+            document.text("notes")?.let { ListRow(it, support = "Notas") }
+        }
+        LarButton("Editar", edit, icon = R.drawable.ms_edit)
+        LarButton("Apagar documento", { deleting = true }, variant = LarButtonVariant.Danger)
+    }
+    if (deleting) {
+        val whose = owner?.let { " de ${shownName(it)}" }.orEmpty()
+        ConfirmDialog(
+            title = "Apagar “$name$whose”?",
+            text = "Some do servidor e dos celulares. Não dá para desfazer.",
+            action = "Apagar",
+            onConfirm = {
+                actions.delete(DOCUMENT, document.id)
+                back()
+            },
+            onDismiss = { deleting = false },
+        )
+    }
+}
+
+internal fun dateText(iso: String?): String? = iso?.let { runCatching { fullDate(LocalDate.parse(it)) }.getOrNull() }

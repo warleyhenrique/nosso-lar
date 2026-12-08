@@ -43,10 +43,12 @@ import lar.app.agenda.Operation
 import lar.app.agenda.clock
 import lar.app.agenda.fullDate
 import lar.app.agenda.weekdayName
+import lar.app.documents.documentName
 import lar.app.files.PHOTO
 import lar.app.lists.isChild
 import lar.app.people.shownName
 import lar.app.reminders.BIRTHDAY
+import lar.app.reminders.FROM_DOCUMENT
 import lar.app.reminders.FROM_EVENT
 import lar.app.reminders.FROM_TASK
 import lar.app.reminders.Firing
@@ -161,9 +163,11 @@ internal class ReminderActions(
     val dismiss: (Firing) -> Unit = {},
     /** Abre o evento (no dia) ou as tarefas. */
     val openItem: (Firing) -> Unit = {},
+    val openDocument: (String) -> Unit = {},
 )
 
-internal fun HomeState.reminderData() = ReminderData(reminders, acks, events, exceptions, tasks, completions, people)
+internal fun HomeState.reminderData() =
+    ReminderData(reminders, acks, events, exceptions, tasks, completions, people, documents, documentTypes)
 
 @Composable
 internal fun RemindersScreen(
@@ -171,6 +175,7 @@ internal fun RemindersScreen(
     refreshing: Boolean,
     model: LarViewModel,
     openItem: (Firing) -> Unit,
+    openDocument: (String) -> Unit,
 ) {
     val actions =
         remember(model) {
@@ -181,6 +186,7 @@ internal fun RemindersScreen(
                 done = model::reminderDone,
                 dismiss = model::reminderDismiss,
                 openItem = openItem,
+                openDocument = openDocument,
             )
         }
     val now by produceState(Instant.now()) {
@@ -307,15 +313,23 @@ internal fun RemindersContent(
 private fun title(
     state: HomeState,
     reminder: LocalRow,
-): String =
-    reminder.text("title")
-        ?: (state.events + state.tasks).find { it.id == reminder.text("linked_id") }?.text("title").orEmpty()
+): String {
+    reminder.text("title")?.let { return it }
+    val id = reminder.text("linked_id")
+    val document = state.documents.find { it.id == id }
+    if (document != null) {
+        val whose = state.people.find { it.id == document.text("person_id") }?.let { " de ${shownName(it)}" }
+        return documentName(document, state.documentTypes) + whose.orEmpty()
+    }
+    return (state.events + state.tasks).find { it.id == id }?.text("title").orEmpty()
+}
 
 private fun originText(origin: String): String? =
     when (origin) {
         FROM_EVENT -> "da agenda"
         FROM_TASK -> "da tarefa"
         BIRTHDAY -> "aniversário"
+        FROM_DOCUMENT -> "validade do documento"
         else -> null
     }
 
@@ -324,6 +338,7 @@ private fun originIcon(origin: String): Int =
         FROM_EVENT -> R.drawable.ms_calendar_month
         FROM_TASK -> R.drawable.ms_task_alt
         BIRTHDAY -> R.drawable.ms_cake
+        FROM_DOCUMENT -> R.drawable.ms_description
         else -> R.drawable.ms_notifications
     }
 
@@ -440,7 +455,20 @@ private fun ReminderDetail(
             verticalArrangement = Arrangement.spacedBy(LarTheme.spacing.sm),
             horizontalAlignment = Alignment.Start,
         ) {
-            originText(reminder.origin())?.let { Muted("Vem $it. O horário muda lá.") }
+            val expiry = reminder.origin() == FROM_DOCUMENT
+            if (expiry) {
+                Muted("O dia do aviso vem da validade do documento.")
+                LarButton(
+                    "Abrir o documento",
+                    {
+                        close()
+                        reminder.text("linked_id")?.let(actions.openDocument)
+                    },
+                    variant = LarButtonVariant.Secondary,
+                )
+            } else {
+                originText(reminder.origin())?.let { Muted("Vem $it. O horário muda lá.") }
+            }
             if (line != null && line.status == null && line.firing.at <= now) {
                 LarButton("Feito", {
                     actions.done(line.firing)
@@ -451,7 +479,7 @@ private fun ReminderDetail(
                     close()
                 }, variant = LarButtonVariant.Secondary)
             }
-            if (!manual && item != null) {
+            if (!manual && !expiry && item != null) {
                 LarButton(
                     if (reminder.origin() == FROM_EVENT) "Abrir na agenda" else "Abrir em Tarefas",
                     {
@@ -480,7 +508,10 @@ private fun ReminderDetail(
                         variant = LarButtonVariant.Secondary,
                     )
                 }
-                LarButton("Apagar", { confirming = true }, variant = LarButtonVariant.Danger)
+                // O de validade sai junto com o documento.
+                if (!expiry) {
+                    LarButton("Apagar", { confirming = true }, variant = LarButtonVariant.Danger)
+                }
             } else {
                 Muted(warnsText(reminder.recipients(), state.userId, state.users, state.people))
             }
