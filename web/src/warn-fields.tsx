@@ -56,11 +56,29 @@ export function Recipients({
   );
 }
 
-/** O estado do "Avisar": enquanto a pessoa não mexe nos avisados, valem os de partida. */
-export function useWarn(existing: Reminder | undefined, usual: string[]) {
+/**
+ * O estado do "Avisar": enquanto a pessoa não mexe nos avisados, valem os de partida. Vale o aviso
+ * como estava ao abrir o formulário; sem `touched`, salvar não mexe no que outro aparelho mudou.
+ */
+export function useWarn(existing: Reminder | undefined, usual: string[], users: User[]) {
   const [lead, setLead] = useState<number | null>(existing?.lead_minutes ?? null);
   const [chosen, setChosen] = useState<string[] | null>(existing?.recipient_user_ids ?? null);
-  return { lead, setLead, recipients: chosen ?? usual, setRecipients: setChosen };
+  const [touched, setTouched] = useState(false);
+  // Quem perdeu o acesso não tem caixa para desmarcar, e a casa recusaria o aviso.
+  const recipients = (chosen ?? usual).filter((id) => !users.some((user) => user.id === id && user.active === false));
+  return {
+    lead,
+    recipients,
+    touched,
+    setLead: (value: number | null) => {
+      setTouched(true);
+      setLead(value);
+    },
+    setRecipients: (ids: string[]) => {
+      setTouched(true);
+      setChosen(ids);
+    },
+  };
 }
 
 export function WarnFields({

@@ -193,9 +193,11 @@ export function HomeScreen({
   const [path, setPath] = useState(currentPath);
   /** A tarefa que a Agenda pediu para abrir em Tarefas. */
   const [taskId, setTaskId] = useState('');
+  const [openEvent, setOpenEvent] = useState<{ eventId: string; date: string }>();
   useEffect(() => {
     const back = () => {
       setTaskId('');
+      setOpenEvent(undefined);
       setPath(currentPath());
     };
     window.addEventListener('popstate', back);
@@ -204,6 +206,7 @@ export function HomeScreen({
 
   function navigate(to: string) {
     setTaskId('');
+    setOpenEvent(undefined);
     window.history.pushState(null, '', to);
     setPath(to);
   }
@@ -254,7 +257,10 @@ export function HomeScreen({
         <RemindersScreen
           me={me}
           onExpired={onExpired}
-          onOpenAgenda={() => navigate(AGENDA_PATH)}
+          onOpenAgenda={(eventId, date) => {
+            navigate(AGENDA_PATH);
+            setOpenEvent({ eventId, date });
+          }}
           onOpenTask={(id) => {
             navigate(TASKS_PATH);
             setTaskId(id);
@@ -262,6 +268,7 @@ export function HomeScreen({
         />
       ) : agenda ? (
         <AgendaScreen
+          openEvent={openEvent}
           me={me}
           onExpired={onExpired}
           onOpenTask={(id) => {

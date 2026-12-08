@@ -87,6 +87,8 @@ import { applyWarn, useWarn, WarnFields } from './warn-fields';
 
 export const AGENDA_PATH = '/agenda';
 
+const EVENT_WITHOUT_WARN = 'O evento foi salvo, mas o aviso não. Confira em Lembretes.';
+
 type View = 'month' | 'week';
 type Data = {
   events: Event[];
@@ -150,7 +152,10 @@ export function AgendaScreen({
   me,
   onExpired,
   onOpenTask = () => {},
+  openEvent,
 }: {
+  /** O evento a abrir, vindo de Lembretes. */
+  openEvent?: { eventId: string; date: string };
   me?: Me;
   onExpired: () => void;
   onOpenTask?: (taskId: string) => void;
@@ -158,10 +163,12 @@ export function AgendaScreen({
   const [data, setData] = useState<Data | null>(null);
   const [error, setError] = useState('');
   const [view, setView] = useState<View>('month');
-  const [day, setDay] = useState(() => homeToday(new Date()));
+  const [day, setDay] = useState(() => openEvent?.date || homeToday(new Date()));
   const [personId, setPersonId] = useState('');
   const [tagId, setTagId] = useState('');
-  const [chosen, setChosen] = useState<Chosen | null>(null);
+  const [chosen, setChosen] = useState<Chosen | null>(
+    openEvent?.date ? { kind: 'event', ...openEvent } : null,
+  );
   const [panel, setPanel] = useState<Panel>(null);
   const [question, setQuestion] = useState<Question | null>(null);
   const [removing, setRemoving] = useState<Event | null>(null);
@@ -268,11 +275,16 @@ export function AgendaScreen({
     setSaving(true);
     try {
       let created = '';
-      let problem = await apply(operations, (id) => (created = id));
+      const problem = await apply(operations, (id) => (created = id));
       const change = !problem && warning?.(created);
-      if (change) problem = await applyWarn(change);
+      // O evento já foi: com o aviso recusado, o formulário fecha, senão salvar de novo o duplicaria.
+      const refused = change ? await applyWarn(change) : null;
       await load();
-      if (!problem) {
+      if (refused) {
+        setPanel(null);
+        setChosen(null);
+        fail(refused, EVENT_WITHOUT_WARN);
+      } else if (!problem) {
         setPanel(null);
         // O que foi apagado ou movido para outra série deixa de estar aberto.
         if (operations.some((one) => one.kind !== 'updateEvent' && one.kind !== 'updateException')) setChosen(null);
@@ -299,7 +311,7 @@ export function AgendaScreen({
     const plan = (scope: Scope) => savePlan(event, exceptions, date, before, after, scope);
     // "Este e os próximos" cria outro evento: o aviso vai para ele, e o antigo fica.
     const warning = (created: string) =>
-      warnChange(own(event.id), 'event', created || event.id, warn, !!created);
+      created || warn.touched ? warnChange(own(event.id), 'event', created || event.id, warn, !!created) : null;
     if (!plan('all').length) {
       return warning('') ? void run([], warning) : setPanel(null);
     }
@@ -831,7 +843,7 @@ function EventForm({
 }) {
   const [draft, setDraft] = useState(before);
   const [problem, setProblem] = useState('');
-  const warn = useWarn(own, eventRecipients(me, draft.participantIds, users));
+  const warn = useWarn(own, eventRecipients(me, draft.participantIds, users), users);
   const lead = warn.lead === null ? null : eventLead(warn.lead, draft.allDay);
   const change = (fields: Partial<EventDraft>) => {
     setDraft((old) => ({ ...old, ...fields }));
@@ -864,7 +876,7 @@ function EventForm({
     event.preventDefault();
     const wrong = draftProblem(draft);
     setProblem(wrong);
-    if (!wrong) onSave(draft, { lead, recipients: warn.recipients });
+    if (!wrong) onSave(draft, { lead, recipients: warn.recipients, touched: warn.touched });
   }
 
   return (

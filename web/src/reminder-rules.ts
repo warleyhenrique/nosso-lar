@@ -231,7 +231,7 @@ export const ownReminder = (reminders: Reminder[], itemId: string | undefined, u
   reminders.find((one) => !!itemId && one.linked_id === itemId && one.created_by === userId);
 
 /** O que gravar no aviso de um item. `lead` nulo é "Não avisar". */
-export type Warn = { lead: number | null; recipients: string[] };
+export type Warn = { lead: number | null; recipients: string[]; touched?: boolean };
 export type WarnChange =
   | { kind: 'create'; fields: ReminderCreate }
   | { kind: 'update'; id: string; fields: ReminderFields }

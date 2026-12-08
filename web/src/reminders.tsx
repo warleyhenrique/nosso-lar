@@ -73,7 +73,7 @@ export function RemindersScreen({
 }: {
   me: Me;
   onExpired: () => void;
-  onOpenAgenda: () => void;
+  onOpenAgenda: (eventId: string, date: string) => void;
   onOpenTask: (taskId: string) => void;
 }) {
   const [data, setData] = useState<Data | null>(null);
@@ -81,7 +81,7 @@ export function RemindersScreen({
   const [scope, setScope] = useState('mine');
   const [old, setOld] = useState(false);
   /** O lembrete aberto e a ocorrência tocada. */
-  const [chosen, setChosen] = useState<{ id: string; key: string } | null>(null);
+  const [chosen, setChosen] = useState<{ id: string; key: string; date?: string } | null>(null);
   const [form, setForm] = useState<Reminder | 'new' | null>(null);
   const [removing, setRemoving] = useState<Reminder | null>(null);
   const [saving, setSaving] = useState(false);
@@ -183,8 +183,8 @@ export function RemindersScreen({
   const title = (reminder: Reminder) =>
     reminder.title ?? [...data.events, ...data.tasks].find((one) => one.id === reminder.linked_id)?.title ?? '';
 
-  const choose = (id: string, key = '') => {
-    setChosen({ id, key });
+  const choose = (id: string, key = '', date?: string) => {
+    setChosen({ id, key, date });
     setForm(null);
   };
 
@@ -239,7 +239,7 @@ export function RemindersScreen({
         <button
           type="button"
           aria-current={chosen?.id === one.reminder.id && chosen.key === one.key ? 'true' : undefined}
-          onClick={() => choose(one.reminder.id, one.key)}
+          onClick={() => choose(one.reminder.id, one.key, one.date)}
           className={cx(
             'flex min-h-14 w-full cursor-pointer items-center gap-3 rounded-md px-2 py-1 text-left hover:bg-surface-container aria-[current=true]:bg-surface-container',
             FOCUS,
@@ -326,7 +326,11 @@ export function RemindersScreen({
             ) : (
               <LarButton
                 variant="secondary"
-                onClick={() => (selected.origin === 'task' ? onOpenTask(selected.linked_id!) : onOpenAgenda())}
+                onClick={() =>
+                  selected.origin === 'task'
+                    ? onOpenTask(selected.linked_id!)
+                    : onOpenAgenda(selected.linked_id!, chosen?.date ?? '')
+                }
               >
                 {selected.origin === 'task' ? 'Abrir em Tarefas' : 'Abrir na Agenda'}
               </LarButton>

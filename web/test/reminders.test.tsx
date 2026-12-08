@@ -230,6 +230,26 @@ describe('telas', () => {
     });
   });
 
+  it('com o aviso recusado a tarefa nova não fica no formulário', async () => {
+    reminders = [];
+    tasks = [];
+    const house = globalThis.fetch;
+    vi.stubGlobal('fetch', async (request: Request) =>
+      request.method === 'POST' && request.url.endsWith('/reminders')
+        ? Response.json({ error: 'invalid' }, { status: 400 })
+        : house(request),
+    );
+    render(<TasksScreen me={me} onExpired={() => {}} />);
+    fireEvent.click((await screen.findAllByRole('button', { name: 'Nova tarefa' }))[0]!);
+    const form = screen.getByRole('form', { name: 'Nova tarefa' });
+    fireEvent.change(within(form).getByLabelText('Título'), { target: { value: 'Regar' } });
+    fireEvent.change(within(form).getByLabelText('Prazo'), { target: { value: '2027-06-11' } });
+    fireEvent.change(within(form).getByLabelText('Avisar'), { target: { value: '0' } });
+    fireEvent.click(within(form).getByRole('button', { name: 'Salvar tarefa' }));
+    expect(await screen.findByText('A tarefa foi salva, mas o aviso não. Confira em Lembretes.')).toBeTruthy();
+    expect(screen.queryByRole('form', { name: 'Nova tarefa' })).toBeNull();
+  });
+
   it('"Avisar" numa tarefa com prazo cria o lembrete para quem faz', async () => {
     reminders = [];
     tasks = [{ ...bag, assignee_person_id: bruno.id }];

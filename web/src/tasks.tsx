@@ -95,6 +95,7 @@ const COLUMNS = 4;
 const NOT_TODAY = 'Só dá para desmarcar no mesmo dia.';
 const GONE = 'Essa tarefa foi apagada em outro aparelho.';
 const TAKEN = 'Alguém já marcou essa.';
+const TASK_WITHOUT_WARN = 'A tarefa foi salva, mas o aviso não. Confira em Lembretes.';
 
 type Data = {
   tasks: Task[];
@@ -286,9 +287,11 @@ export function TasksScreen({
     if (!draft.title.trim() || repeatProblem(before, draft, today)) return;
     const existing = opened === 'new' ? undefined : own(opened.id);
     const changed = opened === 'new' || Object.keys(fields).length > 0;
-    if (!changed && !warnChange(existing, 'task', (opened as Task).id, warn)) return setForm(null);
+    const warns = opened === 'new' || !!warn.touched;
+    if (!changed && !(warns && warnChange(existing, 'task', (opened as Task).id, warn))) return setForm(null);
     setSaving(true);
     let created = '';
+    let refused: ApiError | null = null;
     const ok = await run(async () => {
       let id = opened === 'new' ? '' : opened.id;
       if (opened === 'new') {
@@ -299,13 +302,16 @@ export function TasksScreen({
         const problem = await updateTask(opened.id, fields);
         if (problem) return problem;
       }
-      const change = warnChange(existing, 'task', id, warn);
-      return change ? applyWarn(change) : null;
+      const change = warns ? warnChange(existing, 'task', id, warn) : null;
+      // A tarefa já foi: com o aviso recusado, o formulário fecha, senão salvar de novo a duplicaria.
+      refused = change ? await applyWarn(change) : null;
+      return null;
     });
     setSaving(false);
     if (!ok) return;
     setForm(null);
     if (created) setSelectedId(created);
+    if (refused) fail(refused, TASK_WITHOUT_WARN);
   }
 
   async function remove(task: Task) {
@@ -653,6 +659,7 @@ function TaskForm({
       data.groups,
       data.users,
     ),
+    data.users,
   );
   // Sem prazo não há quando avisar.
   const lead = !date || warn.lead === null ? null : taskLead(warn.lead);
@@ -674,7 +681,7 @@ function TaskForm({
     };
     const wrong = repeatProblem(opened === 'new' ? null : before, draft, today);
     setProblem(wrong);
-    if (!wrong) onSave(draft, { lead, recipients: warn.recipients });
+    if (!wrong) onSave(draft, { lead, recipients: warn.recipients, touched: warn.touched || (!date && !!before.date) });
   }
 
   return (
