@@ -580,6 +580,7 @@ private fun Filters(
     actions: AgendaActions,
 ) {
     var editingTags by rememberSaveable { mutableStateOf(false) }
+    var showTags by rememberSaveable { mutableStateOf(false) }
     ChipRow {
         state.people.sortedBy { !livesHere(it) }.forEach { person ->
             val on = filter.personId == person.id
@@ -591,18 +592,31 @@ private fun Filters(
             )
         }
     }
-    ChipRow {
-        state.tags.forEach { tag ->
-            val on = filter.tagId == tag.id
-            LarFilterChip(
-                tag.text("name").orEmpty(),
-                on,
-                { actions.filter(filter.copy(tagId = tag.id.takeUnless { on })) },
-                role = Role.Checkbox,
-            )
+    Row(
+        Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(LarTheme.spacing.sm),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        LarButton(
+            if (filter.tagId != null) "Etiqueta ativa" else "Etiquetas",
+            { showTags = !showTags },
+            variant = LarButtonVariant.Ghost,
+        )
+        if (showTags && !isChild(state.role)) {
+            LarButton("Gerenciar", { editingTags = true }, variant = LarButtonVariant.Ghost)
         }
-        if (!isChild(state.role)) {
-            LarButton("Etiquetas", { editingTags = true }, variant = LarButtonVariant.Ghost)
+    }
+    if (showTags || filter.tagId != null) {
+        ChipRow {
+            state.tags.forEach { tag ->
+                val on = filter.tagId == tag.id
+                LarFilterChip(
+                    tag.text("name").orEmpty(),
+                    on,
+                    { actions.filter(filter.copy(tagId = tag.id.takeUnless { on })) },
+                    role = Role.Checkbox,
+                )
+            }
         }
     }
     if (editingTags) TagsDialog(state.tags, actions.saveTag, actions.deleteTag) { editingTags = false }
