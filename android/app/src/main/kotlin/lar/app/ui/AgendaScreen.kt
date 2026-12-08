@@ -55,6 +55,7 @@ import lar.app.agenda.Birthday
 import lar.app.agenda.Event
 import lar.app.agenda.EventDraft
 import lar.app.agenda.EventException
+import lar.app.agenda.NEW_EVENT
 import lar.app.agenda.Operation
 import lar.app.agenda.SHORT_MONTH
 import lar.app.agenda.Scope
@@ -82,6 +83,10 @@ import lar.app.agenda.whenText
 import lar.app.lists.isChild
 import lar.app.people.livesHere
 import lar.app.people.shownName
+import lar.app.reminders.FROM_EVENT
+import lar.app.reminders.leftBehind
+import lar.app.reminders.ownReminder
+import lar.app.reminders.warnOperation
 import lar.app.sync.EVENT
 import lar.app.tasks.homeNow
 import lar.app.ui.kit.Badge
@@ -123,6 +128,8 @@ internal class AgendaActions(
     val filter: (AgendaFilter) -> Unit,
     val saveTag: (String?, Map<String, JsonElement>, String) -> Unit,
     val deleteTag: (String, String) -> Unit,
+    /** Um recado que fica na faixa até a pessoa fechar. */
+    val notify: (String) -> Unit = {},
 )
 
 @Composable
@@ -143,6 +150,7 @@ internal fun AgendaScreen(
                 filter = model::filterAgenda,
                 saveTag = model::save,
                 deleteTag = model::delete,
+                notify = model::notify,
             )
         }
     // O "hoje" anda sozinho com a tela aberta.
@@ -216,26 +224,49 @@ internal fun AgendaContent(
                     draftOf(event, instanceOf(event, exceptions, date))
                 }
 
+            val own = ownReminder(state.reminders, event?.id, state.userId)
+
             fun save(
                 was: EventDraft,
                 next: EventDraft,
+                warn: Warn,
             ) {
+                fun warning(itemId: String) = warnOperation(own, FROM_EVENT, itemId, warn.lead, warn.recipients)
                 if (event == null) {
-                    actions.saveEvents(listOf(Operation(EVENT, null, createFields(next))))
+                    val created = Operation(EVENT, null, createFields(next))
+                    actions.saveEvents(listOfNotNull(created, warning(NEW_EVENT)))
                     editing = null
                     return
                 }
-                val plan = { scope: Scope -> savePlan(event, exceptions, date, was, next, scope) }
-                val whole = plan(Scope.All)
+                val plan = { scope: Scope ->
+                    val changes = savePlan(event, exceptions, date, was, next, scope)
+                    // "Este e os próximos" cria outro evento: o aviso vai para ele, e o antigo fica.
+                    val split = changes.any { it.entity == EVENT && it.id == null }
+                    val added =
+                        when {
+                            !split -> warning(event.id)
+                            // Sem aviso para a série nova, o do evento antigo continua como está.
+                            warn.lead != null && warn.recipients.isNotEmpty() -> warning(NEW_EVENT)
+                            else -> null
+                        }
+                    changes + listOfNotNull(added)
+                }
+                val whole = savePlan(event, exceptions, date, was, next, Scope.All)
                 if (whole.isEmpty() || event.recurrence == null) {
-                    if (whole.isNotEmpty()) actions.saveEvents(whole)
+                    val all = whole + listOfNotNull(warning(event.id))
+                    if (all.isNotEmpty()) actions.saveEvents(all)
                     editing = null
                     return
                 }
                 val options = scopes(event, date, was, next)
                 question =
                     Question("Mudar quais?", options, splitBlocked(event, date)) {
-                        actions.saveEvents(plan(it))
+                        val changes = plan(it)
+                        actions.saveEvents(changes)
+                        if (changes.any { change -> change.entity == EVENT && change.id == null }) {
+                            leftBehind(state.reminders, event.id, state.userId, state.users, state.people)
+                                ?.let(actions.notify)
+                        }
                         editing = null
                     }
             }
@@ -248,6 +279,7 @@ internal fun AgendaContent(
                 deleteTag = actions.deleteTag,
                 save = ::save,
                 cancel = { editing = null },
+                own = own,
             )
         }
     } else {

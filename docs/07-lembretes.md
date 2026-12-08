@@ -59,7 +59,7 @@ Lembretes `expiry` são só da API, porque dependem de uma regra comum a todos (
 - O fuso padrão é `America/Sao_Paulo`. O lembrete manual repetido toca na hora local do celular: "às 08:00" toca às 08:00 do lugar, inclusive em viagem. O manual de uma vez e os de evento e tarefa tocam no instante certo, em qualquer lugar. A chave da ocorrência (`occurrence_at`) é sempre calculada no fuso do lembrete, para o "Feito" de um valer no outro.
 - Celular desligado na hora: ao voltar, toca uma vez se passaram menos de 2 h; depois disso, só aparece na lista.
 - Depois de reiniciar, nada toca até o primeiro desbloqueio do celular, porque o banco só abre depois dele.
-- Desconectar o celular cancela os alarmes e apaga as notificações.
+- Desconectar o celular apaga as notificações, e o que estava agendado deixa de tocar.
 - Aniversários (`modulos/agenda.md`): o celular calcula, sem lembrete gravado; a notificação não tem ações.
 - Repetição: mesmo formato do evento (ADR 0009), calculada no celular.
 

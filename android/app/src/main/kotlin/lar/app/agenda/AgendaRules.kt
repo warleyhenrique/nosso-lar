@@ -11,6 +11,7 @@ import lar.app.sync.EVENT_EXCEPTION
 import lar.app.sync.LocalRow
 import lar.app.sync.SyncEngine
 import lar.app.sync.SyncStore
+import lar.app.sync.TASK
 import lar.app.tasks.Freq
 import lar.app.tasks.Recurrence
 import lar.app.tasks.Split
@@ -548,18 +549,22 @@ fun perform(
 ) = store.transaction {
     var created = NEW_EVENT
     operations.forEach { operation ->
-        var fields = operation.fields
-        if (fields == null) {
+        val given = operation.fields
+        if (given == null) {
             engine.delete(operation.entity, requireNotNull(operation.id))
             return@forEach
         }
-        if (fields["event_id"] == JsonPrimitive(NEW_EVENT)) fields = fields + ("event_id" to JsonPrimitive(created))
+        val fields =
+            given.mapValues { (field, value) ->
+                val linked = field == "event_id" || field == "linked_id"
+                if (linked && value == JsonPrimitive(NEW_EVENT)) JsonPrimitive(created) else value
+            }
         val id = engine.write(operation.id, fields, operation.entity)
-        if (operation.entity == EVENT && operation.id == null) created = id
+        if ((operation.entity == EVENT || operation.entity == TASK) && operation.id == null) created = id
     }
 }
 
-/** O id do evento que a operação anterior criou. */
+/** O id do evento (ou da tarefa) que uma operação anterior criou. */
 const val NEW_EVENT = "new"
 
 /** Uma gravação. `id` nulo cria; `fields` nulo apaga. */

@@ -53,11 +53,19 @@ import kotlinx.serialization.json.JsonElement
 import lar.app.HomeState
 import lar.app.LarViewModel
 import lar.app.R
+import lar.app.agenda.NEW_EVENT
+import lar.app.agenda.Operation
 import lar.app.files.PHOTO
 import lar.app.lists.isChild
 import lar.app.people.ids
 import lar.app.people.livesHere
 import lar.app.people.shownName
+import lar.app.reminders.FROM_TASK
+import lar.app.reminders.TASK_LEAD_OPTIONS
+import lar.app.reminders.ownReminder
+import lar.app.reminders.taskLead
+import lar.app.reminders.taskRecipients
+import lar.app.reminders.warnOperation
 import lar.app.sync.LocalRow
 import lar.app.sync.TASK
 import lar.app.tasks.DoneEntry
@@ -120,6 +128,8 @@ internal class TaskActions(
     val skip: (LocalRow) -> Unit,
     /** Desfaz uma conclusão, feita ou pulada. */
     val unmark: (LocalRow) -> Unit,
+    /** Grava a tarefa e o aviso dela de uma vez. */
+    val saveAll: (List<Operation>) -> Unit = {},
 )
 
 @Composable
@@ -138,6 +148,7 @@ internal fun TasksScreen(
                 mark = model::markTask,
                 skip = model::skipTask,
                 unmark = model::unmark,
+                saveAll = model::saveEvents,
             )
         }
     // O "hoje" e o "atrasada" andam sozinhos com a tela aberta.
@@ -694,6 +705,12 @@ private fun TaskForm(
     val today = homeNow(now).toLocalDate()
     val day = date?.let(LocalDate::parse)
     val hour = time?.let(LocalTime::parse)
+    val own = ownReminder(state.reminders, task?.id, state.userId)
+    val warn = rememberWarnState(own)
+    val lead = warn.lead?.let(::taskLead)?.takeIf { day != null }
+    val usual =
+        taskRecipients(state.userId.orEmpty(), personId, groupId, state.people, state.groups, state.users)
+            .filter { it.isNotEmpty() }
 
     fun assign(
         person: String?,
@@ -761,6 +778,10 @@ private fun TaskForm(
         val rule = repeat.rule().takeIf { day != null }
         val problem = repeatProblem(rule, day, before, today)
         if (problem != null) Notice(problem)
+        // Sem prazo não há quando avisar.
+        if (day != null && state.userId != null) {
+            WarnPicker(state, warn, "Avisar", TASK_LEAD_OPTIONS, lead, usual)
+        }
         TagSelector(state, chosen, actions.save, actions.delete) { tags = it.joinToString(",") }
         LarTextField(
             value = notes,
@@ -777,7 +798,11 @@ private fun TaskForm(
                 {
                     val after = TaskDraft(title, notes, personId, groupId, day, hour, chosen, rule)
                     val fields = draftFields(before, after, today)
-                    if (fields.isNotEmpty()) actions.save(task?.id, fields, TASK)
+                    val saved = if (fields.isEmpty()) null else Operation(TASK, task?.id, fields)
+                    val warning =
+                        warnOperation(own, FROM_TASK, task?.id ?: NEW_EVENT, lead, warn.recipients(usual))
+                    val all = listOfNotNull(saved, warning)
+                    if (all.isNotEmpty()) actions.saveAll(all)
                     close()
                 },
                 enabled = title.isNotBlank() && problem == null,

@@ -50,6 +50,10 @@ import lar.app.files.PHOTO
 import lar.app.people.ids
 import lar.app.people.livesHere
 import lar.app.people.shownName
+import lar.app.reminders.eventLead
+import lar.app.reminders.eventLeadOptions
+import lar.app.reminders.eventRecipients
+import lar.app.sync.LocalRow
 import lar.app.ui.kit.LarButton
 import lar.app.ui.kit.LarButtonVariant
 import lar.app.ui.kit.LarCheckbox
@@ -80,8 +84,10 @@ internal fun EventForm(
     zone: ZoneId,
     saveTag: (String?, Map<String, JsonElement>, String) -> Unit,
     deleteTag: (String, String) -> Unit,
-    save: (EventDraft, EventDraft) -> Unit,
+    save: (EventDraft, EventDraft, Warn) -> Unit,
     cancel: () -> Unit,
+    /** O aviso que este usuário já tem para o evento. */
+    own: LocalRow? = null,
 ) {
     // Guardado ao abrir: refeito depois de um sync, o que a pessoa não mexeu contaria como mudança.
     val opened = rememberSaveable(saver = DRAFT) { before }
@@ -91,6 +97,10 @@ internal fun EventForm(
     val repeat = rememberRepeatState(opened.repeat)
     val result = draft.copy(repeat = repeat.rule())
     val problem = draftProblem(result)
+    val warn = rememberWarnState(own)
+    val lead = warn.lead?.let { eventLead(it, draft.allDay) }
+    val usual =
+        eventRecipients(state.userId.orEmpty(), draft.participantIds, state.users).filter { it.isNotEmpty() }
 
     Column(
         Modifier
@@ -196,11 +206,14 @@ internal fun EventForm(
             singleLine = false,
             minLines = 3,
         )
+        if (state.userId != null) {
+            WarnPicker(state, warn, "Avisar antes", eventLeadOptions(draft.allDay), lead, usual)
+        }
         // Sem título ainda não é erro: só depois de tentar salvar.
         if (problem != null && (tried || draft.title.isNotBlank())) Notice(problem)
         Row(horizontalArrangement = Arrangement.spacedBy(LarTheme.spacing.sm)) {
             LarButton("Salvar", {
-                if (problem == null) save(opened, result) else tried = true
+                if (problem == null) save(opened, result, Warn(lead, warn.recipients(usual))) else tried = true
             })
             LarButton("Cancelar", cancel, variant = LarButtonVariant.Ghost)
         }
@@ -242,7 +255,7 @@ private fun Moment(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun PickDate(
+internal fun PickDate(
     start: LocalDate,
     close: () -> Unit,
     chosen: (LocalDate) -> Unit,
@@ -268,7 +281,7 @@ private fun PickDate(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun PickTime(
+internal fun PickTime(
     start: LocalTime,
     close: () -> Unit,
     chosen: (LocalTime) -> Unit,

@@ -1,0 +1,490 @@
+package lar.app.ui
+
+import android.app.AlarmManager
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.provider.Settings
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.LifecycleResumeEffect
+import kotlinx.coroutines.delay
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonPrimitive
+import lar.app.HomeState
+import lar.app.LarViewModel
+import lar.app.R
+import lar.app.agenda.HOME_ZONE
+import lar.app.agenda.Operation
+import lar.app.agenda.clock
+import lar.app.agenda.fullDate
+import lar.app.agenda.weekdayName
+import lar.app.files.PHOTO
+import lar.app.lists.isChild
+import lar.app.people.shownName
+import lar.app.reminders.BIRTHDAY
+import lar.app.reminders.FROM_EVENT
+import lar.app.reminders.FROM_TASK
+import lar.app.reminders.Firing
+import lar.app.reminders.MANUAL
+import lar.app.reminders.ManualDraft
+import lar.app.reminders.Notifications
+import lar.app.reminders.ReminderData
+import lar.app.reminders.ReminderLine
+import lar.app.reminders.active
+import lar.app.reminders.firingsOf
+import lar.app.reminders.listing
+import lar.app.reminders.manualDraftOf
+import lar.app.reminders.manualFields
+import lar.app.reminders.origin
+import lar.app.reminders.past
+import lar.app.reminders.recipients
+import lar.app.reminders.warnsText
+import lar.app.sync.LocalRow
+import lar.app.sync.REMINDER
+import lar.app.ui.kit.ConfirmDialog
+import lar.app.ui.kit.EmptyState
+import lar.app.ui.kit.LarButton
+import lar.app.ui.kit.LarButtonSize
+import lar.app.ui.kit.LarButtonVariant
+import lar.app.ui.kit.LarCard
+import lar.app.ui.kit.LarDialog
+import lar.app.ui.kit.LarFilterChip
+import lar.app.ui.kit.ListRow
+import lar.app.ui.kit.Notice
+import lar.app.ui.kit.NoticeTone
+import lar.app.ui.theme.LarIcon
+import lar.app.ui.theme.LarTheme
+import java.time.Duration
+import java.time.Instant
+import java.time.LocalTime
+import java.time.ZoneId
+import java.time.temporal.ChronoUnit
+
+private const val MINUTE = 60_000L
+
+/** O que o Android está deixando o app fazer. */
+internal data class AlarmHealth(
+    val notifications: Boolean = true,
+    val exact: Boolean = true,
+)
+
+private fun alarmHealth(context: Context) =
+    AlarmHealth(
+        notifications = Notifications.allowed(context) && Notifications.channelOn(context),
+        exact = context.getSystemService(AlarmManager::class.java).canScheduleExactAlarms(),
+    )
+
+/** Conferido de novo a cada volta à tela: a pessoa pode ter mudado nos ajustes do Android. */
+@Composable
+internal fun rememberAlarmHealth(): AlarmHealth {
+    val context = LocalContext.current
+    var health by remember { mutableStateOf(alarmHealth(context)) }
+    LifecycleResumeEffect(context) {
+        health = alarmHealth(context)
+        onPauseOrDispose {}
+    }
+    return health
+}
+
+private fun Context.openSettings(intent: Intent) {
+    runCatching { startActivity(intent) }
+}
+
+internal fun Context.openNotificationSettings() =
+    openSettings(
+        Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, packageName),
+    )
+
+internal fun Context.openExactAlarmSettings() =
+    openSettings(Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.fromParts("package", packageName, null)))
+
+/** Os avisos de atenção de quando o lembrete pode não tocar. */
+@Composable
+internal fun AlarmWarnings(health: AlarmHealth) {
+    val context = LocalContext.current
+    if (!health.notifications) {
+        Notice(
+            "As notificações do Nosso Lar estão desligadas. Sem elas, nenhum lembrete toca.",
+            tone = NoticeTone.Attention,
+        ) {
+            LarButton(
+                "Ligar",
+                { context.openNotificationSettings() },
+                variant = LarButtonVariant.Ghost,
+                size = LarButtonSize.Sm,
+            )
+        }
+    }
+    if (!health.exact) {
+        Notice("O Android pode atrasar seus lembretes. Libere os alarmes exatos.", tone = NoticeTone.Attention) {
+            LarButton(
+                "Liberar",
+                { context.openExactAlarmSettings() },
+                variant = LarButtonVariant.Ghost,
+                size = LarButtonSize.Sm,
+            )
+        }
+    }
+}
+
+/** O que a tela pede a quem a usa. Assim ela se desenha num teste, sem o `LarViewModel`. */
+internal class ReminderActions(
+    val refresh: () -> Unit = {},
+    val dismissNotice: () -> Unit = {},
+    val saveAll: (List<Operation>) -> Unit = {},
+    val done: (Firing) -> Unit = {},
+    val dismiss: (Firing) -> Unit = {},
+    /** Abre o evento (no dia) ou as tarefas. */
+    val openItem: (Firing) -> Unit = {},
+)
+
+internal fun HomeState.reminderData() = ReminderData(reminders, acks, events, exceptions, tasks, completions, people)
+
+@Composable
+internal fun RemindersScreen(
+    state: HomeState,
+    refreshing: Boolean,
+    model: LarViewModel,
+    openItem: (Firing) -> Unit,
+) {
+    val actions =
+        remember(model) {
+            ReminderActions(
+                refresh = model::refresh,
+                dismissNotice = model::dismissNotice,
+                saveAll = model::saveEvents,
+                done = model::reminderDone,
+                dismiss = model::reminderDismiss,
+                openItem = openItem,
+            )
+        }
+    val now by produceState(Instant.now()) {
+        while (true) {
+            value = Instant.now()
+            delay(MINUTE)
+        }
+    }
+    RemindersContent(state, refreshing, now, ZoneId.systemDefault(), actions, rememberAlarmHealth())
+}
+
+@Composable
+internal fun RemindersContent(
+    state: HomeState,
+    refreshing: Boolean,
+    now: Instant,
+    zone: ZoneId,
+    actions: ReminderActions,
+    health: AlarmHealth,
+) {
+    var all by rememberSaveable { mutableStateOf(false) }
+    var old by rememberSaveable { mutableStateOf(false) }
+    // Nulo: a lista. Vazio: lembrete novo.
+    var editing by rememberSaveable { mutableStateOf<String?>(null) }
+    // O lembrete aberto e a ocorrência tocada.
+    var opened by rememberSaveable { mutableStateOf<String?>(null) }
+    var openedKey by rememberSaveable { mutableStateOf<String?>(null) }
+    val userId = state.userId.orEmpty()
+    val data = state.reminderData()
+
+    val id = editing
+    if (id != null) {
+        val row = state.reminders.find { it.id == id }
+        // Como estava ao abrir: salvar não desfaz o que outro mudou e ninguém aqui tocou.
+        val before = remember(id, row != null) { row?.let(::manualDraftOf) }
+        // Apagado por outro enquanto era editado: volta à lista.
+        if (id.isNotEmpty() && row == null) {
+            LaunchedEffect(id) { editing = null }
+        } else {
+            BackHandler { editing = null }
+            val soon = now.atZone(HOME_ZONE).plusHours(1).truncatedTo(ChronoUnit.HOURS)
+            val start =
+                before ?: ManualDraft(
+                    date = soon.toLocalDate(),
+                    time = LocalTime.of(soon.hour, 0),
+                    recipients = listOfNotNull(state.userId),
+                )
+            ReminderForm(state, before, start, now, { draft ->
+                val fields = manualFields(before, draft)
+                if (fields.isNotEmpty()) actions.saveAll(listOf(Operation(REMINDER, row?.id, fields)))
+                editing = null
+            }) { editing = null }
+        }
+        return
+    }
+
+    val open: (ReminderLine) -> Unit = { line ->
+        if (line.reminder != null) {
+            opened = line.reminder.id
+            openedKey = line.firing.key.toString()
+        }
+    }
+
+    Refreshable(refreshing, actions.refresh) {
+        Column(
+            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(LarTheme.spacing.md),
+            verticalArrangement = Arrangement.spacedBy(LarTheme.spacing.md),
+        ) {
+            Text("Lembretes", style = MaterialTheme.typography.headlineLarge)
+            Banners(state, actions.dismissNotice)
+            AlarmWarnings(health)
+            ChipRow {
+                LarFilterChip("Só os meus", !all, { all = false })
+                LarFilterChip("Todos que posso ver", all, { all = true })
+                LarFilterChip("Passados", old, { old = !old }, role = Role.Checkbox)
+            }
+            LarButton("Novo lembrete", { editing = "" }, icon = R.drawable.ms_add, enabled = state.userId != null)
+            if (old) {
+                val lines = past(data, userId, now, zone, !all)
+                if (lines.isEmpty()) Muted("Nada nos últimos 30 dias.")
+                Section(state, "Passados", lines, zone, dated = true, open)
+            } else {
+                val shown = listing(data, userId, now, zone, !all, state.birthdaysOn && !isChild(state.role))
+                if (shown.empty) {
+                    EmptyState(R.drawable.ms_notifications, "Nenhum lembrete nos próximos 7 dias.", "")
+                }
+                Section(state, "Hoje", shown.today, zone, dated = false, open)
+                Section(state, "Amanhã", shown.tomorrow, zone, dated = false, open)
+                Section(state, "Próximos 7 dias", shown.week, zone, dated = true, open)
+                Section(state, "Depois", shown.later, zone, dated = true, open)
+                Paused(state, shown.paused) {
+                    opened = it.id
+                    openedKey = null
+                }
+            }
+        }
+    }
+
+    val reminder = state.reminders.find { it.id == opened }
+    if (reminder != null) {
+        // A ocorrência tocada na lista, para o "Feito" e o "Dispensar".
+        val everything = listing(data, userId, now, zone, false, false)
+        val line =
+            with(everything) { today + tomorrow + week + later + past(data, userId, now, zone, false) }
+                .find { it.firing.reminderId == reminder.id && it.firing.key.toString() == openedKey }
+        // De onde "Abrir" leva ao item; o pausado não tem linha, e vale a próxima data.
+        val item = line?.firing ?: firingsOf(reminder, data, now, now.plus(Duration.ofDays(400)), zone).firstOrNull()
+        ReminderDetail(
+            state = state,
+            reminder = reminder,
+            line = line,
+            item = item,
+            now = now,
+            actions = actions,
+            edit = {
+                editing = reminder.id
+                opened = null
+            },
+            close = { opened = null },
+        )
+    }
+}
+
+private fun title(
+    state: HomeState,
+    reminder: LocalRow,
+): String =
+    reminder.text("title")
+        ?: (state.events + state.tasks).find { it.id == reminder.text("linked_id") }?.text("title").orEmpty()
+
+private fun originText(origin: String): String? =
+    when (origin) {
+        FROM_EVENT -> "da agenda"
+        FROM_TASK -> "da tarefa"
+        BIRTHDAY -> "aniversário"
+        else -> null
+    }
+
+private fun originIcon(origin: String): Int =
+    when (origin) {
+        FROM_EVENT -> R.drawable.ms_calendar_month
+        FROM_TASK -> R.drawable.ms_task_alt
+        BIRTHDAY -> R.drawable.ms_cake
+        else -> R.drawable.ms_notifications
+    }
+
+@Composable
+private fun Section(
+    state: HomeState,
+    title: String,
+    lines: List<ReminderLine>,
+    zone: ZoneId,
+    dated: Boolean,
+    open: (ReminderLine) -> Unit,
+) {
+    if (lines.isEmpty()) return
+    Column(verticalArrangement = Arrangement.spacedBy(LarTheme.spacing.sm)) {
+        Text(title, style = MaterialTheme.typography.titleMedium)
+        LarCard {
+            lines.forEachIndexed { index, line ->
+                if (index > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                val at = line.firing.at.atZone(zone)
+                val day = at.toLocalDate()
+                val time = clock(at.toLocalTime())
+                val moment = if (dated) "${weekdayName(day)}, ${fullDate(day)} às $time" else time
+                val person = state.people.find { it.id == line.firing.subjectId }
+                val support =
+                    listOfNotNull(
+                        moment,
+                        person?.let(::shownName),
+                        line.reminder?.let { warnsText(it.recipients(), state.userId, state.users, state.people) },
+                        originText(line.firing.origin),
+                        line.status,
+                    ).joinToString(" · ")
+                ListRow(
+                    line.firing.title,
+                    Modifier.fillMaxWidth().clickable(enabled = line.reminder != null) { open(line) },
+                    support = support,
+                    done = line.status != null,
+                    leading = {
+                        LarIcon(
+                            originIcon(line.firing.origin),
+                            null,
+                            Modifier.padding(LarTheme.spacing.sm).size(24.dp),
+                            MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    },
+                    trailing = {
+                        if (person != null) {
+                            val name = shownName(person)
+                            Avatar(person.text("color"), name.take(1).uppercase(), person.text(PHOTO), 32.dp)
+                        }
+                    },
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun Paused(
+    state: HomeState,
+    reminders: List<LocalRow>,
+    open: (LocalRow) -> Unit,
+) {
+    if (reminders.isEmpty()) return
+    Column(verticalArrangement = Arrangement.spacedBy(LarTheme.spacing.sm)) {
+        Text("Pausados", style = MaterialTheme.typography.titleMedium)
+        LarCard {
+            reminders.forEach { reminder ->
+                ListRow(
+                    title(state, reminder),
+                    Modifier.fillMaxWidth().clickable { open(reminder) },
+                    support = warnsText(reminder.recipients(), state.userId, state.users, state.people),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun ReminderDetail(
+    state: HomeState,
+    reminder: LocalRow,
+    line: ReminderLine?,
+    item: Firing?,
+    now: Instant,
+    actions: ReminderActions,
+    edit: () -> Unit,
+    close: () -> Unit,
+) {
+    var confirming by remember { mutableStateOf(false) }
+    val name = title(state, reminder)
+    if (confirming) {
+        ConfirmDialog(
+            title = "Apagar “$name”?",
+            text = "O lembrete deixa de tocar em todos os celulares.",
+            action = "Apagar",
+            onConfirm = {
+                actions.saveAll(listOf(Operation(REMINDER, reminder.id, null)))
+                close()
+            },
+            onDismiss = { confirming = false },
+        )
+        return
+    }
+    val manual = reminder.origin() == MANUAL
+    val adult = !isChild(state.role)
+    LarDialog(
+        title = name,
+        onDismiss = close,
+        confirm = { if (manual && adult) LarButton("Editar", edit) },
+        dismiss = { LarButton("Fechar", close, variant = LarButtonVariant.Ghost) },
+    ) {
+        Column(
+            Modifier.verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(LarTheme.spacing.sm),
+            horizontalAlignment = Alignment.Start,
+        ) {
+            originText(reminder.origin())?.let { Muted("Vem $it. O horário muda lá.") }
+            if (line != null && line.status == null && line.firing.at <= now) {
+                LarButton("Feito", {
+                    actions.done(line.firing)
+                    close()
+                })
+                LarButton("Dispensar", {
+                    actions.dismiss(line.firing)
+                    close()
+                }, variant = LarButtonVariant.Secondary)
+            }
+            if (!manual && item != null) {
+                LarButton(
+                    if (reminder.origin() == FROM_EVENT) "Abrir na agenda" else "Abrir em Tarefas",
+                    {
+                        close()
+                        actions.openItem(item)
+                    },
+                    variant = LarButtonVariant.Secondary,
+                )
+            }
+            Text("Avisados", style = MaterialTheme.typography.labelLarge)
+            if (adult) {
+                RecipientChips(state, reminder.recipients()) { chosen ->
+                    // Pelo menos um continua avisado.
+                    if (chosen.isNotEmpty()) {
+                        val fields = mapOf("recipient_user_ids" to JsonArray(chosen.map(::JsonPrimitive)))
+                        actions.saveAll(listOf(Operation(REMINDER, reminder.id, fields)))
+                    }
+                }
+                if (reminder.values["recurrence"] != null || !manual) {
+                    LarButton(
+                        if (reminder.active()) "Pausar" else "Retomar",
+                        {
+                            val fields = mapOf("active" to JsonPrimitive(!reminder.active()))
+                            actions.saveAll(listOf(Operation(REMINDER, reminder.id, fields)))
+                        },
+                        variant = LarButtonVariant.Secondary,
+                    )
+                }
+                LarButton("Apagar", { confirming = true }, variant = LarButtonVariant.Danger)
+            } else {
+                Muted(warnsText(reminder.recipients(), state.userId, state.users, state.people))
+            }
+            reminder.rejection?.let { Rejection(it) }
+        }
+    }
+}

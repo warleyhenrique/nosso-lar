@@ -544,6 +544,21 @@ Há migração (`0010_agenda.sql`): o backup vem antes. O servidor e o APK dos d
 | E6 | Os dois celulares sem rede: um cria um evento, o outro muda o local de outro; voltar a rede (critério 8) | As duas mudanças nos dois e na web |
 | E7 | Mudar o fuso de um celular para Lisboa e abrir um evento (critério 9) | Hora convertida e "em São Paulo" com o horário original |
 
+### F1.5 Lembretes
+
+Há migração (`0011_reminders.sql`, só acrescenta): o backup vem antes. O servidor e o APK dos dois celulares são atualizados juntos. Na primeira abertura, o app pede para mandar notificações: aceitar nos dois.
+
+| # | Fazer | Esperado |
+|---|---|---|
+| L1 | Criar um lembrete para daqui a 5 minutos, avisando Ana e Bruno, esperar chegar aos dois e ligar o modo avião nos dois | Toca nos dois na hora |
+| L2 | Com a rede ligada (VPN), tocar "Feito" num deles | A notificação some no outro em até 10 s |
+| L3 | Repetir e tocar "Dispensar" num só | Some só nele |
+| L4 | "Adiar 10 min" | Volta a tocar 10 minutos depois, só naquele celular |
+| L5 | Criar uma tarefa para quem usa o outro celular, com prazo e "No prazo" | Aparece em Lembretes dos dois como "da tarefa"; "Feito" marca a tarefa |
+| L6 | Criar um evento com os dois e "30 min antes"; depois mudar o horário dele | Toca no horário novo, sem mexer no lembrete |
+| L7 | Reiniciar um celular antes de um lembrete e destravar | Toca na hora |
+| L8 | Desligar as notificações do app no Android e abrir Lembretes | Aviso de atenção com "Ligar" |
+
 ## Atualizar
 
 ### Servidor

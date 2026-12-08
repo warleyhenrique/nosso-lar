@@ -28,7 +28,7 @@ Que o aviso toque no celular certo, na hora certa, mesmo sem internet. E que dê
 - Quem vê um lembrete: quem criou e os avisados. O adulto que vê pode mudar e apagar. Nos de origem, aqui só mudam os avisados e a pausa.
 - "Feito" de qualquer avisado encerra a ocorrência para todos. "Dispensar" vale só para quem dispensou.
 - "Adiar 10 min" só neste celular.
-- "Este e os próximos" num evento cria outra série: o aviso de quem edita vai para ela, e o evento antigo fica com o seu. O aviso criado por outra pessoa não acompanha.
+- "Este e os próximos" num evento cria outra série: o aviso de quem edita vai para ela, e o evento antigo fica com o seu. O aviso criado por outra pessoa não acompanha, e a tela diz a quem dividiu (quando enxerga esse aviso): "O aviso criado por Bruno não passou para a série nova. Se precisar, crie o aviso de novo."
 - Lembrete de uma vez que já passou e foi feito ou dispensado sai da lista depois de 1 dia. O histórico fica no filtro "Passados" por 30 dias.
 - Pausar: um lembrete repetido pode ser pausado (`active = false`) sem apagar.
 
@@ -37,6 +37,9 @@ Que o aviso toque no celular certo, na hora certa, mesmo sem internet. E que dê
 ### App — Lembretes
 
 - Seções Hoje, Amanhã, Próximos 7 dias. Cada linha: hora, título, sobre quem (avatar), avisados ("avisa você e Bruno"), ícone de origem.
+- "Depois" mostra o próximo toque dos manuais que só tocam passados os 7 dias, e "Pausados" os pausados, para nenhum sumir da tela.
+- Tocar numa linha abre o detalhe: "Feito" e "Dispensar" se já tocou, os avisados, pausar e apagar; o manual tem "Editar", e o de origem leva ao item.
+- O app pede a permissão de notificação ao abrir. O toque numa notificação abre Lembretes.
 - Filtro "Só os meus" (padrão) e "Todos que posso ver".
 - (+) "Novo lembrete".
 - Em Ajustes > Lembretes: estado dos canais de notificação do Android e da permissão de alarme exato, com o atalho para corrigir (`../07-lembretes.md`).
