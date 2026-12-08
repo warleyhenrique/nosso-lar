@@ -46,7 +46,7 @@ Lembretes `expiry` são só da API, porque dependem de uma regra comum a todos (
 | Remédio de adulto | O próprio |
 | Validade | O próprio adulto, ou os responsáveis da criança |
 
-- Os avisados podem ser mudados no lembrete. Só entra quem pode ver o item de origem (`02-permissoes.md`). A API recusa um avisado sem permissão.
+- Os avisados podem ser mudados no lembrete. Só entra quem pode ver o item de origem (`02-permissoes.md`). A API recusa um avisado sem permissão. Se o item mudar depois (a tarefa passa para outra pessoa), o celular e o site ignoram o lembrete cujo item não têm.
 - Lembrete de saúde de um adulto não pode ter outro adulto como avisado (ADR 0019), até existir o compartilhamento entre adultos.
 
 ## Como o celular agenda

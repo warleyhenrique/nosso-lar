@@ -10,12 +10,14 @@ import { GROUP_FIELDS } from '../permissions/groups.js';
 import { canSeeList, FAVORITE_FIELDS, ITEM_FIELDS, LIST_FIELDS } from '../permissions/lists.js';
 import type { ListKind } from '../permissions/lists.js';
 import { visiblePersonFields } from '../permissions/people.js';
+import { ACK_FIELDS, canSeeReminder, REMINDER_FIELDS } from '../permissions/reminders.js';
+import type { Audienced } from '../permissions/reminders.js';
 import { TAG_FIELDS } from '../permissions/tags.js';
 import { canSeeTask, COMPLETION_FIELDS, TASK_FIELDS } from '../permissions/tasks.js';
 import type { Assignee } from '../permissions/tasks.js';
 import { visibleUserFields } from '../permissions/users.js';
 import { applyChange, lockSync } from './apply.js';
-import type { EntityChange } from './apply.js';
+import type { Audience, EntityChange } from './apply.js';
 import { SYNC_SELECT } from './read.js';
 import type { SyncRow } from './read.js';
 import { mineOf } from './tasks.js';
@@ -73,12 +75,12 @@ export async function syncRoutes(app: FastifyInstance, { db, now, contract }: Op
         event_exception: request.compileValidationSchema(
           requestSchema(contract, '/event-exceptions/{exception_id}', 'patch'),
         ),
+        reminder: request.compileValidationSchema(requestSchema(contract, '/reminders/{reminder_id}', 'patch')),
+        reminder_ack: request.compileValidationSchema(requestSchema(contract, '/reminder-acks', 'post')),
       };
 
-      let wrote = false;
-      // Basta uma mudança que todos veem para acordar todos.
-      let forAll = false;
-      const children = new Set<string>();
+      // Quem vê cada mudança aceita, para o push.
+      const audiences: Audience[] = [];
       const removed: string[] = [];
       const apply = (change: Change) =>
         transaction(db, async (client): Promise<Result> => {
@@ -132,9 +134,7 @@ export async function syncRoutes(app: FastifyInstance, { db, now, contract }: Op
             'insert into applied_change (change_id, user_id, device_id, result, at) values ($1, $2, $3, $4, $5)',
             [id, me.user_id, deviceId, JSON.stringify(result), time],
           );
-          wrote = true;
-          forAll ||= outcome.audience === 'all';
-          if (Array.isArray(outcome.audience)) for (const child of outcome.audience) children.add(child);
+          audiences.push(outcome.audience);
           removed.push(...outcome.removedBlobs);
           return result;
         });
@@ -145,7 +145,7 @@ export async function syncRoutes(app: FastifyInstance, { db, now, contract }: Op
       } finally {
         // Depois dos commits, para o pull de quem acordar já enxergar tudo, mesmo que o lote falhe
         // no meio. Reenvio não avisa de novo.
-        if (wrote) app.notifier?.changed(deviceId, forAll ? 'all' : [...children]);
+        if (audiences.length) app.notifier?.changed(deviceId, ...audiences);
         // Também depois dos commits. O que sobrar, a limpeza de hora em hora tira.
         await discardFiles(db, app.files, removed, request.log);
       }
@@ -186,6 +186,8 @@ export async function syncRoutes(app: FastifyInstance, { db, now, contract }: Op
         task_completion: COMPLETION_FIELDS as readonly string[],
         event: EVENT_FIELDS as readonly string[],
         event_exception: EXCEPTION_FIELDS as readonly string[],
+        reminder: REMINDER_FIELDS as readonly string[],
+        reminder_ack: ACK_FIELDS as readonly string[],
       };
 
       // Um a mais só para saber se há outra página.
@@ -216,9 +218,24 @@ export async function syncRoutes(app: FastifyInstance, { db, now, contract }: Op
         const { kind, list_kind: listKind } = row as SyncRow & { kind?: ListKind; list_kind?: ListKind };
         const ofList = entry.entity === 'list' ? kind : listKind;
         if (ofList && !canSeeList(me, ofList)) return [];
-        // `grant` só existe para o celular de criança.
-        if (entry.op === 'grant' && !mine) return [];
+        // Fora os lembretes, `grant` só existe para o celular de criança.
+        const reminding = entry.entity === 'reminder' || entry.entity === 'reminder_ack';
+        if (entry.op === 'grant' && !mine && !reminding) return [];
         let entryFields = entry.fields;
+        // Lembrete é de quem criou e dos avisados, adulto ou não. Quem deixa de ver o apaga.
+        if (entry.entity === 'reminder' && !row.deleted_at) {
+          const moved = entry.op === 'grant' || entry.fields.includes('recipient_user_ids');
+          if (!canSeeReminder(me.user_id, row as SyncRow & Audienced)) {
+            return moved ? [{ ...base, op: 'revoke', fields: {}, versions: {} }] : [];
+          }
+          if (moved) entryFields = REMINDER_FIELDS.filter((field) => row.versions[field] !== undefined);
+        }
+        if (entry.entity === 'reminder_ack' && !row.deleted_at) {
+          const ack = row as SyncRow & Audienced & { action: string; user_id: string };
+          if (!canSeeReminder(me.user_id, ack)) return [];
+          if (ack.action === 'dismissed' && ack.user_id !== me.user_id) return [];
+          if (entry.op === 'grant') entryFields = ACK_FIELDS.filter((field) => row.versions[field] !== undefined);
+        }
         // A marca de exclusão de tarefa vai sempre: a criança pode ter visto a tarefa antes, e a
         // marca não leva conteúdo.
         if (entry.entity === 'task' && mine && !row.deleted_at) {
@@ -246,6 +263,12 @@ export async function syncRoutes(app: FastifyInstance, { db, now, contract }: Op
         const source = row as unknown as Record<string, unknown>;
         const fields = Object.fromEntries(names.map((field) => [field, seen(field) ? source[field] : null]));
         const versions = Object.fromEntries(names.map((field) => [field, row.versions[field]!]));
+        // Quem criou o lembrete nunca muda; a versão 1 faz o celular guardar uma vez.
+        const creator = entry.entity === 'reminder' ? (row as SyncRow & Audienced).created_by : null;
+        if (creator) {
+          fields.created_by = creator;
+          versions.created_by = 1;
+        }
         return [{ ...base, op: 'upsert', fields, versions } as Incoming];
       });
 

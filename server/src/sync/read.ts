@@ -3,6 +3,7 @@ import type { EventField, ExceptionField } from '../permissions/events.js';
 import type { GroupField } from '../permissions/groups.js';
 import type { FAVORITE_FIELDS, ITEM_FIELDS, LIST_FIELDS } from '../permissions/lists.js';
 import type { PersonField } from '../permissions/people.js';
+import type { AckField, ReminderField } from '../permissions/reminders.js';
 import type { TagField } from '../permissions/tags.js';
 import type { CompletionField, TaskField } from '../permissions/tasks.js';
 import type { UserField } from '../permissions/users.js';
@@ -75,7 +76,20 @@ export const EVENT_COLUMNS = `id, title, all_day, ${instant('starts_at')}, ${ins
 export const EXCEPTION_COLUMNS = `id, event_id, occurrence_date::text as occurrence_date, cancelled, title,
   ${instant('starts_at')}, ${instant('ends_at')}, ${dates}, location, notes, versions, deleted_at`;
 
+/** `created_by` decide quem vê e sai na resposta: há um lembrete por item e por quem criou. */
+export const REMINDER_COLUMNS = `id, title, subject_person_id, recipient_user_ids, origin, linked_kind, linked_id,
+  ${instant('fires_at')}, to_char(time_of_day, 'HH24:MI') as time_of_day, start_date::text as start_date, recurrence,
+  lead_minutes, timezone, active, created_by, versions, deleted_at`;
+/** Quem vê o lembrete, só para decidir quem recebe a marca. Nunca sai na resposta. */
+const ofReminder = (column: string) =>
+  `(select ${column} from reminder where reminder.id = reminder_ack.reminder_id) as ${column}`;
+export const ACK_COLUMNS = `id, reminder_id, ${instant('occurrence_at')}, action, user_id,
+  to_char(reminder_ack.at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') as at, versions, deleted_at,
+  ${ofReminder('created_by')}, ${ofReminder('recipient_user_ids')}`;
+
 export const SYNC_SELECT = {
+  reminder: `select ${REMINDER_COLUMNS} from reminder`,
+  reminder_ack: `select ${ACK_COLUMNS} from reminder_ack`,
   event: `select ${EVENT_COLUMNS} from event`,
   event_exception: `select ${EXCEPTION_COLUMNS} from event_exception`,
   tag: `select ${TAG_COLUMNS} from tag`,
@@ -125,6 +139,12 @@ export const toEvent = (row: SyncRow, visible: readonly EventField[]) =>
 
 export const toException = (row: SyncRow, visible: readonly ExceptionField[]) =>
   pick<components['schemas']['EventException']>(row, visible);
+
+export const toReminder = (row: SyncRow, visible: readonly ReminderField[]) =>
+  pick<components['schemas']['Reminder']>(row, [...visible, 'created_by']);
+
+export const toAck = (row: SyncRow, visible: readonly AckField[]) =>
+  pick<components['schemas']['ReminderAck']>(row, visible);
 
 export const toUser = (row: UserCopyRow, visible: readonly UserField[]) =>
   pick<components['schemas']['User']>(row, visible);
