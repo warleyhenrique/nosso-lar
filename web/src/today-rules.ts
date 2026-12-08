@@ -85,8 +85,10 @@ export function todayOf(data: TodayData, now: Date, zone: string, onlyMine: bool
   );
   const myTask = (task: Task) =>
     !onlyMine || (!!me && task.assignee_person_id === me) || myGroups.has(task.assignee_group_id ?? '');
+  // Sem participantes é da família toda, e a família sou eu também (agenda.md).
   const myEvent = (event: Event) =>
     !onlyMine ||
+    (!event.participant_ids?.length && !event.group_ids?.length) ||
     (!!me && !!event.participant_ids?.includes(me)) ||
     !!event.group_ids?.some((id) => myGroups.has(id));
 

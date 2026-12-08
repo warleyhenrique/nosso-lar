@@ -83,6 +83,25 @@ describe('o que o Hoje mostra', () => {
     expect(today.alerts.flatMap((one) => (one.kind === 'late' ? [one.task.title] : []))).toEqual(['Pagar a escola']);
   });
 
+  it('"Só eu" mostra o evento da família toda e o meu, não o só da Clara', () => {
+    const at = (n: number, title: string, more: object = {}) => ({
+      id: id(n),
+      title,
+      all_day: false,
+      starts_at: '2027-06-10T22:00:00Z',
+      ends_at: '2027-06-10T23:00:00Z',
+      timezone: ZONE,
+      ...more,
+    });
+    const events = [
+      at(70, 'Churrasco'),
+      at(71, 'Natação da Clara', { participant_ids: [clara.id] }),
+      at(72, 'Reunião', { group_ids: [adults.id] }),
+    ] as TodayData['events'];
+    const mine = todayOf(data(anaUser.id, { events }), NOW, ZONE, true);
+    expect(mine.events.map((one) => one.instance.title)).toEqual(['Churrasco', 'Reunião']);
+  });
+
   it('uma linha por lista de compras com algo para pegar', () => {
     const list = { id: id(60), name: 'Mercado', kind: 'shopping', archived: false, position: 1 } as TodayData['lists'][number];
     const other = { ...list, id: id(61), name: 'Farmácia', position: 2 };
