@@ -84,6 +84,7 @@ import lar.app.lists.isChild
 import lar.app.people.livesHere
 import lar.app.people.shownName
 import lar.app.reminders.FROM_EVENT
+import lar.app.reminders.leftBehind
 import lar.app.reminders.ownReminder
 import lar.app.reminders.warnOperation
 import lar.app.sync.EVENT
@@ -127,6 +128,8 @@ internal class AgendaActions(
     val filter: (AgendaFilter) -> Unit,
     val saveTag: (String?, Map<String, JsonElement>, String) -> Unit,
     val deleteTag: (String, String) -> Unit,
+    /** Um recado que fica na faixa até a pessoa fechar. */
+    val notify: (String) -> Unit = {},
 )
 
 @Composable
@@ -147,6 +150,7 @@ internal fun AgendaScreen(
                 filter = model::filterAgenda,
                 saveTag = model::save,
                 deleteTag = model::delete,
+                notify = model::notify,
             )
         }
     // O "hoje" anda sozinho com a tela aberta.
@@ -257,7 +261,12 @@ internal fun AgendaContent(
                 val options = scopes(event, date, was, next)
                 question =
                     Question("Mudar quais?", options, splitBlocked(event, date)) {
-                        actions.saveEvents(plan(it))
+                        val changes = plan(it)
+                        actions.saveEvents(changes)
+                        if (changes.any { change -> change.entity == EVENT && change.id == null }) {
+                            leftBehind(state.reminders, event.id, state.userId, state.users, state.people)
+                                ?.let(actions.notify)
+                        }
                         editing = null
                     }
             }
