@@ -116,6 +116,8 @@ Casos especiais:
 | Tarefa com repetição: dois concluem a mesma ocorrência | `task_completion` é só acréscimo; a API aceita a primeira e recusa a segunda (mesma tarefa e data) como `invalid`. O app descarta sem aviso a conclusão nova recusada como `invalid` (inclusive a de uma tarefa que deixou de repetir), e a que valeu chega pelo pull. As outras recusas seguem a tabela de rejeições |
 | Evento: dois mudam "só este" na mesma data | A API aceita a primeira exceção e recusa a segunda (mesmo evento e data) como `invalid`; o app desfaz e avisa |
 | Etiqueta: dois criam o mesmo nome | A segunda é recusada como `invalid`, com aviso; os usos dela são podados |
+| Manter offline: a mesma pessoa marca o mesmo arquivo em dois aparelhos | A segunda é recusada como `invalid`; o app a descarta sem aviso |
+| Apagar a versão anterior que já mudou na casa, mesmo por uma troca deste celular | Recusada como `invalid`, com aviso: apagar não tem volta |
 | Dose: dois marcam "Tomei" | Os dois `dose` ficam registrados; a tela mostra o primeiro (`07-lembretes.md`) |
 
 ### Registros só de acréscimo
@@ -187,6 +189,7 @@ Dados de documentos e anexos (nome, tipo, tamanho) vêm no sync. O arquivo e a m
 4. Antes de cada lote, o sync pergunta (`HEAD`) se a casa tem o arquivo de cada anexo do lote; o `HEAD` renova o prazo de 24 h do arquivo ainda sem uso. Se faltar, **só** as mudanças daquele anexo (e a marca de manter offline dele) esperam; o resto vai, inclusive os dados do documento.
 5. Envio de arquivo é um trabalho próprio do WorkManager, separado do sync de dados, e retoma do zero se cair.
 6. O arquivo de uma mudança que ainda não foi aceita nunca sai do celular, nem pelo limite de espaço.
+7. Se a casa recusar o anexo porque o arquivo saiu de lá nesse meio tempo (o último que o usava foi apagado), o app envia o arquivo de novo e repete a mesma mudança.
 
 ### Baixar um arquivo
 

@@ -51,6 +51,24 @@ if [[ $pessoas -eq 0 || $usuarios -eq 0 ]]; then
 fi
 [[ $restaurado == "$agora" ]] || echo "ATENÇÃO: os números diferem. Confira se mudaram depois da cópia."
 
+# Uma cópia de antes dos arquivos de documento não tem a tabela: não há o que conferir.
+if [[ $(docker exec "$banco" psql -U lar -d lar -At -c "select to_regclass('attachment') is not null") == t ]]; then
+  contar='select (select count(*) from document where deleted_at is null),
+    (select count(*) from attachment where deleted_at is null)'
+  echo "documentos e anexos na cópia: $(docker exec "$banco" psql -U lar -d lar -At -F ' ' -c "$contar")"
+  echo "documentos e anexos agora:    $(docker compose exec -T postgres psql -U lar -d lar -At -F ' ' -c "$contar")"
+  # O nome do arquivo é o hash dele: um ao acaso tem de conferir.
+  hash=$(docker exec "$banco" psql -U lar -d lar -At     -c 'select blob_id from attachment where deleted_at is null order by random() limit 1')
+  if [[ -n $hash ]]; then
+    achado=$(no_backup sha256sum "$pasta/data/files/${hash:0:2}/$hash" | cut -d' ' -f1) || achado=
+    if [[ $achado != "$hash" ]]; then
+      echo "Um arquivo de documento não veio inteiro na cópia. O teste NÃO foi registrado." >&2
+      exit 1
+    fi
+    echo "Um arquivo de documento ao acaso confere."
+  fi
+fi
+
 # Os arquivos restaurados têm de ser iguais aos de agora, a não ser o que mudou depois da cópia.
 diferencas=0
 for par in files:data/files secrets:data/secrets; do

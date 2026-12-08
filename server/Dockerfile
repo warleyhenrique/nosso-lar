@@ -16,6 +16,8 @@ RUN pnpm generate && pnpm --filter @lar/server build && pnpm --filter @lar/web b
 
 FROM base AS runtime
 ENV NODE_ENV=production HOST=0.0.0.0 PORT=3000
+# O pdftoppm desenha a miniatura dos PDFs.
+RUN apt-get update && apt-get install -y --no-install-recommends poppler-utils && rm -rf /var/lib/apt/lists/*
 RUN pnpm install --frozen-lockfile --prod --filter @lar/server
 # A API lê o contrato em ../../contract a partir de server/dist.
 COPY contract/openapi.yaml contract/

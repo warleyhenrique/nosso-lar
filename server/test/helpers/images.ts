@@ -42,3 +42,23 @@ export function png({ width = 512, height = 512, extra = [] as string[] } = {}):
 }
 
 export const sha256 = (content: Buffer) => createHash('sha256').update(content).digest('hex');
+
+/** Um PDF de uma página em branco. `tag` muda o conteúdo, e com ele o hash. */
+export function pdf(tag = 0): Buffer {
+  const objects = [
+    '<< /Type /Catalog /Pages 2 0 R >>',
+    '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
+    '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 200 280] >>',
+  ];
+  let body = `%PDF-1.4\n% ${tag}\n`;
+  const offsets = objects.map((object, i) => {
+    const at = body.length;
+    body += `${i + 1} 0 obj\n${object}\nendobj\n`;
+    return at;
+  });
+  const table = body.length;
+  body += `xref\n0 ${objects.length + 1}\n0000000000 65535 f \n`;
+  body += offsets.map((at) => `${String(at).padStart(10, '0')} 00000 n \n`).join('');
+  body += `trailer\n<< /Size ${objects.length + 1} /Root 1 0 R >>\nstartxref\n${table}\n%%EOF\n`;
+  return Buffer.from(body, 'latin1');
+}

@@ -35,6 +35,8 @@ jobs:
           node-version: 24
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      # Os testes das miniaturas de PDF usam o pdftoppm de verdade.
+      - run: sudo apt-get update && sudo apt-get install -y poppler-utils
       - run: pnpm generate
       - run: pnpm lint
       - run: pnpm typecheck
@@ -185,6 +187,9 @@ jobs:
           sudo chown 1000:1000 "$LAR_DATA_DIR/files"
           docker compose up -d --build --wait postgres api
           docker compose exec -T api node -e "fetch('http://127.0.0.1:3000/api/v1/hello').then((r)=>r.text()).then(console.log)"
+          # A imagem leva o que desenha as miniaturas.
+          docker compose exec -T api pdftoppm -v
+          docker compose exec -T api node -e "import('sharp').then((s) => console.log(s.default.versions))"
         working-directory: infra
       - name: Criar o admin, entrar, trocar a senha e abrir o site
         run: |
@@ -267,7 +272,7 @@ jobs:
           for destino in b2 hd; do
             saida=$(bash scripts/testar-restauracao.sh "$destino")
             echo "$saida"
-            na_copia=$(sed -n 's/.*na cópia: *//p' <<<"$saida")
+            na_copia=$(sed -n 's/.*celulares na cópia: *//p' <<<"$saida")
             agora=$(sed -n 's/.*celulares agora: *//p' <<<"$saida")
             test "$na_copia" = "$agora"
             test "${na_copia%% *}" -ge 1

@@ -1,5 +1,10 @@
 import type { components } from '@lar/contract/types';
-import type { DocumentField, DocumentTypeField } from '../permissions/documents.js';
+import type {
+  AttachmentField,
+  DocumentField,
+  DocumentTypeField,
+  KeepOfflineField,
+} from '../permissions/documents.js';
 import type { EventField, ExceptionField } from '../permissions/events.js';
 import type { GroupField } from '../permissions/groups.js';
 import type { FAVORITE_FIELDS, ITEM_FIELDS, LIST_FIELDS } from '../permissions/lists.js';
@@ -92,7 +97,14 @@ export const DOCUMENT_TYPE_COLUMNS = 'id, name, notice_days, builtin, versions, 
 export const DOCUMENT_COLUMNS = `id, person_id, type_id, title, number, issued_on::text as issued_on,
   expires_on::text as expires_on, notice_days, notes, versions, deleted_at`;
 
+export const ATTACHMENT_COLUMNS = `id, owner_kind, owner_id, blob_id, name, position, mime, size, previous_blob_id,
+  ${instant('replaced_at')}, versions, deleted_at`;
+/** `user_id` decide quem recebe, inclusive a marca de exclusão. */
+export const KEEP_OFFLINE_COLUMNS = 'id, attachment_id, user_id, versions, deleted_at';
+
 export const SYNC_SELECT = {
+  attachment: `select ${ATTACHMENT_COLUMNS} from attachment`,
+  keep_offline: `select ${KEEP_OFFLINE_COLUMNS} from keep_offline`,
   document_type: `select ${DOCUMENT_TYPE_COLUMNS} from document_type`,
   document: `select ${DOCUMENT_COLUMNS} from document`,
   reminder: `select ${REMINDER_COLUMNS} from reminder`,
@@ -158,6 +170,12 @@ export const toDocumentType = (row: SyncRow, visible: readonly DocumentTypeField
 
 export const toDocument = (row: SyncRow, visible: readonly DocumentField[]) =>
   pick<components['schemas']['Document']>(row, visible);
+
+export const toAttachment = (row: SyncRow, visible: readonly AttachmentField[]) =>
+  pick<components['schemas']['Attachment']>(row, visible);
+
+export const toKeepOffline = (row: SyncRow, visible: readonly KeepOfflineField[]) =>
+  pick<components['schemas']['KeepOffline']>(row, visible);
 
 export const toUser = (row: UserCopyRow, visible: readonly UserField[]) =>
   pick<components['schemas']['User']>(row, visible);
