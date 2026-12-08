@@ -116,6 +116,14 @@ Regras do token:
 - Cabeçalhos: `Content-Security-Policy` sem scripts de fora, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`.
 - Sair encerra a sessão no servidor, não só no navegador.
 
+## Atualização do app (ADR 0029 e 0035)
+
+- O servidor só publica um APK assinado com a nossa chave: a impressão SHA-256 do certificado está fixa no código (não é segredo), a assinatura e o conteúdo do arquivo são conferidos, e a versão tem que ser maior que a publicada.
+- O CI confere a mesma impressão ao assinar, para uma troca da chave aparecer antes de chegar à casa.
+- Baixar exige o token de um celular ou a sessão web.
+- O celular confere o SHA-256 do arquivo baixado antes de abrir o instalador. O próprio Android recusa uma atualização assinada com outra chave.
+- A permissão "instalar apps desconhecidos" é pedida uma vez, na primeira atualização.
+
 ## Criptografia
 
 ### No celular

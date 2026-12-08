@@ -613,6 +613,20 @@ Não há migração. A API ganha uma pasta montada (`backup-status`, somente lei
 | H8 | Abrir cada opção de "Adicionar" | Cada uma abre o formulário novo do módulo |
 | H9 | Usar o Hoje de manhã por alguns dias | É a primeira tela que a família abre |
 
+## Teste da F1.8a
+
+Antes: o servidor atualizado (backup à mão primeiro) e a versão A (a primeira com a F1.8a) instalada à mão nos dois celulares.
+
+| # | O que fazer | O que esperar |
+|---|---|---|
+| U1 | Gerar a versão B ("Run workflow" na `main`) e publicar | "Publicada a versão X (N)" |
+| U2 | Publicar o mesmo arquivo de novo | Recusa: essa versão já está publicada |
+| U3 | No celular da Ana, abrir o app com a VPN ligada | No Hoje, "Tem uma versão nova do app" com "Atualizar" |
+| U4 | Tocar em "Atualizar" e permitir a instalação | O instalador do Android atualiza o app; ele pede o PIN e os dados continuam lá |
+| U5 | Repetir no celular do Bruno | O mesmo |
+| U6 | Na web, Família > Celulares | Os dois mostram a versão B |
+| U7 | Um lembrete marcado antes da atualização | Toca na hora |
+
 ## Atualizar
 
 ### Servidor
@@ -631,18 +645,19 @@ docker compose up -d --force-recreate traefik
 
 ### App (ADR 0029)
 
-Até a F1.8, baixar o APK dos artefatos do GitHub Actions e instalar à mão (ADR 0035). A partir da F1.8:
-
-1. Baixar o APK assinado dos artefatos do GitHub Actions.
-2. Publicar no servidor:
+1. Baixar o `nosso-lar-N.apk` (artefato `nosso-lar-apk`) de um build **da `main`**. Os builds de PR também são assinados, mas não se publicam. Para gerar uma versão sem mudar nada: Actions > CI > "Run workflow" na `main`.
+2. Levar ao servidor (do computador: `scp nosso-lar-N.apk nosso-lar:`).
+3. No servidor, na pasta `infra`, publicar pela entrada padrão (o contêiner não enxerga os arquivos do servidor):
 
 ```
-docker compose exec api node dist/cli.js publish-apk /caminho/lar-1.4.0.apk
+docker compose exec -T api node dist/cli.js publish-apk - < ~/nosso-lar-N.apk
 ```
 
-O comando lê `version_code` e `version_name` do APK, confere a assinatura com a chave já conhecida e grava em `app_release`.
+O comando confere a assinatura com a chave já conhecida e recusa uma versão igual ou menor que a publicada. Depois grava em `app_release` e responde "Publicada a versão X (N)".
 
-3. No sync seguinte, cada celular vê que há versão nova e mostra o cartão "Tem uma versão nova do app". O botão baixa de `/api/v1/app/latest.apk` e abre o instalador do Android (permissão "instalar apps desconhecidos" para o Nosso Lar, pedida uma vez).
+4. No sync seguinte, cada celular mostra no Hoje "Tem uma versão nova do app". O botão "Atualizar" baixa de `/api/v1/app/latest.apk` e abre o instalador do Android (na primeira vez, o Android pede para permitir que o Nosso Lar instale apps).
+
+O número da versão é o número da execução do workflow "CI". Renomear ou recriar o `ci.yml` zera a contagem, e os celulares deixam de aceitar atualizações: não fazer.
 
 Perder a chave de assinatura obriga a desinstalar e reinstalar o app em todos os celulares (e parear de novo). Por isso ela vai no backup e a senha dela no papel.
 
@@ -774,6 +789,6 @@ Logs:
 |---|---|
 | `create-admin` | Primeiro admin |
 | `reset-password --user <login>` | Admin que esqueceu a senha |
-| `publish-apk <arquivo>` | Publicar versão nova do app |
+| `publish-apk <arquivo \| ->` | Publicar versão nova do app (`-` lê da entrada padrão) |
 | `revoke-device --device <id>` | Revogar um celular sem abrir a web |
 | `seed-sample-family` | Carregar a família de exemplo (só em ambiente de teste; recusa se já houver dados) |

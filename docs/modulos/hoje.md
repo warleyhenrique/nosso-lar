@@ -25,7 +25,7 @@ O Hoje é uma coluna de cartões (`../design/componentes.md`). Cada cartão só 
 
 | Ordem | Cartão | Conteúdo | Fase | Quem vê |
 |---|---|---|---|---|
-| 1 | Avisos | O que precisa de ação: notificações desligadas ou alarme exato negado (app), tarefas atrasadas, documentos vencendo e, a partir da F1.8, versão nova do app | F1 | Todos (cada um os seus) |
+| 1 | Avisos | O que precisa de ação: notificações desligadas ou alarme exato negado (app), tarefas atrasadas, documentos vencendo e versão nova do app | F1 | Todos (cada um os seus) |
 | 2 | Administração | Backup falhou, B2 acima de 10 GB, HD sem cópia há 7 dias, disco em 80%, teste de restauração atrasado (`../08-operacao.md`) | F1 | Só admin |
 | 3 | Agenda de hoje | Eventos de hoje da família, por hora, com os pontos das pessoas. Aniversários do dia no topo | F1 | Todos |
 | 4 | Tarefas de hoje | Tarefas com prazo hoje, agrupadas por pessoa, com caixa de marcar | F1 | Todos |
@@ -106,7 +106,7 @@ O uso do disco é o medido no último backup. No app, sem conexão, o cartão mo
 5. **Dado** Bruno marca o lixo como feito pelo Hoje, **quando** toca "Desfazer" em 4 s, **então** a tarefa volta a aberta.
 6. **Dado** a F1 (sem saúde), **quando** qualquer adulto abre o Hoje, **então** não existe cartão de remédios nem de alimentação.
 7. **Dado** o filtro "Só eu" de Ana, **quando** abre o Hoje em 11/06/2027, **então** vê "Assinar a agenda escolar" e não vê o evento da natação da Clara.
-8. **Dado** um APK mais novo publicado no servidor, **quando** o celular de Ana sincroniza, **então** o cartão Avisos mostra "Tem uma versão nova do app" com "Atualizar". (Verificado na F1.8, junto com a atualização pelo servidor, ADR 0029.)
+8. **Dado** um APK mais novo publicado no servidor, **quando** o celular de Ana sincroniza, **então** o cartão Avisos mostra "Tem uma versão nova do app" com "Atualizar". (ADR 0029.)
 
 ## Fora desta fase
 
