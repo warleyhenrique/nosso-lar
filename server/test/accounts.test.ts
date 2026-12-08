@@ -74,6 +74,7 @@ describe('migrações e CLI', () => {
       '0009_task_recurrence.sql',
       '0010_agenda.sql',
       '0011_reminders.sql',
+      '0012_documents.sql',
     ]);
     expect(await migrate(database.db)).toEqual([]);
   });
