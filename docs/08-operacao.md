@@ -627,6 +627,22 @@ Antes: o servidor atualizado (backup à mão primeiro) e a versão A (a primeira
 | U6 | Na web, Família > Celulares | Os dois mostram a versão B |
 | U7 | Um lembrete marcado antes da atualização | Toca na hora |
 
+## Teste da F1.8b
+
+Sem migração. Atualizar primeiro o servidor e depois instalar o APK novo pelo aviso do próprio app.
+
+| # | Fazer | Esperado |
+|---|---|---|
+| S1 | Como admin, abrir Ajustes na web | "Servidor da casa" e "Backup" com os números de `cat /srv/lar/backup-status/status.json` |
+| S2 | Como admin, Mais > Ajustes no celular, depois de puxar o Hoje | Os mesmos dados, a hora da situação, a versão deste celular e "Sincronizado às" |
+| S3 | Ligar o modo avião e abrir Ajustes | A cópia guardada, com a hora dela |
+| S4 | Como membro, Ajustes na web e no app | Sem "Servidor da casa" e sem "Backup"; na web, os celulares dele com a versão |
+| S5 | Na web como membro, abrir `https://<LAR_DOMAIN>/api/v1/server/status` | `{"error":"forbidden"}` |
+| S6 | Passar o membro a admin, puxar o Hoje no celular dele, voltá-lo a membro e puxar de novo | No meio ele vê o servidor; no fim some, inclusive em modo avião |
+| S7 | Publicar um APK novo (`publish-apk`) | A versão publicada muda; "Tem uma versão nova do app" aparece em Ajustes |
+| S8 | Rodar `docker compose exec backup /backup.sh` e recarregar Ajustes | "Último backup" passa para agora |
+| S9 | Abrir Família no app | Sem "Sincronizado às"; a faixa de mudanças esperando continua quando há pendência sem conexão |
+
 ## Atualizar
 
 ### Servidor
@@ -641,7 +657,7 @@ docker compose up -d --force-recreate traefik
 
 - As migrações rodam ao subir a API. Toda migração é só para frente e testada com uma cópia do banco de exemplo.
 - Antes de atualizar, rodar um backup à mão (`docker compose exec backup /backup.sh`).
-- A API mantém compatível o contrato do app da versão anterior. Quando não der, sobe `min_app_version` e o app velho mostra a tela de atualizar (`05-sync.md`).
+- A API mantém compatível o contrato do app da versão anterior. Quando não der, sobe a constante `MIN_APP_VERSION_CODE` (nunca acima do número do primeiro build da F1.8a) e o app velho mostra a tela de atualizar (`05-sync.md`).
 
 ### App (ADR 0029)
 
@@ -711,7 +727,7 @@ O script grava `/srv/lar/backup-status/status.json` ao fim de cada execução:
 - `last_ok_at`: a última cópia que deu certo naquele destino. Numa falha, `snapshot` e `size_bytes` continuam sendo os dela.
 - `last_restore_test`: vem do `restore-test.json`, gravado pelo script de teste e copiado no backup seguinte.
 
-A partir da F1.7, a API só lê esse arquivo: monta a pasta `backup-status` como somente leitura (`LAR_STATUS_DIR`) e responde `GET /server/status`, só para admin, com os avisos do cartão Administração do Hoje. Em Ajustes (F1.8), o mesmo dado mostra o último backup, o tamanho no B2, o último teste de restauração e o uso do disco. Até lá, olhar com `cat /srv/lar/backup-status/status.json`. O app nunca faz backup.
+A partir da F1.7, a API só lê esse arquivo: monta a pasta `backup-status` como somente leitura (`LAR_STATUS_DIR`) e responde `GET /server/status`, só para admin, com os avisos do cartão Administração do Hoje. Desde a F1.8b a resposta traz também os dados do último backup, e Ajustes mostra o último backup, o B2, o HD, o último teste de restauração e o uso do disco (`modulos/ajustes.md`). O arquivo em si continua em `/srv/lar/backup-status/status.json`. O app nunca faz backup.
 
 ## Restaurar
 

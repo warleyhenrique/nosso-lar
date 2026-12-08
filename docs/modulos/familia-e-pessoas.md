@@ -6,7 +6,7 @@
 - **Permissões:** linhas "Pessoas", "Grupos", "Usuários", "Responsáveis" e "Celulares" de `../02-permissoes.md`
 - **Telas:** web [Família](../design/stitch/fam_lia.html), [Nova pessoa](../design/stitch/nova_pessoa.html) e as linhas de celular de [Aparelhos](../design/stitch/aparelhos.html); o app segue os mesmos tokens (A1 a A5)
 
-A F1.1 sai em três partes: F1.1a (grupos, responsáveis, apagar pessoa), F1.1b (acesso e celulares por pessoa) e F1.1c (foto). Até existir Ajustes, a faixa de mudanças esperando e o "Sincronizado às" ficam na tela Família do app.
+A F1.1 sai em três partes: F1.1a (grupos, responsáveis, apagar pessoa), F1.1b (acesso e celulares por pessoa) e F1.1c (foto). Desde a F1.8b o "Sincronizado às" fica em Ajustes (`ajustes.md`); a faixa de mudanças esperando continua nesta tela.
 
 ## Objetivo
 

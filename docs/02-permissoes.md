@@ -50,13 +50,14 @@ V = vê, C = cria, E = edita, A = apaga, — = nada.
 | Tarefas | V C E A | V C E A | V só as atribuídas a ela (ou a um grupo dela); marca como feita |
 | Lembretes | V C E A (todos em que é avisado ou que criou) | Idem | V os próprios; cria só para si; marca como feito |
 | Hoje | Sim, com cartões de administração | Sim | Sim, só com o que ela vê |
-| Ajustes do servidor: último backup, disco, versão; cartão Administração do Hoje (`GET /server/status`) | V | — | — |
+| Ajustes do servidor: último backup, B2, HD, teste de restauração e disco; cartão Administração do Hoje (`GET /server/status`) | V | — | — |
 | Publicar versão nova do app (APK), só pela linha de comando do servidor | Sim | — | — |
 | Ver e baixar a versão do app (`GET /app/release`, `GET /app/latest.apk`) | Sim | Sim | Sim |
 
 Notas:
 
 - **Usuários**: o "—" vale para ver login e papel e para mudar qualquer coisa. Todos recebem quais pessoas têm acesso, para mostrar o nome dos responsáveis.
+- **Versão publicada em Ajustes** (F1.8b): só o admin a vê no cartão do servidor, mas o número não é segredo: a rota é de todos, para cada celular saber que há versão nova.
 - **O próprio acesso**: o admin não desativa a si mesmo nem redefine a própria senha por Família (403); pode passar o próprio papel para membro, se houver outro admin.
 - **Pedido**: item cujo `requested_by_person_id` é a pessoa da criança. Ela o cria sem marcar, e nele muda só o texto e a quantidade.
 - **Foto de perfil**: troca ou tira quem edita a pessoa; baixa quem vê a pessoa (a criança também); envia a imagem só admin e membro.
