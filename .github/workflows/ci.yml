@@ -272,7 +272,7 @@ jobs:
           for destino in b2 hd; do
             saida=$(bash scripts/testar-restauracao.sh "$destino")
             echo "$saida"
-            na_copia=$(sed -n 's/.*na cópia: *//p' <<<"$saida")
+            na_copia=$(sed -n 's/.*celulares na cópia: *//p' <<<"$saida")
             agora=$(sed -n 's/.*celulares agora: *//p' <<<"$saida")
             test "$na_copia" = "$agora"
             test "${na_copia%% *}" -ge 1
