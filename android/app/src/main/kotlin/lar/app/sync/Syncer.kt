@@ -19,6 +19,7 @@ import lar.app.data.toLocal
 import lar.app.files.AttachmentSync
 import lar.app.files.AttachmentTransport
 import lar.app.files.Attachments
+import lar.app.files.FileOps
 import lar.app.files.FileWorker
 import lar.app.files.Opening
 import lar.app.files.PhotoSync
@@ -135,6 +136,7 @@ object Syncer {
             Log.w("NossoLar", "histórico não enviado: ${error.javaClass.simpleName}")
         }
         Attachments.tidy(context, database)
+        FileOps.dropShared(context)
         if (Attachments.hasWork(database)) FileWorker.enqueue(context)
         Attachments.changed()
     }

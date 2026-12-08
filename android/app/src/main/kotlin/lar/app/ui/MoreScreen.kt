@@ -3,6 +3,8 @@ package lar.app.ui
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -21,12 +23,18 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import lar.app.HomeState
 import lar.app.R
+import lar.app.files.LocalCopy
+import lar.app.files.keptOverLimit
+import lar.app.files.pinnedFiles
+import lar.app.files.sizeText
 import lar.app.lists.isChild
 import lar.app.ui.kit.LarButton
 import lar.app.ui.kit.LarButtonVariant
 import lar.app.ui.kit.LarCard
 import lar.app.ui.kit.LarCheckbox
+import lar.app.ui.kit.LarFilterChip
 import lar.app.ui.kit.ListRow
+import lar.app.ui.kit.Notice
 import lar.app.ui.theme.LarIcon
 import lar.app.ui.theme.LarTheme
 
@@ -73,11 +81,43 @@ private fun Entry(
     )
 }
 
-/** Ajustes. Nesta fatia, o que é dos lembretes neste celular. */
+/** As escolhas de limite de espaço (docs/05-sync.md: 250 MB a 5 GB). */
+private val LIMITS =
+    listOf(
+        "250 MB" to (250L shl 20),
+        "500 MB" to (500L shl 20),
+        "1 GB" to (1L shl 30),
+        "2 GB" to (2L shl 30),
+        "5 GB" to (5L shl 30),
+    )
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun FileSpace(
+    state: HomeState,
+    choose: (Long) -> Unit,
+) {
+    val copies = state.localFiles.values.map { LocalCopy(it.sha256, it.size, it.savedAt, it.openedAt) }
+    val used = if (copies.isEmpty()) "nada" else sizeText(copies.sumOf { it.size })
+    Text("Arquivos dos documentos", style = MaterialTheme.typography.titleMedium)
+    Muted("Usando $used neste celular. Limite:")
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(LarTheme.spacing.sm)) {
+        LIMITS.forEach { (name, bytes) ->
+            LarFilterChip(name, state.fileLimit == bytes, { choose(bytes) })
+        }
+    }
+    val kept = pinnedFiles(state.attachments, state.keepOffline, emptyList())
+    if (keptOverLimit(copies, kept, state.fileLimit)) {
+        Notice("Só os arquivos em Manter offline já passam do limite. Eles continuam todos no celular.")
+    }
+}
+
+/** Ajustes: o que é dos lembretes e dos arquivos neste celular. */
 @Composable
 internal fun SettingsContent(
     state: HomeState,
     health: AlarmHealth,
+    fileLimit: (Long) -> Unit = {},
     birthdays: (Boolean) -> Unit,
 ) {
     val context = LocalContext.current
@@ -116,5 +156,6 @@ internal fun SettingsContent(
             variant = LarButtonVariant.Secondary,
             icon = R.drawable.ms_settings,
         )
+        if (!isChild(state.role)) FileSpace(state, fileLimit)
     }
 }

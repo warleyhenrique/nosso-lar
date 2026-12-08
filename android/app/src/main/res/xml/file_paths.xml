@@ -1,7 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Só a pasta onde a câmera grava a foto, apagada logo depois de lida. -->
+<!-- Onde a câmera grava a foto, apagada logo depois de lida, e a cópia de um arquivo que a pessoa
+     mandou compartilhar, apagada ao fechar. -->
 <paths>
     <cache-path
         name="camera"
         path="camera/" />
+    <cache-path
+        name="shared"
+        path="shared/" />
 </paths>
