@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { migrate } from '../src/db/migrate.js';
-import { alertsOf } from '../src/modules/server-status/rules.js';
+import { alertsOf, backupOf } from '../src/modules/server-status/rules.js';
 import { createTestDb } from './helpers/db.js';
 import { addUser } from './helpers/family.js';
 import { NOW, openHouse } from './helpers/house.js';
@@ -62,6 +62,48 @@ describe('limites dos avisos do servidor', () => {
   });
 });
 
+/** O arquivo de exemplo de docs/08-operacao.md. */
+const example = {
+  ...good,
+  b2: {
+    ok: true,
+    size_bytes: 3_221_225_472,
+    snapshot: 'a1b2c3d4',
+    last_ok_at: '2027-06-10T03:06:40-03:00',
+    check_ok: true,
+  },
+  hd: { ok: false, reason: 'hd_absent', last_ok_at: '2027-06-01T03:07:02-03:00' },
+  last_restore_test: '2027-04-02',
+};
+
+describe('dados do último backup', () => {
+  it('copia só os campos de Ajustes', () => {
+    expect(backupOf(example)).toEqual({
+      finished_at: '2027-06-10T06:07:12.000Z',
+      ok: true,
+      b2_ok: true,
+      b2_last_ok_at: '2027-06-10T06:06:40.000Z',
+      b2_size_bytes: 3_221_225_472,
+      hd_last_ok_at: '2027-06-01T06:07:02.000Z',
+      restore_tested_on: '2027-04-02',
+      disk_used_pct: 41,
+    });
+  });
+
+  it('o que falta ou veio torto não aparece, e não vira zero', () => {
+    const torto = {
+      finished_at: '2027-06-10T03:07:12-03:00',
+      ok: 'true',
+      b2: { size_bytes: 'muito', last_ok_at: 'ontem' },
+      last_restore_test: 'nunca',
+      disk: {},
+    };
+    expect(backupOf(torto)).toEqual({ finished_at: '2027-06-10T06:07:12.000Z', ok: false, b2_ok: false });
+    expect(backupOf(null)).toBeUndefined();
+    expect(backupOf({ ok: true })).toBeUndefined();
+  });
+});
+
 describe('GET /server/status', () => {
   let database: Awaited<ReturnType<typeof createTestDb>>;
   let statusDir: string;
@@ -90,7 +132,7 @@ describe('GET /server/status', () => {
     await save(JSON.stringify({ ...good, ok: false, disk: { data_used_pct: 82 } }));
     const response = await get(await house.web('ana'));
     expect(response.statusCode).toBe(200);
-    expect(response.json()).toEqual({ alerts: [{ kind: 'backup_failed' }, { kind: 'disk_high', pct: 82 }] });
+    expect(response.json().alerts).toEqual([{ kind: 'backup_failed' }, { kind: 'disk_high', pct: 82 }]);
   });
 
   it('sem o arquivo, ou pela metade, diz que não encontrou', async () => {
@@ -103,13 +145,23 @@ describe('GET /server/status', () => {
   it('o celular da admin também recebe', async () => {
     await save(JSON.stringify(good));
     const { auth } = await house.phone(house.ana);
-    expect((await get(auth)).json()).toEqual({ alerts: [] });
+    expect((await get(auth)).json()).toEqual({ alerts: [], backup: backupOf(good) });
+  });
+
+  // Critério 1 de docs/modulos/ajustes.md.
+  it('a admin recebe os dados do último backup, sem o resto do arquivo', async () => {
+    await save(JSON.stringify(example));
+    const body = (await get(await house.web('ana'))).json();
+    expect(body.alerts).toEqual([{ kind: 'hd_stale', days: 9 }]);
+    expect(body.backup).toEqual(backupOf(example));
   });
 
   it('membro e criança são recusados', async () => {
     await save(JSON.stringify(good));
     await addUser(database.db, 'clara', { role: 'child' });
-    expect((await get(await house.web('bruno'))).statusCode).toBe(403);
+    const recusado = await get(await house.web('bruno'));
+    expect(recusado.statusCode).toBe(403);
+    expect(recusado.json()).toEqual({ error: 'forbidden' });
     expect((await get((await house.phone(house.bruno)).auth)).statusCode).toBe(403);
     const { auth } = await house.phone(
       (await database.db.query<{ id: string }>(`select id from "user" where login = 'clara'`)).rows[0]!.id,

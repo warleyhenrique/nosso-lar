@@ -4,7 +4,7 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { responseSchema } from '../../contract.js';
 import type { Contract } from '../../contract.js';
 import { canSeeServerStatus } from '../../permissions/server.js';
-import { alertsOf } from './rules.js';
+import { alertsOf, backupOf } from './rules.js';
 
 interface Options {
   now: () => Date;
@@ -37,6 +37,9 @@ export async function serverStatusRoutes(app: FastifyInstance, { now, contract, 
       schema: { response: { 200: responseSchema(contract, '/server/status', 'get') } },
       preHandler: [app.requireActor(), adminOnly],
     },
-    async () => ({ alerts: alertsOf(await read(), now()) }),
+    async () => {
+      const file = await read();
+      return { alerts: alertsOf(file, now()), backup: backupOf(file) };
+    },
   );
 }

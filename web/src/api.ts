@@ -572,8 +572,17 @@ export async function createReminderAck(body: ReminderAckFields): Promise<ApiErr
 }
 
 export type ServerAlert = components['schemas']['ServerAlert'];
+export type ServerStatus = components['schemas']['ServerStatus'];
+export type AppRelease = components['schemas']['AppRelease'];
 
-export async function getServerStatus(): Promise<Result<components['schemas']['ServerStatus']>> {
+export async function getServerStatus(): Promise<Result<ServerStatus>> {
   const { data, error } = await client().GET('/server/status');
   return data ? { data } : failure(error);
+}
+
+/** `null` quando nada foi publicado ainda. */
+export async function getAppRelease(): Promise<Result<AppRelease | null>> {
+  const { data, error, response } = await client().GET('/app/release');
+  if (data) return { data };
+  return response.status === 404 ? { data: null } : failure(error);
 }

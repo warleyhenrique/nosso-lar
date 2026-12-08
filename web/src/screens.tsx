@@ -11,6 +11,7 @@ import { PrintList } from './list-print';
 import { errorMessage, MISMATCH, OFFLINE } from './messages';
 import { PeopleSection } from './people';
 import { REMINDERS_PATH, RemindersScreen } from './reminders';
+import { SETTINGS_PATH, SettingsScreen } from './settings';
 import { Shell } from './shell';
 import { TASKS_PATH, TasksScreen } from './tasks';
 import { TodayScreen } from './today';
@@ -176,7 +177,7 @@ const PRINT_PATH = /^\/listas\/([0-9a-fA-F-]+)\/imprimir$/;
 // Feito na leitura do endereço, e não num efeito, para não desfazer um clique que chegue antes dele.
 function currentPath(): string {
   const path = window.location.pathname;
-  if (path === TODAY_PATH || path === AGENDA_PATH || path === LISTS_PATH || path === TASKS_PATH || path === DEVICES_PATH || path === REMINDERS_PATH || path === DOCUMENTS_PATH || PRINT_PATH.test(path)) return path;
+  if (path === TODAY_PATH || path === AGENDA_PATH || path === LISTS_PATH || path === TASKS_PATH || path === DEVICES_PATH || path === REMINDERS_PATH || path === DOCUMENTS_PATH || path === SETTINGS_PATH || PRINT_PATH.test(path)) return path;
   window.history.replaceState(null, '', TODAY_PATH);
   return TODAY_PATH;
 }
@@ -234,8 +235,11 @@ export function HomeScreen({
   const reminders = path === REMINDERS_PATH;
   const documents = path === DOCUMENTS_PATH;
   const today = path === TODAY_PATH;
+  const settings = path === SETTINGS_PATH;
   const title = today
     ? 'Hoje'
+    : settings
+    ? 'Ajustes'
     : family
     ? 'Família'
     : tasks
@@ -310,7 +314,7 @@ export function HomeScreen({
         { to: DEVICES_PATH, label: 'Família', icon: 'family', current: family },
         { to: DOCUMENTS_PATH, label: 'Documentos', icon: 'document', current: documents },
         { label: 'Saúde', icon: 'health' },
-        { label: 'Mais', icon: 'more' },
+        { to: SETTINGS_PATH, label: 'Ajustes', icon: 'settings', current: settings },
       ]}
       onNavigate={navigate}
       onLogout={onLogout}
@@ -318,6 +322,8 @@ export function HomeScreen({
       {error && <Notice kind="error">{error}</Notice>}
       {today ? (
         <TodayScreen me={me} onExpired={onExpired} links={links} />
+      ) : settings ? (
+        <SettingsScreen me={me} onExpired={onExpired} />
       ) : family ? (
         <PeopleSection me={me} onExpired={onExpired} onSelfChanged={onSelfChanged} />
       ) : tasks ? (
