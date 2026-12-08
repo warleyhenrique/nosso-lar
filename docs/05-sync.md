@@ -245,6 +245,10 @@ Cada um vira um teste automatizado (dois clientes simulados contra a API) e um r
 25. **Dois avisos do mesmo item.** A mesma pessoa liga "avisar" num evento no app, sem rede, e na web. Fica um; o outro é descartado sem aviso.
 26. **Item apagado.** O evento é apagado enquanto o lembrete esperava. A recusa é `deleted`.
 27. **"Feito" de tarefa sem rede.** A marca e a conclusão sobem juntas; a conclusão repetida é descartada.
+28. **Tipo apagado.** O admin apaga um tipo enquanto a criação de um documento dele esperava. O documento entra como "Outro".
+29. **Mesmo nome de tipo.** Dois criam "contrato" sem rede. Fica um; o outro recebe aviso.
+30. **Validade sem rede.** A muda a validade offline: o alarme dele já usa a data nova, e B passa a usar depois do sync.
+31. **Apagar contra editar um documento.** A apaga, B muda o número offline. B recebe `deleted` e o documento some dos dois, com o lembrete.
 
 ### Limites de "Este e os próximos"
 

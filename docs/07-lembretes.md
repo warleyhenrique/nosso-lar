@@ -25,11 +25,14 @@ Lembretes `event`, `task` e `medication` são criados junto com o item de origem
 
 Lembretes `expiry` são só da API, porque dependem de uma regra comum a todos (ADR 0010):
 
-- Ao gravar um documento, receita ou vacina com validade, a API cria ou atualiza um lembrete para `expires_on` menos N dias, às 09:00.
-- N vem do item (`expiry_notice`) ou, se vazio, do tipo de documento: 60 dias para passaporte e CNH, 30 para os outros.
-- Avisados: o próprio, se for adulto; os responsáveis, se for criança.
-- Sem validade, ou validade apagada: o lembrete é desativado.
-- Um segundo aviso no dia do vencimento, só se o item ainda não foi trocado (a validade não mudou).
+- Quando um documento (na F2, também receita e vacina) ganha validade, a API cria o lembrete dele: um por item, sem dono (`created_by` nulo), com `origin = expiry` e o item em `linked_kind` e `linked_id`.
+- Como os outros de origem, ele não guarda hora. O celular e o site calculam: às 09:00, N dias antes de `expires_on`, e de novo às 09:00 do próprio dia. A conta é em datas, no fuso do lembrete. Mudar a validade ou a antecedência muda o toque na hora, mesmo sem rede.
+- N vem do documento (`notice_days`) ou, se vazio, do tipo: 60 dias para passaporte e CNH, 30 para os outros.
+- Avisados, na criação: o usuário da própria pessoa, se for adulto com acesso; senão os usuários dos responsáveis; se não houver nenhum, quem gravou o documento. Depois eles podem ser mudados no lembrete, e só se refazem se o documento passar para outra pessoa.
+- Sem validade, ou validade apagada: o lembrete fica sem toque nenhum. `active` continua sendo só a pausa de quem usa.
+- No lembrete de validade, os clientes mudam só os avisados e a pausa. Criar e apagar é só da API: apagar o documento apaga o lembrete.
+- Documento salvo já dentro do prazo do aviso não toca na hora (vale a regra das 2 h abaixo): ele aparece em "Vencendo", e o aviso toca no dia do vencimento.
+- Documento criado sem rede só ganha o lembrete no primeiro sync.
 
 ## Quem é avisado
 
@@ -71,7 +74,7 @@ Lembretes `expiry` são só da API, porque dependem de uma regra comum a todos (
 | Outros lembretes | "Lembretes" (prioridade padrão) | Som curto, uma vez | Não |
 | Aviso de validade | "Avisos" (prioridade baixa) | Sem som | Não |
 
-Na F1.5 existe só o canal "Lembretes"; "Avisos" entra com os documentos (F1.6) e "Remédios" na F2. As três categorias ficam como canais separados no Android, para que a pessoa possa ajustar no sistema. O app avisa em Ajustes se o canal "Remédios" estiver mudo ou se a permissão de notificação estiver negada.
+O canal "Lembretes" existe desde a F1.5, "Avisos" desde a F1.6 e "Remédios" vem na F2. As três categorias ficam como canais separados no Android, para que a pessoa possa ajustar no sistema. O app avisa em Ajustes se o canal "Remédios" estiver mudo ou se a permissão de notificação estiver negada.
 
 ### Ações na notificação
 
@@ -127,7 +130,7 @@ Se o push não chega (VPN desligada, ntfy fora), o sync periódico de 15 min ou 
 4. Ninguém toca "Tomei": reforço aos 30 min nos dois celulares.
 5. Bruno sem rede: o reforço toca nele mesmo depois do "Tomei" da Ana.
 6. Mudar o horário do evento muda o lembrete de "30 min antes".
-7. Mudar a validade do RG de Clara recria o aviso de validade com a nova data, avisando os responsáveis.
+7. Mudar a validade do RG de Clara muda a data do aviso de validade, que avisa os responsáveis.
 8. Viagem para outro fuso: o lembrete das 08:00 toca às 08:00 locais.
 9. Canal "Remédios" mudo no Android: aviso em Ajustes.
 10. Notificação de remédio de adulto na tela de bloqueio não mostra o nome do remédio.

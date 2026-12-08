@@ -18,7 +18,7 @@ As telas usam nomes de exemplo (Ana, Bruno, Clara, Vovó Lúcia). Ao implementar
 | Tarefas | `stitch/tarefas.html` | F1.3 | `../modulos/tarefas.md` | Feita (F1.3a e F1.3b) |
 | Ajustes | `stitch/ajustes.html` | F1.5 e F1.8 | Notificações, aparência, estado do servidor e do backup | Referência de fase futura |
 
-Fica sem tela de referência: Documentos (F1.6), Saúde (F2) e Lembretes (F1.5). Quando a fatia chegar, a tela é pedida ao Stitch com o mesmo sistema. As telas do PIN são derivadas de Entrar.
+Ficam sem tela de referência Documentos, Saúde (F2) e Lembretes. As de Documentos e Lembretes são derivadas das outras e do kit; a de Saúde é pedida ao Stitch quando a fase chegar. As telas do PIN são derivadas de Entrar.
 
 Na barra lateral, os módulos sem tela aparecem como "em breve", sem link e sem foco (`componentes.md`, `NavItem`).
 
