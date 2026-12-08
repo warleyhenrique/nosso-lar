@@ -253,7 +253,8 @@ describe('barra lateral', () => {
   });
 
   it('Tarefas tem tela e endereço próprios', async () => {
-    for (const path of ['tasks', 'task-completions', 'tags', 'people', 'groups', 'users']) routes[`GET /api/v1/${path}`] = json([]);
+    for (const path of ['tasks', 'task-completions', 'tags', 'people', 'groups', 'users', 'reminders'])
+      routes[`GET /api/v1/${path}`] = json([]);
     render(<App />);
     await screen.findByRole('heading', { name: 'Listas' });
     fireEvent.click(screen.getByRole('link', { name: 'Tarefas' }));
