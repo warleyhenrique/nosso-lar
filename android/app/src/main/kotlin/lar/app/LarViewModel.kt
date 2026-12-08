@@ -558,6 +558,11 @@ class LarViewModel(
         }
     }
 
+    fun notify(message: String) {
+        val database = store.current() ?: return
+        viewModelScope.launch { onDatabase { RoomSyncStore(database).notify(message) } }
+    }
+
     fun dismissNotice() {
         val database = store.current() ?: return
         viewModelScope.launch { onDatabase { database.sync().clear(MetaKeys.NOTICE) } }

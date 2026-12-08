@@ -79,6 +79,30 @@ fun warnOperation(
     return if (changes.isEmpty()) null else Operation(REMINDER, existing.id, changes)
 }
 
+/**
+ * "Este e os próximos" cria outro evento, e o aviso criado por outra pessoa fica no antigo. O que
+ * dizer a quem dividiu a série; nulo quando não há o que dizer.
+ */
+fun leftBehind(
+    reminders: List<LocalRow>,
+    eventId: String,
+    me: String?,
+    users: List<LocalRow>,
+    people: List<LocalRow>,
+): String? {
+    val names =
+        reminders
+            .filter { it.text("linked_id") == eventId && it.active() }
+            .mapNotNull { it.text("created_by") }
+            .filter { it != me }
+            .distinct()
+            .map { nameOf(it, me, users, people) }
+    if (names.isEmpty()) return null
+    val subject = if (names.size == 1) "O aviso criado por" else "Os avisos criados por"
+    val verb = if (names.size == 1) "não passou" else "não passaram"
+    return "$subject ${joined(names)} $verb para a série nova. Se precisar, crie o aviso de novo."
+}
+
 /** "você", ou o nome da pessoa daquele usuário. */
 private fun nameOf(
     userId: String,

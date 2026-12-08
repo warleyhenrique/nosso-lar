@@ -12,6 +12,7 @@ import lar.app.reminders.ManualDraft
 import lar.app.reminders.PAST_TIME
 import lar.app.reminders.ReminderData
 import lar.app.reminders.ackFields
+import lar.app.reminders.leftBehind
 import lar.app.reminders.listing
 import lar.app.reminders.manualFields
 import lar.app.reminders.manualProblem
@@ -57,6 +58,21 @@ class ReminderScreensTest {
         assertEquals("Toca no seu celular e no de Bruno", ringsText(listOf("u-ana", "u-bruno"), "u-ana", users, people))
         assertEquals("Toca no seu celular", ringsText(listOf("u-ana"), "u-ana", users, people))
         assertEquals("Toca no celular de Bruno", ringsText(listOf("u-bruno"), "u-ana", users, people))
+    }
+
+    @Test
+    fun `serie dividida - diz de quem e o aviso que nao passou`() {
+        val warn = { creator: String ->
+            localRow("r-$creator", "linked_id" to text("e"), "created_by" to text(creator))
+        }
+
+        assertEquals(
+            "O aviso criado por Bruno não passou para a série nova. Se precisar, crie o aviso de novo.",
+            leftBehind(listOf(warn("u-ana"), warn("u-bruno")), "e", "u-ana", users, people),
+        )
+        // O meu passa; o de outro evento não conta.
+        assertNull(leftBehind(listOf(warn("u-ana")), "e", "u-ana", users, people))
+        assertNull(leftBehind(listOf(warn("u-bruno")), "outro", "u-ana", users, people))
     }
 
     @Test
