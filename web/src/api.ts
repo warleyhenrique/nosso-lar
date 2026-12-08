@@ -43,6 +43,10 @@ export type Event = components['schemas']['Event'];
 // `Document` é o do navegador.
 export type FamilyDocument = components['schemas']['Document'];
 export type DocumentType = components['schemas']['DocumentType'];
+export type DocumentTypeCreate = components['schemas']['DocumentTypeCreate'];
+export type DocumentTypeFields = components['schemas']['DocumentTypeFields'];
+export type DocumentCreate = components['schemas']['DocumentCreate'];
+export type DocumentFields = components['schemas']['DocumentFields'];
 export type EventCreate = components['schemas']['EventCreate'];
 export type EventFields = components['schemas']['EventFields'];
 export type EventException = components['schemas']['EventException'];
@@ -371,6 +375,56 @@ export async function updateTag(id: string, body: TagFields): Promise<ApiError |
 
 export async function deleteTag(id: string): Promise<ApiError | null> {
   const { response, error } = await client().DELETE('/tags/{tag_id}', { params: { path: { tag_id: id } } });
+  return response.ok ? null : failure(error).error;
+}
+
+export async function listDocumentTypes(): Promise<Result<DocumentType[]>> {
+  const { data, error } = await client().GET('/document-types');
+  return data ? { data } : failure(error);
+}
+
+export async function createDocumentType(body: DocumentTypeCreate): Promise<Result<DocumentType>> {
+  const { data, error } = await client().POST('/document-types', { body });
+  return data ? { data } : failure(error);
+}
+
+export async function updateDocumentType(id: string, body: DocumentTypeFields): Promise<ApiError | null> {
+  const { response, error } = await client().PATCH('/document-types/{type_id}', {
+    params: { path: { type_id: id } },
+    body,
+  });
+  return response.ok ? null : failure(error).error;
+}
+
+export async function deleteDocumentType(id: string): Promise<ApiError | null> {
+  const { response, error } = await client().DELETE('/document-types/{type_id}', {
+    params: { path: { type_id: id } },
+  });
+  return response.ok ? null : failure(error).error;
+}
+
+export async function listDocuments(): Promise<Result<FamilyDocument[]>> {
+  const { data, error } = await client().GET('/documents');
+  return data ? { data } : failure(error);
+}
+
+export async function createDocument(body: DocumentCreate): Promise<Result<FamilyDocument>> {
+  const { data, error } = await client().POST('/documents', { body });
+  return data ? { data } : failure(error);
+}
+
+export async function updateDocument(id: string, body: DocumentFields): Promise<ApiError | null> {
+  const { response, error } = await client().PATCH('/documents/{document_id}', {
+    params: { path: { document_id: id } },
+    body,
+  });
+  return response.ok ? null : failure(error).error;
+}
+
+export async function deleteDocument(id: string): Promise<ApiError | null> {
+  const { response, error } = await client().DELETE('/documents/{document_id}', {
+    params: { path: { document_id: id } },
+  });
   return response.ok ? null : failure(error).error;
 }
 

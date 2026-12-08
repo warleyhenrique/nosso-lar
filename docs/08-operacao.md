@@ -559,6 +559,22 @@ Há migração (`0011_reminders.sql`, só acrescenta): o backup vem antes. O ser
 | L7 | Reiniciar um celular antes de um lembrete e destravar | Toca na hora |
 | L8 | Desligar as notificações do app no Android e abrir Lembretes | Aviso de atenção com "Ligar" |
 
+### F1.6a Documentos: dados e validade
+
+Há migração (`0012_documents.sql`, só acrescenta): o backup vem antes. O servidor e o APK dos dois celulares são atualizados juntos, porque o APK antigo não conhece documentos. Usar documentos de verdade da casa só no servidor da casa, nunca em prints ou no PR.
+
+| # | Fazer | Esperado |
+|---|---|---|
+| D1 | No app, em Mais → Documentos, criar o RG de alguém com número, com o celular em modo avião; depois ligar a rede | Aparece na hora; depois chega ao outro celular e à web |
+| D2 | Tocar no documento e em "Copiar" no número; colar em outro app | O número é colado |
+| D3 | Com um documento aberto, tentar tirar um print | O Android não deixa |
+| D4 | Criar uma CNH com validade para daqui a 40 dias | Entra em "Vencendo" com "vence em 40 dias", no app e na web |
+| D5 | Criar um documento seu com validade para amanhã e antecedência de 1 dia, antes das 09:00; esperar as 09:00 | Chega um aviso sem som ("... vence amanhã"); tocar nele, depois do PIN, abre o documento |
+| D6 | Abrir Lembretes no dia do aviso | A linha diz "validade do documento", leva ao documento e não tem "Apagar" |
+| D7 | Em Lembretes com "Só os meus", no celular de quem não é o dono do documento | O aviso do outro adulto não aparece |
+| D8 | Apagar um documento pela web e sincronizar os celulares | Some dos dois, junto com o aviso dele |
+| D9 | Em "Tipos", criar um tipo com 15 dias; tentar criar outro com o mesmo nome | O primeiro entra; o segundo é recusado |
+
 ## Atualizar
 
 ### Servidor

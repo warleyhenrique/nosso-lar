@@ -16,6 +16,7 @@ import type {
   TaskCompletion,
   User,
 } from './api';
+import { documentName, expiringText, noticeOf } from './document-rules';
 import { shownName } from './people';
 import { addDays, expand, instantOf, occurrences, sameRule, wallOf } from './recurrence';
 import type { Recurrence } from './recurrence';
@@ -143,17 +144,14 @@ function expiryMoments(reminder: Reminder, data: ReminderData): Moment[] {
   const document = data.documents?.find((one) => one.id === reminder.linked_id);
   if (!document?.expires_on) return [];
   const expires = document.expires_on;
-  const type = data.documentTypes?.find((one) => one.id === document.type_id);
+  const types = data.documentTypes ?? [];
   const person = data.people?.find((one) => one.id === document.person_id);
-  const name = (document.title ?? type?.name ?? 'Documento') + (person ? ` de ${shownName(person)}` : '');
-  return [document.notice_days ?? type?.notice_days ?? 30, 0].map((before) => {
+  const name = documentName(document, types) + (person ? ` de ${shownName(person)}` : '');
+  return [noticeOf(document, types), 0].map((before) => {
     const at = instantOf(addDays(expires, -before), EXPIRY_TIME, reminder.timezone);
     return { key: at, at, title: `${name} ${expiringText(before)}`, date: expires };
   });
 }
-
-export const expiringText = (days: number): string =>
-  days === 0 ? 'vence hoje' : days === 1 ? 'vence amanhã' : `vence em ${days} dias`;
 
 /** As ocorrências de um lembrete que tocam entre `from` e `to`, pausado ou não. */
 export function firingsOf(
