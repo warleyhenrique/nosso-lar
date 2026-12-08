@@ -72,6 +72,10 @@ export function TodayScreen({ me, onExpired, links }: { me: Me; onExpired: () =>
   /** A tarefa recém-marcada, enquanto dá para desfazer. */
   const [marked, setMarked] = useState<{ task: Task; n: number } | null>(null);
   const marks = useRef(0);
+  /** As que estão sendo gravadas já saem do cartão. */
+  const [leaving, setLeaving] = useState<string[]>([]);
+  /** A última marcação: "Desfazer" espera ela chegar à casa. */
+  const writing = useRef(Promise.resolve(true));
   /** Dois cliques seguidos não marcam a mesma ocorrência duas vezes. */
   const marking = useRef(new Set<string>());
   /** Só a resposta do último pedido vale. */
@@ -112,13 +116,22 @@ export function TodayScreen({ me, onExpired, links }: { me: Me; onExpired: () =>
       if (wanted.current !== mine) return;
       if (problem) return fail(problem);
       const shopping = lists.data!.filter((list) => list.kind === 'shopping' && !list.archived);
+      // A casa sem responder a uma destas faz a chamada estourar.
+      let silent = false;
+      const quiet = <T,>(call: Promise<T>) =>
+        call.catch(() => {
+          silent = true;
+          return null;
+        });
       const [found, status] = await Promise.all([
-        Promise.all(shopping.map((list) => listItems(list.id))),
-        isAdmin ? getServerStatus() : null,
+        Promise.all(shopping.map((list) => quiet(listItems(list.id)))),
+        isAdmin ? quiet(getServerStatus()) : null,
       ]);
       if (wanted.current !== mine) return;
-      const wrong = found.find((result) => result.error)?.error ?? status?.error;
-      if (wrong) return fail(wrong);
+      // O que falhar aqui não deixa o Hoje em branco: o resto aparece, com o aviso.
+      // Uma lista apagada no meio da busca só sai do cartão.
+      const wrong =
+        found.find((result) => result?.error && result.error.error !== 'not_found')?.error ?? status?.error;
       setData({
         userId: me.user_id,
         users: users.data!,
@@ -133,10 +146,11 @@ export function TodayScreen({ me, onExpired, links }: { me: Me; onExpired: () =>
         documents: documents.data!,
         documentTypes: types.data!,
         lists: lists.data!,
-        items: new Map(shopping.map((list, index) => [list.id, found[index]!.data!])),
+        items: new Map(shopping.map((list, index) => [list.id, found[index]?.data ?? []])),
       });
       setAdmin((status?.data?.alerts ?? []).flatMap((alert) => adminText(alert) ?? []));
-      setError('');
+      setError(silent ? OFFLINE : '');
+      if (wrong) fail(wrong);
     } catch {
       setError(OFFLINE);
     }
@@ -175,17 +189,26 @@ export function TodayScreen({ me, onExpired, links }: { me: Me; onExpired: () =>
     }
   }
 
-  async function done(task: Task) {
-    const saved = await run(task.id, () =>
+  // A tela responde na hora; se a casa recusar, a linha volta.
+  function done(task: Task) {
+    if (marking.current.has(task.id)) return;
+    const n = ++marks.current;
+    setLeaving((ids) => [...ids, task.id]);
+    setMarked({ task, n });
+    writing.current = run(task.id, () =>
       task.recurrence
         ? createTaskCompletion({ task_id: task.id, occurrence_date: task.due_date!, skipped: false })
         : updateTask(task.id, markFields(true, new Date())),
-    );
-    if (saved) setMarked({ task, n: ++marks.current });
+    ).then((saved) => {
+      setLeaving((ids) => ids.filter((id) => id !== task.id));
+      if (!saved) setMarked((current) => (current?.n === n ? null : current));
+      return saved;
+    });
   }
 
   async function undo(task: Task) {
     setMarked(null);
+    if (!(await writing.current)) return;
     await run(task.id, async () => {
       if (!task.recurrence) return updateTask(task.id, markFields(false, new Date()));
       const found = await listTaskCompletions();
@@ -298,23 +321,28 @@ export function TodayScreen({ me, onExpired, links }: { me: Me; onExpired: () =>
     // "Ver tudo" abre o módulo do primeiro que ficou de fora.
     const hidden = today.alerts[CARD_LINES];
     return (
-      <div className="grid grid-cols-1 items-start gap-6 min-[1100px]:grid-cols-2">
-        <div className="flex flex-col gap-6">
+      <div className="flex flex-col gap-6 min-[1100px]:grid min-[1100px]:grid-cols-2 min-[1100px]:items-start">
+        <div className={COLUMN}>
           <TodayCard
+            order="order-1"
             title="Avisos"
             lines={today.alerts.slice(0, CARD_LINES).map(alertRow)}
             all={hidden && (() => (hidden.kind === 'late' ? links.tasks() : links.documents()))}
           />
-          <TodayCard title="Agenda de hoje" lines={agenda.slice(0, CARD_LINES)} all={() => links.agenda()} />
+          <TodayCard order="order-3" title="Agenda de hoje" lines={agenda.slice(0, CARD_LINES)} all={() => links.agenda()} />
           <TodayCard
+            order="order-4"
             title="Tarefas de hoje"
             all={() => links.tasks()}
-            lines={today.tasks.slice(0, CARD_LINES).map((task) => {
+            lines={today.tasks
+              .filter((task) => !leaving.includes(task.id))
+              .slice(0, CARD_LINES)
+              .map((task) => {
               const one = person(task.assignee_person_id);
               return (
                 <ListRow
                   key={task.id}
-                  start={<MarkButton checked={false} label={`Feita: ${task.title}`} onClick={() => void done(task)} />}
+                  start={<MarkButton checked={false} label={`Feita: ${task.title}`} onClick={() => done(task)} />}
                   title={<RowLink onClick={() => links.tasks(task.id)}>{task.title}</RowLink>}
                   support={[assignee(task), task.due_time?.slice(0, 5), overdue(task, now) && 'Atrasada']
                     .filter(Boolean)
@@ -325,8 +353,9 @@ export function TodayScreen({ me, onExpired, links }: { me: Me; onExpired: () =>
             })}
           />
         </div>
-        <div className="flex flex-col gap-6">
+        <div className={COLUMN}>
           <TodayCard
+            order="order-5"
             title="Lembretes de hoje"
             all={links.reminders}
             lines={today.reminders.slice(0, CARD_LINES).map((line) => (
@@ -339,6 +368,7 @@ export function TodayScreen({ me, onExpired, links }: { me: Me; onExpired: () =>
             ))}
           />
           <TodayCard
+            order="order-6"
             title="Compras"
             all={() => links.lists()}
             lines={today.shopping.slice(0, CARD_LINES).map((line) => (
@@ -350,6 +380,7 @@ export function TodayScreen({ me, onExpired, links }: { me: Me; onExpired: () =>
             ))}
           />
           <TodayCard
+            order="order-2 min-[1100px]:order-last"
             title="Administração"
             lines={admin.map((text) => (
               <ListRow key={text} start={<IconTile icon="server" tone="neutral" />} title={text} />
@@ -400,6 +431,8 @@ export function TodayScreen({ me, onExpired, links }: { me: Me; onExpired: () =>
 /** Como a Agenda e Lembretes: as horas são as de quem olha. */
 const myZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone || HOME_ZONE;
 
+const COLUMN = 'contents min-[1100px]:flex min-[1100px]:flex-col min-[1100px]:gap-6';
+
 /** O título de uma linha que abre o item. */
 function RowLink({ onClick, children }: { onClick: () => void; children: ReactNode }) {
   return (
@@ -414,12 +447,22 @@ function RowLink({ onClick, children }: { onClick: () => void; children: ReactNo
 }
 
 /** Um cartão do Hoje: o título, as linhas e o "Ver tudo". Sem linhas, não aparece. */
-function TodayCard({ title, lines, all }: { title: string; lines: ReactNode[]; all?: () => void }) {
+function TodayCard({
+  title,
+  lines,
+  all,
+  order,
+}: {
+  title: string;
+  lines: ReactNode[];
+  all?: () => void;
+  order: string;
+}) {
   if (!lines.length) return null;
   return (
-    <LarCard aria-label={title}>
+    <LarCard aria-label={title} className={order}>
       <div className="flex min-h-11 items-center justify-between gap-3">
-        <h2 className="m-0 font-display text-title-md text-on-surface">{title}</h2>
+        <h2 className="m-0 font-display text-headline-sm text-on-surface">{title}</h2>
         {all && (
           <LarButton variant="ghost" aria-label={`Ver tudo de ${title}`} onClick={all}>
             Ver tudo

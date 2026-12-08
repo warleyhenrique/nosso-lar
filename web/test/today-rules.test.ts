@@ -98,8 +98,14 @@ describe('o que o Hoje mostra', () => {
       at(71, 'Natação da Clara', { participant_ids: [clara.id] }),
       at(72, 'Reunião', { group_ids: [adults.id] }),
     ] as TodayData['events'];
-    const mine = todayOf(data(anaUser.id, { events }), NOW, ZONE, true);
+    const people = [{ ...ana, birth_date: '1990-03-01' }, bruno, { ...clara, birth_date: '2018-06-10' }];
+    const mine = todayOf(data(anaUser.id, { events, people }), NOW, ZONE, true);
     expect(mine.events.map((one) => one.instance.title)).toEqual(['Churrasco', 'Reunião']);
+    // O aniversário, só se for o meu.
+    expect(mine.birthdays).toEqual([]);
+    const all = todayOf(data(anaUser.id, { events, people }), NOW, ZONE, false);
+    expect(all.events).toHaveLength(3);
+    expect(all.birthdays).toHaveLength(1);
   });
 
   it('uma linha por lista de compras com algo para pegar', () => {

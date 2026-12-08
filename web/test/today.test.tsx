@@ -34,6 +34,8 @@ const laundry = {
 let tasks: Task[];
 let reminders: Reminder[];
 let calls: Request[];
+let completions: object[];
+let broken: string;
 let links: TodayLinks;
 
 beforeEach(() => {
@@ -43,12 +45,27 @@ beforeEach(() => {
   vi.setSystemTime(NOW);
   localStorage.clear();
   calls = [];
+  completions = [];
+  broken = '';
   tasks = [trash];
   reminders = [laundry];
   links = { agenda: vi.fn(), tasks: vi.fn(), reminders: vi.fn(), lists: vi.fn(), documents: vi.fn(), add: vi.fn() };
   vi.stubGlobal('fetch', async (request: Request) => {
     calls.push(request.clone());
     const path = new URL(request.url).pathname;
+    if (broken && path.endsWith(broken)) return Response.json({ error: 'internal' }, { status: 500 });
+    if (path.endsWith('/task-completions')) {
+      if (request.method === 'POST') {
+        const body = (await request.json()) as object;
+        completions = [{ id: id(80), ...body }];
+        return Response.json(completions[0], { status: 201 });
+      }
+      return Response.json(completions);
+    }
+    if (request.method === 'DELETE') {
+      completions = [];
+      return new Response(null, { status: 204 });
+    }
     if (request.method === 'PATCH') {
       const body = (await request.json()) as { done_at: string | null };
       tasks = [body.done_at ? { ...trash, done_at: body.done_at } : trash];
@@ -99,6 +116,27 @@ describe('Hoje', () => {
     await vi.waitFor(() => expect(patches()).toHaveLength(2));
     expect(await patches()[1]!.json()).toEqual({ done_at: null });
     expect(await screen.findByRole('checkbox', { name: 'Feita: Levar o lixo reciclável' })).toBeTruthy();
+  });
+
+  it('a que repete é marcada pela ocorrência, e "Desfazer" apaga a conclusão', async () => {
+    tasks = [{ ...trash, recurrence: { freq: 'weekly', interval: 1 } }];
+    open(brunoMe);
+    fireEvent.click(await screen.findByRole('checkbox', { name: 'Feita: Levar o lixo reciclável' }));
+    // A linha sai e o "Desfazer" aparece sem esperar a casa.
+    expect(screen.queryByRole('checkbox', { name: 'Feita: Levar o lixo reciclável' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Desfazer' }));
+    await vi.waitFor(() => expect(calls.some((call) => call.method === 'DELETE')).toBe(true));
+    const sent = calls.find((call) => call.method === 'POST')!;
+    expect(await sent.json()).toEqual({ task_id: trash.id, occurrence_date: '2027-06-10', skipped: false });
+    expect(await screen.findByRole('checkbox', { name: 'Feita: Levar o lixo reciclável' })).toBeTruthy();
+  });
+
+  it('se a situação do servidor falhar, o resto do Hoje aparece', async () => {
+    broken = '/server/status';
+    open(anaMe);
+    expect(within(await card('Tarefas de hoje')).getByText('Levar o lixo reciclável')).toBeTruthy();
+    expect(screen.getByRole('alert')).toBeTruthy();
+    expect(screen.queryByRole('region', { name: 'Administração' })).toBeNull();
   });
 
   it('"Só eu" fica guardado, e sem nada meu o dia fica vazio', async () => {

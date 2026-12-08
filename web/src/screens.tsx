@@ -293,7 +293,8 @@ export function HomeScreen({
       }[kind];
       navigate(to);
       setListId(shoppingListId ?? '');
-      setCreating(kind);
+      // Sem lista de compras, abre Listas sem pôr o foco numa lista de outro tipo.
+      setCreating(kind === 'item' && !shoppingListId ? undefined : kind);
     },
   };
 
