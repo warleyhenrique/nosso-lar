@@ -597,6 +597,22 @@ Há migração (`0013_attachments.sql`, só acrescenta): o backup vem antes. O s
 | D23 | Abrir um PDF na web com o console do navegador aberto | Nenhuma recusa de CSP |
 | D24 | Rodar o teste de restauração (abaixo) | O número de documentos confere e um arquivo ao acaso também |
 
+## Teste da F1.7
+
+Não há migração. A API ganha uma pasta montada (`backup-status`, somente leitura): atualizar com `docker compose up -d --build` já a recria. O servidor pode ser atualizado antes do APK.
+
+| # | Fazer | Esperado |
+|---|---|---|
+| H1 | Abrir o app e a web | Abrem no Hoje, com a saudação e a data |
+| H2 | Como Ana, olhar o cartão "Administração" no celular e na web | Mostra o que estiver pendente (o HD sem cópia, enquanto não houver HD); sem pendência, o cartão não aparece |
+| H3 | Como Bruno, olhar o Hoje | Não existe cartão "Administração" |
+| H4 | Trocar para "Só eu" e fechar o app | Só o que é meu; ao reabrir, a escolha continua |
+| H5 | Marcar uma tarefa pelo Hoje e tocar em "Desfazer" | Volta a aberta, nos celulares e na web |
+| H6 | Desligar as notificações do Nosso Lar no Android e abrir o Hoje | O aviso com "Ligar" |
+| H7 | Em modo avião, abrir o Hoje; depois ligar a rede e puxar para baixo | Funciona com os dados do celular; atualiza ao puxar |
+| H8 | Abrir cada opção de "Adicionar" | Cada uma abre o formulário novo do módulo |
+| H9 | Usar o Hoje de manhã por alguns dias | É a primeira tela que a família abre |
+
 ## Atualizar
 
 ### Servidor
@@ -680,7 +696,7 @@ O script grava `/srv/lar/backup-status/status.json` ao fim de cada execução:
 - `last_ok_at`: a última cópia que deu certo naquele destino. Numa falha, `snapshot` e `size_bytes` continuam sendo os dela.
 - `last_restore_test`: vem do `restore-test.json`, gravado pelo script de teste e copiado no backup seguinte.
 
-A partir da F1, a API só lê esse arquivo (`status/`) para mostrar ao admin, em Ajustes, o último backup, o tamanho no B2, o último teste de restauração e o uso do disco. Até lá, olhar com `cat /srv/lar/backup-status/status.json`. O app nunca faz backup.
+A partir da F1.7, a API só lê esse arquivo: monta a pasta `backup-status` como somente leitura (`LAR_STATUS_DIR`) e responde `GET /server/status`, só para admin, com os avisos do cartão Administração do Hoje. Em Ajustes (F1.8), o mesmo dado mostra o último backup, o tamanho no B2, o último teste de restauração e o uso do disco. Até lá, olhar com `cat /srv/lar/backup-status/status.json`. O app nunca faz backup.
 
 ## Restaurar
 
@@ -730,11 +746,11 @@ O que o admin vê no Hoje (cartão de aviso, só para admin):
 | Aviso | Quando |
 |---|---|
 | Backup falhou | `ok: false` no arquivo de situação, ou sem execução há mais de 36 h |
-| B2 acima de 10 GB | `size_bytes` acima de 10 GB |
-| HD sem cópia há 7 dias | `hd.ok` falso há 7 dias |
+| B2 acima de 10 GB | `size_bytes` acima de 10.000.000.000 (GB decimal, como o B2 cobra) |
+| HD sem cópia há 7 dias | `hd.last_ok_at` há mais de 7 dias, ou nenhuma cópia até hoje |
 | Disco em 80% | `data_used_pct` ≥ 80 |
-| Teste de restauração atrasado | Mais de 100 dias |
-| Certificado perto de vencer | Menos de 14 dias (o Traefik renova sozinho; o aviso só aparece se falhar) |
+| Teste de restauração atrasado | Mais de 100 dias, ou nenhum teste anotado |
+| Certificado perto de vencer (ainda não feito) | Menos de 14 dias. Fica fora da F1.7: para ler a validade, a API precisaria do `acme.json`, que guarda as chaves privadas |
 
 Logs:
 
