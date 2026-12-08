@@ -27,7 +27,7 @@ O Hoje é uma coluna de cartões (`../design/componentes.md`). Cada cartão só 
 |---|---|---|---|---|
 | 1 | Avisos | O que precisa de ação: notificações desligadas ou alarme exato negado (app), tarefas atrasadas, documentos vencendo e versão nova do app | F1 | Todos (cada um os seus) |
 | 2 | Administração | Backup falhou, B2 acima de 10 GB, HD sem cópia há 7 dias, disco em 80%, teste de restauração atrasado (`../08-operacao.md`) | F1 | Só admin |
-| 3 | Agenda de hoje | Eventos de hoje da família, por hora, com os pontos das pessoas. Aniversários do dia no topo | F1 | Todos |
+| 3 | Agenda de hoje | Eventos de hoje da família, por hora, com os pontos das pessoas. Aniversários do dia no topo. No app, a marca "Agora" vem antes do próximo evento com horário | F1 | Todos |
 | 4 | Tarefas de hoje | Tarefas com prazo hoje, agrupadas por pessoa, com caixa de marcar | F1 | Todos |
 | 5 | Lembretes de hoje | O que ainda vai tocar hoje para mim, nos dois filtros | F1 | Todos |
 | 6 | Compras | Uma linha por lista de compras com itens para pegar ("Mercado: 4 itens"), com atalho | F1 | Todos |

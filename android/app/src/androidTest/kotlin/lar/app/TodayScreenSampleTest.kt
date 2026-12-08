@@ -135,6 +135,8 @@ class TodayScreenSampleTest {
         compose.onNodeWithText("Bom dia, Ana").assertIsDisplayed()
         compose.onNodeWithText("Sua CNH vence em 40 dias").assertIsDisplayed()
         compose.onNodeWithText("O backup de hoje falhou").assertIsDisplayed()
+        compose.onNodeWithText("Agora").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Bom dia, Ana").performScrollTo()
         png("hoje.png")
         compose.onNodeWithContentDescription("Feita: Levar o lixo reciclável").performScrollTo().performClick()
         compose.onNodeWithText("Desfazer").performClick()
@@ -163,6 +165,15 @@ class TodayScreenSampleTest {
         }
         compose.onNodeWithText("Atualize o app").assertIsDisplayed()
         png("atualize-o-app.png")
+    }
+
+    @Test
+    fun agoraSoComCompromissoComHorario() {
+        val holiday = row("e-feriado", "title" to "Feriado", "start_date" to "2027-06-10", "end_date" to "2027-06-10")
+        val allDay = holiday.copy(values = holiday.values + ("all_day" to JsonPrimitive(true)))
+        show(family.copy(events = listOf(allDay)))
+        compose.onNodeWithText("Feriado").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Agora").assertDoesNotExist()
     }
 
     @Test
