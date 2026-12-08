@@ -65,6 +65,10 @@ Um termo, um significado. Se um termo mudar aqui, muda no código, nos testes, n
 | **Lembrete** | `reminder` | Aviso com data e hora, sobre uma pessoa, que toca no celular de cada avisado. Pode estar ligado a um evento, tarefa, documento ou remédio. |
 | **Sobre quem** | `subject_person` | A pessoa de quem o lembrete trata (o filho que toma o remédio). |
 | **Avisado** | `recipient` | Usuário em cujo celular o lembrete toca. Um lembrete tem um ou mais avisados (ADR 0008). |
+| **Feito** (lembrete) | `done` | Marca que encerra uma ocorrência de lembrete para todos os avisados. |
+| **Dispensar** | `dismissed` | Tirar o aviso só para quem dispensou; os outros avisados continuam. |
+| **Adiar** | `snooze` | Tocar de novo em 10 minutos, só neste celular. Não sincroniza. |
+| **Antecedência** | `lead_minutes` | Quanto antes do evento ou do prazo o lembrete toca. |
 | **Hoje** | `today` | Tela inicial do app e da web: o dia do usuário, em cartões. Cada módulo fornece o seu cartão, que só aparece quando o módulo existe. |
 | **Cartão** | `card` | Bloco da tela Hoje com o resumo de um módulo. |
 

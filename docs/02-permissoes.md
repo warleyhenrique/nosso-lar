@@ -59,7 +59,7 @@ Notas:
 - **Foto de perfil**: troca ou tira quem edita a pessoa; baixa quem vê a pessoa (a criança também); envia a imagem só admin e membro.
 - **Apagar uma pessoa** é só do admin, porque apaga junto tudo o que é dela (`06-seguranca.md`).
 - **Adultos veem os documentos de todos**, inclusive os do outro adulto. A restrição de documentos é só para a criança (ADR 0007).
-- **Lembrete** é visto por quem o criou e pelos seus avisados. Um adulto pode criar lembrete com qualquer avisado; a criança só para si.
+- **Lembrete** é visto por quem o criou e pelos seus avisados. Um adulto pode criar lembrete com qualquer avisado, e muda e apaga os que vê; a criança cria só para si e não muda nem apaga. Marcar "Feito" ou "Dispensar" é de quem vê. Avisado precisa poder ver o item de origem.
 - **Tarefa de grupo**: aparece para todas as pessoas do grupo e conta como feita quando uma delas marca.
 - **Tarefa e criança**: ela marca as que vê, desmarca só o que ela mesma marcou, no mesmo dia, e não pula ocorrência. Não cria, não edita e não apaga.
 - **Etiquetas** (F1.4a): admin e membro criam, mudam e apagam; a criança só vê. "escola" e "saúde" ninguém apaga nem renomeia.

@@ -152,6 +152,8 @@ O servidor só manda a cada celular o que o usuário daquele celular pode ver. A
 - Para a saúde (F2), quando a permissão muda (alguém vira responsável, deixa de ser, muda de papel), a API escreve no `change_log` um registro de `grant` ou `revoke` para o usuário afetado. No `grant`, o pull seguinte manda os itens que passaram a ser visíveis como `upsert`.
 - Tarefas (F1.3): quando muda quem faz uma tarefa, ou os membros de um grupo, a casa grava um registro `grant` para as tarefas afetadas. No pull da criança, esse registro (ou o que mexe em quem faz) vira `upsert` com a linha inteira, se ela vê a tarefa, ou `revoke`, se não vê. Ela recebe assim o id de uma tarefa que mudou de dono, sem conteúdo nenhum. Para adultos o `grant` não muda nada. A marca de exclusão de uma tarefa vai também para o celular de criança, mesmo que ela não a visse: ela pode ter visto antes, e a marca não leva conteúdo.
 - Conclusões (F1.3b): vão ao celular da criança só se ela vê a tarefa. Sempre que muda quem faz uma tarefa, ou os membros de um grupo, a casa grava também um registro `grant` para cada conclusão viva das tarefas afetadas, para as antigas chegarem de novo. Quando o app apaga uma tarefa por `revoke`, apaga junto as conclusões. A marca de exclusão de uma conclusão vai sempre.
+- Lembretes (F1.5): vão ao celular de quem criou e dos avisados, inclusive entre adultos. Quando mudam os avisados, a casa grava `grant` do lembrete e das marcas vivas dele; no pull, quem vê recebe a linha inteira e quem não vê recebe `revoke`, que apaga também as marcas e os alarmes. "Dispensar" vai só ao celular de quem dispensou. As marcas de exclusão vão sempre.
+- Push dos lembretes: acorda os celulares de quem criou e dos avisados, inclusive dos que saíram. "Dispensar" acorda só os outros celulares de quem dispensou.
 - Teste obrigatório: para cada linha da matriz de permissões, um teste de pull que confirma que o item vai ou não vai.
 
 ## Arquivos
@@ -237,6 +239,12 @@ Cada um vira um teste automatizado (dois clientes simulados contra a API) e um r
 19. **Etiqueta apagada.** B põe numa tarefa uma etiqueta que A apagou. A casa a tira da lista e o resto entra.
 20. **Participante apagado.** Uma pessoa é apagada enquanto a mudança de um evento esperava. Ela sai da lista e o resto entra.
 21. **App atualizado.** Eventos criados antes de o celular atualizar chegam depois, porque a migração do banco local zera o cursor.
+22. **Dois "Feito".** A e B marcam sem rede a mesma ocorrência de um lembrete. As duas marcas ficam e os dois celulares param.
+23. **Sair dos avisados.** B sai de um lembrete: recebe `revoke` e o alarme dele é cancelado.
+24. **Dispensar é pessoal.** B dispensa; nada muda para A.
+25. **Dois avisos do mesmo item.** A mesma pessoa liga "avisar" num evento no app, sem rede, e na web. Fica um; o outro é descartado sem aviso.
+26. **Item apagado.** O evento é apagado enquanto o lembrete esperava. A recusa é `deleted`.
+27. **"Feito" de tarefa sem rede.** A marca e a conclusão sobem juntas; a conclusão repetida é descartada.
 
 ### Limites de "Este e os próximos"
 
