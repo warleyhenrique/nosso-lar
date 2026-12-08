@@ -35,11 +35,13 @@ class RoleChangeTest {
         database.keepRole("admin")
         dao.put(LocalMeta(MetaKeys.SERVER_STATUS, "[]"))
         dao.put(LocalMeta(MetaKeys.SERVER_STATUS_AT, "1"))
+        dao.put(LocalMeta(MetaKeys.SERVER_BACKUP, "{}"))
 
         database.keepRole("member")
 
         assertNull(dao.meta(MetaKeys.SERVER_STATUS))
         assertNull(dao.meta(MetaKeys.SERVER_STATUS_AT))
+        assertNull(dao.meta(MetaKeys.SERVER_BACKUP))
     }
 
     @Test

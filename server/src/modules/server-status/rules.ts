@@ -1,6 +1,7 @@
 import type { components } from '@lar/contract/types';
 
 export type ServerAlert = components['schemas']['ServerAlert'];
+export type ServerBackup = components['schemas']['ServerBackup'];
 
 // Os limites são os de docs/08-operacao.md ("Acompanhar").
 const STALE_MS = 36 * 60 * 60_000;
@@ -55,4 +56,31 @@ export function alertsOf(status: unknown, now: Date): ServerAlert[] {
   if (restored === null || restored > RESTORE_DAYS) alerts.push({ kind: 'restore_test_late' });
 
   return alerts;
+}
+
+/**
+ * Os dados do último backup, campo a campo: o arquivo nunca sai como está.
+ * Sem a hora, não há backup para contar.
+ */
+export function backupOf(status: unknown): ServerBackup | undefined {
+  const file = object(status);
+  const finished = instant(file.finished_at);
+  if (finished === null) return undefined;
+
+  const iso = (time: number) => new Date(time).toISOString();
+  const b2 = object(file.b2);
+  const backup: ServerBackup = { finished_at: iso(finished), ok: file.ok === true, b2_ok: b2.ok === true };
+
+  const b2LastOk = instant(b2.last_ok_at);
+  if (b2LastOk !== null) backup.b2_last_ok_at = iso(b2LastOk);
+  if (typeof b2.size_bytes === 'number' && Number.isSafeInteger(b2.size_bytes) && b2.size_bytes >= 0)
+    backup.b2_size_bytes = b2.size_bytes;
+  const hdLastOk = instant(object(file.hd).last_ok_at);
+  if (hdLastOk !== null) backup.hd_last_ok_at = iso(hdLastOk);
+  const restored = file.last_restore_test;
+  if (typeof restored === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(restored)) backup.restore_tested_on = restored;
+  const used = object(file.disk).data_used_pct;
+  if (typeof used === 'number' && Number.isFinite(used)) backup.disk_used_pct = Math.round(used);
+
+  return backup;
 }

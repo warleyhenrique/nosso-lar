@@ -31,6 +31,7 @@ import lar.app.network.HttpHouse
 import lar.app.push.RoomPushMeta
 import lar.app.push.reportPush
 import lar.app.reminders.AlarmCenter
+import lar.app.settings.packBackup
 import lar.app.today.packAlerts
 import lar.app.update.packRelease
 
@@ -90,8 +91,14 @@ object Syncer {
                     dao.put(LocalMeta(MetaKeys.USER_ID, me.userId.toString()))
                     if (me.role.value == "admin") {
                         try {
-                            val alerts = house.serverStatus(vault.host, vault.token)
-                            dao.put(LocalMeta(MetaKeys.SERVER_STATUS, packAlerts(alerts)))
+                            val report = house.serverStatus(vault.host, vault.token)
+                            dao.put(LocalMeta(MetaKeys.SERVER_STATUS, packAlerts(report.alerts)))
+                            val backup = report.backup
+                            if (backup == null) {
+                                dao.clear(MetaKeys.SERVER_BACKUP)
+                            } else {
+                                dao.put(LocalMeta(MetaKeys.SERVER_BACKUP, packBackup(backup)))
+                            }
                             dao.put(LocalMeta(MetaKeys.SERVER_STATUS_AT, System.currentTimeMillis().toString()))
                         } catch (error: HouseException) {
                             Log.w("NossoLar", "situação do servidor não lida: ${error.javaClass.simpleName}")

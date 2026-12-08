@@ -66,6 +66,9 @@ object MetaKeys {
     const val SERVER_STATUS = "server.alerts"
     const val SERVER_STATUS_AT = "server.alerts_at"
 
+    /** O último backup que veio junto, como `packBackup` guarda. */
+    const val SERVER_BACKUP = "server.backup"
+
     /** A versão do app publicada na casa, como `packRelease` guarda. */
     const val APP_RELEASE = "app.release"
 
@@ -419,6 +422,7 @@ fun LarDatabase.keepRole(role: String) =
         if (role != "admin") {
             dao.clear(MetaKeys.SERVER_STATUS)
             dao.clear(MetaKeys.SERVER_STATUS_AT)
+            dao.clear(MetaKeys.SERVER_BACKUP)
         }
         if (role == "child") {
             val files = attachments()

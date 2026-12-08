@@ -17,6 +17,8 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
@@ -28,15 +30,29 @@ import lar.app.files.keptOverLimit
 import lar.app.files.pinnedFiles
 import lar.app.files.sizeText
 import lar.app.lists.isChild
+import lar.app.settings.backupLines
+import lar.app.settings.diskText
+import lar.app.settings.unpackBackup
+import lar.app.sync.appVersion
+import lar.app.today.adminText
+import lar.app.today.statusAge
+import lar.app.today.unpackAlerts
 import lar.app.ui.kit.LarButton
+import lar.app.ui.kit.LarButtonSize
 import lar.app.ui.kit.LarButtonVariant
 import lar.app.ui.kit.LarCard
 import lar.app.ui.kit.LarCheckbox
 import lar.app.ui.kit.LarFilterChip
 import lar.app.ui.kit.ListRow
 import lar.app.ui.kit.Notice
+import lar.app.ui.kit.NoticeTone
 import lar.app.ui.theme.LarIcon
 import lar.app.ui.theme.LarTheme
+import lar.app.update.UpdateStatus
+import lar.app.update.Updater
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
 
 /** O menu "Mais": Família, Documentos, Lembretes e Ajustes. A criança não vê Documentos. */
 @Composable
@@ -112,12 +128,15 @@ private fun FileSpace(
     }
 }
 
-/** Ajustes: o que é dos lembretes e dos arquivos neste celular. */
+/** Ajustes (docs/modulos/ajustes.md): este celular, o servidor para o admin, lembretes e arquivos. */
 @Composable
 internal fun SettingsContent(
     state: HomeState,
     health: AlarmHealth,
     fileLimit: (Long) -> Unit = {},
+    host: String? = null,
+    now: Instant = Instant.now(),
+    update: () -> Unit = {},
     birthdays: (Boolean) -> Unit,
 ) {
     val context = LocalContext.current
@@ -130,21 +149,25 @@ internal fun SettingsContent(
         verticalArrangement = Arrangement.spacedBy(LarTheme.spacing.md),
     ) {
         Text("Ajustes", style = MaterialTheme.typography.headlineLarge)
+        ThisPhone(state, update)
+        if (state.role == "admin") HomeServer(state, host, now)
         Text("Lembretes", style = MaterialTheme.typography.titleMedium)
         AlarmWarnings(health)
         LarCard {
-            ListRow("Notificações", support = if (health.notifications) "Ligadas" else "Desligadas")
+            ListRow("Notificações", inset(), support = if (health.notifications) "Ligadas" else "Desligadas")
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-            ListRow("Alarmes exatos", support = if (health.exact) "Liberados" else "Bloqueados")
+            ListRow("Alarmes exatos", inset(), support = if (health.exact) "Liberados" else "Bloqueados")
             if (!isChild(state.role)) {
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                ListRow("Avisos de validade", support = "Sem som, no canal Avisos do Android")
+                ListRow("Avisos de validade", inset(), support = "Sem som, no canal Avisos do Android")
             }
             if (!isChild(state.role)) {
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                 ListRow(
                     "Avisar aniversários",
-                    Modifier.toggleable(state.birthdaysOn, role = Role.Checkbox, onValueChange = birthdays),
+                    Modifier
+                        .toggleable(state.birthdaysOn, role = Role.Checkbox, onValueChange = birthdays)
+                        .then(inset()),
                     support = "1 dia antes, às 09:00, neste celular",
                     trailing = { LarCheckbox(state.birthdaysOn, birthdays) },
                 )
@@ -159,3 +182,87 @@ internal fun SettingsContent(
         if (!isChild(state.role)) FileSpace(state, fileLimit)
     }
 }
+
+/** A folga das linhas dentro dos cartões, que não têm espaço por dentro. */
+@Composable
+private fun inset(): Modifier = Modifier.padding(horizontal = LarTheme.spacing.md)
+
+@Composable
+private fun ThisPhone(
+    state: HomeState,
+    update: () -> Unit,
+) {
+    val updating by Updater.status.collectAsState()
+    Text("Este celular", style = MaterialTheme.typography.titleMedium)
+    if (state.failed && state.pending > 0) Notice(waiting(state.pending), tone = NoticeTone.Offline)
+    LarCard {
+        ListRow("Versão do app", inset(), support = appVersion)
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+        ListRow(state.lastOk?.let { "Sincronizado às ${clockTime(it)}" } ?: "Ainda não sincronizou", inset())
+        if (state.update != null) {
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            ListRow(
+                "Tem uma versão nova do app",
+                inset(),
+                support = updateText(updating),
+                trailing = {
+                    LarButton(
+                        "Atualizar",
+                        update,
+                        variant = LarButtonVariant.Ghost,
+                        size = LarButtonSize.Sm,
+                        enabled = updating != UpdateStatus.Downloading,
+                    )
+                },
+            )
+        }
+    }
+}
+
+/** A última situação que a casa mandou: vale sem conexão, com a hora dela. */
+@Composable
+private fun HomeServer(
+    state: HomeState,
+    host: String?,
+    now: Instant,
+) {
+    Text("Servidor da casa", style = MaterialTheme.typography.titleMedium)
+    val at = state.serverStatusAt
+    if (at == null) {
+        Muted("Ainda não recebi a situação do servidor.")
+        return
+    }
+    Muted(statusAge(at, now))
+    val alerts = unpackAlerts(state.serverStatus).mapNotNull(::adminText)
+    val backup = unpackBackup(state.serverBackup)
+    alerts.forEach { Notice(it, tone = NoticeTone.Attention) }
+    LarCard {
+        ListRow("Situação", inset(), support = if (alerts.isEmpty()) "Em dia" else "Precisa de atenção")
+        host?.let {
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            ListRow(
+                "Endereço",
+                inset(),
+                extra = { Text(it, style = LarTheme.mono, color = MaterialTheme.colorScheme.onSurfaceVariant) },
+            )
+        }
+        backup?.let { diskText(it, now) }?.let {
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            ListRow("Disco de dados", inset(), support = it)
+        }
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+        ListRow("Versão do app publicada", inset(), support = state.published ?: "Nenhuma versão publicada ainda")
+    }
+    if (backup != null) {
+        Text("Backup", style = MaterialTheme.typography.titleMedium)
+        LarCard {
+            backupLines(backup, now).forEachIndexed { index, (name, detail) ->
+                if (index > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                ListRow(name, inset(), support = detail)
+            }
+        }
+    }
+}
+
+private fun clockTime(millis: Long): String =
+    DateTimeFormatter.ofPattern("HH:mm").format(Instant.ofEpochMilli(millis).atZone(ZoneId.systemDefault()))

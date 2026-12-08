@@ -16,6 +16,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
@@ -204,13 +205,17 @@ fun MainScreen(
                                         startNew = create == ADD_DOCUMENT,
                                         started = { create = null },
                                     )
-                                "settings" ->
+                                "settings" -> {
+                                    val host by produceState<String?>(null) { value = model.host() }
                                     SettingsContent(
                                         state,
                                         rememberAlarmHealth(),
                                         model::fileLimit,
-                                        model::birthdayWarnings,
+                                        host = host,
+                                        update = { Updater.start(context) },
+                                        birthdays = model::birthdayWarnings,
                                     )
+                                }
                                 else -> MoreContent(state.role) { more = it }
                             }
                         }

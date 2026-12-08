@@ -11,6 +11,7 @@ Uma spec por módulo. Aqui estão os da **fase 1**. Os de saúde (F2) e de medi�
 | Tarefas | `tarefas.md` | F1 |
 | Lembretes | `lembretes.md` | F1 (doses na F2) |
 | Hoje | `hoje.md` | F1 |
+| Ajustes | `ajustes.md` | F1 |
 
 ## Como cada spec está organizada
 

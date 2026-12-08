@@ -26,18 +26,23 @@ class HttpHouseTest {
                         .setHeader("Content-Type", "application/json")
                         .setBody(
                             """{"alerts":[{"kind":"disk_high","pct":82},""" +
-                                """{"kind":"backup_stale","since":"2027-06-08T03:07:00-03:00"},{"kind":"novo"}]}""",
+                                """{"kind":"backup_stale","since":"2027-06-08T03:07:00-03:00"},{"kind":"novo"}],""" +
+                                // Um campo que este app não conhece não quebra a leitura.
+                                """"campo_novo":1,"backup":{"finished_at":"2027-06-10T06:07:12.000Z","ok":true,""" +
+                                """"b2_ok":true,"b2_size_bytes":3221225472,"disk_used_pct":41,"outro":true}}""",
                         ),
                 )
                 server.start()
                 val house = HttpHouse("0.13.0 (7)") { server.url("/api/v1").toString() }
 
-                val alerts = house.serverStatus("casa", "segredo")
+                val report = house.serverStatus("casa", "segredo")
 
                 assertEquals(
                     listOf("Disco do servidor em 82%", "O backup não roda desde 08/06"),
-                    alerts.mapNotNull(::adminText),
+                    report.alerts.mapNotNull(::adminText),
                 )
+                assertEquals(3_221_225_472, report.backup?.b2SizeBytes)
+                assertEquals(41, report.backup?.diskUsedPct)
                 assertEquals("/api/v1/server/status", server.takeRequest().path)
             }
         }
