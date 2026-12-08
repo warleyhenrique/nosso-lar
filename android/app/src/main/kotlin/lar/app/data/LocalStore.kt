@@ -6,6 +6,7 @@ import android.util.Log
 import lar.app.files.Photos
 import lar.app.push.PushKeys
 import lar.app.push.PushSetup
+import lar.app.reminders.AlarmCenter
 import lar.app.security.KeystoreCipher
 import lar.app.security.Vault
 import lar.app.security.VaultData
@@ -88,6 +89,9 @@ class AndroidStore(
         // Quem sai da casa para de receber push. O conector não guarda nada nas pastas apagadas abaixo.
         runCatching { UnifiedPush.unregister(context) }
             .onFailure { Log.e("NossoLar", "push falhou: ${it.javaClass.name}") }
+        // Nada da família fica tocando nem na tela.
+        runCatching { AlarmCenter.stop(context) }
+            .onFailure { Log.e("NossoLar", "alarmes: ${it.javaClass.name}") }
         opened?.close()
         opened = null
         context.deleteDatabase(LarDatabase.NAME)

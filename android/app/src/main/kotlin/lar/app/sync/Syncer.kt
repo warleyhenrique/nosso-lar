@@ -21,6 +21,7 @@ import lar.app.network.HouseException
 import lar.app.network.HttpHouse
 import lar.app.push.RoomPushMeta
 import lar.app.push.reportPush
+import lar.app.reminders.AlarmCenter
 
 enum class SyncOutcome { Done, Failed, Revoked, NotPaired }
 
@@ -48,7 +49,12 @@ object Syncer {
                 val photos = PhotoSync(Photos.store(context), blobs)
                 val local = RoomSyncStore(database)
                 val transport = house.transport(vault.host, vault.token)
-                SyncEngine(local).sync(transport, photos::upload)
+                try {
+                    SyncEngine(local).sync(transport, photos::upload)
+                } finally {
+                    // O que chegou conta mesmo se o resto falhar: um "Feito" tira a notificação.
+                    AlarmCenter.after(context, database)
+                }
                 val people = dao.people().map { it.toLocal() }
                 val wanted = referencedPhotos(people, local.pending(Int.MAX_VALUE))
                 photos.download(wanted)
@@ -70,6 +76,8 @@ object Syncer {
                 }
                 dao.put(LocalMeta(MetaKeys.LAST_OK, System.currentTimeMillis().toString()))
                 dao.clear(MetaKeys.FAILED)
+                // O que chegou pode ter encerrado, mudado ou criado um alarme.
+                AlarmCenter.after(context, database)
                 SyncOutcome.Done
             } catch (error: HouseException) {
                 val revokedByHouse = (error as? HouseException.Refused)?.code == "device_revoked"

@@ -201,6 +201,61 @@ data class EventExceptionEntity(
     val rejection: String?,
 )
 
+/** Um lembrete: manual, de evento ou de tarefa. */
+@Entity(tableName = "reminder")
+data class ReminderEntity(
+    @PrimaryKey val id: String,
+    /** Nulo nos de evento e tarefa: o título é o do item. */
+    val title: String?,
+    @ColumnInfo(name = "subject_person_id") val subjectPersonId: String?,
+    /** Lista de ids de usuário, em JSON. */
+    @ColumnInfo(name = "recipient_user_ids") val recipientUserIds: String,
+    val origin: String,
+    @ColumnInfo(name = "linked_kind") val linkedKind: String?,
+    @ColumnInfo(name = "linked_id") val linkedId: String?,
+    @ColumnInfo(name = "fires_at") val firesAt: String?,
+    @ColumnInfo(name = "time_of_day") val timeOfDay: String?,
+    @ColumnInfo(name = "start_date") val startDate: String?,
+    /** A regra de repetição, em JSON. */
+    val recurrence: String?,
+    @ColumnInfo(name = "lead_minutes") val leadMinutes: Long?,
+    val timezone: String?,
+    val active: Boolean,
+    /** Vem da casa; nulo enquanto o lembrete criado aqui não voltou. */
+    @ColumnInfo(name = "created_by") val createdBy: String?,
+    val versions: String,
+    val confirmed: String,
+    @ColumnInfo(name = "is_new") val isNew: Boolean,
+    val rejection: String?,
+)
+
+/** "Feito" ou "Dispensar" de uma ocorrência. */
+@Entity(tableName = "reminder_ack", indices = [Index(value = ["reminder_id"])])
+data class ReminderAckEntity(
+    @PrimaryKey val id: String,
+    @ColumnInfo(name = "reminder_id") val reminderId: String,
+    @ColumnInfo(name = "occurrence_at") val occurrenceAt: String,
+    val action: String,
+    @ColumnInfo(name = "user_id") val userId: String?,
+    val at: String?,
+    val versions: String,
+    val confirmed: String,
+    @ColumnInfo(name = "is_new") val isNew: Boolean,
+    val rejection: String?,
+)
+
+/** O que este celular agendou ou já tocou. Não sincroniza. */
+@Entity(tableName = "scheduled_alarm")
+data class ScheduledAlarm(
+    /** Lembrete e ocorrência. */
+    @PrimaryKey val tag: String,
+    @ColumnInfo(name = "reminder_id") val reminderId: String,
+    @ColumnInfo(name = "occurrence_at") val occurrenceAt: String,
+    @ColumnInfo(name = "fire_at") val fireAt: Long,
+    val fired: Boolean = false,
+    val snoozed: Boolean = false,
+)
+
 /** Quantas vezes cada texto foi marcado neste celular, para sugerir o favorito. Não sincroniza. */
 @Entity(tableName = "list_mark_count", primaryKeys = ["list_id", "text_key"])
 data class ListMarkCount(
@@ -378,6 +433,66 @@ interface SyncDao {
     @Query("SELECT * FROM event_exception")
     fun watchExceptions(): Flow<List<EventExceptionEntity>>
 
+    @Query("SELECT * FROM reminder WHERE id = :id")
+    fun reminder(id: String): ReminderEntity?
+
+    @Upsert
+    fun save(reminder: ReminderEntity)
+
+    @Query("DELETE FROM reminder WHERE id = :id")
+    fun deleteReminder(id: String)
+
+    @Query("SELECT * FROM reminder")
+    fun reminders(): List<ReminderEntity>
+
+    @Query("SELECT * FROM reminder")
+    fun watchReminders(): Flow<List<ReminderEntity>>
+
+    @Query("SELECT * FROM reminder_ack WHERE id = :id")
+    fun ack(id: String): ReminderAckEntity?
+
+    @Query("SELECT * FROM reminder_ack WHERE reminder_id = :reminderId")
+    fun acksOf(reminderId: String): List<ReminderAckEntity>
+
+    @Upsert
+    fun save(ack: ReminderAckEntity)
+
+    @Query("DELETE FROM reminder_ack WHERE id = :id")
+    fun deleteAck(id: String)
+
+    @Query("SELECT * FROM reminder_ack")
+    fun acks(): List<ReminderAckEntity>
+
+    @Query("SELECT * FROM reminder_ack")
+    fun watchAcks(): Flow<List<ReminderAckEntity>>
+
+    @Query("SELECT * FROM scheduled_alarm")
+    fun alarms(): List<ScheduledAlarm>
+
+    @Query("SELECT * FROM scheduled_alarm WHERE tag = :tag")
+    fun alarm(tag: String): ScheduledAlarm?
+
+    @Upsert
+    fun save(alarm: ScheduledAlarm)
+
+    @Query("DELETE FROM scheduled_alarm WHERE tag = :tag")
+    fun deleteAlarm(tag: String)
+
+    @Query("SELECT * FROM event")
+    fun events(): List<EventEntity>
+
+    @Query("SELECT * FROM event_exception")
+    fun exceptions(): List<EventExceptionEntity>
+
+    @Query("SELECT * FROM task")
+    fun tasks(): List<TaskEntity>
+
+    @Query("SELECT * FROM task_completion")
+    fun completions(): List<TaskCompletionEntity>
+
+    @Query("SELECT entity_id FROM pending_change WHERE op = 'delete'")
+    fun deleting(): List<String>
+
     @Query("SELECT * FROM app_user WHERE id = :id")
     fun user(id: String): UserEntity?
 
@@ -484,6 +599,13 @@ class AgendaMigration : AutoMigrationSpec {
     }
 }
 
+/** O app anterior pulou os lembretes, mas avançou o cursor: pede a casa toda de novo. */
+class RemindersMigration : AutoMigrationSpec {
+    override fun onPostMigrate(db: SupportSQLiteDatabase) {
+        db.execSQL("DELETE FROM local_meta WHERE `key` = ?", arrayOf<Any>(MetaKeys.CURSOR))
+    }
+}
+
 @Database(
     entities = [
         LocalMeta::class,
@@ -500,8 +622,11 @@ class AgendaMigration : AutoMigrationSpec {
         TaskCompletionEntity::class,
         EventEntity::class,
         EventExceptionEntity::class,
+        ReminderEntity::class,
+        ReminderAckEntity::class,
+        ScheduledAlarm::class,
     ],
-    version = 8,
+    version = 9,
     autoMigrations = [
         AutoMigration(from = 1, to = 2),
         AutoMigration(from = 2, to = 3),
@@ -510,6 +635,7 @@ class AgendaMigration : AutoMigrationSpec {
         AutoMigration(from = 5, to = 6, spec = TasksMigration::class),
         AutoMigration(from = 6, to = 7, spec = RecurrenceMigration::class),
         AutoMigration(from = 7, to = 8, spec = AgendaMigration::class),
+        AutoMigration(from = 8, to = 9, spec = RemindersMigration::class),
     ],
 )
 abstract class LarDatabase : RoomDatabase() {

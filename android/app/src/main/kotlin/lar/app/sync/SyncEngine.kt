@@ -24,6 +24,8 @@ const val TASK = "task"
 const val TASK_COMPLETION = "task_completion"
 const val EVENT = "event"
 const val EVENT_EXCEPTION = "event_exception"
+const val REMINDER = "reminder"
+const val REMINDER_ACK = "reminder_ack"
 
 /** Sem este campo ainda não há o que mostrar. */
 private fun mainField(entity: String) =
@@ -32,6 +34,8 @@ private fun mainField(entity: String) =
         LIST_ITEM, LIST_FAVORITE -> "text"
         TASK, EVENT -> "title"
         TASK_COMPLETION, EVENT_EXCEPTION -> "occurrence_date"
+        REMINDER -> "origin"
+        REMINDER_ACK -> "occurrence_at"
         else -> "name"
     }
 
@@ -48,6 +52,15 @@ private fun refusedNew(
         TAG -> "A etiqueta “$name” não entrou na casa: confira se já existe uma com esse nome."
         EVENT -> "O evento “$name” não entrou na casa."
         EVENT_EXCEPTION -> "A mudança de um dia do evento não entrou: outra mudança desse dia chegou antes."
+        // O de evento ou tarefa não tem título. A casa também recusa quem não pode ser avisado.
+        REMINDER ->
+            if (row.text("origin") == "manual") {
+                "O lembrete “${row.text("title").orEmpty()}” não entrou na casa."
+            } else {
+                "Um aviso não entrou na casa: confira em Lembretes quem vai ser avisado."
+            }
+        // Quem saiu dos avisados não marca mais: não há o que dizer.
+        REMINDER_ACK -> null
         // Outro celular já tinha dado a estrela: o favorito dele chega pelo pull.
         LIST_FAVORITE -> null
         // Outro marcou a mesma ocorrência: a dele chega pelo pull.
@@ -357,6 +370,8 @@ private fun together(
         when (entity) {
             EVENT -> listOf(setOf("all_day", "starts_at", "ends_at", "start_date", "end_date"))
             EVENT_EXCEPTION -> listOf(setOf("starts_at", "ends_at"), setOf("start_date", "end_date"))
+            // Uma vez ou repetido: os quatro campos vão juntos.
+            REMINDER -> listOf(setOf("fires_at", "time_of_day", "start_date", "recurrence"))
             else -> emptyList()
         }
     pairs.forEach { pair ->

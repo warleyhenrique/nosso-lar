@@ -1,0 +1,139 @@
+{
+  "about": "Quando cada lembrete toca. Os mesmos casos testam a web e o app. `key` é o occurrence_at (calculado no fuso do lembrete) e `at`, a hora em que o celular toca. `zone` é o fuso do celular.",
+  "cases": [
+    {
+      "name": "manual de uma vez",
+      "reminder": { "origin": "manual", "title": "Tirar a roupa da máquina", "fires_at": "2027-06-10T23:00:00.000Z" },
+      "from": "2027-06-10T00:00:00.000Z",
+      "to": "2027-06-12T00:00:00.000Z",
+      "expected": [{ "key": "2027-06-10T23:00:00.000Z", "at": "2027-06-10T23:00:00.000Z" }]
+    },
+    {
+      "name": "manual quartas e sextas",
+      "reminder": {
+        "origin": "manual",
+        "title": "Natação: levar touca",
+        "time_of_day": "16:30",
+        "start_date": "2027-06-09",
+        "recurrence": { "freq": "weekly", "interval": 1, "byweekday": ["we", "fr"] }
+      },
+      "from": "2027-06-09T00:00:00.000Z",
+      "to": "2027-06-17T00:00:00.000Z",
+      "expected": [
+        { "key": "2027-06-09T19:30:00.000Z", "at": "2027-06-09T19:30:00.000Z" },
+        { "key": "2027-06-11T19:30:00.000Z", "at": "2027-06-11T19:30:00.000Z" },
+        { "key": "2027-06-16T19:30:00.000Z", "at": "2027-06-16T19:30:00.000Z" }
+      ]
+    },
+    {
+      "name": "repetido em viagem toca na hora local, com a mesma chave",
+      "reminder": {
+        "origin": "manual",
+        "title": "Natação: levar touca",
+        "time_of_day": "16:30",
+        "start_date": "2027-06-09",
+        "recurrence": { "freq": "weekly", "interval": 1 }
+      },
+      "zone": "Europe/Lisbon",
+      "from": "2027-06-09T00:00:00.000Z",
+      "to": "2027-06-10T00:00:00.000Z",
+      "expected": [{ "key": "2027-06-09T19:30:00.000Z", "at": "2027-06-09T15:30:00.000Z" }]
+    },
+    {
+      "name": "30 min antes do evento",
+      "reminder": { "origin": "event", "lead_minutes": 30 },
+      "event": {
+        "title": "Reunião de pais",
+        "all_day": false,
+        "starts_at": "2027-06-15T22:00:00.000Z",
+        "ends_at": "2027-06-15T23:00:00.000Z"
+      },
+      "from": "2027-06-15T00:00:00.000Z",
+      "to": "2027-06-16T00:00:00.000Z",
+      "expected": [{ "key": "2027-06-15T21:30:00.000Z", "at": "2027-06-15T21:30:00.000Z" }]
+    },
+    {
+      "name": "série com um dia cancelado e outro movido",
+      "reminder": { "origin": "event", "lead_minutes": 60 },
+      "event": {
+        "title": "Natação",
+        "all_day": false,
+        "starts_at": "2027-06-09T20:00:00.000Z",
+        "ends_at": "2027-06-09T21:00:00.000Z",
+        "recurrence": { "freq": "weekly", "interval": 1 }
+      },
+      "exceptions": [
+        { "occurrence_date": "2027-06-16", "cancelled": true },
+        {
+          "occurrence_date": "2027-06-23",
+          "cancelled": false,
+          "starts_at": "2027-06-23T21:00:00.000Z",
+          "ends_at": "2027-06-23T22:00:00.000Z"
+        }
+      ],
+      "from": "2027-06-09T00:00:00.000Z",
+      "to": "2027-06-25T00:00:00.000Z",
+      "expected": [
+        { "key": "2027-06-09T19:00:00.000Z", "at": "2027-06-09T19:00:00.000Z" },
+        { "key": "2027-06-23T20:00:00.000Z", "at": "2027-06-23T20:00:00.000Z" }
+      ]
+    },
+    {
+      "name": "dia todo: no dia às 08:00",
+      "reminder": { "origin": "event", "lead_minutes": -480 },
+      "event": { "title": "Passeio", "all_day": true, "start_date": "2027-06-20", "end_date": "2027-06-20" },
+      "from": "2027-06-19T00:00:00.000Z",
+      "to": "2027-06-21T00:00:00.000Z",
+      "expected": [{ "key": "2027-06-20T11:00:00.000Z", "at": "2027-06-20T11:00:00.000Z" }]
+    },
+    {
+      "name": "dia todo: 1 dia antes às 18:00",
+      "reminder": { "origin": "event", "lead_minutes": 360 },
+      "event": { "title": "Passeio", "all_day": true, "start_date": "2027-06-20", "end_date": "2027-06-20" },
+      "from": "2027-06-19T00:00:00.000Z",
+      "to": "2027-06-21T00:00:00.000Z",
+      "expected": [{ "key": "2027-06-19T21:00:00.000Z", "at": "2027-06-19T21:00:00.000Z" }]
+    },
+    {
+      "name": "o evento virou dia todo e o aviso tinha 30 min",
+      "reminder": { "origin": "event", "lead_minutes": 30 },
+      "event": { "title": "Passeio", "all_day": true, "start_date": "2027-06-20", "end_date": "2027-06-20" },
+      "from": "2027-06-19T00:00:00.000Z",
+      "to": "2027-06-21T00:00:00.000Z",
+      "expected": [{ "key": "2027-06-20T11:00:00.000Z", "at": "2027-06-20T11:00:00.000Z" }]
+    },
+    {
+      "name": "tarefa sem hora avisa às 09:00",
+      "reminder": { "origin": "task", "lead_minutes": 0 },
+      "task": { "title": "Assinar a agenda escolar", "due_date": "2027-06-11" },
+      "from": "2027-06-10T00:00:00.000Z",
+      "to": "2027-06-12T00:00:00.000Z",
+      "expected": [{ "key": "2027-06-11T12:00:00.000Z", "at": "2027-06-11T12:00:00.000Z" }]
+    },
+    {
+      "name": "tarefa com hora, 1 dia antes",
+      "reminder": { "origin": "task", "lead_minutes": 1440 },
+      "task": { "title": "Levar o lixo", "due_date": "2027-06-11", "due_time": "18:00" },
+      "from": "2027-06-10T00:00:00.000Z",
+      "to": "2027-06-12T00:00:00.000Z",
+      "expected": [{ "key": "2027-06-10T21:00:00.000Z", "at": "2027-06-10T21:00:00.000Z" }]
+    },
+    {
+      "name": "tarefa repetida pula a ocorrência já marcada",
+      "reminder": { "origin": "task", "lead_minutes": 0 },
+      "task": { "title": "Levar o lixo", "due_date": "2027-06-10", "recurrence": { "freq": "weekly", "interval": 1 } },
+      "completions": [{ "occurrence_date": "2027-06-10" }],
+      "from": "2027-06-09T00:00:00.000Z",
+      "to": "2027-06-18T00:00:00.000Z",
+      "expected": [{ "key": "2027-06-17T12:00:00.000Z", "at": "2027-06-17T12:00:00.000Z" }]
+    },
+    {
+      "name": "tarefa feita não toca",
+      "reminder": { "origin": "task", "lead_minutes": 0 },
+      "task": { "title": "Assinar a agenda escolar", "due_date": "2027-06-11", "done_at": "2027-06-10T12:00:00.000Z" },
+      "from": "2027-06-10T00:00:00.000Z",
+      "to": "2027-06-12T00:00:00.000Z",
+      "expected": []
+    }
+  ]
+}

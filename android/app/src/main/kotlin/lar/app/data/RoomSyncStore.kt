@@ -13,6 +13,7 @@ import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.long
 import kotlinx.serialization.json.longOrNull
 import lar.app.files.PHOTO
+import lar.app.reminders.ReminderData
 import lar.app.sync.EVENT
 import lar.app.sync.EVENT_EXCEPTION
 import lar.app.sync.GROUP
@@ -22,6 +23,8 @@ import lar.app.sync.LIST_ITEM
 import lar.app.sync.LocalRow
 import lar.app.sync.PERSON
 import lar.app.sync.PendingMutation
+import lar.app.sync.REMINDER
+import lar.app.sync.REMINDER_ACK
 import lar.app.sync.SyncStore
 import lar.app.sync.TAG
 import lar.app.sync.TASK
@@ -41,6 +44,9 @@ object MetaKeys {
     /** O papel de quem usa este celular, perguntado à casa a cada sync. */
     const val ROLE = "me.role"
     const val USER_ID = "me.user_id"
+
+    /** "0" desliga o aviso de aniversário neste celular. */
+    const val BIRTHDAYS = "reminders.birthdays"
 
     /** O filtro da Agenda. */
     const val AGENDA_PERSON = "agenda.person"
@@ -209,6 +215,89 @@ fun EventExceptionEntity.toLocal(): LocalRow {
     values.putText("location", location)
     values.putText("notes", notes)
     return LocalRow(id, values, versionsOf(versions), parse(confirmed), isNew, rejection, EVENT_EXCEPTION)
+}
+
+fun ReminderEntity.toLocal(): LocalRow {
+    val values = mutableMapOf<String, JsonElement>()
+    values.putText("title", title)
+    values.putText("subject_person_id", subjectPersonId)
+    values.putList("recipient_user_ids", recipientUserIds)
+    values.putText("origin", origin)
+    values.putText("linked_kind", linkedKind)
+    values.putText("linked_id", linkedId)
+    values.putText("fires_at", firesAt)
+    values.putText("time_of_day", timeOfDay)
+    values.putText("start_date", startDate)
+    recurrence?.let { values["recurrence"] = parse(it) }
+    leadMinutes?.let { values["lead_minutes"] = JsonPrimitive(it) }
+    values.putText("timezone", timezone)
+    values["active"] = JsonPrimitive(active)
+    values.putText("created_by", createdBy)
+    return LocalRow(id, values, versionsOf(versions), parse(confirmed), isNew, rejection, REMINDER)
+}
+
+fun ReminderAckEntity.toLocal(): LocalRow {
+    val values = mutableMapOf<String, JsonElement>()
+    values.putText("reminder_id", reminderId)
+    values.putText("occurrence_at", occurrenceAt)
+    values.putText("action", action)
+    values.putText("user_id", userId)
+    values.putText("at", at)
+    return LocalRow(id, values, versionsOf(versions), parse(confirmed), isNew, rejection, REMINDER_ACK)
+}
+
+private fun LocalRow.toReminder() =
+    ReminderEntity(
+        id = id,
+        title = text("title"),
+        subjectPersonId = text("subject_person_id"),
+        recipientUserIds = listJson("recipient_user_ids"),
+        origin = text("origin") ?: "manual",
+        linkedKind = text("linked_kind"),
+        linkedId = text("linked_id"),
+        firesAt = text("fires_at"),
+        timeOfDay = text("time_of_day"),
+        startDate = text("start_date"),
+        recurrence = (values["recurrence"] as? JsonObject)?.toString(),
+        leadMinutes = (values["lead_minutes"] as? JsonPrimitive)?.longOrNull,
+        timezone = text("timezone"),
+        active = flag("active", true),
+        createdBy = text("created_by"),
+        versions = versionsJson(versions),
+        confirmed = JsonObject(confirmed).toString(),
+        isNew = isNew,
+        rejection = rejection,
+    )
+
+private fun LocalRow.toAck() =
+    ReminderAckEntity(
+        id = id,
+        reminderId = text("reminder_id").orEmpty(),
+        occurrenceAt = text("occurrence_at").orEmpty(),
+        action = text("action").orEmpty(),
+        userId = text("user_id"),
+        at = text("at"),
+        versions = versionsJson(versions),
+        confirmed = JsonObject(confirmed).toString(),
+        isNew = isNew,
+        rejection = rejection,
+    )
+
+/** O que os lembretes olham. O que está para ser apagado já não conta. */
+fun SyncDao.reminderData(): ReminderData {
+    val gone = deleting().toSet()
+
+    fun alive(rows: List<LocalRow>) = rows.filter { it.id !in gone }
+
+    return ReminderData(
+        reminders = alive(reminders().map { it.toLocal() }),
+        acks = alive(acks().map { it.toLocal() }),
+        events = alive(events().map { it.toLocal() }),
+        exceptions = alive(exceptions().map { it.toLocal() }),
+        tasks = alive(tasks().map { it.toLocal() }),
+        completions = alive(completions().map { it.toLocal() }),
+        people = alive(people().map { it.toLocal() }),
+    )
 }
 
 private fun LocalRow.toEventEntity() =
@@ -413,6 +502,8 @@ class RoomSyncStore(
             TASK_COMPLETION -> dao.completion(id)?.toLocal()
             EVENT -> dao.event(id)?.toLocal()
             EVENT_EXCEPTION -> dao.exception(id)?.toLocal()
+            REMINDER -> dao.reminder(id)?.toLocal()
+            REMINDER_ACK -> dao.ack(id)?.toLocal()
             else -> error("entidade desconhecida: $entity")
         }
 
@@ -429,6 +520,8 @@ class RoomSyncStore(
             TASK_COMPLETION -> dao.save(row.toCompletion())
             EVENT -> dao.save(row.toEventEntity())
             EVENT_EXCEPTION -> dao.save(row.toExceptionEntity())
+            REMINDER -> dao.save(row.toReminder())
+            REMINDER_ACK -> dao.save(row.toAck())
             else -> error("entidade desconhecida: ${row.entity}")
         }
 
@@ -463,6 +556,15 @@ class RoomSyncStore(
                 dao.deleteEvent(id)
             }
             EVENT_EXCEPTION -> dao.deleteException(id)
+            REMINDER -> {
+                // As marcas vão junto: ao sair dos avisados, não chega aviso de cada uma.
+                dao.acksOf(id).forEach {
+                    dao.removeFor(it.id)
+                    dao.deleteAck(it.id)
+                }
+                dao.deleteReminder(id)
+            }
+            REMINDER_ACK -> dao.deleteAck(id)
             else -> error("entidade desconhecida: $entity")
         }
     }

@@ -41,6 +41,8 @@ import lar.app.sync.Outcome
 import lar.app.sync.PERSON
 import lar.app.sync.Page
 import lar.app.sync.PendingMutation
+import lar.app.sync.REMINDER
+import lar.app.sync.REMINDER_ACK
 import lar.app.sync.SyncTransport
 import lar.app.sync.TAG
 import lar.app.sync.TASK
@@ -102,7 +104,21 @@ interface House {
 }
 
 private val ENTITIES =
-    setOf(PERSON, GROUP, USER, LIST, LIST_ITEM, LIST_FAVORITE, TAG, TASK, TASK_COMPLETION, EVENT, EVENT_EXCEPTION)
+    setOf(
+        PERSON,
+        GROUP,
+        USER,
+        LIST,
+        LIST_ITEM,
+        LIST_FAVORITE,
+        TAG,
+        TASK,
+        TASK_COMPLETION,
+        EVENT,
+        EVENT_EXCEPTION,
+        REMINDER,
+        REMINDER_ACK,
+    )
 private val OPS = setOf(UPSERT, DELETE, "revoke")
 
 /** "https://Casa.Exemplo/" vira "casa.exemplo". */
