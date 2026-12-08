@@ -8,6 +8,8 @@ import {
   createTaskCompletion,
   deleteReminder,
   listEventExceptions,
+  listDocuments,
+  listDocumentTypes,
   listEvents,
   listPeople,
   listReminderAcks,
@@ -44,6 +46,7 @@ import {
   past,
   warnsText,
 } from './reminder-rules';
+import { documentName } from './document-rules';
 import type { Line, ManualDraft, ReminderData } from './reminder-rules';
 import { RepeatFields } from './repeat';
 import { dueText, homeToday, markFields } from './task-rules';
@@ -58,7 +61,7 @@ const GONE = 'Esse lembrete foi apagado em outro aparelho.';
 type Data = ReminderData & { people: Person[]; users: User[] };
 
 const ORIGINS: Record<Reminder['origin'], { text: string; icon: IconName }> = {
-  expiry: { text: 'da validade do documento', icon: 'document' },
+  expiry: { text: 'validade do documento', icon: 'document' },
   manual: { text: '', icon: 'reminder' },
   event: { text: 'da agenda', icon: 'agenda' },
   task: { text: 'da tarefa', icon: 'tasks' },
@@ -71,11 +74,13 @@ export function RemindersScreen({
   onExpired,
   onOpenAgenda,
   onOpenTask,
+  onOpenDocument,
 }: {
   me: Me;
   onExpired: () => void;
   onOpenAgenda: (eventId: string, date: string) => void;
   onOpenTask: (taskId: string) => void;
+  onOpenDocument?: (documentId: string) => void;
 }) {
   const [data, setData] = useState<Data | null>(null);
   const [error, setError] = useState('');
@@ -100,7 +105,7 @@ export function RemindersScreen({
   const load = useCallback(async () => {
     const mine = ++wanted.current;
     try {
-      const [reminders, acks, events, exceptions, tasks, completions, people, users] = await Promise.all([
+      const [reminders, acks, events, exceptions, tasks, completions, people, users, documents, types] = await Promise.all([
         listReminders(),
         listReminderAcks(),
         listEvents(),
@@ -109,6 +114,8 @@ export function RemindersScreen({
         listTaskCompletions(),
         listPeople(),
         listUsers(),
+        listDocuments(),
+        listDocumentTypes(),
       ]);
       if (wanted.current !== mine) return;
       const problem =
@@ -119,7 +126,9 @@ export function RemindersScreen({
         tasks.error ??
         completions.error ??
         people.error ??
-        users.error;
+        users.error ??
+        documents.error ??
+        types.error;
       if (problem) return fail(problem);
       setData({
         reminders: reminders.data!,
@@ -130,6 +139,8 @@ export function RemindersScreen({
         completions: completions.data!,
         people: people.data!,
         users: users.data!,
+        documents: documents.data!,
+        documentTypes: types.data!,
       });
       setError('');
     } catch {
@@ -181,8 +192,15 @@ export function RemindersScreen({
       (one) => one.reminder.id === chosen.id && one.key === chosen.key,
     );
 
-  const title = (reminder: Reminder) =>
-    reminder.title ?? [...data.events, ...data.tasks].find((one) => one.id === reminder.linked_id)?.title ?? '';
+  const title = (reminder: Reminder) => {
+    if (reminder.title) return reminder.title;
+    const document = data.documents?.find((one) => one.id === reminder.linked_id);
+    if (document) {
+      const person = data.people.find((one) => one.id === document.person_id);
+      return documentName(document, data.documentTypes ?? []) + (person ? ` de ${shownName(person)}` : '');
+    }
+    return [...data.events, ...data.tasks].find((one) => one.id === reminder.linked_id)?.title ?? '';
+  };
 
   const choose = (id: string, key = '', date?: string) => {
     setChosen({ id, key, date });
@@ -289,6 +307,7 @@ export function RemindersScreen({
   const detail = () => {
     if (!selected) return null;
     const manual = selected.origin === 'manual';
+    const expiry = selected.origin === 'expiry';
     const due = line && !line.status && Date.parse(line.at) <= now.getTime();
     return (
       <LarCard padding="lg">
@@ -296,7 +315,9 @@ export function RemindersScreen({
           <h2 className="m-0 font-display text-headline-sm text-on-surface">{title(selected)}</h2>
           {!manual && (
             <p className="m-0 text-body-md text-on-surface-variant">
-              Vem {ORIGINS[selected.origin].text}. O horário muda lá.
+              {expiry
+                ? 'O dia do aviso vem da validade do documento.'
+                : `Vem ${ORIGINS[selected.origin].text}. O horário muda lá.`}
             </p>
           )}
           {due && (
@@ -328,12 +349,14 @@ export function RemindersScreen({
               <LarButton
                 variant="secondary"
                 onClick={() =>
-                  selected.origin === 'task'
-                    ? onOpenTask(selected.linked_id!)
-                    : onOpenAgenda(selected.linked_id!, chosen?.date ?? '')
+                  expiry
+                    ? onOpenDocument?.(selected.linked_id!)
+                    : selected.origin === 'task'
+                      ? onOpenTask(selected.linked_id!)
+                      : onOpenAgenda(selected.linked_id!, chosen?.date ?? '')
                 }
               >
-                {selected.origin === 'task' ? 'Abrir em Tarefas' : 'Abrir na Agenda'}
+                {expiry ? 'Abrir o documento' : selected.origin === 'task' ? 'Abrir em Tarefas' : 'Abrir na Agenda'}
               </LarButton>
             )}
             {(selected.recurrence || !manual) && (
@@ -345,9 +368,12 @@ export function RemindersScreen({
                 {selected.active ? 'Pausar' : 'Retomar'}
               </LarButton>
             )}
-            <LarButton variant="ghost" onClick={() => setRemoving(selected)}>
-              Apagar
-            </LarButton>
+            {/* O de validade sai junto com o documento. */}
+            {!expiry && (
+              <LarButton variant="ghost" onClick={() => setRemoving(selected)}>
+                Apagar
+              </LarButton>
+            )}
             <LarButton variant="ghost" onClick={() => setChosen(null)}>
               Fechar
             </LarButton>
