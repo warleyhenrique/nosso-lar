@@ -5,6 +5,7 @@ import lar.app.files.Opening
 import lar.app.network.HouseException
 import lar.app.network.HttpHouse
 import lar.app.push.PushAddress
+import lar.app.today.adminText
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
 import kotlin.test.Test
@@ -16,6 +17,31 @@ import kotlin.test.assertNull
 private const val ID = "01890000-0000-7000-8000-000000000001"
 
 class HttpHouseTest {
+    @Test
+    fun `le os avisos do servidor, mesmo um que este app nao conhece`() =
+        runTest {
+            MockWebServer().use { server ->
+                server.enqueue(
+                    MockResponse()
+                        .setHeader("Content-Type", "application/json")
+                        .setBody(
+                            """{"alerts":[{"kind":"disk_high","pct":82},""" +
+                                """{"kind":"backup_stale","since":"2027-06-08T03:07:00-03:00"},{"kind":"novo"}]}""",
+                        ),
+                )
+                server.start()
+                val house = HttpHouse("0.13.0 (7)") { server.url("/api/v1").toString() }
+
+                val alerts = house.serverStatus("casa", "segredo")
+
+                assertEquals(
+                    listOf("Disco do servidor em 82%", "O backup não roda desde 08/06"),
+                    alerts.mapNotNull(::adminText),
+                )
+                assertEquals("/api/v1/server/status", server.takeRequest().path)
+            }
+        }
+
     @Test
     fun `manda e apaga o endereco de push`() =
         runTest {

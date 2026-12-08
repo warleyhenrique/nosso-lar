@@ -137,6 +137,12 @@ internal fun TasksScreen(
     state: HomeState,
     refreshing: Boolean,
     model: LarViewModel,
+    /** A tarefa pedida de outra tela; `jumped` avisa que já abriu. */
+    jumpTo: String? = null,
+    jumped: () -> Unit = {},
+    /** O Hoje pediu um formulário novo; `started` avisa que já abriu. */
+    startNew: Boolean = false,
+    started: () -> Unit = {},
 ) {
     val actions =
         remember(model) {
@@ -158,7 +164,7 @@ internal fun TasksScreen(
             delay(MINUTE)
         }
     }
-    TasksContent(state, refreshing, now, actions)
+    TasksContent(state, refreshing, now, actions, jumpTo, jumped, startNew, started)
 }
 
 @Composable
@@ -167,6 +173,10 @@ internal fun TasksContent(
     refreshing: Boolean,
     now: Instant,
     actions: TaskActions,
+    jumpTo: String? = null,
+    jumped: () -> Unit = {},
+    startNew: Boolean = false,
+    started: () -> Unit = {},
 ) {
     // Nulo: a lista. Vazio: tarefa nova.
     var editing by rememberSaveable { mutableStateOf<String?>(null) }
@@ -181,6 +191,21 @@ internal fun TasksContent(
             showDone = rememberSaveable { mutableStateOf(false) },
             scroll = rememberScrollState(),
         )
+
+    LaunchedEffect(jumpTo) {
+        if (jumpTo != null) {
+            editing = null
+            opened = jumpTo
+            jumped()
+        }
+    }
+    LaunchedEffect(startNew) {
+        if (startNew) {
+            opened = null
+            editing = ""
+            started()
+        }
+    }
 
     val id = editing
     if (id != null) {

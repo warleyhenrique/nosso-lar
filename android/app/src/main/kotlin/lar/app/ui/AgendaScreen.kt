@@ -140,6 +140,9 @@ internal fun AgendaScreen(
     /** O dia pedido de outra tela (`AAAA-MM-DD`); `jumped` avisa que já foi aberto. */
     jumpTo: String? = null,
     jumped: () -> Unit = {},
+    /** O Hoje pediu um formulário novo; `started` avisa que já abriu. */
+    startNew: Boolean = false,
+    started: () -> Unit = {},
 ) {
     val actions =
         remember(model) {
@@ -160,7 +163,17 @@ internal fun AgendaScreen(
             delay(MINUTE)
         }
     }
-    AgendaContent(state, refreshing, now, ZoneId.systemDefault(), actions, jumpTo = jumpTo, jumped = jumped)
+    AgendaContent(
+        state,
+        refreshing,
+        now,
+        ZoneId.systemDefault(),
+        actions,
+        jumpTo = jumpTo,
+        jumped = jumped,
+        startNew = startNew,
+        started = started,
+    )
 }
 
 /** O evento aberto: o id dele e a data original da ocorrência. */
@@ -176,6 +189,8 @@ internal fun AgendaContent(
     start: AgendaView = AgendaView.Week,
     jumpTo: String? = null,
     jumped: () -> Unit = {},
+    startNew: Boolean = false,
+    started: () -> Unit = {},
 ) {
     val today = homeNow(now).toLocalDate()
     var view by rememberSaveable { mutableStateOf(start) }
@@ -203,6 +218,16 @@ internal fun AgendaContent(
             actions.filter(AgendaFilter())
             scroll.scrollTo(0)
             jumped()
+        }
+    }
+
+    LaunchedEffect(startNew) {
+        if (startNew) {
+            selected = today.toString()
+            opened = null
+            party = null
+            editing = ""
+            started()
         }
     }
 

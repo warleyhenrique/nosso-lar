@@ -10,6 +10,7 @@ import kotlinx.serialization.json.long
 import lar.api.client.AttachmentsApi
 import lar.api.client.DevicesApi
 import lar.api.client.HelloApi
+import lar.api.client.ServerApi
 import lar.api.client.SyncApi
 import lar.api.client.UsersApi
 import lar.api.infrastructure.ClientError
@@ -59,6 +60,7 @@ import lar.app.sync.TASK
 import lar.app.sync.TASK_COMPLETION
 import lar.app.sync.UPSERT
 import lar.app.sync.USER
+import lar.app.today.AdminAlert
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -204,6 +206,15 @@ class HttpHouse(
         host: String,
         token: String,
     ): Me = call { DevicesApi(baseUrl(host), client(token)).getCurrentDevice() }.me
+
+    /** Os avisos do servidor e do backup. Só o admin recebe. */
+    suspend fun serverStatus(
+        host: String,
+        token: String,
+    ): List<AdminAlert> =
+        call { ServerApi(baseUrl(host), client(token)).getServerStatus() }.alerts.map {
+            AdminAlert(it.kind.value, it.since?.toString(), it.days, it.pct)
+        }
 
     suspend fun devices(
         host: String,

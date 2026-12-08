@@ -85,6 +85,7 @@ import lar.app.tasks.completionFields
 import lar.app.tasks.doneFields
 import lar.app.tasks.dueDate
 import lar.app.tasks.recurrence
+import lar.app.today.completionToUndo
 import lar.app.ui.AccessApi
 import java.time.Instant
 import java.time.ZoneId
@@ -131,6 +132,11 @@ data class HomeState(
     /** Os arquivos que estão neste celular, pelo hash. */
     val localFiles: Map<String, LocalFile> = emptyMap(),
     val fileLimit: Long = DEFAULT_LIMIT,
+    /** O filtro do Hoje, guardado no celular. */
+    val todayOnlyMine: Boolean = false,
+    /** Os avisos do servidor (só o admin tem), como `packAlerts` guarda. */
+    val serverStatus: String? = null,
+    val serverStatusAt: Long? = null,
 )
 
 private class HomeFiles(
@@ -231,6 +237,9 @@ private fun watchHome(database: LarDatabase): Flow<HomeState> {
                 completions = completions,
                 agendaFilter = AgendaFilter(meta[MetaKeys.AGENDA_PERSON], meta[MetaKeys.AGENDA_TAG]),
                 birthdaysOn = meta[MetaKeys.BIRTHDAYS] != "0",
+                todayOnlyMine = meta[MetaKeys.TODAY_ONLY_ME] == "1",
+                serverStatus = meta[MetaKeys.SERVER_STATUS],
+                serverStatusAt = meta[MetaKeys.SERVER_STATUS_AT]?.toLongOrNull(),
             )
         }
     val warnings =
@@ -468,6 +477,22 @@ class LarViewModel(
     fun saveEvents(operations: List<Operation>) {
         val database = store.current() ?: return
         change { engine -> perform(RoomSyncStore(database), engine, operations) }
+    }
+
+    /** "Desfazer" do Hoje. `task` é a linha como estava antes de marcar. */
+    fun undoTask(task: LocalRow) {
+        if (task.recurrence() == null) {
+            markTask(task, false)
+        } else {
+            completionToUndo(home.value?.completions.orEmpty(), task)?.let(::unmark)
+        }
+    }
+
+    fun todayOnlyMine(on: Boolean) {
+        val database = store.current() ?: return
+        viewModelScope.launch {
+            onDatabase { database.sync().put(LocalMeta(MetaKeys.TODAY_ONLY_ME, if (on) "1" else "0")) }
+        }
     }
 
     fun filterAgenda(filter: AgendaFilter) {

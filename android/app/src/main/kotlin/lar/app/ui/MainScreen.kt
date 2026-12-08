@@ -25,13 +25,15 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import lar.app.HomeState
 import lar.app.LarViewModel
 import lar.app.R
+import lar.app.lists.archived
+import lar.app.lists.orderLists
 import lar.app.reminders.FROM_DOCUMENT
 import lar.app.reminders.FROM_EVENT
 import lar.app.reminders.Firing
 import lar.app.ui.kit.BottomBar
 import lar.app.ui.kit.NavItem
 
-/** As abas do app. Hoje entra na fatia dela. */
+/** As abas do app. Abre no Hoje. */
 @Composable
 fun MainScreen(
     state: HomeState,
@@ -39,7 +41,10 @@ fun MainScreen(
     model: LarViewModel,
     leaveButton: @Composable () -> Unit,
 ) {
-    var tab by rememberSaveable { mutableStateOf("lists") }
+    var tab by rememberSaveable { mutableStateOf("today") }
+    // O que o Hoje pediu para abrir: um formulário novo ou uma tarefa.
+    var create by rememberSaveable { mutableStateOf<String?>(null) }
+    var task by rememberSaveable { mutableStateOf<String?>(null) }
     // Guarda o que estava aberto em cada aba ao trocar.
     val tabs = rememberSaveableStateHolder()
     // O dia que a tela de uma pessoa pediu para a Agenda abrir.
@@ -79,18 +84,83 @@ fun MainScreen(
             agendaDay = firing.itemDate?.toString()
             tab = "agenda"
         } else {
+            task = firing.itemId
             tab = "tasks"
         }
     }
+
+    fun openMore(screen: String?) {
+        more = screen
+        tab = "more"
+    }
+
+    fun add(kind: String) {
+        create = kind
+        when (kind) {
+            ADD_EVENT -> tab = "agenda"
+            ADD_TASK -> tab = "tasks"
+            ADD_REMINDER -> openMore("reminders")
+            ADD_DOCUMENT -> openMore("documents")
+            ADD_ITEM -> {
+                // O campo de adicionar fica sempre à vista: basta abrir numa lista de compras.
+                val shopping = orderLists(state.lists).filter { it.text("kind") == "shopping" && !it.archived() }
+                if (shopping.none { it.id == state.lastList }) shopping.firstOrNull()?.let { model.openList(it.id) }
+                create = null
+                tab = "lists"
+            }
+        }
+    }
+    val today =
+        TodayActions(
+            refresh = model::refresh,
+            dismissNotice = model::dismissNotice,
+            onlyMine = model::todayOnlyMine,
+            done = { model.markTask(it, true) },
+            undo = model::undoTask,
+            openTask = {
+                task = it
+                tab = "tasks"
+            },
+            openAgenda = {
+                agendaDay = it
+                tab = "agenda"
+            },
+            openReminders = { openMore("reminders") },
+            openReminderItem = ::openItem,
+            openList = {
+                it?.let(model::openList)
+                tab = "lists"
+            },
+            openDocument = { if (it == null) openMore("documents") else showDocument(it) },
+            add = ::add,
+        )
     Surface(Modifier.fillMaxSize()) {
         Column {
             Box(Modifier.weight(1f).consumeWindowInsets(WindowInsets.navigationBars)) {
                 tabs.SaveableStateProvider(tab) {
                     when (tab) {
+                        "today" -> TodayScreen(state, refreshing, model, today)
                         "agenda" ->
-                            AgendaScreen(state, refreshing, model, jumpTo = agendaDay, jumped = { agendaDay = null })
+                            AgendaScreen(
+                                state,
+                                refreshing,
+                                model,
+                                jumpTo = agendaDay,
+                                jumped = { agendaDay = null },
+                                startNew = create == ADD_EVENT,
+                                started = { create = null },
+                            )
                         "lists" -> ListsScreen(state, refreshing, model)
-                        "tasks" -> TasksScreen(state, refreshing, model)
+                        "tasks" ->
+                            TasksScreen(
+                                state,
+                                refreshing,
+                                model,
+                                jumpTo = task,
+                                jumped = { task = null },
+                                startNew = create == ADD_TASK,
+                                started = { create = null },
+                            )
                         else -> {
                             BackHandler(enabled = more != null) { more = null }
                             when (more) {
@@ -100,9 +170,25 @@ fun MainScreen(
                                         tab = "agenda"
                                     }
                                 "reminders" ->
-                                    RemindersScreen(state, refreshing, model, ::openItem, ::showDocument)
+                                    RemindersScreen(
+                                        state,
+                                        refreshing,
+                                        model,
+                                        ::openItem,
+                                        ::showDocument,
+                                        startNew = create == ADD_REMINDER,
+                                        started = { create = null },
+                                    )
                                 "documents" ->
-                                    DocumentsScreen(state, refreshing, model, document) { document = null }
+                                    DocumentsScreen(
+                                        state,
+                                        refreshing,
+                                        model,
+                                        document,
+                                        { document = null },
+                                        startNew = create == ADD_DOCUMENT,
+                                        started = { create = null },
+                                    )
                                 "settings" ->
                                     SettingsContent(
                                         state,
@@ -149,7 +235,7 @@ internal fun AppBottomBar(
     select: (String) -> Unit,
 ) {
     BottomBar {
-        NavItem(R.drawable.ms_today, "Hoje", soon = true)
+        NavItem(R.drawable.ms_today, "Hoje", selected = tab == "today") { select("today") }
         NavItem(R.drawable.ms_calendar_month, "Agenda", selected = tab == "agenda") { select("agenda") }
         NavItem(R.drawable.ms_checklist, "Listas", selected = tab == "lists") { select("lists") }
         NavItem(R.drawable.ms_task_alt, "Tarefas", selected = tab == "tasks") { select("tasks") }

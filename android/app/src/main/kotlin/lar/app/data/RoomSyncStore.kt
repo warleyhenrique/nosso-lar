@@ -58,6 +58,13 @@ object MetaKeys {
 
     /** Quanto os arquivos podem ocupar neste celular, em bytes. */
     const val FILE_LIMIT = "files.limit"
+
+    /** "1": o Hoje em "Só eu". */
+    const val TODAY_ONLY_ME = "today.only_me"
+
+    /** Os avisos do servidor que o admin viu por último, e quando. */
+    const val SERVER_STATUS = "server.alerts"
+    const val SERVER_STATUS_AT = "server.alerts_at"
 }
 
 private val TEXT_FIELDS =
@@ -402,6 +409,11 @@ fun LarDatabase.keepRole(role: String) =
         val dao = sync()
         val before = dao.meta(MetaKeys.ROLE)
         dao.put(LocalMeta(MetaKeys.ROLE, role))
+        // A situação do servidor é só do admin: quem deixa de ser não fica com a guardada.
+        if (role != "admin") {
+            dao.clear(MetaKeys.SERVER_STATUS)
+            dao.clear(MetaKeys.SERVER_STATUS_AT)
+        }
         if (role == "child") {
             val files = attachments()
             files.marks().forEach {

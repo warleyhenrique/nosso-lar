@@ -176,6 +176,9 @@ internal fun RemindersScreen(
     model: LarViewModel,
     openItem: (Firing) -> Unit,
     openDocument: (String) -> Unit,
+    /** O Hoje pediu um formulário novo; `started` avisa que já abriu. */
+    startNew: Boolean = false,
+    started: () -> Unit = {},
 ) {
     val actions =
         remember(model) {
@@ -195,7 +198,16 @@ internal fun RemindersScreen(
             delay(MINUTE)
         }
     }
-    RemindersContent(state, refreshing, now, ZoneId.systemDefault(), actions, rememberAlarmHealth())
+    RemindersContent(
+        state,
+        refreshing,
+        now,
+        ZoneId.systemDefault(),
+        actions,
+        rememberAlarmHealth(),
+        startNew,
+        started,
+    )
 }
 
 @Composable
@@ -206,6 +218,8 @@ internal fun RemindersContent(
     zone: ZoneId,
     actions: ReminderActions,
     health: AlarmHealth,
+    startNew: Boolean = false,
+    started: () -> Unit = {},
 ) {
     var all by rememberSaveable { mutableStateOf(false) }
     var old by rememberSaveable { mutableStateOf(false) }
@@ -216,6 +230,14 @@ internal fun RemindersContent(
     var openedKey by rememberSaveable { mutableStateOf<String?>(null) }
     val userId = state.userId.orEmpty()
     val data = state.reminderData()
+
+    LaunchedEffect(startNew) {
+        if (startNew) {
+            opened = null
+            editing = ""
+            started()
+        }
+    }
 
     val id = editing
     if (id != null) {

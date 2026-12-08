@@ -31,6 +31,7 @@ import lar.app.network.HttpHouse
 import lar.app.push.RoomPushMeta
 import lar.app.push.reportPush
 import lar.app.reminders.AlarmCenter
+import lar.app.today.packAlerts
 
 enum class SyncOutcome { Done, Failed, Revoked, NotPaired }
 
@@ -83,6 +84,11 @@ object Syncer {
                         FileOps.dropShared(context, everything = true)
                     }
                     dao.put(LocalMeta(MetaKeys.USER_ID, me.userId.toString()))
+                    if (me.role.value == "admin") {
+                        val alerts = house.serverStatus(vault.host, vault.token)
+                        dao.put(LocalMeta(MetaKeys.SERVER_STATUS, packAlerts(alerts)))
+                        dao.put(LocalMeta(MetaKeys.SERVER_STATUS_AT, System.currentTimeMillis().toString()))
+                    }
                 } catch (error: HouseException) {
                     Log.w("NossoLar", "papel não conferido: ${error.javaClass.simpleName}")
                 }

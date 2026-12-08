@@ -126,6 +126,9 @@ internal fun DocumentsScreen(
     model: LarViewModel,
     jumpTo: String?,
     jumped: () -> Unit,
+    /** O Hoje pediu um formulário novo; `started` avisa que já abriu. */
+    startNew: Boolean = false,
+    started: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val actions =
@@ -148,7 +151,7 @@ internal fun DocumentsScreen(
                 accessLog = { FileOps.accessLog(app, it) },
             )
         }
-    DocumentsContent(state, refreshing, LocalDate.now(), actions, jumpTo, jumped)
+    DocumentsContent(state, refreshing, LocalDate.now(), actions, jumpTo, jumped, startNew, started)
 }
 
 @Composable
@@ -159,6 +162,8 @@ internal fun DocumentsContent(
     actions: DocumentActions,
     jumpTo: String? = null,
     jumped: () -> Unit = {},
+    startNew: Boolean = false,
+    started: () -> Unit = {},
 ) {
     // A criança não vê documentos, nem os que o celular ainda guardava.
     if (isChild(state.role)) {
@@ -182,6 +187,15 @@ internal fun DocumentsContent(
             editing = null
             viewing = null
             jumped()
+        }
+    }
+
+    LaunchedEffect(startNew) {
+        if (startNew) {
+            opened = null
+            viewing = null
+            editing = ""
+            started()
         }
     }
 
