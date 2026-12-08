@@ -19,6 +19,7 @@ const app = await buildApp({
   db,
   logger: true,
   filesDir,
+  ...(process.env.LAR_STATUS_DIR && { statusDir: process.env.LAR_STATUS_DIR }),
   ...(push && { push }),
 });
 if (!push) app.log.warn('push desligado: faltam LAR_PUSH_ORIGIN, NTFY_URL ou NTFY_PUBLISH_TOKEN');

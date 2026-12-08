@@ -86,11 +86,19 @@ services:
       NTFY_URL: 'http://ntfy:80'
       NTFY_PUBLISH_TOKEN: '${NTFY_PUBLISH_TOKEN:-}'
       LAR_FILES_DIR: /data/files
+      LAR_STATUS_DIR: /data/backup-status
     # Os arquivos e as fotos, no disco cifrado. A pasta é do usuário 1000 (criar-disco.sh).
     volumes:
       - type: bind
         source: '${LAR_DATA_DIR:?}/files'
         target: /data/files
+        bind:
+          create_host_path: false
+      # A situação do backup, só para ler. A pasta, e não o arquivo: o backup o troca por inteiro.
+      - type: bind
+        source: '${LAR_DATA_DIR:?}/backup-status'
+        target: /data/backup-status
+        read_only: true
         bind:
           create_host_path: false
     depends_on:

@@ -25,6 +25,7 @@ import { listRoutes } from './modules/lists/routes.js';
 import { peopleRoutes } from './modules/people/routes.js';
 import { eventRoutes } from './modules/events/routes.js';
 import { reminderRoutes } from './modules/reminders/routes.js';
+import { serverStatusRoutes } from './modules/server-status/routes.js';
 import { taskRoutes } from './modules/tasks/routes.js';
 import { userRoutes } from './modules/users/routes.js';
 import { Notifier } from './push/notifier.js';
@@ -46,6 +47,8 @@ export interface AppOptions {
   filesDir?: string;
   /** Quem desenha as miniaturas. Trocado nos testes. */
   thumbnail?: Thumbnailer;
+  /** A pasta com a situação do backup (docs/08-operacao.md). */
+  statusDir?: string;
 }
 
 declare module 'fastify' {
@@ -67,6 +70,7 @@ export async function buildApp({
   push,
   filesDir,
   thumbnail = makeThumbnail,
+  statusDir,
 }: AppOptions): Promise<FastifyInstance> {
   const contract = await loadContract();
   const app = Fastify({
@@ -115,6 +119,7 @@ export async function buildApp({
   await app.register(attachmentRoutes, { prefix: '/api/v1', db, now, contract, thumbnail });
   await app.register(userRoutes, { prefix: '/api/v1', db, now, hashParams, contract });
   await app.register(syncRoutes, { prefix: '/api/v1', db, now, contract });
+  await app.register(serverStatusRoutes, { prefix: '/api/v1', now, contract, statusDir });
   await app.register(fileRoutes, { prefix: '/api/v1', db, now });
   await serveWeb(app, webRoot);
 
