@@ -25,7 +25,7 @@ android {
         targetSdk = 37
         // O Android só instala por cima com um número maior e a mesma assinatura (ADR 0035).
         versionCode = build
-        versionName = "0.13.0-$commit"
+        versionName = "0.14.0-$commit"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 

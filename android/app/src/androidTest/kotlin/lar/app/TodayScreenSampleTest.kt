@@ -26,7 +26,9 @@ import lar.app.ui.AlarmHealth
 import lar.app.ui.AppBottomBar
 import lar.app.ui.TodayActions
 import lar.app.ui.TodayContent
+import lar.app.ui.UpdateRequired
 import lar.app.ui.theme.LarTheme
+import lar.app.update.UpdateStatus
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -142,6 +144,25 @@ class TodayScreenSampleTest {
         // Critério 6: sem saúde e sem alimentação na F1.
         compose.onNodeWithText("Remédios de hoje").assertDoesNotExist()
         compose.onNodeWithText("Alimentação").assertDoesNotExist()
+    }
+
+    @Test
+    fun versaoNova() {
+        var asked = 0
+        show(family.copy(update = "0.14.0-abc"), TodayActions(update = { asked++ }))
+        compose.onNodeWithText("Tem uma versão nova do app").assertIsDisplayed()
+        png("hoje-versao-nova.png")
+        compose.onNodeWithText("Atualizar").performClick()
+        assertEquals(1, asked)
+    }
+
+    @Test
+    fun atualizeOApp() {
+        compose.setContent {
+            LarTheme { Surface(Modifier.fillMaxSize()) { UpdateRequired(UpdateStatus.Idle) {} } }
+        }
+        compose.onNodeWithText("Atualize o app").assertIsDisplayed()
+        png("atualize-o-app.png")
     }
 
     @Test

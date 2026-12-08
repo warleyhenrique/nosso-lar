@@ -15,6 +15,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -68,6 +69,8 @@ import lar.app.ui.kit.LarSnackbar
 import lar.app.ui.kit.ListRow
 import lar.app.ui.theme.LarIcon
 import lar.app.ui.theme.LarTheme
+import lar.app.update.UpdateStatus
+import lar.app.update.Updater
 import java.time.Instant
 import java.time.ZoneId
 
@@ -107,6 +110,8 @@ internal class TodayActions(
     /** Nulo abre os documentos. */
     val openDocument: (String?) -> Unit = {},
     val add: (String) -> Unit = {},
+    /** Baixa e instala a versão nova do app. */
+    val update: () -> Unit = {},
 )
 
 internal fun HomeState.todayData() =
@@ -125,6 +130,7 @@ internal fun HomeState.todayData() =
         documentTypes = documentTypes,
         lists = lists,
         items = items,
+        update = update != null,
     )
 
 @Composable
@@ -288,11 +294,27 @@ private fun AlertsCard(
     val shown = today.alerts.take(CARD_LINES)
     // "Ver tudo" abre o módulo do primeiro que ficou de fora.
     val hidden = today.alerts.getOrNull(CARD_LINES)
+    val updating by Updater.status.collectAsState()
     TodayCard(
         "Avisos",
         shown.map { alert ->
             @Composable {
                 when (alert) {
+                    Alert.Update ->
+                        ListRow(
+                            title = "Tem uma versão nova do app",
+                            support = updateText(updating),
+                            leading = { LarIcon(R.drawable.ms_download, null) },
+                            trailing = {
+                                LarButton(
+                                    "Atualizar",
+                                    actions.update,
+                                    variant = LarButtonVariant.Ghost,
+                                    size = LarButtonSize.Sm,
+                                    enabled = updating != UpdateStatus.Downloading,
+                                )
+                            },
+                        )
                     is Alert.Expiring ->
                         ListRow(
                             title = alert.text,

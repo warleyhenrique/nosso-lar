@@ -32,6 +32,7 @@ import lar.app.reminders.FROM_EVENT
 import lar.app.reminders.Firing
 import lar.app.ui.kit.BottomBar
 import lar.app.ui.kit.NavItem
+import lar.app.update.Updater
 
 /** As abas do app. Abre no Hoje. */
 @Composable
@@ -41,6 +42,12 @@ fun MainScreen(
     model: LarViewModel,
     leaveButton: @Composable () -> Unit,
 ) {
+    val context = LocalContext.current
+    if (state.updateRequired) {
+        val status by Updater.status.collectAsStateWithLifecycle()
+        Surface(Modifier.fillMaxSize()) { UpdateRequired(status) { Updater.start(context) } }
+        return
+    }
     var tab by rememberSaveable { mutableStateOf("today") }
     // O que o Hoje pediu para abrir: um formulário novo ou uma tarefa.
     var create by rememberSaveable { mutableStateOf<String?>(null) }
@@ -136,6 +143,7 @@ fun MainScreen(
             },
             openDocument = { if (it == null) openMore("documents") else showDocument(it) },
             add = ::add,
+            update = { Updater.start(context) },
         )
     Surface(Modifier.fillMaxSize()) {
         Column {
