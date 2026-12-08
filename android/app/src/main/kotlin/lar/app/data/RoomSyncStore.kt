@@ -182,13 +182,13 @@ fun DocumentEntity.toLocal(): LocalRow {
     return LocalRow(id, values, versionsOf(versions), parse(confirmed), isNew, rejection, DOCUMENT)
 }
 
-private fun LocalRow.number(field: String): Long? = (values[field] as? JsonPrimitive)?.longOrNull
+private fun LocalRow.days(field: String): Long? = (values[field] as? JsonPrimitive)?.longOrNull
 
 private fun LocalRow.toDocumentType() =
     DocumentTypeEntity(
         id = id,
         name = text("name").orEmpty(),
-        noticeDays = number("notice_days"),
+        noticeDays = days("notice_days"),
         builtin = flag("builtin", false),
         versions = versionsJson(versions),
         confirmed = JsonObject(confirmed).toString(),
@@ -205,7 +205,7 @@ private fun LocalRow.toDocument() =
         number = text("number"),
         issuedOn = text("issued_on"),
         expiresOn = text("expires_on"),
-        noticeDays = number("notice_days"),
+        noticeDays = days("notice_days"),
         notes = text("notes"),
         versions = versionsJson(versions),
         confirmed = JsonObject(confirmed).toString(),
