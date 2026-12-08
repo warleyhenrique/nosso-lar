@@ -74,9 +74,19 @@ const MENU_ITEM = cx(
 export const printPath = (listId: string) => `/listas/${listId}/imprimir`;
 
 /** Web "Listas": as listas à esquerda; os itens da escolhida e, abaixo, "Sempre compramos". */
-export function ListsScreen({ onExpired }: { onExpired: () => void }) {
+export function ListsScreen({
+  onExpired,
+  openId = '',
+  startItem = false,
+}: {
+  onExpired: () => void;
+  /** A lista que o Hoje pediu para abrir. */
+  openId?: string;
+  /** Vindo do "Adicionar" do Hoje: o foco já vai para o campo de item. */
+  startItem?: boolean;
+}) {
   const [lists, setLists] = useState<List[] | null>(null);
-  const [selectedId, setSelectedId] = useState('');
+  const [selectedId, setSelectedId] = useState(openId);
   /** `null` enquanto a lista escolhida não chegou. */
   const [items, setItems] = useState<ListItem[] | null>(null);
   const [names, setNames] = useState<Map<string, string>>(new Map());
@@ -100,6 +110,14 @@ export function ListsScreen({ onExpired }: { onExpired: () => void }) {
   const [removal, setRemoval] = useState<{ listId: string; id: string } | null>(null);
 
   const selected = lists?.find((list) => list.id === selectedId);
+
+  // `!!selected`: o campo só existe depois que as listas chegam.
+  const focused = useRef(false);
+  useEffect(() => {
+    if (!startItem || focused.current || !selected) return;
+    focused.current = true;
+    addForm.current?.querySelector('input')?.focus();
+  }, [startItem, !!selected]);
 
   const fail = useCallback(
     (problem: ApiError) => {

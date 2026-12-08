@@ -13,6 +13,8 @@ import { PeopleSection } from './people';
 import { REMINDERS_PATH, RemindersScreen } from './reminders';
 import { Shell } from './shell';
 import { TASKS_PATH, TasksScreen } from './tasks';
+import { TodayScreen } from './today';
+import type { AddKind, TodayLinks } from './today';
 
 /** Moldura das telas de entrada: um cartão no meio, com a marca e o nome da casa (quadro "Entrar"). */
 export function Frame({ homeName, children }: { homeName: string; children: ReactNode }) {
@@ -166,16 +168,17 @@ export function ChangePasswordScreen({
   );
 }
 
+const TODAY_PATH = '/';
 const DEVICES_PATH = '/familia/celulares';
 const PRINT_PATH = /^\/listas\/([0-9a-fA-F-]+)\/imprimir$/;
 
-// O início ainda não tem tela própria (o Hoje é a F1.7): quem chega vai para Listas.
+// Um endereço desconhecido vai para o Hoje.
 // Feito na leitura do endereço, e não num efeito, para não desfazer um clique que chegue antes dele.
 function currentPath(): string {
   const path = window.location.pathname;
-  if (path === AGENDA_PATH || path === LISTS_PATH || path === TASKS_PATH || path === DEVICES_PATH || path === REMINDERS_PATH || path === DOCUMENTS_PATH || PRINT_PATH.test(path)) return path;
-  window.history.replaceState(null, '', LISTS_PATH);
-  return LISTS_PATH;
+  if (path === TODAY_PATH || path === AGENDA_PATH || path === LISTS_PATH || path === TASKS_PATH || path === DEVICES_PATH || path === REMINDERS_PATH || path === DOCUMENTS_PATH || PRINT_PATH.test(path)) return path;
+  window.history.replaceState(null, '', TODAY_PATH);
+  return TODAY_PATH;
 }
 
 export function HomeScreen({
@@ -197,11 +200,17 @@ export function HomeScreen({
   const [openEvent, setOpenEvent] = useState<{ eventId: string; date: string }>();
   /** O documento que Lembretes pediu para abrir. */
   const [documentId, setDocumentId] = useState('');
+  /** A lista que o Hoje pediu para abrir. */
+  const [listId, setListId] = useState('');
+  /** O formulário novo que o "Adicionar" do Hoje pediu. */
+  const [creating, setCreating] = useState<AddKind>();
   useEffect(() => {
     const back = () => {
       setTaskId('');
       setOpenEvent(undefined);
       setDocumentId('');
+      setListId('');
+      setCreating(undefined);
       setPath(currentPath());
     };
     window.addEventListener('popstate', back);
@@ -212,6 +221,8 @@ export function HomeScreen({
     setTaskId('');
     setOpenEvent(undefined);
     setDocumentId('');
+    setListId('');
+    setCreating(undefined);
     window.history.pushState(null, '', to);
     setPath(to);
   }
@@ -222,7 +233,10 @@ export function HomeScreen({
   const agenda = path === AGENDA_PATH;
   const reminders = path === REMINDERS_PATH;
   const documents = path === DOCUMENTS_PATH;
-  const title = family
+  const today = path === TODAY_PATH;
+  const title = today
+    ? 'Hoje'
+    : family
     ? 'Família'
     : tasks
       ? 'Tarefas'
@@ -247,13 +261,49 @@ export function HomeScreen({
   // Sem o menu: só o que vai para o papel.
   if (printing) return <PrintList listId={printing} onExpired={onExpired} />;
 
+  const openEventIn = (eventId?: string, date?: string) => {
+    navigate(AGENDA_PATH);
+    if (eventId) setOpenEvent({ eventId, date: date ?? '' });
+  };
+  const openTaskIn = (id?: string) => {
+    navigate(TASKS_PATH);
+    setTaskId(id ?? '');
+  };
+  const openDocumentIn = (id?: string) => {
+    navigate(DOCUMENTS_PATH);
+    setDocumentId(id ?? '');
+  };
+  const openListIn = (id?: string) => {
+    navigate(LISTS_PATH);
+    setListId(id ?? '');
+  };
+  const links: TodayLinks = {
+    agenda: openEventIn,
+    tasks: openTaskIn,
+    reminders: () => navigate(REMINDERS_PATH),
+    lists: openListIn,
+    documents: openDocumentIn,
+    add: (kind, shoppingListId) => {
+      const to = {
+        event: AGENDA_PATH,
+        task: TASKS_PATH,
+        reminder: REMINDERS_PATH,
+        item: LISTS_PATH,
+        document: DOCUMENTS_PATH,
+      }[kind];
+      navigate(to);
+      setListId(shoppingListId ?? '');
+      setCreating(kind);
+    },
+  };
+
   return (
     <Shell
       me={me}
       items={[
-        { label: 'Hoje', icon: 'today' },
+        { to: TODAY_PATH, label: 'Hoje', icon: 'today', current: today },
         { to: AGENDA_PATH, label: 'Agenda', icon: 'agenda', current: agenda },
-        { to: LISTS_PATH, label: 'Listas', icon: 'lists', current: !family && !tasks && !agenda && !reminders && !documents },
+        { to: LISTS_PATH, label: 'Listas', icon: 'lists', current: path === LISTS_PATH },
         { to: TASKS_PATH, label: 'Tarefas', icon: 'tasks', current: tasks },
         { to: REMINDERS_PATH, label: 'Lembretes', icon: 'reminder', current: reminders },
         { to: DEVICES_PATH, label: 'Família', icon: 'family', current: family },
@@ -265,41 +315,33 @@ export function HomeScreen({
       onLogout={onLogout}
     >
       {error && <Notice kind="error">{error}</Notice>}
-      {family ? (
+      {today ? (
+        <TodayScreen me={me} onExpired={onExpired} links={links} />
+      ) : family ? (
         <PeopleSection me={me} onExpired={onExpired} onSelfChanged={onSelfChanged} />
       ) : tasks ? (
-        <TasksScreen me={me} onExpired={onExpired} taskId={taskId} />
+        <TasksScreen me={me} onExpired={onExpired} taskId={taskId} startNew={creating === 'task'} />
       ) : reminders ? (
         <RemindersScreen
           me={me}
           onExpired={onExpired}
-          onOpenAgenda={(eventId, date) => {
-            navigate(AGENDA_PATH);
-            setOpenEvent({ eventId, date });
-          }}
-          onOpenTask={(id) => {
-            navigate(TASKS_PATH);
-            setTaskId(id);
-          }}
-          onOpenDocument={(id) => {
-            navigate(DOCUMENTS_PATH);
-            setDocumentId(id);
-          }}
+          startNew={creating === 'reminder'}
+          onOpenAgenda={openEventIn}
+          onOpenTask={openTaskIn}
+          onOpenDocument={openDocumentIn}
         />
       ) : documents ? (
-        <DocumentsScreen me={me} onExpired={onExpired} openId={documentId} />
+        <DocumentsScreen me={me} onExpired={onExpired} openId={documentId} startNew={creating === 'document'} />
       ) : agenda ? (
         <AgendaScreen
           openEvent={openEvent}
+          startNew={creating === 'event'}
           me={me}
           onExpired={onExpired}
-          onOpenTask={(id) => {
-            navigate(TASKS_PATH);
-            setTaskId(id);
-          }}
+          onOpenTask={openTaskIn}
         />
       ) : (
-        <ListsScreen onExpired={onExpired} />
+        <ListsScreen onExpired={onExpired} openId={listId} startItem={creating === 'item'} />
       )}
     </Shell>
   );

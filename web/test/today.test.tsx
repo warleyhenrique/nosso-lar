@@ -1,0 +1,136 @@
+// @vitest-environment happy-dom
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { Me, Person, Reminder, Task, User } from '../src/api';
+import { TodayScreen } from '../src/today';
+import type { TodayLinks } from '../src/today';
+
+const id = (n: number) => `019c0000-0000-7000-8000-00000000f${String(n).padStart(3, '0')}`;
+const person = (n: number, name: string): Person => ({ id: id(n), name, nickname: name, lives_here: true });
+const ana = person(1, 'Ana');
+const bruno = person(2, 'Bruno');
+const user = (n: number, one: Person): User => ({ id: id(n), person_id: one.id }) as User;
+const anaUser = user(30, ana);
+const brunoUser = user(31, bruno);
+const me = (one: User, name: string, role: Me['role']): Me =>
+  ({ user_id: one.id, person_id: one.person_id, name, role }) as Me;
+const anaMe = me(anaUser, 'Ana', 'admin');
+const brunoMe = me(brunoUser, 'Bruno', 'member');
+
+/** Quinta, 10/06/2027, 12:00 na casa. */
+const NOW = new Date('2027-06-10T15:00:00Z');
+
+const trash: Task = { id: id(40), title: 'Levar o lixo reciclável', assignee_person_id: bruno.id, due_date: '2027-06-10' };
+const laundry = {
+  id: id(52),
+  title: 'Tirar a roupa da máquina',
+  origin: 'manual',
+  recipient_user_ids: [brunoUser.id],
+  active: true,
+  timezone: 'America/Sao_Paulo',
+  fires_at: '2027-06-10T23:00:00Z',
+} as unknown as Reminder;
+
+let tasks: Task[];
+let reminders: Reminder[];
+let calls: Request[];
+let links: TodayLinks;
+
+beforeEach(() => {
+  // As horas são as de quem olha: o computador da casa.
+  vi.stubEnv('TZ', 'America/Sao_Paulo');
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  vi.setSystemTime(NOW);
+  localStorage.clear();
+  calls = [];
+  tasks = [trash];
+  reminders = [laundry];
+  links = { agenda: vi.fn(), tasks: vi.fn(), reminders: vi.fn(), lists: vi.fn(), documents: vi.fn(), add: vi.fn() };
+  vi.stubGlobal('fetch', async (request: Request) => {
+    calls.push(request.clone());
+    const path = new URL(request.url).pathname;
+    if (request.method === 'PATCH') {
+      const body = (await request.json()) as { done_at: string | null };
+      tasks = [body.done_at ? { ...trash, done_at: body.done_at } : trash];
+      return Response.json(tasks[0]);
+    }
+    if (path.endsWith('/server/status')) return Response.json({ alerts: [{ kind: 'backup_failed' }] });
+    if (path.endsWith('/tasks')) return Response.json(tasks);
+    if (path.endsWith('/people')) return Response.json([ana, bruno]);
+    if (path.endsWith('/users')) return Response.json([anaUser, brunoUser]);
+    if (path.endsWith('/reminders')) return Response.json(reminders);
+    return Response.json([]);
+  });
+});
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+  vi.unstubAllEnvs();
+});
+
+const open = (who: Me) => render(<TodayScreen me={who} onExpired={() => {}} links={links} />);
+const card = (name: string) => screen.findByRole('region', { name });
+const patches = () => calls.filter((call) => call.method === 'PATCH');
+
+describe('Hoje', () => {
+  it('Bruno vê a tarefa e o lembrete do dia, sem Administração nem saúde', async () => {
+    open(brunoMe);
+    expect(await screen.findByRole('heading', { name: 'Boa tarde, Bruno' })).toBeTruthy();
+    expect(within(await card('Tarefas de hoje')).getByText('Levar o lixo reciclável')).toBeTruthy();
+    const later = await card('Lembretes de hoje');
+    expect(within(later).getByText('Tirar a roupa da máquina')).toBeTruthy();
+    expect(within(later).getByText('20:00')).toBeTruthy();
+    expect(screen.queryByRole('region', { name: 'Administração' })).toBeNull();
+    expect(screen.queryByRole('region', { name: /Remédios|Alimentação/ })).toBeNull();
+    // Quem não é admin nem pergunta.
+    expect(calls.some((call) => call.url.endsWith('/server/status'))).toBe(false);
+  });
+
+  it('a admin vê o aviso do backup', async () => {
+    open(anaMe);
+    expect(within(await card('Administração')).getByText('O backup de hoje falhou')).toBeTruthy();
+  });
+
+  it('marca como feita e desfaz', async () => {
+    open(brunoMe);
+    fireEvent.click(await screen.findByRole('checkbox', { name: 'Feita: Levar o lixo reciclável' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Desfazer' }));
+    await vi.waitFor(() => expect(patches()).toHaveLength(2));
+    expect(await patches()[1]!.json()).toEqual({ done_at: null });
+    expect(await screen.findByRole('checkbox', { name: 'Feita: Levar o lixo reciclável' })).toBeTruthy();
+  });
+
+  it('"Só eu" fica guardado, e sem nada meu o dia fica vazio', async () => {
+    open(anaMe);
+    await card('Tarefas de hoje');
+    fireEvent.click(screen.getByRole('button', { name: 'Só eu' }));
+    expect(screen.queryByRole('region', { name: 'Tarefas de hoje' })).toBeNull();
+    expect(localStorage.getItem('lar.today.scope')).toBe('mine');
+  });
+
+  it('sem nada, convida a criar um evento', async () => {
+    tasks = [];
+    reminders = [];
+    open(brunoMe);
+    expect(await screen.findByRole('heading', { name: 'Nada para hoje. Aproveite a tarde.' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Novo evento' }));
+    expect(links.add).toHaveBeenCalledWith('event', undefined);
+  });
+
+  it('as linhas e o "Adicionar" levam aos módulos', async () => {
+    open(brunoMe);
+    fireEvent.click(await screen.findByRole('button', { name: 'Levar o lixo reciclável' }));
+    expect(links.tasks).toHaveBeenCalledWith(trash.id);
+    fireEvent.click(screen.getByRole('button', { name: 'Adicionar' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Documento' }));
+    expect(links.add).toHaveBeenCalledWith('document', undefined);
+  });
+
+  it('a criança não tem filtro nem "Adicionar"', async () => {
+    open({ ...brunoMe, role: 'child' });
+    await card('Tarefas de hoje');
+    expect(screen.queryByRole('button', { name: 'Adicionar' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Só eu' })).toBeNull();
+  });
+});

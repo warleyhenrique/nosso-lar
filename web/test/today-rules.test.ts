@@ -1,0 +1,113 @@
+import { describe, expect, it } from 'vitest';
+import type { DocumentType, FamilyDocument, Group, Person, Reminder, Task, User } from '../src/api';
+import { adminText, greeting, longDate, nothingToday, todayOf } from '../src/today-rules';
+import type { TodayData } from '../src/today-rules';
+
+const id = (n: number) => `019c0000-0000-7000-8000-00000000f${String(n).padStart(3, '0')}`;
+const person = (n: number, name: string): Person => ({ id: id(n), name, nickname: name, lives_here: true });
+const ana = person(1, 'Ana');
+const bruno = person(2, 'Bruno');
+const clara = person(3, 'Clara');
+const user = (n: number, one: Person): User => ({ id: id(n), person_id: one.id }) as User;
+const anaUser = user(30, ana);
+const brunoUser = user(31, bruno);
+const adults: Group = { id: id(10), name: 'adultos', member_person_ids: [ana.id] };
+
+/** Quinta, 10/06/2027, 12:00 na casa. */
+const NOW = new Date('2027-06-10T15:00:00Z');
+const ZONE = 'America/Sao_Paulo';
+
+const type: DocumentType = { id: id(50), name: 'CNH', notice_days: 60 } as DocumentType;
+const license: FamilyDocument = { id: id(51), type_id: type.id, person_id: ana.id, expires_on: '2027-07-20' } as FamilyDocument;
+const expiry: Reminder = {
+  id: id(52),
+  title: 'CNH',
+  origin: 'expiry',
+  linked_id: license.id,
+  recipient_user_ids: [anaUser.id],
+  active: true,
+  timezone: ZONE,
+} as Reminder;
+
+const trash: Task = { id: id(40), title: 'Levar o lixo reciclável', assignee_person_id: bruno.id, due_date: '2027-06-10' };
+const sign: Task = { id: id(41), title: 'Assinar a agenda escolar', assignee_person_id: ana.id, due_date: '2027-06-11' };
+const loose: Task = { id: id(42), title: 'Regar as plantas', due_date: '2027-06-10' };
+const late: Task = { id: id(43), title: 'Pagar a escola', assignee_group_id: adults.id, due_date: '2027-06-08' };
+
+const data = (userId: string, more: Partial<TodayData> = {}): TodayData => ({
+  userId,
+  users: [anaUser, brunoUser],
+  people: [ana, bruno, clara],
+  groups: [adults],
+  events: [],
+  exceptions: [],
+  tasks: [loose, trash, sign, late],
+  completions: [],
+  reminders: [expiry],
+  acks: [],
+  documents: [license],
+  documentTypes: [type],
+  lists: [],
+  items: new Map(),
+  ...more,
+});
+
+describe('o que o Hoje mostra', () => {
+  it('o documento vencendo aparece só para quem é avisado', () => {
+    const mine = todayOf(data(anaUser.id), NOW, ZONE, false);
+    expect(mine.alerts[0]).toEqual({ kind: 'expiring', documentId: license.id, text: 'Sua CNH vence em 40 dias' });
+    const his = todayOf(data(brunoUser.id), NOW, ZONE, false);
+    expect(his.alerts.filter((one) => one.kind === 'expiring')).toEqual([]);
+  });
+
+  it('o de outra pessoa leva o nome, e o vencido diz que venceu', () => {
+    const reminders = [{ ...expiry, recipient_user_ids: [brunoUser.id] }];
+    const today = todayOf(
+      data(brunoUser.id, { reminders, documents: [{ ...license, expires_on: '2027-06-01' }] }),
+      NOW,
+      ZONE,
+      false,
+    );
+    expect(today.alerts[0]).toMatchObject({ text: 'CNH de Ana venceu' });
+  });
+
+  it('as de hoje vão na ordem de quem faz, sem dono por último; a de outro dia é aviso', () => {
+    const today = todayOf(data(brunoUser.id), NOW, ZONE, false);
+    expect(today.tasks.map((task) => task.title)).toEqual(['Levar o lixo reciclável', 'Regar as plantas']);
+    expect(today.alerts.map((one) => one.kind === 'late' && one.task.title)).toEqual(['Pagar a escola']);
+  });
+
+  it('"Só eu" deixa o que eu faço, direto ou por grupo', () => {
+    const today = todayOf(data(anaUser.id), new Date('2027-06-11T15:00:00Z'), ZONE, true);
+    expect(today.tasks.map((task) => task.title)).toEqual(['Assinar a agenda escolar']);
+    expect(today.alerts.flatMap((one) => (one.kind === 'late' ? [one.task.title] : []))).toEqual(['Pagar a escola']);
+  });
+
+  it('uma linha por lista de compras com algo para pegar', () => {
+    const list = { id: id(60), name: 'Mercado', kind: 'shopping', archived: false, position: 1 } as TodayData['lists'][number];
+    const other = { ...list, id: id(61), name: 'Farmácia', position: 2 };
+    const items = new Map([
+      [list.id, [{ checked: false }, { checked: false }, { checked: true }]],
+      [other.id, [{ checked: true }]],
+    ]) as unknown as TodayData['items'];
+    expect(todayOf(data(anaUser.id, { lists: [other, list], items }), NOW, ZONE, false).shopping).toEqual([
+      { listId: list.id, text: 'Mercado: 2 itens' },
+    ]);
+  });
+});
+
+describe('os textos', () => {
+  it('a saudação, a data e o dia vazio seguem a hora da casa', () => {
+    expect(greeting(new Date('2027-06-10T08:00:00Z'), 'Ana')).toBe('Bom dia, Ana');
+    expect(greeting(new Date('2027-06-10T15:00:00Z'), 'Ana')).toBe('Boa tarde, Ana');
+    expect(greeting(new Date('2027-06-10T07:59:00Z'), undefined)).toBe('Boa noite');
+    expect(longDate(NOW)).toBe('Quinta, 10 de junho');
+    expect(nothingToday(NOW)).toBe('Nada para hoje. Aproveite a tarde.');
+  });
+
+  it('os avisos do administrador', () => {
+    expect(adminText({ kind: 'backup_stale', since: '2027-06-08T05:00:00Z' })).toBe('O backup não roda desde 08/06');
+    expect(adminText({ kind: 'disk_high', pct: 82 })).toBe('Disco do servidor em 82%');
+    expect(adminText({ kind: 'novo' as 'disk_high' })).toBeUndefined();
+  });
+});

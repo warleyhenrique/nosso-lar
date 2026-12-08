@@ -570,3 +570,10 @@ export async function createReminderAck(body: ReminderAckFields): Promise<ApiErr
   const { response, error } = await client().POST('/reminder-acks', { body });
   return response.ok ? null : failure(error).error;
 }
+
+export type ServerAlert = components['schemas']['ServerAlert'];
+
+export async function getServerStatus(): Promise<Result<components['schemas']['ServerStatus']>> {
+  const { data, error } = await client().GET('/server/status');
+  return data ? { data } : failure(error);
+}

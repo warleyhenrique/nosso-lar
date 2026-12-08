@@ -1,0 +1,477 @@
+import type { ReactNode } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import {
+  createTaskCompletion,
+  deleteTaskCompletion,
+  getServerStatus,
+  listDocuments,
+  listDocumentTypes,
+  listEventExceptions,
+  listEvents,
+  listGroups,
+  listItems,
+  listLists,
+  listPeople,
+  listReminderAcks,
+  listReminders,
+  listTaskCompletions,
+  listTasks,
+  listUsers,
+  updateTask,
+} from './api';
+import type { ApiError, Me, Task } from './api';
+import { HOME_ZONE } from './agenda-rules';
+import { EmptyState, IconTile, LarButton, LarCard, ListRow, MarkButton, Notice, PageHeader, Segmented, Snackbar } from './components';
+import { errorMessage, OFFLINE } from './messages';
+import { Avatar, shownName } from './people';
+import type { Line } from './reminder-rules';
+import { wallOf } from './recurrence';
+import { dueText, homeToday, markFields, overdue } from './task-rules';
+import { adminText, CARD_LINES, greeting, longDate, nothing, nothingToday, todayOf } from './today-rules';
+import type { Alert, TodayData } from './today-rules';
+import { cx, FOCUS } from './ui/cx';
+
+/** A escolha "Só eu / Família" fica guardada no navegador. */
+export const SCOPE_KEY = 'lar.today.scope';
+
+export type AddKind = 'event' | 'task' | 'reminder' | 'item' | 'document';
+
+const ADD_OPTIONS: [AddKind, string][] = [
+  ['event', 'Evento'],
+  ['task', 'Tarefa'],
+  ['reminder', 'Lembrete'],
+  ['item', 'Item de compras'],
+  ['document', 'Documento'],
+];
+
+/** Para onde o Hoje leva. Sem argumento, abre o módulo como ele abre sozinho. */
+export type TodayLinks = {
+  agenda: (eventId?: string, date?: string) => void;
+  tasks: (taskId?: string) => void;
+  reminders: () => void;
+  lists: (listId?: string) => void;
+  documents: (documentId?: string) => void;
+  add: (kind: AddKind, shoppingListId?: string) => void;
+};
+
+/** A hora, atualizada a cada virada de minuto. Só refaz as contas: buscar de novo seguraria a sessão aberta. */
+function useNow(): Date {
+  const [now, setNow] = useState(() => new Date());
+  useEffect(() => {
+    const timer = setTimeout(() => setNow(new Date()), 60_000 - (Date.now() % 60_000));
+    return () => clearTimeout(timer);
+  }, [now]);
+  return now;
+}
+
+export function TodayScreen({ me, onExpired, links }: { me: Me; onExpired: () => void; links: TodayLinks }) {
+  const [data, setData] = useState<TodayData | null>(null);
+  const [admin, setAdmin] = useState<string[]>([]);
+  const [error, setError] = useState('');
+  const [onlyMine, setOnlyMine] = useState(() => localStorage.getItem(SCOPE_KEY) === 'mine');
+  /** A tarefa recém-marcada, enquanto dá para desfazer. */
+  const [marked, setMarked] = useState<{ task: Task; n: number } | null>(null);
+  const marks = useRef(0);
+  /** Dois cliques seguidos não marcam a mesma ocorrência duas vezes. */
+  const marking = useRef(new Set<string>());
+  /** Só a resposta do último pedido vale. */
+  const wanted = useRef(0);
+  const now = useNow();
+  const child = me.role === 'child';
+  const isAdmin = me.role === 'admin';
+
+  const fail = useCallback(
+    (problem: ApiError) => {
+      if (problem.error === 'unauthenticated' || problem.error === 'session_expired') onExpired();
+      else setError(errorMessage(problem));
+    },
+    [onExpired],
+  );
+
+  const load = useCallback(async () => {
+    const mine = ++wanted.current;
+    try {
+      const [users, people, groups, events, exceptions, tasks, completions, reminders, acks, documents, types, lists] =
+        await Promise.all([
+          listUsers(),
+          listPeople(),
+          listGroups(),
+          listEvents(),
+          listEventExceptions(),
+          listTasks(),
+          listTaskCompletions(),
+          listReminders(),
+          listReminderAcks(),
+          listDocuments(),
+          listDocumentTypes(),
+          listLists(),
+        ]);
+      const problem = [users, people, groups, events, exceptions, tasks, completions, reminders, acks, documents, types, lists]
+        .map((result) => result.error)
+        .find(Boolean);
+      if (wanted.current !== mine) return;
+      if (problem) return fail(problem);
+      const shopping = lists.data!.filter((list) => list.kind === 'shopping' && !list.archived);
+      const [found, status] = await Promise.all([
+        Promise.all(shopping.map((list) => listItems(list.id))),
+        isAdmin ? getServerStatus() : null,
+      ]);
+      if (wanted.current !== mine) return;
+      const wrong = found.find((result) => result.error)?.error ?? status?.error;
+      if (wrong) return fail(wrong);
+      setData({
+        userId: me.user_id,
+        users: users.data!,
+        people: people.data!,
+        groups: groups.data!,
+        events: events.data!,
+        exceptions: exceptions.data!,
+        tasks: tasks.data!,
+        completions: completions.data!,
+        reminders: reminders.data!,
+        acks: acks.data!,
+        documents: documents.data!,
+        documentTypes: types.data!,
+        lists: lists.data!,
+        items: new Map(shopping.map((list, index) => [list.id, found[index]!.data!])),
+      });
+      setAdmin((status?.data?.alerts ?? []).flatMap((alert) => adminText(alert) ?? []));
+      setError('');
+    } catch {
+      setError(OFFLINE);
+    }
+  }, [fail, isAdmin, me.user_id]);
+
+  useEffect(() => {
+    void load();
+    // Quem sai da tela no meio da busca não faz o resto dela.
+    return () => {
+      wanted.current++;
+    };
+  }, [load]);
+
+  // A web é só online: ao voltar para a aba, busca o que os celulares mudaram.
+  useEffect(() => {
+    const refresh = () => void load();
+    window.addEventListener('focus', refresh);
+    return () => window.removeEventListener('focus', refresh);
+  }, [load]);
+
+  /** Grava, recarrega e diz se deu certo. */
+  async function run(id: string, action: () => Promise<ApiError | null>): Promise<boolean> {
+    if (marking.current.has(id)) return false;
+    marking.current.add(id);
+    try {
+      const problem = await action();
+      // Primeiro recarrega, que limpa o erro; depois diz o que houve.
+      await load();
+      if (problem) fail(problem);
+      return !problem;
+    } catch {
+      setError(OFFLINE);
+      return false;
+    } finally {
+      marking.current.delete(id);
+    }
+  }
+
+  async function done(task: Task) {
+    const saved = await run(task.id, () =>
+      task.recurrence
+        ? createTaskCompletion({ task_id: task.id, occurrence_date: task.due_date!, skipped: false })
+        : updateTask(task.id, markFields(true, new Date())),
+    );
+    if (saved) setMarked({ task, n: ++marks.current });
+  }
+
+  async function undo(task: Task) {
+    setMarked(null);
+    await run(task.id, async () => {
+      if (!task.recurrence) return updateTask(task.id, markFields(false, new Date()));
+      const found = await listTaskCompletions();
+      if (found.error) return found.error;
+      const one = found.data.find((item) => item.task_id === task.id && item.occurrence_date === task.due_date);
+      return one ? deleteTaskCompletion(one.id) : null;
+    });
+  }
+
+  const today = data && todayOf(data, now, myZone(), onlyMine && !child);
+  const myPerson = data?.people.find((person) => person.id === me.person_id);
+
+  function choose(value: 'mine' | 'family') {
+    localStorage.setItem(SCOPE_KEY, value);
+    setOnlyMine(value === 'mine');
+  }
+
+  const firstShopping = data?.lists
+    .filter((list) => list.kind === 'shopping' && !list.archived)
+    .sort((a, b) => a.position - b.position)[0]?.id;
+  const add = (kind: AddKind) => links.add(kind, kind === 'item' ? firstShopping : undefined);
+
+  const person = (id: string | undefined) => data?.people.find((one) => one.id === id);
+  const assignee = (task: Task): string | undefined => {
+    const one = person(task.assignee_person_id);
+    return one ? shownName(one) : data?.groups.find((group) => group.id === task.assignee_group_id)?.name;
+  };
+
+  const alertRow = (alert: Alert) =>
+    alert.kind === 'expiring' ? (
+      <ListRow
+        key={alert.documentId}
+        start={<IconTile icon="document" tone="neutral" />}
+        title={<RowLink onClick={() => links.documents(alert.documentId)}>{alert.text}</RowLink>}
+        end={
+          <LarButton variant="ghost" aria-label={`Ver: ${alert.text}`} onClick={() => links.documents(alert.documentId)}>
+            Ver
+          </LarButton>
+        }
+      />
+    ) : (
+      <ListRow
+        key={alert.task.id}
+        start={<IconTile icon="attention" tone="neutral" />}
+        title={<RowLink onClick={() => links.tasks(alert.task.id)}>{alert.task.title}</RowLink>}
+        support={[`Atrasada: ${dueText(alert.task.due_date!, alert.task.due_time, now)}`, assignee(alert.task)]
+          .filter(Boolean)
+          .join(' · ')}
+      />
+    );
+
+  function openReminder(line: Line) {
+    const { origin, linked_id: item } = line.reminder;
+    if (origin === 'event') links.agenda(item, line.date);
+    else if (origin === 'task') links.tasks(item);
+    else if (origin === 'expiry') links.documents(item);
+    else links.reminders();
+  }
+
+  function cards() {
+    if (!today || !data) return null;
+    if (nothing(today) && !admin.length) {
+      return (
+        <EmptyState
+          icon="today"
+          title={nothingToday(now)}
+          action={
+            !child && (
+              <LarButton icon="add" onClick={() => add('event')}>
+                Novo evento
+              </LarButton>
+            )
+          }
+        >
+          O que entrar na agenda aparece aqui.
+        </EmptyState>
+      );
+    }
+    const date = homeToday(now);
+    const agenda = [
+      ...today.birthdays.map((party) => (
+        <ListRow
+          key={party.key}
+          start={<IconTile icon="cake" tone="neutral" />}
+          title={<RowLink onClick={() => links.agenda()}>{party.title}</RowLink>}
+        />
+      )),
+      ...today.events.map((item) => (
+        <ListRow
+          key={item.key}
+          title={<RowLink onClick={() => links.agenda(item.event.id, item.instance.date || date)}>{item.instance.title}</RowLink>}
+          support={item.time || 'Dia todo'}
+          end={
+            <span className="flex gap-1">
+              {item.event.participant_ids?.map((id) => {
+                const one = person(id);
+                return (
+                  one && (
+                    <span key={id} role="img" aria-label={shownName(one)}>
+                      <Avatar person={one} />
+                    </span>
+                  )
+                );
+              })}
+            </span>
+          }
+        />
+      )),
+    ];
+    // "Ver tudo" abre o módulo do primeiro que ficou de fora.
+    const hidden = today.alerts[CARD_LINES];
+    return (
+      <div className="grid grid-cols-1 items-start gap-6 min-[1100px]:grid-cols-2">
+        <div className="flex flex-col gap-6">
+          <TodayCard
+            title="Avisos"
+            lines={today.alerts.slice(0, CARD_LINES).map(alertRow)}
+            all={hidden && (() => (hidden.kind === 'late' ? links.tasks() : links.documents()))}
+          />
+          <TodayCard title="Agenda de hoje" lines={agenda.slice(0, CARD_LINES)} all={() => links.agenda()} />
+          <TodayCard
+            title="Tarefas de hoje"
+            all={() => links.tasks()}
+            lines={today.tasks.slice(0, CARD_LINES).map((task) => {
+              const one = person(task.assignee_person_id);
+              return (
+                <ListRow
+                  key={task.id}
+                  start={<MarkButton checked={false} label={`Feita: ${task.title}`} onClick={() => void done(task)} />}
+                  title={<RowLink onClick={() => links.tasks(task.id)}>{task.title}</RowLink>}
+                  support={[assignee(task), task.due_time?.slice(0, 5), overdue(task, now) && 'Atrasada']
+                    .filter(Boolean)
+                    .join(' · ')}
+                  end={one && <Avatar person={one} />}
+                />
+              );
+            })}
+          />
+        </div>
+        <div className="flex flex-col gap-6">
+          <TodayCard
+            title="Lembretes de hoje"
+            all={links.reminders}
+            lines={today.reminders.slice(0, CARD_LINES).map((line) => (
+              <ListRow
+                key={`${line.reminder.id}:${line.key}`}
+                start={<IconTile icon="reminder" tone="neutral" />}
+                title={<RowLink onClick={() => openReminder(line)}>{line.title}</RowLink>}
+                support={wallOf(line.at, myZone()).time}
+              />
+            ))}
+          />
+          <TodayCard
+            title="Compras"
+            all={() => links.lists()}
+            lines={today.shopping.slice(0, CARD_LINES).map((line) => (
+              <ListRow
+                key={line.listId}
+                start={<IconTile icon="shopping" tone="neutral" />}
+                title={<RowLink onClick={() => links.lists(line.listId)}>{line.text}</RowLink>}
+              />
+            ))}
+          />
+          <TodayCard
+            title="Administração"
+            lines={admin.map((text) => (
+              <ListRow key={text} start={<IconTile icon="server" tone="neutral" />} title={text} />
+            ))}
+          />
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <>
+      <PageHeader
+        title={greeting(now, myPerson ? shownName(myPerson) : me.name)}
+        description={longDate(now)}
+        actions={
+          !child && (
+            <>
+              <Segmented
+                label="O que mostrar"
+                options={[
+                  { value: 'mine', label: 'Só eu' },
+                  { value: 'family', label: 'Família' },
+                ]}
+                value={onlyMine ? 'mine' : 'family'}
+                onChange={choose}
+              />
+              <AddMenu onAdd={add} />
+            </>
+          )
+        }
+      />
+      {error && <Notice kind="error">{error}</Notice>}
+      {cards()}
+      {marked && (
+        <Snackbar
+          key={marked.n}
+          message={`Feita: ${marked.task.title}`}
+          action="Desfazer"
+          onAction={() => void undo(marked.task)}
+          onClose={() => setMarked(null)}
+        />
+      )}
+    </>
+  );
+}
+
+/** Como a Agenda e Lembretes: as horas são as de quem olha. */
+const myZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone || HOME_ZONE;
+
+/** O título de uma linha que abre o item. */
+function RowLink({ onClick, children }: { onClick: () => void; children: ReactNode }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className={cx('min-h-11 w-full cursor-pointer rounded-md text-left hover:text-primary', FOCUS)}
+    >
+      {children}
+    </button>
+  );
+}
+
+/** Um cartão do Hoje: o título, as linhas e o "Ver tudo". Sem linhas, não aparece. */
+function TodayCard({ title, lines, all }: { title: string; lines: ReactNode[]; all?: () => void }) {
+  if (!lines.length) return null;
+  return (
+    <LarCard aria-label={title}>
+      <div className="flex min-h-11 items-center justify-between gap-3">
+        <h2 className="m-0 font-display text-title-md text-on-surface">{title}</h2>
+        {all && (
+          <LarButton variant="ghost" aria-label={`Ver tudo de ${title}`} onClick={all}>
+            Ver tudo
+          </LarButton>
+        )}
+      </div>
+      <div>{lines}</div>
+    </LarCard>
+  );
+}
+
+const OPTION = 'flex min-h-11 cursor-pointer items-center rounded-md px-3 text-left text-body-md text-on-surface hover:bg-surface-container';
+
+/** "Adicionar" com o que dá para criar. Fecha ao escolher, ao sair do foco e no Esc. */
+function AddMenu({ onAdd }: { onAdd: (kind: AddKind) => void }) {
+  const [open, setOpen] = useState(false);
+  const box = useRef<HTMLDivElement>(null);
+  return (
+    <div
+      ref={box}
+      className="relative"
+      onBlur={(event) => !event.currentTarget.contains(event.relatedTarget) && setOpen(false)}
+      onKeyDown={(event) => {
+        if (event.key !== 'Escape' || !open) return;
+        setOpen(false);
+        box.current?.querySelector('button')?.focus();
+      }}
+    >
+      <LarButton
+        icon="add"
+        aria-expanded={open}
+        onClick={(event) => {
+          // Safari não dá foco ao botão no clique, e sem foco o menu não fecharia ao sair.
+          event.currentTarget.focus();
+          setOpen(!open);
+        }}
+      >
+        Adicionar
+      </LarButton>
+      {open && (
+        <div
+          className="absolute top-full right-0 z-10 mt-1 flex min-w-52 flex-col rounded-lg border border-outline-variant/60 bg-surface-bright p-1 shadow-dialog"
+          // Safari: o clique na opção não pode tirar o foco antes de valer.
+          onMouseDown={(event) => event.preventDefault()}
+        >
+          {ADD_OPTIONS.map(([kind, label]) => (
+            <button key={kind} type="button" className={cx(OPTION, FOCUS)} onClick={() => onAdd(kind)}>
+              {label}
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}

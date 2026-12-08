@@ -160,7 +160,10 @@ export function AgendaScreen({
   onExpired,
   onOpenTask = () => {},
   openEvent,
+  startNew = false,
 }: {
+  /** Vindo do "Adicionar" do Hoje: já abre o formulário. */
+  startNew?: boolean;
   /** O evento a abrir, vindo de Lembretes. */
   openEvent?: { eventId: string; date: string };
   me?: Me;
@@ -178,7 +181,7 @@ export function AgendaScreen({
   const [chosen, setChosen] = useState<Chosen | null>(
     openEvent?.date ? { kind: 'event', ...openEvent } : null,
   );
-  const [panel, setPanel] = useState<Panel>(null);
+  const [panel, setPanel] = useState<Panel>(() => (startNew ? { kind: 'new', date: homeToday(new Date()) } : null));
   const [question, setQuestion] = useState<Question | null>(null);
   const [removing, setRemoving] = useState<Event | null>(null);
   const [saving, setSaving] = useState(false);
