@@ -1,5 +1,5 @@
 import type { FormEvent, ReactNode } from 'react';
-import { useEffect, useState } from 'react';
+import { useEffect, useLayoutEffect, useState } from 'react';
 import { changePassword, login } from './api';
 import type { Me } from './api';
 import { AGENDA_PATH, AgendaScreen } from './agenda';
@@ -249,7 +249,7 @@ export function HomeScreen({
             : 'Listas';
 
   // A aba do navegador diz onde se está.
-  useEffect(() => {
+  useLayoutEffect(() => {
     // No papel o título pode sair no cabeçalho: fica só o nome da casa.
     if (printing) return;
     document.title = `${title} · Nosso Lar`;
