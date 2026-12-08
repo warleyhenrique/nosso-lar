@@ -113,10 +113,13 @@ export function TasksScreen({
   me,
   onExpired,
   taskId = '',
+  startNew = false,
 }: {
   me?: Me;
   onExpired: () => void;
   taskId?: string;
+  /** Vindo do "Adicionar" do Hoje: já abre o formulário. */
+  startNew?: boolean;
 }) {
   const [data, setData] = useState<Data | null>(null);
   const [error, setError] = useState('');
@@ -125,7 +128,7 @@ export function TasksScreen({
   const [onlyDone, setOnlyDone] = useState(false);
   const [selectedId, setSelectedId] = useState(taskId);
   /** A tarefa como estava ao abrir o formulário: só o que a pessoa mudar vai. */
-  const [form, setForm] = useState<Task | 'new' | null>(null);
+  const [form, setForm] = useState<Task | 'new' | null>(startNew ? 'new' : null);
   const [removing, setRemoving] = useState<Task | null>(null);
   const [editingTags, setEditingTags] = useState(false);
   const [saving, setSaving] = useState(false);

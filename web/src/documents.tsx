@@ -74,7 +74,18 @@ type Data = {
   users: User[];
 };
 
-export function DocumentsScreen({ me, onExpired, openId }: { me: Me; onExpired: () => void; openId?: string }) {
+export function DocumentsScreen({
+  me,
+  onExpired,
+  openId,
+  startNew = false,
+}: {
+  me: Me;
+  onExpired: () => void;
+  openId?: string;
+  /** Vindo do "Adicionar" do Hoje: já abre o formulário. */
+  startNew?: boolean;
+}) {
   const [data, setData] = useState<Data | null>(null);
   const [error, setError] = useState('');
   const [person, setPerson] = useState('');
@@ -82,7 +93,7 @@ export function DocumentsScreen({ me, onExpired, openId }: { me: Me; onExpired: 
   const [sort, setSort] = useState<{ key: SortKey; descending: boolean }>({ key: 'expiry', descending: false });
   const [chosen, setChosen] = useState(openId ?? '');
   /** `new` é um documento novo. */
-  const [form, setForm] = useState<FamilyDocument | 'new' | null>(null);
+  const [form, setForm] = useState<FamilyDocument | 'new' | null>(startNew ? 'new' : null);
   const [types, setTypes] = useState(false);
   const [removing, setRemoving] = useState<FamilyDocument | null>(null);
   const [saving, setSaving] = useState(false);

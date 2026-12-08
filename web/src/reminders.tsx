@@ -75,7 +75,10 @@ export function RemindersScreen({
   onOpenAgenda,
   onOpenTask,
   onOpenDocument,
+  startNew = false,
 }: {
+  /** Vindo do "Adicionar" do Hoje: já abre o formulário. */
+  startNew?: boolean;
   me: Me;
   onExpired: () => void;
   onOpenAgenda: (eventId: string, date: string) => void;
@@ -88,7 +91,7 @@ export function RemindersScreen({
   const [old, setOld] = useState(false);
   /** O lembrete aberto e a ocorrência tocada. */
   const [chosen, setChosen] = useState<{ id: string; key: string; date?: string } | null>(null);
-  const [form, setForm] = useState<Reminder | 'new' | null>(null);
+  const [form, setForm] = useState<Reminder | 'new' | null>(startNew ? 'new' : null);
   const [removing, setRemoving] = useState<Reminder | null>(null);
   const [saving, setSaving] = useState(false);
   const panelBox = useRef<HTMLDivElement>(null);

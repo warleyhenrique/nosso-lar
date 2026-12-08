@@ -36,6 +36,14 @@ beforeEach(() => {
     'GET /api/v1/lists': json([]),
     'GET /api/v1/events': json([]),
     'GET /api/v1/event-exceptions': json([]),
+    // O Hoje, que é a tela de entrada, junta todos os módulos.
+    'GET /api/v1/tasks': json([]),
+    'GET /api/v1/task-completions': json([]),
+    'GET /api/v1/reminders': json([]),
+    'GET /api/v1/reminder-acks': json([]),
+    'GET /api/v1/documents': json([]),
+    'GET /api/v1/document-types': json([]),
+    'GET /api/v1/server/status': json({ alerts: [] }),
   };
   vi.stubGlobal('fetch', async (request: Request) => {
     calls.push(request.clone());
@@ -242,17 +250,21 @@ describe('barra lateral', () => {
     routes['GET /api/v1/session'] = json(ana);
   });
 
-  it('o início leva a Listas, e a barra diz onde você está', async () => {
+  it('o início abre o Hoje, e a barra diz onde você está', async () => {
+    window.history.replaceState(null, '', '/nao-existe');
     render(<App />);
-    await screen.findByRole('heading', { name: 'Listas' });
-    expect(window.location.pathname).toBe('/listas');
-    expect(screen.getByRole('link', { name: 'Listas' }).getAttribute('aria-current')).toBe('page');
+    await screen.findByRole('heading', { name: /, Ana$/ });
+    expect(window.location.pathname).toBe('/');
+    expect(document.title).toBe('Hoje · Nosso Lar');
+    expect(screen.getByRole('link', { name: 'Hoje' }).getAttribute('aria-current')).toBe('page');
+    expect(screen.getByRole('link', { name: 'Listas' }).getAttribute('aria-current')).toBeNull();
     fireEvent.click(screen.getByRole('link', { name: 'Família' }));
     expect(screen.getByRole('link', { name: 'Família' }).getAttribute('aria-current')).toBe('page');
     expect(screen.getByRole('heading', { name: 'Família' })).toBeTruthy();
   });
 
   it('Tarefas tem tela e endereço próprios', async () => {
+    window.history.replaceState(null, '', '/listas');
     for (const path of ['tasks', 'task-completions', 'tags', 'people', 'groups', 'users', 'reminders'])
       routes[`GET /api/v1/${path}`] = json([]);
     render(<App />);
@@ -265,6 +277,7 @@ describe('barra lateral', () => {
   });
 
   it('avisa quando a casa para de responder', async () => {
+    window.history.replaceState(null, '', '/listas');
     render(<App />);
     // Só depois das listas: uma resposta atrasada delas repõe "Conectado à casa" por cima do erro.
     await screen.findByRole('heading', { name: 'Listas' });
