@@ -97,7 +97,7 @@ describe('envio de arquivo', () => {
   it('recusa hash que não bate e conteúdo que não é imagem, qualquer que seja o nome', async () => {
     const wrong = await put(jpeg(), ana, sha256(jpeg({ tag: 1 })));
     expect([wrong.statusCode, wrong.json()]).toEqual([400, { error: 'hash_mismatch' }]);
-    for (const content of [Buffer.from('%PDF-1.7 documento'), Buffer.from('só texto')]) {
+    for (const content of [Buffer.from('PK arquivo.docx'), Buffer.from('só texto')]) {
       const response = await put(content);
       expect([response.statusCode, response.json()]).toEqual([400, { error: 'unsupported_type' }]);
     }

@@ -59,8 +59,14 @@ function png(data: Buffer): Image | null {
   return null;
 }
 
-/** O tipo e o tamanho pelo conteúdo, lendo só os cabeçalhos. Nulo: não é JPG nem PNG. */
-export function inspect(data: Buffer): Image | null {
+/** O que a casa guarda: foto ou PDF, que não tem largura nem altura. */
+export type Inspected = Image | { mime: 'application/pdf'; width: null; height: null; hasMetadata: false };
+
+/** O tipo e o tamanho pelo conteúdo, lendo só os cabeçalhos. Nulo: não é JPG, PNG nem PDF. */
+export function inspect(data: Buffer): Inspected | null {
+  if (data.subarray(0, 5).toString('latin1') === '%PDF-') {
+    return { mime: 'application/pdf', width: null, height: null, hasMetadata: false };
+  }
   const found =
     data[0] === 0xff && data[1] === 0xd8 && data[2] === 0xff
       ? jpeg(data)

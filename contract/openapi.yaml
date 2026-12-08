@@ -34,6 +34,8 @@ tags:
     description: Documentos e tipos de documento (docs/modulos/documentos.md).
   - name: users
     description: Quem entra no sistema.
+  - name: attachments
+    description: Os arquivos dos documentos, manter offline e histórico de acesso.
   - name: blobs
     description: Arquivos pelo hash. Na F1.1c, só a foto de perfil (ADR 0037).
   - name: sync
@@ -1934,8 +1936,8 @@ paths:
       operationId: uploadBlob
       summary: Enviar um arquivo (admin e membro)
       description: >-
-        Os bytes vão crus. A casa confere o hash (400 `hash_mismatch`), o tipo pelo conteúdo, hoje
-        só JPG e PNG (400 `unsupported_type`), e o tamanho, até 20 MB (413 `too_large`).
+        Os bytes vão crus. A casa confere o hash (400 `hash_mismatch`), o tipo pelo conteúdo, PDF,
+        JPG ou PNG (400 `unsupported_type`), e o tamanho, até 20 MB (413 `too_large`).
       security:
         - deviceToken: []
         - webSession: []
@@ -1971,8 +1973,10 @@ paths:
     get:
       tags: [blobs]
       operationId: getBlob
-      summary: Baixar um arquivo
-      description: Só o que está em uso e quem pede pode ver; o resto é 404.
+      summary: Baixar uma foto de perfil
+      description: >-
+        Só a foto de uma pessoa que quem pede vê; o resto é 404. O arquivo de documento sai só
+        pelo anexo.
       security:
         - deviceToken: []
         - webSession: []
@@ -1998,6 +2002,336 @@ paths:
         '401':
           $ref: '#/components/responses/Error'
         '404':
+          $ref: '#/components/responses/Error'
+  /attachments:
+    get:
+      tags: [attachments]
+      operationId: listAttachments
+      summary: Anexos
+      security:
+        - webSession: []
+        - deviceToken: []
+      parameters:
+        - name: owner_id
+          in: query
+          required: false
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Os não apagados. Para a criança, lista vazia.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Attachment'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+    post:
+      tags: [attachments]
+      operationId: createAttachment
+      summary: Anexar um arquivo já enviado (web)
+      security:
+        - webSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AttachmentCreate'
+      responses:
+        '201':
+          description: Criado.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Attachment'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+  /attachments/{attachment_id}:
+    patch:
+      tags: [attachments]
+      operationId: updateAttachment
+      summary: Mudar um anexo ou trocar o arquivo dele
+      security:
+        - webSession: []
+      parameters:
+        - name: attachment_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AttachmentFields'
+      responses:
+        '200':
+          description: Gravado. Com `blob_id` novo, o anterior vira a versão anterior.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Attachment'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+    delete:
+      tags: [attachments]
+      operationId: deleteAttachment
+      summary: Tirar um arquivo do documento
+      security:
+        - webSession: []
+      parameters:
+        - name: attachment_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '204':
+          description: Apagado.
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+  /attachments/{attachment_id}/file:
+    get:
+      tags: [attachments]
+      operationId: getAttachmentFile
+      summary: O arquivo de um anexo
+      security:
+        - webSession: []
+        - deviceToken: []
+      parameters:
+        - name: attachment_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: version
+          in: query
+          required: false
+          description: Sem valor, o arquivo atual.
+          schema:
+            type: string
+            enum: [current, previous]
+        - name: purpose
+          in: query
+          required: false
+          description: Para que o celular baixa. Pela web é sempre `open`.
+          schema:
+            type: string
+            enum: [open, keep_offline]
+      responses:
+        '200':
+          description: O arquivo. O acesso fica registrado.
+          content:
+            image/jpeg:
+              schema:
+                type: string
+                format: binary
+            image/png:
+              schema:
+                type: string
+                format: binary
+            application/pdf:
+              schema:
+                type: string
+                format: binary
+        '401':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+  /attachments/{attachment_id}/thumb:
+    get:
+      tags: [attachments]
+      operationId: getAttachmentThumb
+      summary: A miniatura de um anexo
+      security:
+        - webSession: []
+        - deviceToken: []
+      parameters:
+        - name: attachment_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: version
+          in: query
+          required: false
+          description: Sem valor, o arquivo atual.
+          schema:
+            type: string
+            enum: [current, previous]
+      responses:
+        '200':
+          description: A miniatura. Não registra acesso.
+          content:
+            image/jpeg:
+              schema:
+                type: string
+                format: binary
+        '401':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+  /keep-offline:
+    get:
+      tags: [attachments]
+      operationId: listKeepOffline
+      summary: As minhas marcas de manter offline
+      security:
+        - webSession: []
+        - deviceToken: []
+      responses:
+        '200':
+          description: Só as de quem pede.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/KeepOffline'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+    post:
+      tags: [attachments]
+      operationId: createKeepOffline
+      summary: Manter um arquivo offline nos meus celulares (web)
+      security:
+        - webSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/KeepOfflineCreate'
+      responses:
+        '201':
+          description: Marcado.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/KeepOffline'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+  /keep-offline/{keep_offline_id}:
+    delete:
+      tags: [attachments]
+      operationId: deleteKeepOffline
+      summary: Deixar de manter offline
+      security:
+        - webSession: []
+      parameters:
+        - name: keep_offline_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '204':
+          description: Desmarcado.
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+  /documents/{document_id}/access-log:
+    get:
+      tags: [attachments]
+      operationId: getDocumentAccessLog
+      summary: Quem abriu os arquivos do documento
+      security:
+        - webSession: []
+        - deviceToken: []
+      parameters:
+        - name: document_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Do mais novo para o mais antigo, até 200. Para quem não pode ver, 404.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/AccessLogEntry'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+  /access-log:
+    post:
+      tags: [attachments]
+      operationId: sendAccessLog
+      summary: Mandar as aberturas feitas no celular
+      security:
+        - deviceToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AccessLogUpload'
+      responses:
+        '200':
+          description: Uma resposta para cada abertura.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AccessLogResult'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
           $ref: '#/components/responses/Error'
   /sync/push:
     post:
@@ -3693,9 +4027,187 @@ components:
           type: string
           nullable: true
           maxLength: 2000
+    Attachment:
+      type: object
+      additionalProperties: false
+      required: [id, owner_kind, owner_id, blob_id, name, position, mime, size]
+      properties:
+        id:
+          type: string
+          format: uuid
+        owner_kind:
+          type: string
+          enum: [document]
+        owner_id:
+          type: string
+          format: uuid
+        blob_id:
+          type: string
+          pattern: '^[0-9a-f]{64}$'
+        name:
+          type: string
+          minLength: 1
+          maxLength: 120
+          pattern: '^\S(.*\S)?$'
+        position:
+          type: integer
+          minimum: 0
+        mime:
+          type: string
+          description: A casa preenche, a partir do arquivo.
+        size:
+          type: integer
+          description: Em bytes. A casa preenche.
+        previous_blob_id:
+          type: string
+          pattern: '^[0-9a-f]{64}$'
+        replaced_at:
+          type: string
+          format: date-time
+    AttachmentCreate:
+      type: object
+      additionalProperties: false
+      required: [owner_kind, owner_id, blob_id, name]
+      properties:
+        owner_kind:
+          type: string
+          enum: [document]
+        owner_id:
+          type: string
+          format: uuid
+        blob_id:
+          type: string
+          pattern: '^[0-9a-f]{64}$'
+        name:
+          type: string
+          minLength: 1
+          maxLength: 120
+          pattern: '^\S(.*\S)?$'
+        position:
+          type: integer
+          minimum: 0
+    AttachmentFields:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      description: Ausente não muda. `blob_id` novo é "Trocar arquivo".
+      properties:
+        owner_kind:
+          type: string
+          enum: [document]
+        owner_id:
+          type: string
+          format: uuid
+        blob_id:
+          type: string
+          pattern: '^[0-9a-f]{64}$'
+        name:
+          type: string
+          minLength: 1
+          maxLength: 120
+          pattern: '^\S(.*\S)?$'
+        position:
+          type: integer
+          minimum: 0
+        previous_blob_id:
+          type: string
+          nullable: true
+          description: Só `null`, para apagar a versão anterior.
+    KeepOffline:
+      type: object
+      additionalProperties: false
+      required: [id, attachment_id, user_id]
+      properties:
+        id:
+          type: string
+          format: uuid
+        attachment_id:
+          type: string
+          format: uuid
+        user_id:
+          type: string
+          format: uuid
+    KeepOfflineCreate:
+      type: object
+      additionalProperties: false
+      required: [attachment_id]
+      properties:
+        attachment_id:
+          type: string
+          format: uuid
+    AccessLogUpload:
+      type: object
+      additionalProperties: false
+      required: [entries]
+      properties:
+        entries:
+          type: array
+          minItems: 1
+          maxItems: 200
+          items:
+            $ref: '#/components/schemas/AccessLogOpening'
+    AccessLogOpening:
+      type: object
+      additionalProperties: false
+      required: [id, attachment_id, version, at]
+      properties:
+        id:
+          type: string
+          format: uuid
+        attachment_id:
+          type: string
+          format: uuid
+        version:
+          type: string
+          enum: [current, previous]
+        at:
+          type: string
+          format: date-time
+          description: A hora do celular.
+    AccessLogResult:
+      type: object
+      additionalProperties: false
+      required: [results]
+      properties:
+        results:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [id, status]
+            properties:
+              id:
+                type: string
+                format: uuid
+              status:
+                type: string
+                enum: [accepted, rejected]
+    AccessLogEntry:
+      type: object
+      additionalProperties: false
+      required: [user_id, action, version, at]
+      properties:
+        user_id:
+          type: string
+          format: uuid
+        device_name:
+          type: string
+          description: Sem valor, foi pela web.
+        attachment_name:
+          type: string
+          description: Sem valor, o arquivo já saiu do documento.
+        action:
+          type: string
+          enum: [opened, downloaded]
+        version:
+          type: string
+          enum: [current, previous]
+        at:
+          type: string
+          format: date-time
     SyncEntity:
       type: string
-      enum: [person, group, user, list, list_item, list_favorite, tag, task, task_completion, event, event_exception, reminder, reminder_ack, document_type, document]
+      enum: [person, group, user, list, list_item, list_favorite, tag, task, task_completion, event, event_exception, reminder, reminder_ack, document_type, document, attachment, keep_offline]
     SyncPushRequest:
       type: object
       additionalProperties: false

@@ -3,6 +3,7 @@ import { requestSchema, responseSchema } from '../../contract.js';
 import type { Contract } from '../../contract.js';
 import { transaction } from '../../db/pool.js';
 import type { Db } from '../../db/pool.js';
+import { discardFiles } from '../../files/cleanup.js';
 import { uuidv7 } from '../../db/uuid.js';
 import { canSeeDocuments, DOCUMENT_FIELDS, DOCUMENT_TYPE_FIELDS } from '../../permissions/documents.js';
 import { applyChange } from '../../sync/apply.js';
@@ -31,7 +32,10 @@ export async function documentRoutes(app: FastifyInstance, { db, now, contract }
     const { user_id: userId, role } = request.session!.me;
     const writer = { userId, role, deviceId: null };
     const result = await transaction(db, (client) => applyChange(client, writer, change, now()));
-    if (result.status === 'accepted') app.notifier?.changed(null, result.audience);
+    if (result.status === 'accepted') {
+      app.notifier?.changed(null, result.audience);
+      await discardFiles(db, app.files, result.removedBlobs, request.log);
+    }
     return result;
   };
 

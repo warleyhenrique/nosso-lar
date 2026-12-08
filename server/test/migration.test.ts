@@ -1,4 +1,4 @@
-import { readFile } from 'node:fs/promises';
+import { readdir, readFile } from 'node:fs/promises';
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import { createTestDb } from './helpers/db.js';
 
@@ -85,6 +85,31 @@ it('a 0010 (agenda) roda sobre as etiquetas de fábrica e compara o nome sem ace
     }
     const { rows } = await other.db.query('select name_key from tag order by name_key');
     expect(rows.map((row) => row.name_key)).toEqual(['casa', 'escola', 'saude', 'trabalho']);
+  } finally {
+    await other.drop();
+  }
+});
+
+it('a 0013 roda sobre um banco com foto de perfil, que continua valendo', async () => {
+  const other = await createTestDb();
+  try {
+    const names = (await readdir(new URL('../src/db/migrations/', import.meta.url))).sort();
+    for (const name of names.filter((name) => name < '0013')) await other.db.query(await sql(name));
+    await other.db.query(
+      `insert into blob (sha256, mime, size, width, height, has_metadata, created_at)
+       values ($1, 'image/jpeg', 10, 512, 512, false, now())`,
+      ['a'.repeat(64)],
+    );
+    await other.db.query(await sql('0013_attachments.sql'));
+    expect((await other.db.query('select mime, width from blob')).rows).toEqual([{ mime: 'image/jpeg', width: 512 }]);
+    // O PDF não tem medidas; a foto continua precisando delas.
+    const insert = (mime: string, sha: string) =>
+      other.db.query('insert into blob (sha256, mime, size, has_metadata, created_at) values ($1, $2, 1, false, now())', [
+        sha.repeat(64),
+        mime,
+      ]);
+    await insert('application/pdf', 'b');
+    await expect(insert('image/png', 'c')).rejects.toThrow();
   } finally {
     await other.drop();
   }

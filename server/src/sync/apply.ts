@@ -4,10 +4,12 @@ import type { Me } from '../auth/session.js';
 import { uuidv7 } from '../db/uuid.js';
 import { textKey } from '../modules/lists/text.js';
 import {
+  ATTACHMENT_FIELDS,
   canDeleteDocumentType,
   canWriteDocuments,
   DOCUMENT_FIELDS,
   DOCUMENT_TYPE_FIELDS,
+  KEEP_OFFLINE_FIELDS,
   OTHER_DOCUMENT_TYPE,
 } from '../permissions/documents.js';
 import { canWriteEvent, EVENT_FIELDS, EXCEPTION_FIELDS } from '../permissions/events.js';
@@ -54,6 +56,8 @@ export interface Writer {
   role: Me['role'];
   /** Nulo na web e no CLI. */
   deviceId: string | null;
+  /** Preenchido pelo `applyChange`: os arquivos que a gravação deixou de usar. */
+  released?: Set<string>;
 }
 
 /** A regra de repetição (docs/03-modelo-de-dados.md). */
@@ -83,7 +87,9 @@ export type EntityName =
   | 'reminder'
   | 'reminder_ack'
   | 'document_type'
-  | 'document';
+  | 'document'
+  | 'attachment'
+  | 'keep_offline';
 
 /**
  * Quem pode ver o que mudou, para o push. Uma lista são os adultos mais esses usuários criança;
@@ -135,6 +141,10 @@ interface Spec {
   required: readonly string[];
   /** Campos sem os quais não se cria. */
   creation: readonly string[];
+  /** Campos que o cliente só pode mandar como `null`: o valor quem grava é a casa. */
+  onlyNull?: readonly string[];
+  /** Antes de limpar a linha apagada: o que ainda é preciso ler dela. */
+  beforeErase?(client: pg.PoolClient, writer: Writer, entityId: string): Promise<void>;
   defaults(client: pg.PoolClient, values: Values, writer: Writer): Promise<void>;
   /**
    * Tira o que deixou de existir enquanto a mudança esperava, ou troca o que só a casa grava.
@@ -1073,7 +1083,149 @@ const SPECS: Record<EntityName, Spec> = {
     canBeDeleted: async () => true,
     blank: `person_id = null, type_id = null, title = null, number = null, issued_on = null, expires_on = null,
       notice_days = null, notes = null`,
-    afterDelete: async (client, writer, entityId, now) => eraseRemindersOf(client, writer, entityId, now),
+    // Os arquivos vão junto, cada anexo com a própria entrada.
+    afterDelete: async (client, writer, entityId, now) => {
+      const { rows } = await client.query<{ id: string }>(
+        'select id from attachment where owner_id = $1 and deleted_at is null order by id',
+        [entityId],
+      );
+      for (const { id } of rows) await erase(client, writer, 'attachment', id, now);
+      await eraseRemindersOf(client, writer, entityId, now);
+    },
+  },
+  attachment: {
+    table: 'attachment',
+    fields: ATTACHMENT_FIELDS,
+    canWrite: canWriteDocuments,
+    canDelete: canWriteDocuments,
+    required: ['owner_kind', 'owner_id', 'blob_id', 'name', 'position'],
+    creation: ['owner_kind', 'owner_id', 'blob_id', 'name'],
+    onlyNull: ['previous_blob_id'],
+    defaults: async (client, values) => {
+      if (values.position !== undefined) return;
+      const { rows } = await client.query<{ next: number }>(
+        'select coalesce(max(position) + 1, 0)::int as next from attachment where owner_id = $1 and deleted_at is null',
+        [values.owner_id],
+      );
+      values.position = rows[0]!.next;
+    },
+    // Tipo, tamanho e versão anterior são a casa que diz. Trocar o arquivo guarda o atual.
+    prune: async (client, values, writer, now, entityId) => {
+      const { rows } = await client.query<{ blob_id: string; previous_blob_id: string | null }>(
+        'select blob_id, previous_blob_id from attachment where id = $1',
+        [entityId],
+      );
+      const row = rows[0];
+      if (!row) delete values.previous_blob_id;
+      const adjusted: string[] = [];
+      if (typeof values.blob_id === 'string') {
+        const blob = await client.query<{ mime: string; size: number }>('select mime, size from blob where sha256 = $1', [
+          values.blob_id,
+        ]);
+        if (blob.rows[0]) {
+          Object.assign(values, blob.rows[0]);
+          adjusted.push('mime', 'size');
+        }
+        if (row && row.blob_id !== values.blob_id) {
+          values.previous_blob_id = row.blob_id;
+          values.replaced_at = now.toISOString();
+          adjusted.push('previous_blob_id', 'replaced_at');
+          if (row.previous_blob_id) writer.released?.add(row.previous_blob_id);
+          return adjusted;
+        }
+      }
+      // Apagar a versão anterior.
+      if (row && values.previous_blob_id === null) {
+        values.replaced_at = null;
+        adjusted.push('replaced_at');
+        if (row.previous_blob_id) writer.released?.add(row.previous_blob_id);
+      }
+      return adjusted;
+    },
+    check: async (client, entityId, values) => {
+      if (typeof values.blob_id === 'string') {
+        const blob = await client.query('select 1 from blob where sha256 = $1', [values.blob_id]);
+        if (!blob.rowCount) return false;
+      }
+      const { rows } = await client.query<{ owner_kind: string; owner_id: string }>(
+        'select owner_kind, owner_id from attachment where id = $1',
+        [entityId],
+      );
+      const row = rows[0];
+      // O anexo não muda de item.
+      if (row) {
+        const kind = values.owner_kind ?? row.owner_kind;
+        const owner = values.owner_id ?? row.owner_id;
+        return kind === row.owner_kind && String(owner).toLowerCase() === row.owner_id;
+      }
+      const document = await client.query<{ deleted_at: Date | null }>('select deleted_at from document where id = $1', [
+        values.owner_id,
+      ]);
+      if (!document.rows[0]) return false;
+      return document.rows[0].deleted_at ? 'deleted' : true;
+    },
+    canBeDeleted: async () => true,
+    blank: `owner_kind = null, owner_id = null, blob_id = null, name = null, position = null, mime = null, size = null,
+      previous_blob_id = null, replaced_at = null`,
+    beforeErase: async (client, writer, entityId) => {
+      const { rows } = await client.query<{ blob_id: string; previous_blob_id: string | null }>(
+        'select blob_id, previous_blob_id from attachment where id = $1',
+        [entityId],
+      );
+      for (const sha256 of [rows[0]?.blob_id, rows[0]?.previous_blob_id]) if (sha256) writer.released?.add(sha256);
+    },
+    afterDelete: async (client, writer, entityId, now) => {
+      const { rows } = await client.query<{ id: string }>(
+        'select id from keep_offline where attachment_id = $1 and deleted_at is null order by id',
+        [entityId],
+      );
+      for (const { id } of rows) await erase(client, writer, 'keep_offline', id, now);
+    },
+  },
+  keep_offline: {
+    table: 'keep_offline',
+    fields: KEEP_OFFLINE_FIELDS,
+    canWrite: canWriteDocuments,
+    canDelete: canWriteDocuments,
+    // Cada um mexe só na própria marca (ADR 0040).
+    authorize: async (client, writer, entityId, { exists }) => {
+      if (!exists) return true;
+      const own = await client.query('select 1 from keep_offline where id = $1 and user_id = $2', [
+        entityId,
+        writer.userId,
+      ]);
+      return own.rowCount === 1;
+    },
+    required: ['attachment_id'],
+    creation: ['attachment_id'],
+    defaults: async () => {},
+    prune: async (client, values, writer, _now, entityId) => {
+      const row = await client.query('select 1 from keep_offline where id = $1', [entityId]);
+      if (row.rowCount) return [];
+      values.user_id = writer.userId;
+      return ['user_id'];
+    },
+    check: async (client, entityId, values) => {
+      const { rows } = await client.query<{ attachment_id: string }>(
+        'select attachment_id from keep_offline where id = $1',
+        [entityId],
+      );
+      if (rows[0]) return String(values.attachment_id).toLowerCase() === rows[0].attachment_id;
+      const attachment = await client.query<{ deleted_at: Date | null }>(
+        'select deleted_at from attachment where id = $1',
+        [values.attachment_id],
+      );
+      if (!attachment.rows[0]) return false;
+      if (attachment.rows[0].deleted_at) return 'deleted';
+      const clash = await client.query(
+        'select 1 from keep_offline where attachment_id = $1 and user_id = $2 and deleted_at is null',
+        [values.attachment_id, values.user_id],
+      );
+      return !clash.rowCount;
+    },
+    canBeDeleted: async () => true,
+    blank: `attachment_id = null`,
+    afterDelete: async () => {},
   },
 };
 
@@ -1392,6 +1544,7 @@ async function countUse(client: pg.PoolClient, writer: Writer, itemId: string, n
 async function erase(client: pg.PoolClient, writer: Writer, entity: EntityName, entityId: string, now: Date) {
   const spec = SPECS[entity];
   await record(client, writer, entity, entityId, 'delete', [], now);
+  await spec.beforeErase?.(client, writer, entityId);
   await client.query(
     `update ${spec.table} set ${spec.blank}, versions = '{}', deleted_at = $2, deleted_by = $3,
        updated_at = $2 where id = $1`,
@@ -1417,7 +1570,13 @@ async function audienceOf(client: pg.PoolClient, entity: EntityName, entityId: s
     return audienceOf(client, 'reminder', rows[0]!.reminder_id);
   }
   if (['person', 'group', 'tag', 'event', 'event_exception'].includes(entity)) return 'all';
-  if (entity === 'document' || entity === 'document_type') return 'adults';
+  if (entity === 'document' || entity === 'document_type' || entity === 'attachment') return 'adults';
+  if (entity === 'keep_offline') {
+    const { rows } = await client.query<{ user_id: string }>('select user_id from keep_offline where id = $1', [
+      entityId,
+    ]);
+    return { only: [rows[0]!.user_id] };
+  }
   if (entity === 'task') return childrenOf(client, entityId);
   if (entity === 'task_completion') {
     const { rows } = await client.query<{ task_id: string }>('select task_id from task_completion where id = $1', [
@@ -1430,14 +1589,23 @@ async function audienceOf(client: pg.PoolClient, entity: EntityName, entityId: s
   return rows[0]?.kind === 'other' ? 'adults' : 'all';
 }
 
-/** Tira o registro do blob que ninguém mais usa. Chamar com `lockSync`. */
-async function release(client: pg.PoolClient, sha256: string | null | undefined): Promise<string[]> {
-  if (!sha256) return [];
-  const { rowCount } = await client.query(
-    'delete from blob where sha256 = $1 and not exists (select 1 from person where photo_sha256 = $1)',
-    [sha256],
-  );
-  return rowCount ? [sha256] : [];
+/** Condição para `delete from blob b`: nada vivo usa o arquivo (a marca de exclusão fica sem hash). */
+export const UNUSED_BLOB = `not exists (select 1 from person p where p.photo_sha256 = b.sha256)
+  and not exists (select 1 from attachment a where a.blob_id = b.sha256 or a.previous_blob_id = b.sha256)`;
+
+/** Tira o registro dos blobs que ninguém mais usa e diz o que sai do disco. Chamar com `lockSync`. */
+async function release(client: pg.PoolClient, hashes: Iterable<string>): Promise<string[]> {
+  const removed: string[] = [];
+  for (const sha256 of hashes) {
+    const { rows } = await client.query<{ thumb_sha256: string | null }>(
+      `delete from blob b where b.sha256 = $1 and ${UNUSED_BLOB} returning thumb_sha256`,
+      [sha256],
+    );
+    if (!rows[0]) continue;
+    removed.push(sha256);
+    if (rows[0].thumb_sha256) removed.push(rows[0].thumb_sha256);
+  }
+  return removed;
 }
 
 async function record(
@@ -1477,10 +1645,12 @@ export async function recordUser(
 /** O único caminho de gravação do que sincroniza. Chamar dentro de uma transação. */
 export async function applyChange(
   client: pg.PoolClient,
-  writer: Writer,
+  author: Writer,
   { entity, entityId, op, fields, baseVersions = {} }: EntityChange,
   now: Date,
 ): Promise<ApplyResult> {
+  const released = new Set<string>();
+  const writer: Writer = { ...author, released };
   await lockSync(client);
   const spec = SPECS[entity];
   // O contrato aceita `urn:uuid:...` como UUID e o Postgres não: seria um erro 500.
@@ -1511,7 +1681,8 @@ export async function applyChange(
        union all select 1 from task_completion where id = $1 union all select 1 from event where id = $1
        union all select 1 from event_exception where id = $1 union all select 1 from reminder where id = $1
        union all select 1 from reminder_ack where id = $1 union all select 1 from document_type where id = $1
-       union all select 1 from document where id = $1`,
+       union all select 1 from document where id = $1 union all select 1 from attachment where id = $1
+       union all select 1 from keep_offline where id = $1`,
       [entityId],
     );
     if (taken.rowCount) return rejected('invalid');
@@ -1526,12 +1697,14 @@ export async function applyChange(
     if (!row || !(await spec.canBeDeleted(client, entityId, now))) return rejected('invalid');
     const audience = await audienceOf(client, entity, entityId);
     await erase(client, writer, entity, entityId, now);
-    return { status: 'accepted', versions: {}, conflicts: [], removedBlobs: await release(client, photo), audience };
+    if (photo) released.add(photo);
+    return { status: 'accepted', versions: {}, conflicts: [], removedBlobs: await release(client, released), audience };
   }
 
   const values: Values = { ...fields };
   if (!Object.values(values).some((value) => value !== undefined)) return rejected('invalid');
   if (spec.required.some((field) => values[field] === null)) return rejected('invalid');
+  if (spec.onlyNull?.some((field) => values[field] !== undefined && values[field] !== null)) return rejected('invalid');
   if (!row && spec.creation.some((field) => !values[field])) return rejected('invalid');
   // Quem marcou só vale junto de `checked`.
   if (values.checked === undefined && (values.checked_by !== undefined || values.checked_at !== undefined)) {
@@ -1616,7 +1789,8 @@ export async function applyChange(
     await grantAcks(client, writer, entityId, now);
   }
   if (entity === 'document') await syncExpiryReminder(client, writer, entityId, movedDocument, now);
-  const removedBlobs = values.photo_sha256 === undefined ? [] : await release(client, photo);
+  if (photo && values.photo_sha256 !== undefined) released.add(photo);
+  const removedBlobs = await release(client, released);
   let audience = await audienceOf(client, entity, entityId);
   if (Array.isArray(audience)) audience = [...new Set([...sawBefore, ...audience])];
   else if (typeof audience === 'object') audience = { only: [...new Set([...toldBefore, ...audience.only])] };

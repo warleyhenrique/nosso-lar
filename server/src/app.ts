@@ -13,7 +13,10 @@ import { loadContract, responseSchema } from './contract.js';
 import type { Db } from './db/pool.js';
 import { fileRoutes } from './files/routes.js';
 import { FileStore } from './files/store.js';
+import { makeThumbnail } from './files/thumbs.js';
+import type { Thumbnailer } from './files/thumbs.js';
 import { secure } from './http/security.js';
+import { attachmentRoutes } from './modules/attachments/routes.js';
 import { deviceRoutes } from './modules/devices/routes.js';
 import { documentRoutes } from './modules/documents/routes.js';
 import { groupRoutes } from './modules/groups/routes.js';
@@ -41,6 +44,8 @@ export interface AppOptions {
   push?: PushOptions;
   /** A pasta de arquivos. Sem isto (nos testes), uma temporária que some ao fechar. */
   filesDir?: string;
+  /** Quem desenha as miniaturas. Trocado nos testes. */
+  thumbnail?: Thumbnailer;
 }
 
 declare module 'fastify' {
@@ -61,6 +66,7 @@ export async function buildApp({
   webRoot = WEB_ROOT,
   push,
   filesDir,
+  thumbnail = makeThumbnail,
 }: AppOptions): Promise<FastifyInstance> {
   const contract = await loadContract();
   const app = Fastify({
@@ -106,6 +112,7 @@ export async function buildApp({
   await app.register(eventRoutes, { prefix: '/api/v1', db, now, contract });
   await app.register(reminderRoutes, { prefix: '/api/v1', db, now, contract });
   await app.register(documentRoutes, { prefix: '/api/v1', db, now, contract });
+  await app.register(attachmentRoutes, { prefix: '/api/v1', db, now, contract, thumbnail });
   await app.register(userRoutes, { prefix: '/api/v1', db, now, hashParams, contract });
   await app.register(syncRoutes, { prefix: '/api/v1', db, now, contract });
   await app.register(fileRoutes, { prefix: '/api/v1', db, now });
