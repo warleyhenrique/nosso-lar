@@ -1725,16 +1725,10 @@ export async function applyChange(
   if (values.done_at === undefined && values.done_by !== undefined) return rejected('invalid');
   // O Postgres não guarda o caractere nulo: seria um erro 500 que trava a fila do celular.
   if (Object.values(values).some((value) => String(value).includes('\0'))) return rejected('invalid');
-  // Apagar a versão anterior não tem volta: não vale se outro aparelho a trocou depois do que este viu.
+  // Apagar a versão anterior não tem volta: não vale se ela mudou depois do que este celular viu,
+  // mesmo por uma troca dele, porque o arquivo que ele mostrava como anterior já é outro.
   if (entity === 'attachment' && row && writer.deviceId && values.previous_blob_id === null) {
-    const current = row.versions.previous_blob_id ?? 0;
-    if (Number(baseVersions.previous_blob_id ?? 0) < current) {
-      const own = await client.query('select 1 from change_log where seq = $1 and device_id = $2', [
-        current,
-        writer.deviceId,
-      ]);
-      if (!own.rowCount) return rejected('invalid');
-    }
+    if (Number(baseVersions.previous_blob_id ?? 0) < (row.versions.previous_blob_id ?? 0)) return rejected('invalid');
   }
   const adjusted = await spec.prune(client, values, writer, now, entityId);
   const checked = await spec.check(client, entityId, values, now, writer);

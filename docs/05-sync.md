@@ -117,7 +117,7 @@ Casos especiais:
 | Evento: dois mudam "só este" na mesma data | A API aceita a primeira exceção e recusa a segunda (mesmo evento e data) como `invalid`; o app desfaz e avisa |
 | Etiqueta: dois criam o mesmo nome | A segunda é recusada como `invalid`, com aviso; os usos dela são podados |
 | Manter offline: a mesma pessoa marca o mesmo arquivo em dois aparelhos | A segunda é recusada como `invalid`; o app a descarta sem aviso |
-| Apagar a versão anterior que outro aparelho já trocou | Recusada como `invalid`, com aviso: apagar não tem volta |
+| Apagar a versão anterior que já mudou na casa, mesmo por uma troca deste celular | Recusada como `invalid`, com aviso: apagar não tem volta |
 | Dose: dois marcam "Tomei" | Os dois `dose` ficam registrados; a tela mostra o primeiro (`07-lembretes.md`) |
 
 ### Registros só de acréscimo

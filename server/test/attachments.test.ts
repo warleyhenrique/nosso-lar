@@ -242,14 +242,15 @@ describe('casos que travariam ou perderiam algo', () => {
     expect(await stored(sha256(pdf(2)))).toBe(false);
   });
 
-  it('trocar e apagar a anterior sem rede, no mesmo celular, vale', async () => {
+  it('trocar e apagar a anterior sem ver o resultado da troca não apaga o arquivo trocado', async () => {
     const { attachment, hash: original } = await withFile();
     await ana.sync();
     const next = (await upload(pdf(2), anaAuth)).hash;
     ana.change(attachment.id, { blob_id: next }, 'attachment');
+    // O celular ainda mostra como anterior o que havia antes da troca: não o que a casa apagaria.
     ana.change(attachment.id, { previous_blob_id: null }, 'attachment');
-    expect((await ana.sync()).map((result) => result.status)).toEqual(['accepted', 'accepted']);
-    expect(await stored(original)).toBe(false);
+    expect((await ana.sync()).map((result) => result.status)).toEqual(['accepted', 'rejected']);
+    expect(await stored(original)).toBe(true);
   });
 
   it('tirar um arquivo apaga o atual, a versão anterior e a miniatura', async () => {
