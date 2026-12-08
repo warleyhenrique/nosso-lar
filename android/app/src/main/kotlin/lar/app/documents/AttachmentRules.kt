@@ -45,7 +45,7 @@ fun nextPosition(
 
 /** "Quem abriu" (docs/02-permissoes.md): o admin, a própria pessoa e quem responde por ela. */
 fun seesAccessLog(
-    role: String,
+    role: String?,
     userId: String?,
     users: List<LocalRow>,
     person: LocalRow?,
