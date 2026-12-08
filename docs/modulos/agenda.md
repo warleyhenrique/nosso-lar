@@ -41,7 +41,7 @@ Valem para eventos e tarefas. Admin e membro criam, renomeiam, mudam a cor e apa
 - Cor: um dos cinco tons pastel de `../design/tokens.md`.
 - "escola" e "saúde" não se renomeiam nem se apagam; a cor pode mudar. "casa" e "trabalho" são livres.
 - Apagar uma etiqueta a tira de todos os eventos e tarefas. Os itens ficam.
-- Onde: "Etiquetas", aberto a partir do seletor e do filtro, na Agenda e nas Tarefas. Também dá para criar direto no seletor.
+- Onde: "Etiquetas", aberto a partir do seletor e do filtro, na Agenda e nas Tarefas. Também dá para criar direto no seletor. Na Agenda do app, o filtro por etiqueta vem recolhido: "Etiquetas" o abre, e ali fica o "Gerenciar".
 
 ### Repetição (ADR 0009)
 

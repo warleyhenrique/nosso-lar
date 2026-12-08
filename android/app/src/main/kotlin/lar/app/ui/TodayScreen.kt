@@ -396,28 +396,31 @@ private fun AgendaCard(
             }
         }
     val events: List<@Composable () -> Unit> =
-        buildList<@Composable () -> Unit> {
-            val currentTime = homeNow(now).toLocalTime()
-            val nextIndex = today.events.indexOfFirst { item -> item.time?.let { !it.isBefore(currentTime) } == true }
-            today.events.forEachIndexed { index, item ->
-                if (index == nextIndex) add { NowMarker() }
-                add {
-                    val who = item.event.participantIds.mapNotNull { id -> state.people.find { it.id == id } }
-                    ListRow(
-                        title = item.instance.title,
-                        modifier =
-                            Modifier.clickable(role = Role.Button) {
-                                actions.openAgenda(date, "${item.event.id}|${item.instance.date}")
-                            },
-                        support = item.time?.let(::clock) ?: "Dia todo",
-                        trailing = { who.forEach { Face(it) } },
-                    )
-                }
+        today.events.map { item ->
+            @Composable {
+                val who = item.event.participantIds.mapNotNull { id -> state.people.find { it.id == id } }
+                ListRow(
+                    title = item.instance.title,
+                    modifier =
+                        Modifier.clickable(role = Role.Button) {
+                            actions.openAgenda(date, "${item.event.id}|${item.instance.date}")
+                        },
+                    support = item.time?.let(::clock) ?: "Dia todo",
+                    trailing = { who.forEach { Face(it) } },
+                )
             }
-            if (nextIndex == -1) add { NowMarker() }
         }
     val lines = parties + events
-    TodayCard("Agenda de hoje", lines.take(CARD_LINES), open.takeIf { lines.isNotEmpty() })
+    val shown = lines.take(CARD_LINES).toMutableList()
+    // "Agora" vai antes do próximo compromisso com horário, e não gasta uma das linhas do cartão.
+    if (today.events.any { it.time != null }) {
+        val time = homeNow(now).toLocalTime()
+        val next = today.events.indexOfFirst { item -> item.time?.let { !it.isBefore(time) } == true }
+        val at = parties.size + if (next == -1) today.events.size else next
+        val marker: @Composable () -> Unit = { NowMarker() }
+        if (at <= shown.size) shown.add(at, marker)
+    }
+    TodayCard("Agenda de hoje", shown, open.takeIf { lines.isNotEmpty() })
 }
 
 @Composable

@@ -135,6 +135,8 @@ class TodayScreenSampleTest {
         compose.onNodeWithText("Bom dia, Ana").assertIsDisplayed()
         compose.onNodeWithText("Sua CNH vence em 40 dias").assertIsDisplayed()
         compose.onNodeWithText("O backup de hoje falhou").assertIsDisplayed()
+        compose.onNodeWithText("Agora").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Bom dia, Ana").performScrollTo()
         png("hoje.png")
         compose.onNodeWithContentDescription("Feita: Levar o lixo reciclável").performScrollTo().performClick()
         compose.onNodeWithText("Desfazer").performClick()
@@ -163,6 +165,13 @@ class TodayScreenSampleTest {
         }
         compose.onNodeWithText("Atualize o app").assertIsDisplayed()
         png("atualize-o-app.png")
+    }
+
+    @Test
+    fun agoraSoComCompromissoComHorario() {
+        show(family.copy(events = emptyList()))
+        compose.onNodeWithText("Agora").assertDoesNotExist()
+        compose.onNodeWithText("Agenda de hoje").assertDoesNotExist()
     }
 
     @Test
