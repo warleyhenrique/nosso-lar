@@ -65,7 +65,6 @@ import lar.app.ui.theme.LarTheme
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
-import java.time.format.DateTimeFormatter
 
 private const val ONLY_YOU =
     "Por enquanto só você. Cadastre quem mora com você e quem é de fora, para os aniversários e documentos."
@@ -317,7 +316,6 @@ private fun PeopleList(
             val (home, away) = inGroup(state.people, group).partition(::livesHere)
             if (home.isNotEmpty()) People("Moram aqui", home, state, today, open)
             if (away.isNotEmpty()) People("De fora da casa", away, state, today, open)
-            state.lastOk?.let { Hint("Sincronizado às ${clockTime(it)}") }
             state.pushHint?.let { Hint(it) }
             leaveButton()
         }
@@ -376,10 +374,4 @@ private fun Hint(text: String) {
 fun waiting(count: Int): String {
     val changes = if (count == 1) "1 mudança" else "$count mudanças"
     return "Sem conexão com a casa. $changes esperando a VPN."
-}
-
-private fun clockTime(millis: Long): String {
-    val instant = Instant.ofEpochMilli(millis)
-    val local = instant.atZone(ZoneId.systemDefault())
-    return DateTimeFormatter.ofPattern("HH:mm").format(local)
 }

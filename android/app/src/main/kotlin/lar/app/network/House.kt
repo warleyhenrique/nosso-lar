@@ -37,6 +37,7 @@ import lar.app.files.BlobTransport
 import lar.app.files.Opening
 import lar.app.push.PushAddress
 import lar.app.push.PushTransport
+import lar.app.settings.BackupSummary
 import lar.app.sync.ATTACHMENT
 import lar.app.sync.DELETE
 import lar.app.sync.DOCUMENT
@@ -151,6 +152,12 @@ fun normalizeHost(typed: String): String =
         .substringAfter("://")
         .substringBefore('/')
 
+/** A situação do servidor: os avisos e o último backup. */
+data class ServerReport(
+    val alerts: List<AdminAlert>,
+    val backup: BackupSummary?,
+)
+
 class HttpHouse(
     private val appVersion: String,
     private val baseUrl: (String) -> String = { "https://$it/api/v1" },
@@ -216,10 +223,24 @@ class HttpHouse(
     suspend fun serverStatus(
         host: String,
         token: String,
-    ): List<AdminAlert> =
-        call { ServerApi(baseUrl(host), client(token)).getServerStatus() }.alerts.map {
-            AdminAlert(it.kind.value, it.since?.toString(), it.days, it.pct)
-        }
+    ): ServerReport {
+        val status = call { ServerApi(baseUrl(host), client(token)).getServerStatus() }
+        return ServerReport(
+            status.alerts.map { AdminAlert(it.kind.value, it.since?.toString(), it.days, it.pct) },
+            status.backup?.let {
+                BackupSummary(
+                    finishedAt = it.finishedAt.toString(),
+                    ok = it.ok,
+                    b2Ok = it.b2Ok,
+                    b2LastOkAt = it.b2LastOkAt?.toString(),
+                    b2SizeBytes = it.b2SizeBytes,
+                    hdLastOkAt = it.hdLastOkAt?.toString(),
+                    restoreTestedOn = it.restoreTestedOn,
+                    diskUsedPct = it.diskUsedPct,
+                )
+            },
+        )
+    }
 
     /** A versão do app publicada na casa. Nulo antes da primeira publicação. */
     suspend fun release(

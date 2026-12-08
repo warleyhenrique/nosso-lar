@@ -24,7 +24,11 @@ import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import lar.app.settings.BackupSummary
+import lar.app.settings.packBackup
 import lar.app.sync.LocalRow
+import lar.app.today.AdminAlert
+import lar.app.today.packAlerts
 import lar.app.ui.AlarmHealth
 import lar.app.ui.AppBottomBar
 import lar.app.ui.MoreContent
@@ -180,7 +184,47 @@ class RemindersScreenSampleTest {
     @Test
     fun ajustes() {
         show { SettingsContent(family, AlarmHealth()) {} }
-        compose.onNodeWithText("Avisar aniversários").assertIsDisplayed()
+        compose.onNodeWithText("Avisar aniversários").performScrollTo().assertIsDisplayed()
         png("ajustes-lembretes.png")
+    }
+
+    // Critérios 2 e 3 de docs/modulos/ajustes.md.
+    @Test
+    fun ajustesDaAdmin() {
+        val state =
+            family.copy(
+                serverStatus = packAlerts(listOf(AdminAlert("hd_stale", days = 9))),
+                serverStatusAt = Instant.parse("2027-06-10T10:40:00Z").toEpochMilli(),
+                serverBackup =
+                    packBackup(
+                        BackupSummary(
+                            finishedAt = "2027-06-10T06:07:12Z",
+                            ok = true,
+                            b2Ok = true,
+                            b2SizeBytes = 3_221_225_472,
+                            hdLastOkAt = "2027-06-01T06:07:02Z",
+                            restoreTestedOn = "2027-04-02",
+                            diskUsedPct = 41,
+                        ),
+                    ),
+                published = "0.14.0 (57)",
+            )
+        show { SettingsContent(state, AlarmHealth(), host = "casa.exemplo.com.br", now = NOW) {} }
+        compose.onNodeWithText("Situação de hoje, 07:40").assertExists()
+        compose.onNodeWithText("0.14.0 (57)").assertExists()
+        png("ajustes-admin.png")
+        compose.onNodeWithText("3,2 GB de 10 GB grátis").performScrollTo().assertIsDisplayed()
+        png("ajustes-admin-backup.png")
+    }
+
+    // Critério 4: o membro não vê o que é do servidor, mesmo com algo guardado.
+    @Test
+    fun ajustesDoMembro() {
+        val state = family.copy(role = "member", userId = "u-bruno", serverStatusAt = 1, published = "0.14.0 (57)")
+        show { SettingsContent(state, AlarmHealth()) {} }
+        compose.onNodeWithText("Este celular").assertIsDisplayed()
+        compose.onNodeWithText("Servidor da casa").assertDoesNotExist()
+        compose.onNodeWithText("0.14.0 (57)").assertDoesNotExist()
+        png("ajustes-membro.png")
     }
 }

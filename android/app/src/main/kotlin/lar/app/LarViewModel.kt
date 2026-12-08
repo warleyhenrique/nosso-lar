@@ -68,6 +68,7 @@ import lar.app.reminders.dismiss
 import lar.app.reminders.markDone
 import lar.app.security.KeystorePinHasher
 import lar.app.security.LockTimer
+import lar.app.settings.publishedText
 import lar.app.sync.DELETE
 import lar.app.sync.DOCUMENT
 import lar.app.sync.KEEP_OFFLINE
@@ -137,6 +138,10 @@ data class HomeState(
     /** Os avisos do servidor (só o admin tem), como `packAlerts` guarda. */
     val serverStatus: String? = null,
     val serverStatusAt: Long? = null,
+    /** O último backup (só o admin tem), como `packBackup` guarda. */
+    val serverBackup: String? = null,
+    /** A versão publicada na casa, "nome (número)". */
+    val published: String? = null,
     /** O nome da versão nova publicada na casa, se for mais nova que esta. */
     val update: String? = null,
     /** A casa não aceita mais esta versão. */
@@ -244,6 +249,8 @@ private fun watchHome(database: LarDatabase): Flow<HomeState> {
                 todayOnlyMine = meta[MetaKeys.TODAY_ONLY_ME] == "1",
                 serverStatus = meta[MetaKeys.SERVER_STATUS],
                 serverStatusAt = meta[MetaKeys.SERVER_STATUS_AT]?.toLongOrNull(),
+                serverBackup = meta[MetaKeys.SERVER_BACKUP],
+                published = publishedText(meta[MetaKeys.APP_RELEASE]),
                 update = newerRelease(meta[MetaKeys.APP_RELEASE], BuildConfig.VERSION_CODE.toLong())?.versionName,
                 // Depois de atualizar, o número guardado já não é o desta versão.
                 updateRequired = meta[MetaKeys.UPDATE_REQUIRED] == BuildConfig.VERSION_CODE.toString(),
@@ -361,6 +368,9 @@ class LarViewModel(
                 }
             }
         }
+
+    /** O endereço da casa, para Ajustes. */
+    suspend fun host(): String? = withContext(Dispatchers.IO) { store.peek()?.host }
 
     private suspend fun <T> online(action: suspend (String, String) -> T): T {
         val vault =
