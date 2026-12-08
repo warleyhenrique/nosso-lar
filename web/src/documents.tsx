@@ -596,7 +596,8 @@ function TypesPanel({
         {data.types.map((type) => {
           const used = data.documents.some((one) => one.type_id === type.id);
           return (
-            <li key={type.id} className="flex flex-wrap items-end gap-2">
+            // O valor entra na chave: o que outro aparelho mudou aparece no campo, em vez do antigo.
+            <li key={`${type.id}:${type.name}:${type.notice_days}`} className="flex flex-wrap items-end gap-2">
               {type.builtin ? (
                 <span className="min-w-40 flex-1 pb-3 text-body-md text-on-surface">{type.name}</span>
               ) : (
