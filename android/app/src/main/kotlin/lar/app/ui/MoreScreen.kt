@@ -233,7 +233,10 @@ private fun HomeServer(
         ListRow("Situação", support = if (alerts.isEmpty()) "Em dia" else "Precisa de atenção")
         host?.let {
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-            ListRow("Endereço", support = it)
+            ListRow(
+                "Endereço",
+                extra = { Text(it, style = LarTheme.mono, color = MaterialTheme.colorScheme.onSurfaceVariant) },
+            )
         }
         backup?.let { diskText(it, now) }?.let {
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)

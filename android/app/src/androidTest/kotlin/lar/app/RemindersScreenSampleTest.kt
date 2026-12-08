@@ -217,6 +217,26 @@ class RemindersScreenSampleTest {
         png("ajustes-admin-backup.png")
     }
 
+    // Critério 6: sem o arquivo de situação, só a frase; nenhum dado inventado.
+    @Test
+    fun ajustesSemArquivoDeSituacao() {
+        val state = family.copy(serverStatus = packAlerts(listOf(AdminAlert("status_missing"))), serverStatusAt = 1)
+        show { SettingsContent(state, AlarmHealth()) {} }
+        compose
+            .onNodeWithText("Não encontrei a situação do backup. Confira o serviço de backup no servidor.")
+            .assertExists()
+        compose.onNodeWithText("Backup").assertDoesNotExist()
+        compose.onNodeWithText("Disco de dados").assertDoesNotExist()
+    }
+
+    // Critério 8: a versão nova aparece para quem não é admin também.
+    @Test
+    fun ajustesComVersaoNova() {
+        show { SettingsContent(family.copy(role = "member", update = "0.15.0"), AlarmHealth()) {} }
+        compose.onNodeWithText("Tem uma versão nova do app").assertIsDisplayed()
+        compose.onNodeWithText("Atualizar").assertIsDisplayed()
+    }
+
     // Critério 4: o membro não vê o que é do servidor, mesmo com algo guardado.
     @Test
     fun ajustesDoMembro() {

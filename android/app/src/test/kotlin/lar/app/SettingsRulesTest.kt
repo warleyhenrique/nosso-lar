@@ -53,6 +53,12 @@ class SettingsRulesTest {
     }
 
     @Test
+    fun `data impossivel no arquivo vira nenhum anotado`() {
+        val wrong = example.copy(restoreTestedOn = "2027-02-30")
+        assertEquals("nenhum anotado", backupLines(wrong, now).last().second)
+    }
+
+    @Test
     fun `tamanho decimal, como o aviso dos 10 GB conta`() {
         assertEquals("10,0 GB", decimalSize(10_000_000_001))
         assertEquals("512 MB", decimalSize(512_000_000))

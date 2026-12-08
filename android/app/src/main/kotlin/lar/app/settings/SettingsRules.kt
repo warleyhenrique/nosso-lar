@@ -6,7 +6,7 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonObject
-import lar.app.today.homeNow
+import lar.app.tasks.homeNow
 import lar.app.update.newerRelease
 import java.time.Instant
 import java.time.LocalDate
@@ -106,7 +106,8 @@ fun backupLines(
             else -> "${decimalSize(size)} de 10 GB grátis"
         }
     val hd = backup.hdLastOkAt?.let { "última cópia em ${DAY_MONTH.format(at(it))}" }
-    val restored = backup.restoreTestedOn?.let { FULL_DAY.format(LocalDate.parse(it)) }
+    // Uma data impossível no arquivo não derruba a tela.
+    val restored = backup.restoreTestedOn?.let { runCatching { FULL_DAY.format(LocalDate.parse(it)) }.getOrNull() }
     val last = moment(backup.finishedAt, now)
     return listOf(
         "Último backup" to if (backup.ok) last else "falhou $last",
