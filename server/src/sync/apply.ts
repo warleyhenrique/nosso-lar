@@ -1165,8 +1165,9 @@ const SPECS: Record<EntityName, Spec> = {
       return document.rows[0].deleted_at ? 'deleted' : true;
     },
     canBeDeleted: async () => true,
-    blank: `owner_kind = null, owner_id = null, blob_id = null, name = null, position = null, mime = null, size = null,
-      previous_blob_id = null, replaced_at = null`,
+    // O documento fica na marca: uma abertura feita antes ainda entra no histórico dele.
+    blank: `blob_id = null, name = null, position = null, mime = null, size = null, previous_blob_id = null,
+      replaced_at = null`,
     beforeErase: async (client, writer, entityId) => {
       const { rows } = await client.query<{ blob_id: string; previous_blob_id: string | null }>(
         'select blob_id, previous_blob_id from attachment where id = $1',
@@ -1601,9 +1602,20 @@ async function release(client: pg.PoolClient, hashes: Iterable<string>): Promise
       `delete from blob b where b.sha256 = $1 and ${UNUSED_BLOB} returning thumb_sha256`,
       [sha256],
     );
-    if (!rows[0]) continue;
-    removed.push(sha256);
-    if (rows[0].thumb_sha256) removed.push(rows[0].thumb_sha256);
+    if (rows[0]) {
+      removed.push(sha256);
+      if (rows[0].thumb_sha256) removed.push(rows[0].thumb_sha256);
+      continue;
+    }
+    // O arquivo fica (é foto de perfil), mas sem anexo não há miniatura.
+    const miniature = await client.query<{ thumb_sha256: string }>(
+      `select thumb_sha256 from blob where sha256 = $1 and thumb_sha256 is not null
+       and not exists (select 1 from attachment where blob_id = $1 or previous_blob_id = $1)`,
+      [sha256],
+    );
+    if (!miniature.rows[0]) continue;
+    await client.query('update blob set thumb_sha256 = null where sha256 = $1', [sha256]);
+    removed.push(miniature.rows[0].thumb_sha256);
   }
   return removed;
 }
@@ -1713,6 +1725,17 @@ export async function applyChange(
   if (values.done_at === undefined && values.done_by !== undefined) return rejected('invalid');
   // O Postgres não guarda o caractere nulo: seria um erro 500 que trava a fila do celular.
   if (Object.values(values).some((value) => String(value).includes('\0'))) return rejected('invalid');
+  // Apagar a versão anterior não tem volta: não vale se outro aparelho a trocou depois do que este viu.
+  if (entity === 'attachment' && row && writer.deviceId && values.previous_blob_id === null) {
+    const current = row.versions.previous_blob_id ?? 0;
+    if (Number(baseVersions.previous_blob_id ?? 0) < current) {
+      const own = await client.query('select 1 from change_log where seq = $1 and device_id = $2', [
+        current,
+        writer.deviceId,
+      ]);
+      if (!own.rowCount) return rejected('invalid');
+    }
+  }
   const adjusted = await spec.prune(client, values, writer, now, entityId);
   const checked = await spec.check(client, entityId, values, now, writer);
   if (checked === 'deleted') return rejected('deleted');

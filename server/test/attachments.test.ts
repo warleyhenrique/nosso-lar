@@ -203,6 +203,78 @@ describe('anexo', () => {
   });
 });
 
+describe('casos que travariam ou perderiam algo', () => {
+  it('posição grande demais é recusada, sem erro 500', async () => {
+    const { attachment } = await withFile();
+    ana.change(attachment.id, { position: 3_000_000_000 }, 'attachment');
+    expect((await ana.sync()).map((result) => result.reason)).toEqual(['invalid']);
+  });
+
+  it('tirar um anexo e pôr o mesmo arquivo em outro: recusa, e o reenvio do arquivo resolve', async () => {
+    const { attachment, hash } = await withFile();
+    const other = await document(people.bruno);
+    await ana.sync();
+    ana.remove(attachment.id, 'attachment');
+    const moved = ana.create(attachFields(other.id, hash), 'attachment');
+    const batch = ana.pending;
+    expect((await ana.send(batch)).json().results.map((result: { status: string }) => result.status)).toEqual([
+      'accepted',
+      'rejected',
+    ]);
+    await upload(pdf(), anaAuth);
+    // A mudança recusada não é lembrada: o mesmo `change_id` vale agora.
+    expect((await ana.send([batch[1]!])).json().results[0].status).toBe('accepted');
+    expect((await file(moved)).statusCode).toBe(200);
+  });
+
+  it('apagar a versão anterior sem ter visto a troca do outro não apaga nada', async () => {
+    const { attachment, hash: original } = await withFile();
+    await call('PATCH', `/attachments/${attachment.id}`, { blob_id: (await upload(pdf(2))).hash });
+    await bruno.sync();
+    // Ana troca de novo: a anterior agora é o arquivo 2, que Bruno viu como atual.
+    await call('PATCH', `/attachments/${attachment.id}`, { blob_id: (await upload(pdf(3))).hash });
+    bruno.change(attachment.id, { previous_blob_id: null }, 'attachment');
+    expect((await bruno.sync()).map((result) => result.reason)).toEqual(['invalid']);
+    expect([await stored(original), await stored(sha256(pdf(2)))]).toEqual([false, true]);
+    // Vista a troca, apaga.
+    bruno.change(attachment.id, { previous_blob_id: null }, 'attachment');
+    expect((await bruno.sync()).map((result) => result.status)).toEqual(['accepted']);
+    expect(await stored(sha256(pdf(2)))).toBe(false);
+  });
+
+  it('trocar e apagar a anterior sem rede, no mesmo celular, vale', async () => {
+    const { attachment, hash: original } = await withFile();
+    await ana.sync();
+    const next = (await upload(pdf(2), anaAuth)).hash;
+    ana.change(attachment.id, { blob_id: next }, 'attachment');
+    ana.change(attachment.id, { previous_blob_id: null }, 'attachment');
+    expect((await ana.sync()).map((result) => result.status)).toEqual(['accepted', 'accepted']);
+    expect(await stored(original)).toBe(false);
+  });
+
+  it('tirar um arquivo apaga o atual, a versão anterior e a miniatura', async () => {
+    const { attachment, hash: first } = await withFile();
+    const second = (await upload(pdf(2))).hash;
+    await call('PATCH', `/attachments/${attachment.id}`, { blob_id: second });
+    await thumb(attachment.id);
+    const miniature = (await blob(second))!.thumb_sha256!;
+    expect((await call('DELETE', `/attachments/${attachment.id}`)).statusCode).toBe(204);
+    expect([await stored(first), await stored(second), await stored(miniature)]).toEqual([false, false, false]);
+  });
+
+  it('a miniatura sai mesmo quando o arquivo fica por ser foto de perfil', async () => {
+    const { hash } = await upload(jpeg());
+    await call('PATCH', `/people/${people.ana}`, { photo_sha256: hash });
+    const owner = await document();
+    const attached = await create('/attachments', attachFields(owner.id, hash));
+    await thumb(attached.id);
+    const miniature = (await blob(hash))!.thumb_sha256!;
+    await call('DELETE', `/attachments/${attached.id}`);
+    expect([await stored(hash), await stored(miniature)]).toEqual([true, false]);
+    expect((await blob(hash))!.thumb_sha256).toBeNull();
+  });
+});
+
 describe('versão anterior (critério 6)', () => {
   it('trocar guarda a atual; trocar de novo deixa só a imediatamente anterior', async () => {
     const { attachment, hash: first } = await withFile();
@@ -415,6 +487,7 @@ describe('histórico de acesso', () => {
     const rows = await history();
     expect(rows).toHaveLength(1);
     expect(rows[0]).toMatchObject({ user_id: house.bruno, action: 'opened' });
+    expect(rows[0]!.device_id).not.toBeNull();
     expect((rows[0]!.at as Date).toISOString()).toBe(entry.at);
     expect((rows[0]!.received_at as Date).getTime()).toBe(NOW);
   });
@@ -427,8 +500,32 @@ describe('histórico de acesso', () => {
     expect((await send([mine], anaAuth)).json().results[0].status).toBe('rejected');
     const unknown = { ...mine, id: uuidv7(), attachment_id: uuidv7() };
     expect((await send([unknown])).json().results[0].status).toBe('rejected');
+  });
+
+  it('a abertura de um arquivo já tirado do documento ainda aparece em "Quem abriu"', async () => {
+    const { document: owner, attachment } = await withFile();
     await call('DELETE', `/attachments/${attachment.id}`);
-    expect((await send([{ ...mine, id: uuidv7() }])).json().results[0].status).toBe('accepted');
+    const entry = { id: uuidv7(), attachment_id: attachment.id, version: 'current', at: '2027-06-09T22:00:00.000Z' };
+    expect((await send([entry])).json().results[0].status).toBe('accepted');
+    expect((await call('GET', `/documents/${owner.id}/access-log`)).json()).toEqual([
+      { user_id: house.bruno, device_name: 'Celular de teste', action: 'opened', version: 'current', at: entry.at },
+    ]);
+  });
+
+  it('id `urn:` ou hora impossível é recusado, sem erro 500', async () => {
+    const { attachment } = await withFile();
+    const entry = { id: uuidv7(), attachment_id: attachment.id, version: 'current', at: '2027-06-09T22:00:00Z' };
+    const response = await send([
+      { ...entry, id: `urn:uuid:${uuidv7()}` },
+      { ...entry, attachment_id: `urn:uuid:${attachment.id}` },
+      { ...entry, at: '2027-06-09T23:59:60Z' },
+    ]);
+    expect(response.statusCode, response.body).toBe(200);
+    expect(response.json().results.map((result: { status: string }) => result.status)).toEqual([
+      'rejected',
+      'rejected',
+      'rejected',
+    ]);
   });
 
   it('a web não manda aberturas', async () => {

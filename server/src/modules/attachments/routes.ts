@@ -206,7 +206,10 @@ export async function attachmentRoutes(app: FastifyInstance, { db, now, contract
       // A mesma trava da limpeza. Se o arquivo saiu enquanto desenhava, nada é guardado.
       await lockSync(client);
       const kept = await client.query('update blob set thumb_sha256 = $2 where sha256 = $1', [file.sha256, name]);
-      if (kept.rowCount) await place();
+      await place();
+      if (kept.rowCount) return;
+      const used = await client.query('select 1 from blob where sha256 = $1 or thumb_sha256 = $1', [name]);
+      if (!used.rowCount) await app.files.remove(name);
     });
     return drawn;
   };
@@ -328,6 +331,13 @@ export async function attachmentRoutes(app: FastifyInstance, { db, now, contract
       if (!canSeeDocuments(me)) return reply.code(403).send({ error: 'forbidden' });
       const results: components['schemas']['AccessLogResult']['results'] = [];
       for (const entry of request.body.entries) {
+        const told = new Date(entry.at);
+        // O contrato aceita `urn:uuid:...` e segundo 60, que o banco não aceita: seria um erro 500
+        // e o celular repetiria o lote para sempre.
+        if ([entry.id, entry.attachment_id].some((value) => /^urn:/i.test(value)) || !(told.getUTCFullYear() >= 2000)) {
+          results.push({ id: entry.id, status: 'rejected' });
+          continue;
+        }
         // O anexo apagado depois da abertura ainda conta; o que a casa nunca viu, não.
         const { rows } = await db.query<{ document_id: string | null; person_id: string | null }>(
           `select d.id as document_id, d.person_id from attachment a
@@ -339,7 +349,6 @@ export async function attachmentRoutes(app: FastifyInstance, { db, now, contract
           results.push({ id: entry.id, status: 'rejected' });
           continue;
         }
-        const told = new Date(entry.at);
         // Hora no futuro é relógio errado: vale a da casa.
         const at = told > now() ? now() : told;
         await record(

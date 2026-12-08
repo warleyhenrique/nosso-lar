@@ -4052,6 +4052,7 @@ components:
         position:
           type: integer
           minimum: 0
+          maximum: 1000000
         mime:
           type: string
           description: A casa preenche, a partir do arquivo.
@@ -4086,6 +4087,7 @@ components:
         position:
           type: integer
           minimum: 0
+          maximum: 1000000
     AttachmentFields:
       type: object
       additionalProperties: false
@@ -4109,6 +4111,7 @@ components:
         position:
           type: integer
           minimum: 0
+          maximum: 1000000
         previous_blob_id:
           type: string
           nullable: true
