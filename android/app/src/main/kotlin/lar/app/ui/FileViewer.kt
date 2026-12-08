@@ -33,6 +33,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -49,6 +50,7 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.core.graphics.createBitmap
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import lar.app.R
 import lar.app.files.Loaded
@@ -86,6 +88,7 @@ internal fun FileViewer(
     }
     var turns by rememberSaveable { mutableIntStateOf(0) }
     var failed by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
     DisposableEffect(Unit) { onDispose { actions.closeFile() } }
     val file = loaded as? Loaded.Ready
     Column(Modifier.safeDrawingPadding().fillMaxSize()) {
@@ -101,8 +104,8 @@ internal fun FileViewer(
                 style = MaterialTheme.typography.titleMedium,
             )
             if (file != null) {
-                if (file.mime != PDF) LarIconButton(R.drawable.ms_rotate_right, "Girar", { turns = (turns + 1) % 4 })
-                LarIconButton(R.drawable.ms_share, "Compartilhar", { failed = !actions.share(file) })
+                LarIconButton(R.drawable.ms_rotate_right, "Girar", { turns = (turns + 1) % 4 })
+                LarIconButton(R.drawable.ms_share, "Compartilhar", { scope.launch { failed = !actions.share(file) } })
             }
         }
         if (failed) Notice("Não deu para compartilhar.", tone = NoticeTone.Error)
@@ -111,7 +114,7 @@ internal fun FileViewer(
                 loaded == null -> Text("Abrindo…")
                 loaded == Loaded.Offline -> Message(NOT_HERE)
                 file == null -> Message(NOT_NOW)
-                file.mime == PDF -> Pages(file.content)
+                file.mime == PDF -> Pages(file.content, turns)
                 else -> Picture(file.content, turns)
             }
         }
@@ -235,7 +238,10 @@ private class MemoryPdf(
 }
 
 @Composable
-private fun Pages(content: ByteArray) {
+private fun Pages(
+    content: ByteArray,
+    turns: Int,
+) {
     val opened by produceState<Result<MemoryPdf>?>(null, content) {
         value = withContext(Dispatchers.IO) { runCatching { MemoryPdf(content) } }
     }
@@ -251,10 +257,16 @@ private fun Pages(content: ByteArray) {
     Zoomable {
         LazyColumn(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(LarTheme.spacing.sm)) {
             items(pdf.pages) { index ->
-                val page by produceState<ImageBitmap?>(null, pdf, index, width) {
+                val page by produceState<ImageBitmap?>(null, pdf, index, width, turns) {
                     value =
                         withContext(Dispatchers.Default) {
-                            runCatching { pdf.page(index, width)?.asImageBitmap() }.getOrNull()
+                            runCatching {
+                                pdf
+                                    .page(
+                                        index,
+                                        width,
+                                    )?.let { turned(it, turns).asImageBitmap() }
+                            }.getOrNull()
                         }
                 }
                 val drawn = page

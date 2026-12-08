@@ -3,9 +3,11 @@ package lar.app.ui
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import lar.app.HomeState
@@ -26,10 +28,18 @@ fun LarScreen(
     home: HomeState?,
     refreshing: Boolean,
 ) {
+    // O que estava na tela (um formulário, um arquivo escolhido) volta depois do PIN.
+    val kept = rememberSaveableStateHolder()
     // A Família tem a própria rolagem, para dar para puxar e atualizar.
     if (screen is Screen.Home) {
-        if (home != null) MainScreen(home, refreshing, model) { LeaveButton(model) }
+        if (home != null) {
+            kept.SaveableStateProvider("home") { MainScreen(home, refreshing, model) { LeaveButton(model) } }
+        }
         return
+    }
+    // Quem saiu ou foi desconectado não deixa rascunho para o próximo.
+    if (screen !is Screen.Locked && screen != Screen.Loading) {
+        LaunchedEffect(Unit) { kept.removeState("home") }
     }
     val entry =
         EntryActions(

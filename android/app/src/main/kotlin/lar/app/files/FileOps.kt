@@ -18,6 +18,7 @@ import lar.app.data.LocalFile
 import lar.app.data.toLocal
 import lar.app.documents.PickedFile
 import lar.app.documents.nextPosition
+import lar.app.documents.notUploaded
 import lar.app.network.HouseException
 import lar.app.network.HttpHouse
 import lar.app.sync.ATTACHMENT
@@ -212,6 +213,8 @@ object FileOps {
                     thumbs.write(sha, jpegBytes(own))
                     return@withContext own
                 }
+                // Antes de subir, a casa só tem a miniatura do arquivo de antes.
+                if (!previous && notUploaded(attachment)) return@withContext null
                 val vault = Local.store(context).openPaired()?.first ?: return@withContext null
                 house(vault.host, vault.token).thumb(attachment.id, previous)?.let {
                     thumbs.write(sha, it)
@@ -242,7 +245,7 @@ object FileOps {
      * Compartilhar com outro app do celular, por escolha da pessoa: a única hora em que o arquivo
      * vai para o disco sem cifra, numa cópia que se apaga ao fechar.
      */
-    fun share(
+    suspend fun share(
         context: Context,
         file: Loaded.Ready,
     ): Boolean =
@@ -258,7 +261,7 @@ object FileOps {
             val directory = File(sharedDirectory(context), UUID.randomUUID().toString()).apply { mkdirs() }
             val name = file.name.replace(Regex("[^\\p{L}\\p{N} ._-]"), "_").removeSuffix(".$extension")
             val copy = File(directory, "${name.take(60).ifBlank { "arquivo" }}.$extension")
-            copy.writeBytes(file.content)
+            withContext(Dispatchers.IO) { copy.writeBytes(file.content) }
             val uri = FileProvider.getUriForFile(context, "${context.packageName}.files", copy)
             val send =
                 Intent(Intent.ACTION_SEND)

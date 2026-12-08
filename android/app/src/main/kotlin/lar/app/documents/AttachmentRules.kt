@@ -2,6 +2,7 @@ package lar.app.documents
 
 import lar.app.agenda.fullDate
 import lar.app.files.AccessEntry
+import lar.app.people.ids
 import lar.app.sync.LocalRow
 import java.time.Instant
 import java.time.ZoneId
@@ -41,6 +42,19 @@ fun nextPosition(
     attachments: List<LocalRow>,
     documentId: String,
 ): Long = filesOf(attachments, documentId).maxOfOrNull { (it.text("position")?.toLongOrNull() ?: 0) + 1 } ?: 0
+
+/** "Quem abriu" (docs/02-permissoes.md): o admin, a própria pessoa e quem responde por ela. */
+fun seesAccessLog(
+    role: String,
+    userId: String?,
+    users: List<LocalRow>,
+    person: LocalRow?,
+): Boolean {
+    if (role == "admin") return true
+    if (role != "member" || person == null || userId == null) return false
+    val mine = users.find { it.id == userId }?.text("person_id")
+    return person.id == mine || userId in person.ids("guardian_user_ids")
+}
 
 /** O arquivo ainda não está na casa: é novo ou foi trocado aqui. */
 fun notUploaded(attachment: LocalRow): Boolean = attachment.isNew || "blob_id" in attachment.confirmed

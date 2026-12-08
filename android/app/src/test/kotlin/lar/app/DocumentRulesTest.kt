@@ -1,5 +1,7 @@
 package lar.app
 
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonPrimitive
 import lar.app.documents.DocumentDraft
@@ -12,18 +14,22 @@ import lar.app.documents.documentProblem
 import lar.app.documents.expiring
 import lar.app.documents.expiryOf
 import lar.app.documents.matches
+import lar.app.documents.seesAccessLog
 import lar.app.documents.shortNumber
 import lar.app.documents.typeFields
 import lar.app.documents.typeProblem
 import lar.app.reminders.ReminderData
 import lar.app.reminders.listing
 import lar.app.reminders.plan
+import lar.app.sync.LocalRow
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 private val TODAY = LocalDate.parse("2027-06-10")
 private val HOME = ZoneId.of("America/Sao_Paulo")
@@ -165,5 +171,24 @@ class DocumentRulesTest {
                 false,
             )
         assertEquals(listOf(paused), shown.paused)
+    }
+}
+
+class AccessLogRuleTest {
+    private fun row(
+        id: String,
+        vararg values: Pair<String, JsonElement>,
+    ) = LocalRow(id, mapOf(*values))
+
+    private val users = listOf(row("u-bruno", "person_id" to JsonPrimitive("p-bruno")))
+    private val child = row("p-lia", "guardian_user_ids" to JsonArray(listOf(JsonPrimitive("u-bruno"))))
+
+    @Test
+    fun `quem abriu aparece para o admin, a propria pessoa e quem responde por ela`() {
+        assertTrue(seesAccessLog("admin", "u-ana", users, row("p-ana")))
+        assertTrue(seesAccessLog("member", "u-bruno", users, row("p-bruno")))
+        assertTrue(seesAccessLog("member", "u-bruno", users, child))
+        assertFalse(seesAccessLog("member", "u-bruno", users, row("p-ana")))
+        assertFalse(seesAccessLog("child", "u-bruno", users, row("p-bruno")))
     }
 }

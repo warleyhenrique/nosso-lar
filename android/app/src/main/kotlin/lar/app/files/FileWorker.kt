@@ -16,6 +16,7 @@ import kotlinx.coroutines.withContext
 import lar.app.data.Local
 import lar.app.data.MetaKeys
 import lar.app.data.RoomSyncStore
+import lar.app.network.HouseException
 import lar.app.network.HttpHouse
 import lar.app.sync.SyncScheduler
 import lar.app.sync.appVersion
@@ -41,8 +42,11 @@ class FileWorker(
                 val local = RoomSyncStore(database)
                 val files = Attachments.store(context)
                 val pending = local.pending(Int.MAX_VALUE)
+                var uploaded = true
                 // Subiu: o anexo que esperava já pode ir.
-                if (AttachmentSync(local, files, house).upload(pending)) SyncScheduler.afterWrite(context)
+                if (AttachmentSync(local, files, house).upload(pending) { uploaded = false }) {
+                    SyncScheduler.afterWrite(context)
+                }
                 val all =
                     downloadKept(Attachments.missing(database), house) { row, content ->
                         val mime = row.text("mime") ?: fileType(content) ?: return@downloadKept
@@ -50,9 +54,14 @@ class FileWorker(
                     }
                 Attachments.tidy(context, database)
                 Attachments.changed()
-                all
+                all && uploaded
             } catch (error: CancellationException) {
                 throw error
+            } catch (error: HouseException.Refused) {
+                if (error.code != "device_revoked") return@withContext false
+                // Quem apaga o celular desconectado é o sync.
+                SyncScheduler.afterWrite(context)
+                true
             } catch (error: Exception) {
                 // Só o tipo: a mensagem pode trazer dado da família.
                 Log.w("NossoLar", "arquivos: ${error.javaClass.simpleName}")

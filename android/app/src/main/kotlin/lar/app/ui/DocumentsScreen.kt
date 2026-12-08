@@ -27,6 +27,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -53,6 +54,7 @@ import lar.app.documents.expiryOf
 import lar.app.documents.filesOf
 import lar.app.documents.matches
 import lar.app.documents.noticeOf
+import lar.app.documents.seesAccessLog
 import lar.app.documents.shortNumber
 import lar.app.documents.typeName
 import lar.app.files.AccessEntry
@@ -112,7 +114,7 @@ internal class DocumentActions(
     val keepOffline: (String, Boolean) -> Unit = { _, _ -> },
     val thumb: suspend (LocalRow, Boolean) -> ImageBitmap? = { _, _ -> null },
     val load: suspend (LocalRow, Boolean, Boolean) -> Loaded = { _, _, _ -> Loaded.Offline },
-    val share: (Loaded.Ready) -> Boolean = { false },
+    val share: suspend (Loaded.Ready) -> Boolean = { false },
     val closeFile: () -> Unit = {},
     val accessLog: suspend (String) -> List<AccessEntry>? = { null },
 )
@@ -210,7 +212,10 @@ internal fun DocumentsContent(
             logged = false
         }
         BackHandler { opened = null }
-        DocumentDetail(state, document, today, actions, view, { editing = document.id }) { opened = null }
+        // O que está aberto num documento (a renovação, uma confirmação) não passa para outro.
+        key(document.id) {
+            DocumentDetail(state, document, today, actions, view, { editing = document.id }) { opened = null }
+        }
         return
     }
 
@@ -444,7 +449,9 @@ private fun DocumentDetail(
         } else {
             LarButton("Renovar", { renewing = true }, variant = LarButtonVariant.Secondary, icon = R.drawable.ms_sync)
         }
-        LarButton("Quem abriu", { history = true }, variant = LarButtonVariant.Ghost, icon = R.drawable.ms_history)
+        if (seesAccessLog(state.role, state.userId, state.users, owner)) {
+            LarButton("Quem abriu", { history = true }, variant = LarButtonVariant.Ghost, icon = R.drawable.ms_history)
+        }
         LarButton("Apagar documento", { deleting = true }, variant = LarButtonVariant.Danger)
     }
     if (history) AccessDialog(state, document.id, actions) { history = false }

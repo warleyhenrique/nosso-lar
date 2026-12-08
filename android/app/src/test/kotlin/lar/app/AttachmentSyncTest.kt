@@ -14,6 +14,7 @@ import lar.app.files.sendOpenings
 import lar.app.files.sha256
 import lar.app.network.HouseException
 import lar.app.sync.ATTACHMENT
+import lar.app.sync.DELETE
 import lar.app.sync.DOCUMENT
 import lar.app.sync.Incoming
 import lar.app.sync.KEEP_OFFLINE
@@ -107,6 +108,8 @@ private class FileHouse :
     var reason: (PendingMutation) -> String? = { null }
     var refuseUpload: String? = null
     var offline = false
+    var broken: String? = null
+    private val known = mutableSetOf<String>()
 
     override suspend fun exists(sha256: String): Boolean {
         if (offline) throw HouseException.Offline(IOException())
@@ -118,6 +121,7 @@ private class FileHouse :
         content: ByteArray,
     ) {
         refuseUpload?.let { throw HouseException.Refused(it, null, IOException()) }
+        if (sha256 == broken) throw HouseException.Offline(IOException())
         blobs[sha256] = content
     }
 
@@ -145,7 +149,10 @@ private class FileHouse :
         sent.add(changes.map { it.entityId })
         return changes.map { change ->
             val blob = (change.fields["blob_id"] as? JsonPrimitive)?.content
-            val why = reason(change) ?: if (blob != null && blob !in blobs) "invalid" else null
+            // Como a de verdade, não apaga o que nunca teve.
+            val missing = (blob != null && blob !in blobs) || (change.op == DELETE && change.entityId !in known)
+            val why = reason(change) ?: if (missing) "invalid" else null
+            if (why == null) known.add(change.entityId)
             Outcome(change.changeId, accepted = why == null, reason = why)
         }
     }
@@ -268,8 +275,10 @@ class AttachmentSyncTest {
             val attachment = attach()
             engine.delete(ATTACHMENT, attachment)
 
+            assertFalse(gate.upload(store.queue))
             sync()
 
+            assertTrue(house.blobs.isEmpty())
             assertTrue(store.queue.isEmpty())
             assertFalse(attachment in store.rows)
             assertTrue(store.notices.isEmpty())
@@ -286,6 +295,22 @@ class AttachmentSyncTest {
 
             assertEquals(1, store.queue.size)
             assertTrue(SHA in files.files)
+        }
+
+    @Test
+    fun `um arquivo que falha nao segura os outros`() =
+        runTest {
+            attach()
+            val other = "verso".toByteArray()
+            files.write(sha256(other), other)
+            engine.write(null, text("owner_id" to "d", "blob_id" to sha256(other), "name" to "Verso"), ATTACHMENT)
+            house.broken = SHA
+            var failed = false
+
+            assertTrue(gate.upload(store.queue) { failed = true })
+
+            assertTrue(failed)
+            assertEquals(setOf(sha256(other)), house.blobs.keys)
         }
 
     @Test

@@ -23,11 +23,12 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -40,7 +41,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
-import kotlinx.coroutines.launch
+import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonPrimitive
 import lar.app.HomeState
@@ -74,7 +75,6 @@ import lar.app.ui.kit.Notice
 import lar.app.ui.kit.NoticeTone
 import lar.app.ui.theme.LarIcon
 import lar.app.ui.theme.LarTheme
-import java.io.IOException
 import java.time.LocalDate
 
 private const val NOT_UPLOADED = "Não subiu ainda. Tento de novo sozinho."
@@ -84,33 +84,48 @@ private const val NOT_UPLOADED = "Não subiu ainda. Tento de novo sozinho."
 @Composable
 internal fun FilePicker(
     actions: DocumentActions,
+    preparing: (Boolean) -> Unit = {},
     picked: (PickedFile) -> Unit,
 ) {
     val context = LocalContext.current
-    val scope = rememberCoroutineScope()
     val latest by rememberUpdatedState(picked)
+    val tell by rememberUpdatedState(preparing)
     var problem by rememberSaveable { mutableStateOf<String?>(null) }
-    var busy by remember { mutableStateOf(false) }
+    // O que foi escolhido e ainda está sendo preparado, e se é uma foto.
+    var pending by rememberSaveable { mutableStateOf<String?>(null) }
+    var pendingPhoto by rememberSaveable { mutableStateOf(false) }
+    val busy = pending != null
 
     fun read(
         uri: Uri,
         photo: Boolean,
-        after: () -> Unit = {},
     ) {
-        scope.launch {
-            busy = true
-            try {
-                latest(actions.pick(uri, photo))
-                problem = null
-            } catch (error: FileProblem) {
-                problem = error.message
-            } catch (error: IOException) {
-                problem = "Não deu para abrir esse arquivo."
-            } finally {
-                after()
-                busy = false
-            }
+        pendingPhoto = photo
+        pending = uri.toString()
+    }
+
+    // A foto original, com a localização, não fica no celular.
+    fun dropCapture(uri: String) {
+        val file = Photos.cameraFile(context)
+        if (uri == Uri.fromFile(file).toString()) file.delete()
+    }
+
+    LaunchedEffect(busy) { tell(busy) }
+    DisposableEffect(Unit) { onDispose { tell(false) } }
+    LaunchedEffect(pending) {
+        val chosen = pending ?: return@LaunchedEffect
+        try {
+            latest(actions.pick(Uri.parse(chosen), pendingPhoto))
+            problem = null
+        } catch (error: CancellationException) {
+            throw error
+        } catch (error: FileProblem) {
+            problem = error.message
+        } catch (error: Exception) {
+            problem = "Não deu para abrir esse arquivo."
         }
+        dropCapture(chosen)
+        pending = null
     }
 
     val gallery =
@@ -124,8 +139,7 @@ internal fun FilePicker(
     val camera =
         rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { taken ->
             val file = Photos.cameraFile(context)
-            // A foto original, com a localização, não fica no celular.
-            if (taken) read(Uri.fromFile(file), photo = true) { file.delete() } else file.delete()
+            if (taken) read(Uri.fromFile(file), photo = true) else file.delete()
         }
 
     Column(verticalArrangement = Arrangement.spacedBy(LarTheme.spacing.xs)) {
@@ -176,7 +190,8 @@ private fun Thumb(
     actions: DocumentActions,
 ) {
     val sha = attachment.text("blob_id")
-    val image by produceState<ImageBitmap?>(null, sha, here) { value = actions.thumb(attachment, false) }
+    val waiting = notUploaded(attachment)
+    val image by produceState<ImageBitmap?>(null, sha, here, waiting) { value = actions.thumb(attachment, false) }
     Box(
         Modifier
             .size(80.dp)
@@ -279,12 +294,14 @@ private fun FileCard(
                         variant = LarButtonVariant.Ghost,
                         size = LarButtonSize.Sm,
                     )
-                    LarButton(
-                        "Apagar",
-                        { dropping = true },
-                        variant = LarButtonVariant.Ghost,
-                        size = LarButtonSize.Sm,
-                    )
+                    if (!waiting) {
+                        LarButton(
+                            "Apagar",
+                            { dropping = true },
+                            variant = LarButtonVariant.Ghost,
+                            size = LarButtonSize.Sm,
+                        )
+                    }
                 },
             )
         }
@@ -326,7 +343,7 @@ private fun FileCard(
             onDismiss = { removing = false },
         )
     }
-    if (dropping) {
+    if (dropping && !waiting) {
         ConfirmDialog(
             title = "Apagar a versão anterior?",
             text = "Some do servidor e dos celulares. Não dá para desfazer.",
@@ -354,7 +371,11 @@ internal fun RenewPanel(
     var expires by rememberSaveable { mutableStateOf(document.expiresOn()?.toString()) }
     var which by rememberSaveable { mutableStateOf(files.firstOrNull()?.id) }
     var chosen by rememberSaveable { mutableStateOf<String?>(null) }
+    var preparing by remember { mutableStateOf(false) }
     val file = chosen?.let { PickedFile.decode(it) }
+    // Tirado por outro aparelho: não se troca outro no lugar sem a pessoa escolher.
+    val target = files.find { it.id == which }
+    val unchosen = file != null && files.isNotEmpty() && target == null
     LarCard {
         Column(
             Modifier.padding(LarTheme.spacing.sm),
@@ -362,7 +383,7 @@ internal fun RenewPanel(
         ) {
             Text("Renovar", style = MaterialTheme.typography.titleMedium)
             DateField("Nova validade", expires, today) { expires = it }
-            if (files.size > 1) {
+            if (files.size > 1 || (files.isNotEmpty() && target == null)) {
                 Text("Qual arquivo trocar", style = MaterialTheme.typography.labelLarge)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(LarTheme.spacing.sm)) {
                     files.forEach {
@@ -372,15 +393,15 @@ internal fun RenewPanel(
             }
             Text("Arquivo novo (se quiser)", style = MaterialTheme.typography.labelLarge)
             file?.let { Muted("${it.name} · ${fileLabel(it.mime, it.size)}") }
-            FilePicker(actions) { chosen = it.encode() }
+            FilePicker(actions, { preparing = it }) { chosen = it.encode() }
+            if (unchosen) Muted("Escolha qual arquivo trocar.")
             FlowRow(horizontalArrangement = Arrangement.spacedBy(LarTheme.spacing.sm)) {
-                LarButton("Salvar renovação", {
+                LarButton("Salvar renovação", enabled = !preparing && !unchosen, onClick = {
                     if (expires != document.expiresOn()?.toString()) {
                         val value = expires?.let { JsonPrimitive(it) } ?: JsonNull
                         actions.save(document.id, mapOf("expires_on" to value), DOCUMENT)
                     }
                     if (file != null) {
-                        val target = files.find { it.id == which } ?: files.firstOrNull()
                         if (target != null) {
                             actions.replace(target.id, file)
                         } else {

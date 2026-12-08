@@ -81,6 +81,7 @@ internal fun DocumentForm(
     var types by rememberSaveable { mutableStateOf(false) }
     // Os arquivos de um documento novo; os de um que já existe se mexem no detalhe dele.
     var files by rememberSaveable { mutableStateOf(listOf<String>()) }
+    var preparing by remember { mutableStateOf(false) }
     val draft =
         DocumentDraft(
             owner,
@@ -124,7 +125,7 @@ internal fun DocumentForm(
                     },
                 )
             }
-            FilePicker(actions) { files = files + it.encode() }
+            FilePicker(actions, { preparing = it }) { files = files + it.encode() }
         }
         LarTextField(
             value = title,
@@ -160,7 +161,7 @@ internal fun DocumentForm(
         )
         if (tried && problem != null) Notice(problem)
         Row(horizontalArrangement = Arrangement.spacedBy(LarTheme.spacing.sm)) {
-            LarButton("Salvar", {
+            LarButton("Salvar", enabled = !preparing, onClick = {
                 if (problem == null) {
                     val fields = documentFields(before, draft)
                     if (row == null) {

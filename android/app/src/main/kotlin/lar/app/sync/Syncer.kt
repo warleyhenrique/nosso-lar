@@ -52,6 +52,8 @@ object Syncer {
             // Sem apagar nada se o cofre não abrir: quem decide isso é a tela.
             val (vault, database) = store.openPaired() ?: return SyncOutcome.NotPaired
             val dao = database.sync()
+            // Antes da rede: a cópia sem cifra esquecida sai mesmo com a casa longe.
+            FileOps.dropShared(context)
             try {
                 val house = HttpHouse(appVersion)
                 val blobs = house.blobs(vault.host, vault.token)
@@ -75,7 +77,11 @@ object Syncer {
                 try {
                     val me = house.me(vault.host, vault.token)
                     database.keepRole(me.role.value)
-                    if (me.role.value == "child") Attachments.clear(context)
+                    if (me.role.value == "child") {
+                        FileWorker.cancel(context)
+                        Attachments.clear(context)
+                        FileOps.dropShared(context, everything = true)
+                    }
                     dao.put(LocalMeta(MetaKeys.USER_ID, me.userId.toString()))
                 } catch (error: HouseException) {
                     Log.w("NossoLar", "papel não conferido: ${error.javaClass.simpleName}")
@@ -136,7 +142,6 @@ object Syncer {
             Log.w("NossoLar", "histórico não enviado: ${error.javaClass.simpleName}")
         }
         Attachments.tidy(context, database)
-        FileOps.dropShared(context)
         if (Attachments.hasWork(database)) FileWorker.enqueue(context)
         Attachments.changed()
     }

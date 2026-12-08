@@ -9,7 +9,9 @@ import lar.app.data.LocalMeta
 import lar.app.data.MetaKeys
 import lar.app.data.RoomSyncStore
 import lar.app.data.keepRole
+import lar.app.sync.ATTACHMENT
 import lar.app.sync.DOCUMENT
+import lar.app.sync.KEEP_OFFLINE
 import lar.app.sync.SyncEngine
 import org.junit.After
 import org.junit.Test
@@ -47,5 +49,25 @@ class RoleChangeTest {
         database.keepRole("member")
 
         assertNull(dao.meta(MetaKeys.CURSOR))
+    }
+
+    @Test
+    fun apagarODocumentoLevaOsAnexosAsMarcasEAsPendencias() {
+        val store = RoomSyncStore(database)
+        val engine = SyncEngine(store)
+        val document = engine.write(null, mapOf("person_id" to JsonPrimitive("p-ana")), DOCUMENT)
+        val attachment =
+            engine.write(
+                null,
+                mapOf("owner_id" to JsonPrimitive(document), "blob_id" to JsonPrimitive("abc")),
+                ATTACHMENT,
+            )
+        engine.write(null, mapOf("attachment_id" to JsonPrimitive(attachment)), KEEP_OFFLINE)
+
+        store.drop(DOCUMENT, document)
+
+        assertTrue(database.attachments().attachments().isEmpty())
+        assertTrue(database.attachments().marks().isEmpty())
+        assertTrue(database.sync().pending(10).isEmpty())
     }
 }

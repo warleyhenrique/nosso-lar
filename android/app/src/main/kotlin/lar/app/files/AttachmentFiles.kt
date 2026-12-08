@@ -147,7 +147,7 @@ class AttachmentSync(
         batch.forEach { change ->
             val sha = change.blob() ?: return@forEach
             // Quem já mandou apagar não espera o arquivo: a casa recusa e o anexo some daqui.
-            if (local.pendingFor(change.entityId).any { it.op == DELETE }) return@forEach
+            if (unwanted(change.entityId)) return@forEach
             // Sem o arquivo aqui, esperar não adianta: a casa responde.
             if (!blobs.has(sha)) return@forEach
             if (!inHouse.getOrPut(sha) { house.exists(sha) }) waiting.add(change.entityId)
@@ -157,17 +157,36 @@ class AttachmentSync(
 
     override suspend fun resend(change: PendingMutation): Boolean {
         val sha = change.blob() ?: return false
+        if (unwanted(change.entityId)) return false
         // A casa tem o arquivo: a recusa foi por outro motivo.
         if (house.exists(sha)) return false
         return send(sha)
     }
 
-    /** Envia o que falta das mudanças pendentes. True se foi algum: vale sincronizar de novo. */
-    suspend fun upload(pending: List<PendingMutation>): Boolean {
+    // O arquivo que a pessoa já tirou não vai para a casa.
+    private fun unwanted(entityId: String) = local.pendingFor(entityId).any { it.op == DELETE }
+
+    /**
+     * Envia o que falta das mudanças pendentes. True se foi algum: vale sincronizar de novo.
+     * Um que falha não segura os outros; `failed` diz que ficou algum para depois.
+     */
+    suspend fun upload(
+        pending: List<PendingMutation>,
+        failed: () -> Unit = {},
+    ): Boolean {
         var sent = false
-        pending.mapNotNull { it.blob() }.distinct().forEach { sha ->
-            if (!house.exists(sha) && send(sha)) sent = true
-        }
+        pending
+            .filterNot { unwanted(it.entityId) }
+            .mapNotNull { it.blob() }
+            .distinct()
+            .forEach { sha ->
+                try {
+                    if (!house.exists(sha) && send(sha)) sent = true
+                } catch (error: HouseException) {
+                    if (error is HouseException.Refused && error.code == "device_revoked") throw error
+                    failed()
+                }
+            }
         return sent
     }
 
