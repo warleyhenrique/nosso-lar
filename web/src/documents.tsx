@@ -1,5 +1,4 @@
 // Documentos (docs/modulos/documentos.md). Sem tela no Stitch: só componentes que já existem.
-// Os arquivos entram na F1.6b.
 import type { FormEvent } from 'react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
@@ -7,13 +6,16 @@ import {
   createDocumentType,
   deleteDocument,
   deleteDocumentType,
+  listAttachments,
   listDocuments,
   listDocumentTypes,
+  listKeepOffline,
   listPeople,
+  listUsers,
   updateDocument,
   updateDocumentType,
 } from './api';
-import type { ApiError, DocumentType, FamilyDocument, Me, Person } from './api';
+import type { ApiError, Attachment, DocumentType, FamilyDocument, KeepOffline, Me, Person, User } from './api';
 import {
   Badge,
   ConfirmDialog,
@@ -52,6 +54,7 @@ import {
   typeProblem,
 } from './document-rules';
 import type { DocumentDraft, SortKey } from './document-rules';
+import { AccessLog, DocumentFiles, DropArea, RenewPanel } from './document-files';
 import { errorMessage, OFFLINE } from './messages';
 import { Avatar, shownName } from './people';
 import { homeToday } from './task-rules';
@@ -62,7 +65,14 @@ export const DOCUMENTS_PATH = '/documentos';
 const GONE = 'Esse documento foi apagado em outro aparelho.';
 const EMPTY = 'Comece pelos que você mais procura: RG, CPF e carteirinha do plano.';
 
-type Data = { documents: FamilyDocument[]; types: DocumentType[]; people: Person[] };
+type Data = {
+  documents: FamilyDocument[];
+  types: DocumentType[];
+  people: Person[];
+  attachments: Attachment[];
+  marks: KeepOffline[];
+  users: User[];
+};
 
 export function DocumentsScreen({ me, onExpired, openId }: { me: Me; onExpired: () => void; openId?: string }) {
   const [data, setData] = useState<Data | null>(null);
@@ -76,6 +86,8 @@ export function DocumentsScreen({ me, onExpired, openId }: { me: Me; onExpired: 
   const [types, setTypes] = useState(false);
   const [removing, setRemoving] = useState<FamilyDocument | null>(null);
   const [saving, setSaving] = useState(false);
+  /** O que está aberto por baixo do documento: nada, a renovação ou o histórico. */
+  const [extra, setExtra] = useState<'renew' | 'log' | null>(null);
   const search = useRef<HTMLDivElement>(null);
   const wanted = useRef(0);
 
@@ -90,15 +102,26 @@ export function DocumentsScreen({ me, onExpired, openId }: { me: Me; onExpired: 
   const load = useCallback(async () => {
     const mine = ++wanted.current;
     try {
-      const [documents, documentTypes, people] = await Promise.all([
+      const [documents, documentTypes, people, attachments, marks, users] = await Promise.all([
         listDocuments(),
         listDocumentTypes(),
         listPeople(),
+        listAttachments(),
+        listKeepOffline(),
+        listUsers(),
       ]);
       if (wanted.current !== mine) return;
-      const problem = documents.error ?? documentTypes.error ?? people.error;
+      const problem =
+        documents.error ?? documentTypes.error ?? people.error ?? attachments.error ?? marks.error ?? users.error;
       if (problem) return fail(problem);
-      setData({ documents: documents.data!, types: documentTypes.data!, people: people.data! });
+      setData({
+        documents: documents.data!,
+        types: documentTypes.data!,
+        people: people.data!,
+        attachments: attachments.data!,
+        marks: marks.data!,
+        users: users.data!,
+      });
       setError('');
     } catch {
       setError(OFFLINE);
@@ -161,6 +184,7 @@ export function DocumentsScreen({ me, onExpired, openId }: { me: Me; onExpired: 
     setChosen(id);
     setForm(null);
     setTypes(false);
+    setExtra(null);
   };
   const start = () => {
     setForm('new');
@@ -208,6 +232,12 @@ export function DocumentsScreen({ me, onExpired, openId }: { me: Me; onExpired: 
   const detail = (document: FamilyDocument) => {
     const days = noticeOf(document, data.types);
     const number = document.number;
+    // Admin, a própria pessoa e quem responde por ela (docs/02-permissoes.md).
+    const seesLog =
+      me.role === 'admin' ||
+      document.person_id === me.person_id ||
+      !!owner(document)?.guardian_user_ids?.includes(me.user_id);
+    const mine = data.people.find((one) => one.id === me.person_id);
     return (
       <LarCard padding="lg" aria-label="Documento">
         <div className="flex flex-col gap-4">
@@ -255,10 +285,49 @@ export function DocumentsScreen({ me, onExpired, openId }: { me: Me; onExpired: 
                 : []),
             ]}
           />
+          <DocumentFiles
+            key={document.id}
+            document={document}
+            attachments={data.attachments}
+            marks={data.marks}
+            myName={mine ? shownName(mine) : me.name}
+            saving={saving}
+            run={run}
+            onProblem={setError}
+            onExpired={onExpired}
+          />
+          {extra === 'renew' && (
+            <RenewPanel
+              key={document.id}
+              document={document}
+              attachments={data.attachments}
+              saving={saving}
+              run={run}
+              onProblem={setError}
+              onClose={() => setExtra(null)}
+            />
+          )}
+          {extra === 'log' && seesLog && (
+            <AccessLog
+              key={document.id}
+              documentId={document.id}
+              users={data.users}
+              people={data.people}
+              onExpired={onExpired}
+            />
+          )}
           <div className="flex flex-wrap gap-2">
             <LarButton variant="secondary" onClick={() => setForm(document)}>
               Editar
             </LarButton>
+            <LarButton variant="secondary" onClick={() => setExtra('renew')}>
+              Renovar
+            </LarButton>
+            {seesLog && (
+              <LarButton variant="ghost" onClick={() => setExtra('log')}>
+                Quem abriu
+              </LarButton>
+            )}
             <LarButton variant="danger" onClick={() => setRemoving(document)}>
               Apagar documento
             </LarButton>
@@ -307,6 +376,7 @@ export function DocumentsScreen({ me, onExpired, openId }: { me: Me; onExpired: 
         }
       />
       {error && <Notice kind="error">{error}</Notice>}
+      <DropArea people={data.people} types={data.types} person={person} run={run} />
       {data.documents.length > 0 && (
         <div className="flex flex-wrap items-end justify-between gap-4">
           <FilterChips
@@ -405,7 +475,7 @@ export function DocumentsScreen({ me, onExpired, openId }: { me: Me; onExpired: 
             </>
           )}
         </div>
-        {panel && <div className="xl:sticky xl:top-6 xl:col-span-5">{panel}</div>}
+        {panel && <div className="xl:sticky xl:top-6 xl:col-span-5 xl:max-h-screen xl:overflow-y-auto">{panel}</div>}
       </div>
       {removing && (
         <ConfirmDialog
