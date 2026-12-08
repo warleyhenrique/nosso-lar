@@ -640,9 +640,10 @@ private fun WeekDays(
                                     go.select(freeDay.date)
                                     go.view(AgendaView.Day)
                                 }
+                                .padding(horizontal = LarTheme.spacing.sm)
                                 .semantics {
                                     contentDescription = "${dayTitle(freeDay.date)}, sem eventos"
-                                }.padding(horizontal = LarTheme.spacing.sm),
+                                },
                             contentAlignment = Alignment.Center,
                         ) {
                             Text(dayTitle(freeDay.date), style = MaterialTheme.typography.labelLarge)
