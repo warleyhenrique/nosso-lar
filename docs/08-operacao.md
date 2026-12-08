@@ -575,6 +575,28 @@ Há migração (`0012_documents.sql`, só acrescenta): o backup vem antes. O ser
 | D8 | Apagar um documento pela web e sincronizar os celulares | Some dos dois, junto com o aviso dele |
 | D9 | Em "Tipos", criar um tipo com 15 dias; tentar criar outro com o mesmo nome | O primeiro entra; o segundo é recusado |
 
+### F1.6b Documentos: arquivos
+
+Há migração (`0013_attachments.sql`, só acrescenta): o backup vem antes. O servidor pode ser atualizado antes do APK. A imagem da API passa a levar o `pdftoppm`.
+
+| # | Fazer | Esperado |
+|---|---|---|
+| D10 | No celular do Bruno em modo avião, criar um documento com foto e número; ligar a rede | Aparece na hora com a foto; depois chega ao celular da Ana e à web, com miniatura |
+| D11 | No celular da Ana, abrir a carteirinha de um filho e ligar "Manter offline"; modo avião; abrir o arquivo | Abre sem conexão |
+| D12 | Em modo avião, abrir um arquivo nunca aberto | "Esse arquivo não está neste celular…", sem erro técnico |
+| D13 | Bruno abre a CNH da Ana no celular; Ana olha "Quem abriu" na web | Bruno, o celular dele e a hora |
+| D14 | Bruno, em modo avião, abre um arquivo já baixado; liga a rede | Depois do sync, aparece em "Quem abriu" com a hora em que abriu |
+| D15 | Na web, como Ana, ligar "Manter offline" num arquivo | Em até 1 min o celular da Ana o tem; o do Bruno não muda |
+| D16 | Em Ajustes, pôr o limite em 250 MB e abrir arquivos grandes até passar | Os abertos há mais tempo saem; o mantido offline fica; se só ele passa, aviso em Ajustes |
+| D17 | Trocar o arquivo de um documento; trocar de novo | O novo é o principal; "Versão anterior" mostra só a imediatamente anterior, com a data |
+| D18 | Na web, arrastar o mesmo PDF para dois documentos | Os dois abrem; na pasta de arquivos do servidor entra um só |
+| D19 | Apagar pela web um documento com arquivo | Some dos dois celulares, com o arquivo e o aviso; o arquivo sai da pasta do servidor |
+| D20 | Com um arquivo aberto, tentar tirar um print | O Android não deixa |
+| D21 | Compartilhar um arquivo com outro app; fechar e reabrir o Nosso Lar | O outro app abre; a cópia temporária não fica |
+| D22 | Na web, enviar um `.docx` e um PDF de mais de 20 MB | "Só dá para guardar PDF, JPG ou PNG." e "O arquivo tem N MB…" |
+| D23 | Abrir um PDF na web com o console do navegador aberto | Nenhuma recusa de CSP |
+| D24 | Rodar o teste de restauração (abaixo) | O número de documentos confere e um arquivo ao acaso também |
+
 ## Atualizar
 
 ### Servidor
@@ -670,7 +692,7 @@ A cada três meses, no servidor:
 sudo bash /opt/lar/infra/scripts/testar-restauracao.sh b2
 ```
 
-O script baixa a última cópia para o disco cifrado, restaura o banco num Postgres descartável (em memória e sem rede), compara o número de pessoas, usuários e celulares e os arquivos com os de agora, grava a data em `restore-test.json`, mostra o tempo e apaga o que baixou. O banco da casa não é tocado. Quando houver documentos (F1.6), conferir também o número deles e abrir um arquivo ao acaso.
+O script baixa a última cópia para o disco cifrado, restaura o banco num Postgres descartável (em memória e sem rede), compara o número de pessoas, usuários e celulares e os arquivos com os de agora, grava a data em `restore-test.json`, mostra o tempo e apaga o que baixou. O banco da casa não é tocado. Compara também o número de documentos e de anexos e confere o hash de um arquivo de documento escolhido ao acaso.
 
 Se passar de 100 dias sem teste, o Hoje do admin avisa (F1).
 

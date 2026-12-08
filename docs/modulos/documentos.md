@@ -1,7 +1,7 @@
 # Documentos
 
 - **Fase:** F1
-- **Decisões:** ADR 0006, 0010, 0018, 0028
+- **Decisões:** ADR 0010, 0018, 0028, 0040
 - **Modelo:** `document_type`, `document`, `attachment`, `blob` (`../03-modelo-de-dados.md`)
 - **Permissões:** linhas "Tipos de documento" e "Documentos e seus arquivos" de `../02-permissoes.md`. Adultos veem os documentos de todos; a criança não vê documentos.
 - **Telas:** sem tela do Stitch: derivadas das outras e do kit (`../design/telas.md`)
@@ -56,10 +56,16 @@ Guardar os documentos de cada pessoa (dados e arquivo) e avisar antes de vencere
 
 ### Offline
 
-- Estados do arquivo: não baixado, baixado, manter offline (ADR 0006). Detalhes e limite de espaço em `../05-sync.md`.
+- Estados do arquivo: não baixado, baixado, manter offline (ADR 0040). Detalhes e limite de espaço em `../05-sync.md`.
 - Na lista, um ícone mostra os que estão no celular. "Manter offline" é um interruptor no detalhe, por arquivo.
 - Abrir um arquivo não baixado sem conexão: aviso, sem erro técnico.
-- Na web não existe offline; o interruptor da web liga "manter offline" **no celular** de quem está usando (dica: "Manter offline no celular de Ana").
+- A marca é da pessoa que a ligou: vale em todos os celulares dela e não muda nada nos dos outros.
+- Na web não existe offline; o interruptor liga a mesma marca, para os celulares de quem está usando (dica: "Manter offline nos celulares de Ana").
+
+### Arquivos de um documento
+
+- "Adicionar arquivo" e "Tirar este arquivo" mexem em um arquivo só, sem apagar o documento. Tirar pede confirmação e leva a versão anterior junto.
+- "Quem abriu", no detalhe, mostra as aberturas (pessoa, celular ou web, hora) e, à parte, quem baixou para manter offline. Quem vê segue `../02-permissoes.md`. Precisa da conexão com a casa.
 
 ## Telas
 

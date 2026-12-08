@@ -164,8 +164,12 @@ restic cifra tudo antes de sair (AES-256). A senha do repositório fica no servi
 
 ## Histórico de acesso
 
-- Registro só de acréscimo (`access_log`): quem, quando, de qual celular ou da web, e qual item.
+- Registro só de acréscimo (`access_log`): quem, quando, de qual celular ou da web, e qual item. Fica só na casa.
 - Registra: abrir ou baixar um exame, abrir ou baixar o arquivo de um documento, abrir a ficha de emergência sem login.
+- Baixar para manter offline entra como "baixou para manter offline", separado de "abriu" (ADR 0040).
+- Abrir um arquivo que o celular já tem, com ou sem rede, é anotado nele e enviado depois. Vale a hora do celular, guardada ao lado da hora em que a casa recebeu; hora no futuro vira a da casa.
+- Na web, o detalhe mostra só a miniatura. O arquivo só é carregado quando a pessoa toca em "Abrir", para olhar a lista não virar registro.
+- Compartilhar com outro app do celular cria uma cópia temporária sem cifra, apagada ao fechar o visualizador, na abertura do app ou depois de 1 h.
 - Não registra: ler listas, agenda e dados de documento sem o arquivo.
 - Quem vê: o dono do item (ou os responsáveis, se for de criança) e o admin, em "Quem abriu" no próprio item.
 - Guardado por 2 anos.
