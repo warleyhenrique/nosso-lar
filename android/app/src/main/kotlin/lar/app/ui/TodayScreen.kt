@@ -98,8 +98,8 @@ internal class TodayActions(
     val undo: (LocalRow) -> Unit = {},
     /** Nulo abre a lista de tarefas. */
     val openTask: (String?) -> Unit = {},
-    /** O dia (`AAAA-MM-DD`) que a Agenda abre. */
-    val openAgenda: (String) -> Unit = {},
+    /** O dia (`AAAA-MM-DD`) que a Agenda abre e, se for um evento, qual ("id|data"). */
+    val openAgenda: (String, String?) -> Unit = { _, _ -> },
     val openReminders: () -> Unit = {},
     val openReminderItem: (Firing) -> Unit = {},
     /** Nulo abre as listas como estavam. */
@@ -361,7 +361,7 @@ private fun AgendaCard(
     actions: TodayActions,
 ) {
     val date = homeNow(now).toLocalDate().toString()
-    val open = { actions.openAgenda(date) }
+    val open = { actions.openAgenda(date, null) }
     val parties: List<@Composable () -> Unit> =
         today.birthdays.map { party ->
             @Composable {
@@ -378,7 +378,10 @@ private fun AgendaCard(
                 val who = item.event.participantIds.mapNotNull { id -> state.people.find { it.id == id } }
                 ListRow(
                     title = item.instance.title,
-                    modifier = Modifier.clickable(role = Role.Button, onClick = open),
+                    modifier =
+                        Modifier.clickable(role = Role.Button) {
+                            actions.openAgenda(date, "${item.event.id}|${item.instance.date}")
+                        },
                     support = item.time?.let(::clock) ?: "Dia todo",
                     trailing = { who.forEach { Face(it) } },
                 )

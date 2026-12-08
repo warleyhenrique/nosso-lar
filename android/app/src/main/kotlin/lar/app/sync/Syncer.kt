@@ -85,9 +85,13 @@ object Syncer {
                     }
                     dao.put(LocalMeta(MetaKeys.USER_ID, me.userId.toString()))
                     if (me.role.value == "admin") {
-                        val alerts = house.serverStatus(vault.host, vault.token)
-                        dao.put(LocalMeta(MetaKeys.SERVER_STATUS, packAlerts(alerts)))
-                        dao.put(LocalMeta(MetaKeys.SERVER_STATUS_AT, System.currentTimeMillis().toString()))
+                        try {
+                            val alerts = house.serverStatus(vault.host, vault.token)
+                            dao.put(LocalMeta(MetaKeys.SERVER_STATUS, packAlerts(alerts)))
+                            dao.put(LocalMeta(MetaKeys.SERVER_STATUS_AT, System.currentTimeMillis().toString()))
+                        } catch (error: HouseException) {
+                            Log.w("NossoLar", "situação do servidor não lida: ${error.javaClass.simpleName}")
+                        }
                     }
                 } catch (error: HouseException) {
                     Log.w("NossoLar", "papel não conferido: ${error.javaClass.simpleName}")

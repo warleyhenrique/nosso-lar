@@ -33,9 +33,7 @@ import lar.app.tasks.currentTasks
 import lar.app.tasks.done
 import lar.app.tasks.dueDate
 import lar.app.tasks.homeNow
-import lar.app.tasks.occurrenceDate
 import lar.app.tasks.orderTasks
-import lar.app.tasks.recurrence
 import java.time.Instant
 import java.time.LocalDate
 import java.time.OffsetDateTime
@@ -148,7 +146,12 @@ fun todayOf(
     fun myTask(task: LocalRow) =
         !onlyMine || (me != null && task.text("assignee_person_id") == me) || task.text("assignee_group_id") in myGroups
 
-    fun myEvent(event: Event) = !onlyMine || me in event.participantIds || event.groupIds.any { it in myGroups }
+    // Sem participantes é da família toda, e a família sou eu também (agenda.md).
+    fun myEvent(event: Event) =
+        !onlyMine ||
+            (event.participantIds.isEmpty() && event.groupIds.isEmpty()) ||
+            me in event.participantIds ||
+            event.groupIds.any { it in myGroups }
 
     val open = orderTasks(currentTasks(data.tasks, data.completions).filter { !it.done() && myTask(it) })
 
@@ -222,17 +225,6 @@ fun todayOf(
         shopping = shopping,
     )
 }
-
-/** A conclusão que "Desfazer" apaga, numa tarefa que repete. `task` vem de `Today.tasks`. */
-fun completionToUndo(
-    completions: List<LocalRow>,
-    task: LocalRow,
-): LocalRow? =
-    if (task.recurrence() == null) {
-        null
-    } else {
-        completions.find { it.text("task_id") == task.id && it.occurrenceDate() == task.dueDate() }
-    }
 
 fun greeting(
     now: Instant,

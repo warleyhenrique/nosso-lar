@@ -21,6 +21,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -231,8 +232,9 @@ internal fun RemindersContent(
     val userId = state.userId.orEmpty()
     val data = state.reminderData()
 
-    LaunchedEffect(startNew) {
-        if (startNew) {
+    LaunchedEffect(startNew, state.userId) {
+        // Sem saber quem sou (antes do primeiro sync), o lembrete ficaria sem avisado.
+        if (startNew && state.userId != null) {
             opened = null
             editing = ""
             started()
@@ -256,11 +258,14 @@ internal fun RemindersContent(
                     time = LocalTime.of(soon.hour, 0),
                     recipients = listOfNotNull(state.userId),
                 )
-            ReminderForm(state, before, start, now, { draft ->
-                val fields = manualFields(before, draft)
-                if (fields.isNotEmpty()) actions.saveAll(listOf(Operation(REMINDER, row?.id, fields)))
-                editing = null
-            }) { editing = null }
+            // Trocar de item com o formulário aberto começa outro, sem herdar os campos.
+            key(id) {
+                ReminderForm(state, before, start, now, { draft ->
+                    val fields = manualFields(before, draft)
+                    if (fields.isNotEmpty()) actions.saveAll(listOf(Operation(REMINDER, row?.id, fields)))
+                    editing = null
+                }) { editing = null }
+            }
         }
         return
     }
