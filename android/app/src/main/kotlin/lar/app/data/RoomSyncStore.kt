@@ -14,6 +14,8 @@ import kotlinx.serialization.json.long
 import kotlinx.serialization.json.longOrNull
 import lar.app.files.PHOTO
 import lar.app.reminders.ReminderData
+import lar.app.sync.DOCUMENT
+import lar.app.sync.DOCUMENT_TYPE
 import lar.app.sync.EVENT
 import lar.app.sync.EVENT_EXCEPTION
 import lar.app.sync.GROUP
@@ -159,6 +161,58 @@ fun TagEntity.toLocal(): LocalRow {
     return LocalRow(id, values, versionsOf(versions), parse(confirmed), isNew, rejection, TAG)
 }
 
+fun DocumentTypeEntity.toLocal(): LocalRow {
+    val values = mutableMapOf<String, JsonElement>()
+    values.putText("name", name)
+    noticeDays?.let { values["notice_days"] = JsonPrimitive(it) }
+    values["builtin"] = JsonPrimitive(builtin)
+    return LocalRow(id, values, versionsOf(versions), parse(confirmed), isNew, rejection, DOCUMENT_TYPE)
+}
+
+fun DocumentEntity.toLocal(): LocalRow {
+    val values = mutableMapOf<String, JsonElement>()
+    values.putText("person_id", personId)
+    values.putText("type_id", typeId)
+    values.putText("title", title)
+    values.putText("number", number)
+    values.putText("issued_on", issuedOn)
+    values.putText("expires_on", expiresOn)
+    noticeDays?.let { values["notice_days"] = JsonPrimitive(it) }
+    values.putText("notes", notes)
+    return LocalRow(id, values, versionsOf(versions), parse(confirmed), isNew, rejection, DOCUMENT)
+}
+
+private fun LocalRow.number(field: String): Long? = (values[field] as? JsonPrimitive)?.longOrNull
+
+private fun LocalRow.toDocumentType() =
+    DocumentTypeEntity(
+        id = id,
+        name = text("name").orEmpty(),
+        noticeDays = number("notice_days"),
+        builtin = flag("builtin", false),
+        versions = versionsJson(versions),
+        confirmed = JsonObject(confirmed).toString(),
+        isNew = isNew,
+        rejection = rejection,
+    )
+
+private fun LocalRow.toDocument() =
+    DocumentEntity(
+        id = id,
+        personId = text("person_id").orEmpty(),
+        typeId = text("type_id").orEmpty(),
+        title = text("title"),
+        number = text("number"),
+        issuedOn = text("issued_on"),
+        expiresOn = text("expires_on"),
+        noticeDays = number("notice_days"),
+        notes = text("notes"),
+        versions = versionsJson(versions),
+        confirmed = JsonObject(confirmed).toString(),
+        isNew = isNew,
+        rejection = rejection,
+    )
+
 fun TaskEntity.toLocal(): LocalRow {
     val values = mutableMapOf<String, JsonElement>()
     values.putText("title", title)
@@ -297,6 +351,8 @@ fun SyncDao.reminderData(): ReminderData {
         tasks = alive(tasks().map { it.toLocal() }),
         completions = alive(completions().map { it.toLocal() }),
         people = alive(people().map { it.toLocal() }),
+        documents = alive(documents().map { it.toLocal() }),
+        documentTypes = alive(documentTypes().map { it.toLocal() }),
     )
 }
 
@@ -504,6 +560,8 @@ class RoomSyncStore(
             EVENT_EXCEPTION -> dao.exception(id)?.toLocal()
             REMINDER -> dao.reminder(id)?.toLocal()
             REMINDER_ACK -> dao.ack(id)?.toLocal()
+            DOCUMENT_TYPE -> dao.documentType(id)?.toLocal()
+            DOCUMENT -> dao.document(id)?.toLocal()
             else -> error("entidade desconhecida: $entity")
         }
 
@@ -522,6 +580,8 @@ class RoomSyncStore(
             EVENT_EXCEPTION -> dao.save(row.toExceptionEntity())
             REMINDER -> dao.save(row.toReminder())
             REMINDER_ACK -> dao.save(row.toAck())
+            DOCUMENT_TYPE -> dao.save(row.toDocumentType())
+            DOCUMENT -> dao.save(row.toDocument())
             else -> error("entidade desconhecida: ${row.entity}")
         }
 
@@ -565,6 +625,8 @@ class RoomSyncStore(
                 dao.deleteReminder(id)
             }
             REMINDER_ACK -> dao.deleteAck(id)
+            DOCUMENT_TYPE -> dao.deleteDocumentType(id)
+            DOCUMENT -> dao.deleteDocument(id)
             else -> error("entidade desconhecida: $entity")
         }
     }

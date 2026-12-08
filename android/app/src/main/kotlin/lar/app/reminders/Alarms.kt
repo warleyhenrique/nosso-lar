@@ -42,19 +42,24 @@ import java.util.concurrent.TimeUnit
 // o banco abre pela chave do Keystore, como no sync (docs/06-seguranca.md).
 
 const val REMINDER_CHANNEL = "reminders"
+const val NOTICE_CHANNEL = "notices"
 const val ACTION_DONE = "lar.reminder.DONE"
 const val ACTION_DISMISS = "lar.reminder.DISMISS"
 const val ACTION_SNOOZE = "lar.reminder.SNOOZE"
 const val EXTRA_TAG = "tag"
 const val EXTRA_OPEN_REMINDERS = "open_reminders"
+const val EXTRA_OPEN_DOCUMENT = "open_document"
 private const val NOTIFICATION_ID = 1
 private val TIME = DateTimeFormatter.ofPattern("HH:mm")
 
 object Notifications {
     private fun manager(context: Context) = context.getSystemService(NotificationManager::class.java)
 
-    /** Criado já na primeira vez, para a pessoa poder ajustá-lo no Android. */
+    /** Os dois canais são criados juntos, para a pessoa poder ajustá-los no Android. */
     fun channel(context: Context): NotificationChannel {
+        // Aviso de validade: sem som (docs/07-lembretes.md).
+        val notices = NotificationChannel(NOTICE_CHANNEL, "Avisos", NotificationManager.IMPORTANCE_LOW)
+        manager(context).createNotificationChannel(notices)
         val channel = NotificationChannel(REMINDER_CHANNEL, "Lembretes", NotificationManager.IMPORTANCE_DEFAULT)
         manager(context).createNotificationChannel(channel)
         return manager(context).getNotificationChannel(REMINDER_CHANNEL)
@@ -77,14 +82,14 @@ object Notifications {
         val time = TIME.format(firing.at.atZone(ZoneId.systemDefault()))
         val builder =
             Notification
-                .Builder(context, REMINDER_CHANNEL)
+                .Builder(context, if (firing.origin == FROM_DOCUMENT) NOTICE_CHANNEL else REMINDER_CHANNEL)
                 .setSmallIcon(R.drawable.ms_notifications)
                 .setContentTitle(firing.title)
                 .setContentText(listOfNotNull(subject, time.takeIf { firing.origin != BIRTHDAY }).joinToString(" · "))
                 .setCategory(Notification.CATEGORY_REMINDER)
                 .setOnlyAlertOnce(true)
                 .setAutoCancel(firing.origin == BIRTHDAY)
-                .setContentIntent(open(context))
+                .setContentIntent(open(context, firing.itemId.takeIf { firing.origin == FROM_DOCUMENT }))
         if (firing.origin != BIRTHDAY) {
             builder
                 .addAction(action(context, ACTION_DONE, "Feito", firing.tag))
@@ -102,11 +107,22 @@ object Notifications {
 
     fun cancelAll(context: Context) = manager(context).cancelAll()
 
-    private fun open(context: Context): PendingIntent {
+    /** O aviso de validade abre o documento; os outros, a tela de Lembretes. */
+    private fun open(
+        context: Context,
+        documentId: String?,
+    ): PendingIntent {
         val intent =
             Intent(context, MainActivity::class.java)
-                .putExtra(EXTRA_OPEN_REMINDERS, true)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+        if (documentId == null) {
+            intent.putExtra(EXTRA_OPEN_REMINDERS, true)
+        } else {
+            intent
+                // O endereço diferencia o PendingIntent de um documento do de outro.
+                .setData(Uri.fromParts("lar", documentId, null))
+                .putExtra(EXTRA_OPEN_DOCUMENT, documentId)
+        }
         return PendingIntent.getActivity(context, 0, intent, FLAGS)
     }
 

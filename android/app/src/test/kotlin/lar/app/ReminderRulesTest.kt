@@ -73,6 +73,12 @@ class ReminderRulesTest {
                     exceptions = rows(case, "exceptions", "event_id", "item"),
                     tasks = listOfNotNull((case["task"] as? JsonObject)?.let { row("item", it) }),
                     completions = rows(case, "completions", "task_id", "item"),
+                    documents = listOfNotNull((case["document"] as? JsonObject)?.let { row("item", it) }),
+                    documentTypes =
+                        (case["types"] as? JsonArray).orEmpty().map { type ->
+                            val fields = type.jsonObject
+                            row(fields.getValue("id").jsonPrimitive.content, fields)
+                        },
                 )
             val found =
                 firingsOf(

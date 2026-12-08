@@ -201,7 +201,39 @@ data class EventExceptionEntity(
     val rejection: String?,
 )
 
-/** Um lembrete: manual, de evento ou de tarefa. */
+/** Tipo de documento ("CNH", "Passaporte") e a antecedência do aviso dele. */
+@Entity(tableName = "document_type")
+data class DocumentTypeEntity(
+    @PrimaryKey val id: String,
+    val name: String,
+    @ColumnInfo(name = "notice_days") val noticeDays: Long?,
+    val builtin: Boolean,
+    val versions: String,
+    val confirmed: String,
+    @ColumnInfo(name = "is_new") val isNew: Boolean,
+    val rejection: String?,
+)
+
+/** Um documento de uma pessoa. A criança não recebe nenhum. */
+@Entity(tableName = "document")
+data class DocumentEntity(
+    @PrimaryKey val id: String,
+    @ColumnInfo(name = "person_id") val personId: String,
+    @ColumnInfo(name = "type_id") val typeId: String,
+    val title: String?,
+    val number: String?,
+    @ColumnInfo(name = "issued_on") val issuedOn: String?,
+    @ColumnInfo(name = "expires_on") val expiresOn: String?,
+    /** Nulo: vale o do tipo. */
+    @ColumnInfo(name = "notice_days") val noticeDays: Long?,
+    val notes: String?,
+    val versions: String,
+    val confirmed: String,
+    @ColumnInfo(name = "is_new") val isNew: Boolean,
+    val rejection: String?,
+)
+
+/** Um lembrete: manual, de evento, de tarefa ou de validade. */
 @Entity(tableName = "reminder")
 data class ReminderEntity(
     @PrimaryKey val id: String,
@@ -378,6 +410,36 @@ interface SyncDao {
 
     @Query("SELECT * FROM tag ORDER BY name COLLATE NOCASE, id")
     fun watchTags(): Flow<List<TagEntity>>
+
+    @Query("SELECT * FROM document_type WHERE id = :id")
+    fun documentType(id: String): DocumentTypeEntity?
+
+    @Upsert
+    fun save(type: DocumentTypeEntity)
+
+    @Query("DELETE FROM document_type WHERE id = :id")
+    fun deleteDocumentType(id: String)
+
+    @Query("SELECT * FROM document_type")
+    fun documentTypes(): List<DocumentTypeEntity>
+
+    @Query("SELECT * FROM document_type ORDER BY name COLLATE NOCASE, id")
+    fun watchDocumentTypes(): Flow<List<DocumentTypeEntity>>
+
+    @Query("SELECT * FROM document WHERE id = :id")
+    fun document(id: String): DocumentEntity?
+
+    @Upsert
+    fun save(document: DocumentEntity)
+
+    @Query("DELETE FROM document WHERE id = :id")
+    fun deleteDocument(id: String)
+
+    @Query("SELECT * FROM document")
+    fun documents(): List<DocumentEntity>
+
+    @Query("SELECT * FROM document ORDER BY id")
+    fun watchDocuments(): Flow<List<DocumentEntity>>
 
     @Query("SELECT * FROM task WHERE id = :id")
     fun task(id: String): TaskEntity?
@@ -606,6 +668,13 @@ class RemindersMigration : AutoMigrationSpec {
     }
 }
 
+/** O app anterior pulou os documentos, mas avançou o cursor: pede a casa toda de novo. */
+class DocumentsMigration : AutoMigrationSpec {
+    override fun onPostMigrate(db: SupportSQLiteDatabase) {
+        db.execSQL("DELETE FROM local_meta WHERE `key` = ?", arrayOf<Any>(MetaKeys.CURSOR))
+    }
+}
+
 @Database(
     entities = [
         LocalMeta::class,
@@ -625,8 +694,10 @@ class RemindersMigration : AutoMigrationSpec {
         ReminderEntity::class,
         ReminderAckEntity::class,
         ScheduledAlarm::class,
+        DocumentTypeEntity::class,
+        DocumentEntity::class,
     ],
-    version = 9,
+    version = 10,
     autoMigrations = [
         AutoMigration(from = 1, to = 2),
         AutoMigration(from = 2, to = 3),
@@ -636,6 +707,7 @@ class RemindersMigration : AutoMigrationSpec {
         AutoMigration(from = 6, to = 7, spec = RecurrenceMigration::class),
         AutoMigration(from = 7, to = 8, spec = AgendaMigration::class),
         AutoMigration(from = 8, to = 9, spec = RemindersMigration::class),
+        AutoMigration(from = 9, to = 10, spec = DocumentsMigration::class),
     ],
 )
 abstract class LarDatabase : RoomDatabase() {

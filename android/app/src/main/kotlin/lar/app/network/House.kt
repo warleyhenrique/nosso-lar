@@ -30,6 +30,8 @@ import lar.app.files.BlobTransport
 import lar.app.push.PushAddress
 import lar.app.push.PushTransport
 import lar.app.sync.DELETE
+import lar.app.sync.DOCUMENT
+import lar.app.sync.DOCUMENT_TYPE
 import lar.app.sync.EVENT
 import lar.app.sync.EVENT_EXCEPTION
 import lar.app.sync.GROUP
@@ -118,6 +120,8 @@ private val ENTITIES =
         EVENT_EXCEPTION,
         REMINDER,
         REMINDER_ACK,
+        DOCUMENT_TYPE,
+        DOCUMENT,
     )
 private val OPS = setOf(UPSERT, DELETE, "revoke")
 
