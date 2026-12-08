@@ -20,7 +20,9 @@ export async function serverStatusRoutes(app: FastifyInstance, { now, contract, 
     try {
       return JSON.parse(await readFile(join(statusDir, 'status.json'), 'utf8'));
     } catch (error) {
-      app.log.warn({ code: (error as NodeJS.ErrnoException).code }, 'situação do backup ilegível');
+      const { code } = error as NodeJS.ErrnoException;
+      // Sem o arquivo, o cartão já avisa; o Hoje pergunta toda hora e encheria o log.
+      if (code !== 'ENOENT') app.log.warn({ code }, 'situação do backup ilegível');
       return null;
     }
   };

@@ -255,7 +255,7 @@ jobs:
         working-directory: infra
         env:
           COMPOSE_FILE: compose.yaml:../.github/backup-ci.compose.yaml
-      - name: A API lê a situação do backup, só para o admin
+      - name: A API lê a situação do backup
         run: |
           docker compose exec -T api node --input-type=module <<'JS'
           const base = 'http://127.0.0.1:3000/api/v1';

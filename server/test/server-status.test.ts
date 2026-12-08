@@ -15,7 +15,7 @@ const good = {
   dump: { ok: true },
   b2: { ok: true, size_bytes: 3_221_225_472 },
   hd: { ok: true, last_ok_at: '2027-06-10T03:07:02-03:00' },
-  last_restore_test: '2027-06-01T10:00:00-03:00',
+  last_restore_test: '2027-06-01',
   disk: { data_used_pct: 41 },
 };
 const kinds = (change: object) => alertsOf({ ...good, ...change }, new Date(NOW)).map((alert) => alert.kind);
@@ -31,7 +31,9 @@ describe('limites dos avisos do servidor', () => {
   it('falha, e parado há mais de 36 h no lugar da falha', () => {
     expect(kinds({ ok: false })).toEqual(['backup_failed']);
     expect(kinds({ finished_at: '2027-06-08T21:00:00-03:00' })).toEqual([]);
-    expect(kinds({ ok: false, finished_at: '2027-06-08T20:59:00-03:00' })).toEqual(['backup_stale']);
+    expect(alertsOf({ ...good, ok: false, finished_at: '2027-06-08T20:59:00-03:00' }, new Date(NOW))).toEqual([
+      { kind: 'backup_stale', since: '2027-06-08T20:59:00-03:00' },
+    ]);
   });
 
   it('B2 acima de 10 GB', () => {
@@ -41,6 +43,7 @@ describe('limites dos avisos do servidor', () => {
 
   it('HD sem cópia há 7 dias, ou nunca', () => {
     expect(kinds({ hd: { last_ok_at: '2027-06-04T03:00:00-03:00' } })).toEqual([]);
+    expect(kinds({ hd: { last_ok_at: '2027-06-03T03:00:00-03:00' } })).toEqual(['hd_stale']);
     expect(alertsOf({ ...good, hd: { last_ok_at: '2027-06-01T03:07:02-03:00' } }, new Date(NOW))).toEqual([
       { kind: 'hd_stale', days: 9 },
     ]);
@@ -53,8 +56,8 @@ describe('limites dos avisos do servidor', () => {
   });
 
   it('teste de restauração há mais de 100 dias, ou nunca', () => {
-    expect(kinds({ last_restore_test: '2027-03-02T10:00:00-03:00' })).toEqual([]);
-    expect(kinds({ last_restore_test: '2027-03-01T10:00:00-03:00' })).toEqual(['restore_test_late']);
+    expect(kinds({ last_restore_test: '2027-03-02' })).toEqual([]);
+    expect(kinds({ last_restore_test: '2027-03-01' })).toEqual(['restore_test_late']);
     expect(kinds({ last_restore_test: null })).toEqual(['restore_test_late']);
   });
 });
