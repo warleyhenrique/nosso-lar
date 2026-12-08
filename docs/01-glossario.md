@@ -129,6 +129,7 @@ Um termo, um significado. Se um termo mudar aqui, muda no código, nos testes, n
 | **Cursor** | `cursor` | O último número do registro de mudanças que um celular já recebeu. |
 | **Versão** | `version` | Número do registro de mudanças que gravou um campo pela última vez. Decide conflitos (ADR 0012). |
 | **Exclusão lógica** | `deleted_at` | Marca de que um registro foi apagado, para a exclusão chegar aos outros celulares. O conteúdo é apagado de verdade; fica só a marca (ADR 0028). |
+| **Versão do app** | `app_release` | O APK publicado na casa: o número da versão, o nome e o resumo do arquivo. Os celulares atualizam por ele (ADR 0029). |
 | **Sync seletivo** | `scoped_sync` | Cada celular só recebe o que o usuário dele pode ver. |
 | **Só acréscimo** | `append_only` | Tipo de registro que nunca é editado por duas pessoas: medições, doses, histórico de acesso. Não passa pela regra de conflito. |
 | **Push** | `push` | Mensagem do servidor ao celular pelo servidor ntfy dentro da VPN (padrão UnifiedPush). Acelera sync e "tomei"; nunca é a única forma de avisar (ADR 0026). |

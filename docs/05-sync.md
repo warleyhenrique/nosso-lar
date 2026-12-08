@@ -33,7 +33,7 @@ Um sync é sempre **envio e depois pull**, na mesma execução:
 4. A resposta diz, para cada mudança: `accepted` com as versões novas, ou `rejected` com o motivo.
 5. **Pull.** O app pede `GET /api/v1/sync/changes?after=<cursor>&limit=500` até a resposta vir com `has_more: false`.
 6. O app aplica cada mudança numa transação do Room e avança o cursor no fim de cada página.
-7. Na resposta do pull vêm também o `next_cursor` e o `server_time`. A versão atual do app no servidor (ADR 0029) e o `426` entram na F1.8.
+7. Na resposta do pull vêm também o `next_cursor` e o `server_time`. A versão do app publicada na casa (ADR 0029) não vem aqui: a cada sync o app pergunta em `GET /app/release`. A pergunta é feita antes do envio. É uma rota à parte para não mudar a resposta que os apps já instalados leem, e para valer mesmo quando o app é recusado por ser antigo.
 
 O app avança o cursor pelo `next_cursor`, e não pelo último `seq` recebido: uma página pode não ter nada que o usuário possa ver.
 
@@ -222,7 +222,11 @@ Depois do pareamento (`06-seguranca.md`), o celular está com cursor 0. O primei
 | Celular revogado | Tela "Este celular foi desconectado da casa", com o botão para conectar de novo. Os dados locais são apagados |
 | App desatualizado | Cartão no Hoje: "Tem uma versão nova do app", com botão para baixar (ADR 0029) |
 
-O contrato da API pode recusar um app velho demais (`426 Upgrade Required`). O app então só mostra a tela de atualizar, e guarda as pendências para depois.
+A casa pode recusar um app velho demais: `426 Upgrade Required`, com `error: app_outdated`. O app então só mostra a tela de atualizar, e guarda as pendências para depois.
+
+- O mínimo é o `MIN_APP_VERSION_CODE` do servidor, hoje `0` (ninguém é recusado). Ele nunca pode passar da primeira versão que entende o `426` (a da F1.8a): um app anterior não saberia sair da recusa.
+- O número vem do cabeçalho `X-Lar-App-Version`, no formato `nome (número)`. Sem um número legível, a chamada passa.
+- A recusa vale para toda chamada feita com o token do celular (sync, arquivos, anexos), menos `/app/release` e `/app/latest.apk`. A web nunca é recusada.
 
 ## Cenários de teste
 
@@ -270,6 +274,7 @@ Cada um vira um teste automatizado (dois clientes simulados contra a API) e um r
 40. **Apagar contra anexar.** O anexo que esperava recebe `deleted` e o arquivo sai do celular.
 41. **Mesmo arquivo em dois documentos.** Um arquivo só na casa; apagar um documento mantém o do outro.
 42. **App atualizado com anexos.** A migração do banco local zera o cursor e os anexos que já existiam chegam.
+43. **App antigo demais.** Com o mínimo acima da versão do celular, o envio e o recebimento respondem `426`; nada pendente se perde, e o download da versão nova continua valendo.
 
 ### Limites de "Este e os próximos"
 

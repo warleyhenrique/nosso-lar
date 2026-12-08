@@ -313,7 +313,7 @@ Lembretes `expiry` são criados pela API quando um documento ganha validade, um 
 | `login_throttle` | `login_hash` (SHA-256 do login digitado, exista ou não), `failures`, `locked_until`, `updated_at` |
 | `schema_migration` | Quais migrações já rodaram |
 | `device_token` | Hash do token de cada celular |
-| `app_release` | APK publicado: `version_code`, `version_name`, `sha256`, `published_at` (ADR 0029) |
+| `app_release` | APK publicado: `version_code`, `version_name`, `sha256`, `size_bytes`, `cert_sha256`, `published_at` (ADR 0029). No disco (`files/app/`) fica só o arquivo da versão mais nova |
 | `access_log` | Histórico de acesso, só acréscimo: `id`, `user_id`, `device_id` (nulo na web), `kind` (`document_file`; exames na F2), `item_id` (o anexo), `owner_id` e `person_id` (documento e pessoa na hora do acesso), `version` (`current` \| `previous`), `action` (`opened` \| `downloaded`), `at`, `received_at`. Por 2 anos (`06-seguranca.md`) |
 
 ## Só no celular

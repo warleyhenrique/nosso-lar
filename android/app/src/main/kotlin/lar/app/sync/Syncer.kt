@@ -32,6 +32,7 @@ import lar.app.push.RoomPushMeta
 import lar.app.push.reportPush
 import lar.app.reminders.AlarmCenter
 import lar.app.today.packAlerts
+import lar.app.update.packRelease
 
 enum class SyncOutcome { Done, Failed, Revoked, NotPaired }
 
@@ -64,7 +65,10 @@ object Syncer {
                 val attachments = house.attachments(vault.host, vault.token)
                 val files = AttachmentSync(local, Attachments.store(context), attachments)
                 try {
+                    // Primeiro: se o resto falhar por um defeito deste app, o aviso ainda chega.
+                    checkRelease(database, house, vault.host, vault.token)
                     SyncEngine(local).sync(transport, files, photos::upload)
+                    dao.clear(MetaKeys.UPDATE_REQUIRED)
                 } finally {
                     // O que chegou conta mesmo se o resto falhar: um "Feito" tira a notificação.
                     AlarmCenter.after(context, database)
@@ -109,6 +113,10 @@ object Syncer {
                 AlarmCenter.after(context, database)
                 SyncOutcome.Done
             } catch (error: HouseException) {
+                if ((error as? HouseException.Refused)?.code == "app_outdated") {
+                    // Nada se perde: as pendências vão depois de atualizar (docs/05-sync.md).
+                    dao.put(LocalMeta(MetaKeys.UPDATE_REQUIRED, BuildConfig.VERSION_CODE.toString()))
+                }
                 val revokedByHouse = (error as? HouseException.Refused)?.code == "device_revoked"
                 // Se já pareou de novo, a recusa é do token antigo: não apaga o novo.
                 if (revokedByHouse && store.peek()?.token == vault.token) {
@@ -128,6 +136,27 @@ object Syncer {
             // Só o tipo: a mensagem pode trazer dado da família.
             Log.e("NossoLar", "sync falhou: ${error.javaClass.name}")
             SyncOutcome.Failed
+        }
+    }
+
+    private suspend fun checkRelease(
+        database: LarDatabase,
+        house: HttpHouse,
+        host: String,
+        token: String,
+    ) {
+        try {
+            val release = house.release(host, token)
+            val dao = database.sync()
+            if (release == null) {
+                dao.clear(MetaKeys.APP_RELEASE)
+            } else {
+                dao.put(LocalMeta(MetaKeys.APP_RELEASE, packRelease(release)))
+            }
+        } catch (error: HouseException) {
+            // Sem a casa, o sync para aqui, em vez de esperar o mesmo tempo outra vez.
+            if (error is HouseException.Offline) throw error
+            Log.w("NossoLar", "versão do app não lida: ${error.javaClass.simpleName}")
         }
     }
 

@@ -10,6 +10,8 @@
         android:name="android.permission.USE_EXACT_ALARM"
         tools:ignore="ExactAlarm" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <!-- A atualização vem da própria casa (ADR 0029). -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 
     <application
         android:allowBackup="false"
@@ -44,6 +46,9 @@
                 <action android:name="org.unifiedpush.android.connector.PUSH_EVENT" />
             </intent-filter>
         </service>
+        <receiver
+            android:name=".update.InstallReceiver"
+            android:exported="false" />
         <receiver
             android:name=".reminders.AlarmReceiver"
             android:exported="false" />

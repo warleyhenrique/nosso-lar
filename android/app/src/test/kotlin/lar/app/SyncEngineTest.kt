@@ -371,6 +371,25 @@ class SyncEngineTest {
             assertEquals("filho", a.field(davi, "kinship"))
         }
 
+    // Cenário 43 de docs/05-sync.md.
+    @Test
+    fun `app recusado por ser antigo nao perde o que estava para ir`() =
+        runTest {
+            a.create("Davi Souza")
+            val before = a.store.queue.toList()
+            val refused = HouseException.Refused("app_outdated", null, IOException())
+            val transport =
+                object : SyncTransport {
+                    override suspend fun push(changes: List<PendingMutation>): List<Outcome> = throw refused
+
+                    override suspend fun pull(after: Long): Page = throw refused
+                }
+
+            assertFails { a.engine.sync(transport) }
+
+            assertEquals(before, a.store.queue)
+        }
+
     @Test
     fun `apagar offline fica na fila e some da casa depois`() =
         runTest {

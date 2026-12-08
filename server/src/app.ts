@@ -16,6 +16,7 @@ import { FileStore } from './files/store.js';
 import { makeThumbnail } from './files/thumbs.js';
 import type { Thumbnailer } from './files/thumbs.js';
 import { secure } from './http/security.js';
+import { appReleaseRoutes } from './modules/app-release/routes.js';
 import { attachmentRoutes } from './modules/attachments/routes.js';
 import { deviceRoutes } from './modules/devices/routes.js';
 import { documentRoutes } from './modules/documents/routes.js';
@@ -49,6 +50,8 @@ export interface AppOptions {
   thumbnail?: Thumbnailer;
   /** A pasta com a situação do backup (docs/08-operacao.md). */
   statusDir?: string;
+  /** A menor versão do app que o sync aceita. Trocada nos testes. */
+  minAppVersion?: number;
 }
 
 declare module 'fastify' {
@@ -71,6 +74,7 @@ export async function buildApp({
   filesDir,
   thumbnail = makeThumbnail,
   statusDir,
+  minAppVersion,
 }: AppOptions): Promise<FastifyInstance> {
   const contract = await loadContract();
   const app = Fastify({
@@ -84,7 +88,7 @@ export async function buildApp({
   app.decorateRequest('session', null);
   app.decorate('requireSession', sessionGuard(db, now));
   app.decorateRequest('actor', null);
-  app.decorate('requireActor', actorGuard(db, now));
+  app.decorate('requireActor', actorGuard(db, now, minAppVersion));
   const notifier = push ? new Notifier(db, push, app.log) : null;
   app.decorate('notifier', notifier);
   app.addHook('onClose', async () => notifier?.close());
@@ -120,6 +124,7 @@ export async function buildApp({
   await app.register(userRoutes, { prefix: '/api/v1', db, now, hashParams, contract });
   await app.register(syncRoutes, { prefix: '/api/v1', db, now, contract });
   await app.register(serverStatusRoutes, { prefix: '/api/v1', now, contract, statusDir });
+  await app.register(appReleaseRoutes, { prefix: '/api/v1', db, contract });
   await app.register(fileRoutes, { prefix: '/api/v1', db, now });
   await serveWeb(app, webRoot);
 

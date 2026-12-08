@@ -7,6 +7,7 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.long
+import lar.api.client.AppApi
 import lar.api.client.AttachmentsApi
 import lar.api.client.DevicesApi
 import lar.api.client.HelloApi
@@ -61,11 +62,15 @@ import lar.app.sync.TASK_COMPLETION
 import lar.app.sync.UPSERT
 import lar.app.sync.USER
 import lar.app.today.AdminAlert
+import lar.app.update.Release
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
+import java.io.File
 import java.io.IOException
+import java.security.DigestInputStream
+import java.security.MessageDigest
 import java.time.OffsetDateTime
 import java.util.UUID
 import java.util.concurrent.TimeUnit
@@ -215,6 +220,40 @@ class HttpHouse(
         call { ServerApi(baseUrl(host), client(token)).getServerStatus() }.alerts.map {
             AdminAlert(it.kind.value, it.since?.toString(), it.days, it.pct)
         }
+
+    /** A versão do app publicada na casa. Nulo antes da primeira publicação. */
+    suspend fun release(
+        host: String,
+        token: String,
+    ): Release? =
+        try {
+            val published = call { AppApi(baseUrl(host), client(token)).getAppRelease() }
+            Release(published.versionCode, published.versionName, published.sha256)
+        } catch (error: HouseException.Refused) {
+            if (error.code != "not_found") throw error
+            null
+        }
+
+    /** Grava o APK em `target`. Um arquivo diferente do anunciado não fica no celular. */
+    suspend fun downloadApk(
+        host: String,
+        token: String,
+        sha256: String,
+        target: File,
+    ) = call {
+        val request = Request.Builder().url("${baseUrl(host)}/app/latest.apk").build()
+        client(token).newCall(request).execute().use { response ->
+            if (!response.isSuccessful) throw refusedBody(response.body.string())
+            val digest = MessageDigest.getInstance("SHA-256")
+            DigestInputStream(response.body.byteStream(), digest).use { input ->
+                target.outputStream().use { input.copyTo(it) }
+            }
+            if (digest.digest().joinToString("") { "%02x".format(it) } != sha256) {
+                target.delete()
+                throw HouseException.Refused("apk_mismatch", null, IOException())
+            }
+        }
+    }
 
     suspend fun devices(
         host: String,

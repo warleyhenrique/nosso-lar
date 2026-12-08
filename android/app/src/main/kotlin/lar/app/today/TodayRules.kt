@@ -63,10 +63,14 @@ data class TodayData(
     val documentTypes: List<LocalRow> = emptyList(),
     val lists: List<LocalRow> = emptyList(),
     val items: List<LocalRow> = emptyList(),
+    /** Há uma versão nova do app na casa. */
+    val update: Boolean = false,
 )
 
-/** Uma linha de Avisos: um documento vencendo ou uma tarefa atrasada. */
+/** Uma linha de Avisos: a versão nova do app, um documento vencendo ou uma tarefa atrasada. */
 sealed interface Alert {
+    data object Update : Alert
+
     data class Expiring(
         val documentId: String,
         val text: String,
@@ -216,7 +220,8 @@ fun todayOf(
             }
 
     return Today(
-        alerts = papers + late,
+        // A versão nova vem primeiro, para não sumir atrás do "Ver tudo".
+        alerts = listOfNotNull(Alert.Update.takeIf { data.update }) + papers + late,
         birthdays = day.birthdays.filter { !onlyMine || it.person.id == me },
         events = day.items.filter { myEvent(it.event) },
         // `sortedWith` é estável: dentro de cada um, vale a ordem pela hora.
