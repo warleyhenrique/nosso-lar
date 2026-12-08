@@ -51,7 +51,7 @@ Lembretes `expiry` são só da API, porque dependem de uma regra comum a todos (
 
 ## Como o celular agenda
 
-- O app mantém uma tabela local de alarmes agendados: lembrete, instante da ocorrência e id do alarme do Android.
+- O app mantém uma tabela local de alarmes agendados: lembrete, instante da ocorrência e hora em que toca. Sem a permissão de notificação, o que venceu continua por tocar e aparece quando ela for dada, dentro das 2 h.
 - Agenda com `AlarmManager.setExactAndAllowWhileIdle`, com a permissão `USE_EXACT_ALARM` (o app é de lembretes e alarmes, o que a regra do Android permite).
 - Um alarme por instante: o que vence junto toca junto.
 - Mantém agendadas as ocorrências das próximas **48 h**. Um trabalho do WorkManager a cada 6 h (e todo sync que muda lembretes) completa a janela.

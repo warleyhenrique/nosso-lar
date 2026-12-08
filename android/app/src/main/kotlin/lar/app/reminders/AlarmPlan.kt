@@ -68,12 +68,11 @@ fun reconcile(
         kept.add(row.tag)
     }
     val gone = scheduled.filter { it.tag !in kept }
-    // A que só envelheceu continua na tela; a encerrada, pausada ou apagada sai.
-    val horizon = now.minus(WINDOW).toEpochMilli()
+    // Sem a linha não há mais como tirar a notificação depois: ela sai junto, mesmo a que só envelheceu.
     return Reconciled(
         save = save,
         remove = gone.map { it.tag },
-        cancel = gone.filter { it.fired && it.fireAt >= horizon }.map { it.tag },
+        cancel = gone.filter { it.fired }.map { it.tag },
         ring = ring,
         wake = wake.map(Instant::ofEpochMilli),
     )

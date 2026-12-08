@@ -49,7 +49,12 @@ object Syncer {
                 val photos = PhotoSync(Photos.store(context), blobs)
                 val local = RoomSyncStore(database)
                 val transport = house.transport(vault.host, vault.token)
-                SyncEngine(local).sync(transport, photos::upload)
+                try {
+                    SyncEngine(local).sync(transport, photos::upload)
+                } finally {
+                    // O que chegou conta mesmo se o resto falhar: um "Feito" tira a notificação.
+                    AlarmCenter.after(context, database)
+                }
                 val people = dao.people().map { it.toLocal() }
                 val wanted = referencedPhotos(people, local.pending(Int.MAX_VALUE))
                 photos.download(wanted)
@@ -85,8 +90,6 @@ object Syncer {
                     SyncOutcome.Revoked
                 } else {
                     dao.put(LocalMeta(MetaKeys.FAILED, "1"))
-                    // Um pull pela metade também conta.
-                    AlarmCenter.after(context, database)
                     SyncOutcome.Failed
                 }
             }

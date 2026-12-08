@@ -212,6 +212,19 @@ class AlarmPlanTest {
         }
 
     @Test
+    fun `aviso de evento recusado nao some calado`() =
+        runTest {
+            engine.write(null, mapOf("origin" to text("event"), "linked_id" to text("e")), REMINDER)
+
+            engine.sync(House("invalid"))
+
+            assertEquals(
+                listOf("Um aviso não entrou na casa: confira em Lembretes quem vai ser avisado."),
+                store.notices,
+            )
+        }
+
+    @Test
     fun `lembrete manual recusado avisa`() =
         runTest {
             engine.write(null, mapOf("origin" to text("manual"), "title" to text("Regar")), REMINDER)
