@@ -241,7 +241,8 @@ internal fun AgendaContent(
                     val added =
                         when {
                             !split -> warning(event.id)
-                            warn.lead != null -> warning(NEW_EVENT)
+                            // Sem aviso para a série nova, o do evento antigo continua como está.
+                            warn.lead != null && warn.recipients.isNotEmpty() -> warning(NEW_EVENT)
                             else -> null
                         }
                     changes + listOfNotNull(added)

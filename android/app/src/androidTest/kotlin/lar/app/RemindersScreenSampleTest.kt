@@ -10,7 +10,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
@@ -126,8 +129,13 @@ class RemindersScreenSampleTest {
         health: AlarmHealth = AlarmHealth(),
     ) = show { RemindersContent(state, false, NOW, ZoneId.of("America/Sao_Paulo"), ReminderActions(), health) }
 
-    private fun png(name: String) {
-        val bitmap = compose.onRoot().captureToImage().asAndroidBitmap()
+    /** Com um diálogo aberto há duas raízes: a imagem é a do diálogo. */
+    private fun png(
+        name: String,
+        dialog: Boolean = false,
+    ) {
+        val node = if (dialog) compose.onNode(isDialog()) else compose.onRoot()
+        val bitmap = node.captureToImage().asAndroidBitmap()
         val storage = PlatformTestStorageRegistry.getInstance()
         assertTrue(storage.openOutputFile(name).use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) })
     }
@@ -135,12 +143,14 @@ class RemindersScreenSampleTest {
     @Test
     fun listaEDetalhe() {
         reminders(family)
-        compose.onNodeWithText("Hoje").assertExists()
+        // A barra de baixo também tem "Hoje".
+        compose.onAllNodesWithText("Hoje").onFirst().assertExists()
         compose.onNodeWithText("Amanhã").assertExists()
         png("lembretes.png")
         compose.onNodeWithText("Assinar a agenda escolar").performScrollTo().performClick()
         compose.onNodeWithText("Vem da tarefa. O horário muda lá.").assertIsDisplayed()
-        png("lembretes-detalhe.png")
+        compose.onNodeWithText("Abrir em Tarefas").assertExists()
+        png("lembretes-detalhe.png", dialog = true)
     }
 
     @Test

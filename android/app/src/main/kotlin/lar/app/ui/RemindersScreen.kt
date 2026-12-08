@@ -56,6 +56,7 @@ import lar.app.reminders.Notifications
 import lar.app.reminders.ReminderData
 import lar.app.reminders.ReminderLine
 import lar.app.reminders.active
+import lar.app.reminders.firingsOf
 import lar.app.reminders.listing
 import lar.app.reminders.manualDraftOf
 import lar.app.reminders.manualFields
@@ -78,6 +79,7 @@ import lar.app.ui.kit.Notice
 import lar.app.ui.kit.NoticeTone
 import lar.app.ui.theme.LarIcon
 import lar.app.ui.theme.LarTheme
+import java.time.Duration
 import java.time.Instant
 import java.time.LocalTime
 import java.time.ZoneId
@@ -212,9 +214,10 @@ internal fun RemindersContent(
     val id = editing
     if (id != null) {
         val row = state.reminders.find { it.id == id }
-        val before = row?.let(::manualDraftOf)
+        // Como estava ao abrir: salvar não desfaz o que outro mudou e ninguém aqui tocou.
+        val before = remember(id, row != null) { row?.let(::manualDraftOf) }
         // Apagado por outro enquanto era editado: volta à lista.
-        if (id.isNotEmpty() && before == null) {
+        if (id.isNotEmpty() && row == null) {
             LaunchedEffect(id) { editing = null }
         } else {
             BackHandler { editing = null }
@@ -279,13 +282,17 @@ internal fun RemindersContent(
     val reminder = state.reminders.find { it.id == opened }
     if (reminder != null) {
         // A ocorrência tocada na lista, para o "Feito" e o "Dispensar".
+        val everything = listing(data, userId, now, zone, false, false)
         val line =
-            (listing(data, userId, now, zone, false, false).today + past(data, userId, now, zone, false))
+            with(everything) { today + tomorrow + week + later + past(data, userId, now, zone, false) }
                 .find { it.firing.reminderId == reminder.id && it.firing.key.toString() == openedKey }
+        // De onde "Abrir" leva ao item; o pausado não tem linha, e vale a próxima data.
+        val item = line?.firing ?: firingsOf(reminder, data, now, now.plus(Duration.ofDays(400)), zone).firstOrNull()
         ReminderDetail(
             state = state,
             reminder = reminder,
             line = line,
+            item = item,
             now = now,
             actions = actions,
             edit = {
@@ -399,6 +406,7 @@ private fun ReminderDetail(
     state: HomeState,
     reminder: LocalRow,
     line: ReminderLine?,
+    item: Firing?,
     now: Instant,
     actions: ReminderActions,
     edit: () -> Unit,
@@ -443,12 +451,12 @@ private fun ReminderDetail(
                     close()
                 }, variant = LarButtonVariant.Secondary)
             }
-            if (!manual && line != null) {
+            if (!manual && item != null) {
                 LarButton(
                     if (reminder.origin() == FROM_EVENT) "Abrir na agenda" else "Abrir em Tarefas",
                     {
                         close()
-                        actions.openItem(line.firing)
+                        actions.openItem(item)
                     },
                     variant = LarButtonVariant.Secondary,
                 )
