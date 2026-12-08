@@ -338,6 +338,30 @@ private fun LocalRow.toAck() =
     )
 
 /** O que os lembretes olham. O que está para ser apagado já não conta. */
+/**
+ * Guarda o papel que a casa disse. A criança não vê documentos, e a casa não manda apagar os que já
+ * estavam aqui: saem agora. Quem deixa de ser criança pede a casa toda de novo, porque o cursor
+ * passou por cima deles.
+ */
+fun LarDatabase.keepRole(role: String) =
+    runInTransaction {
+        val dao = sync()
+        val before = dao.meta(MetaKeys.ROLE)
+        dao.put(LocalMeta(MetaKeys.ROLE, role))
+        if (role == "child") {
+            dao.documents().forEach {
+                dao.removeFor(it.id)
+                dao.deleteDocument(it.id)
+            }
+            dao.documentTypes().forEach {
+                dao.removeFor(it.id)
+                dao.deleteDocumentType(it.id)
+            }
+        } else if (before == "child") {
+            dao.clear(MetaKeys.CURSOR)
+        }
+    }
+
 fun SyncDao.reminderData(): ReminderData {
     val gone = deleting().toSet()
 

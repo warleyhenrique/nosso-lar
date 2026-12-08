@@ -13,7 +13,6 @@ import java.time.temporal.ChronoUnit
 
 // Documentos (docs/modulos/documentos.md). Sem nada de Android, para testar na JVM.
 
-const val OTHER_DOCUMENT_TYPE = "019c0000-0000-7000-8000-00000000d008"
 const val DEFAULT_NOTICE_DAYS = 30
 private const val MAX_NOTICE_DAYS = 365
 
