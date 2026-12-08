@@ -345,11 +345,14 @@ private fun DocumentDetail(
         owner?.let { Owner(it) }
         ExpiryChip(state, document, today)
         document.rejection?.let { Rejection(it) }
+        // Sem ícone à esquerda, o texto da linha encostaria na borda do cartão.
+        val inset = Modifier.padding(start = LarTheme.spacing.sm)
         LarCard {
-            document.text("title")?.let { ListRow(typeName(document, state.documentTypes), support = "Tipo") }
+            document.text("title")?.let { ListRow(typeName(document, state.documentTypes), inset, support = "Tipo") }
             document.text("number")?.let { number ->
                 ListRow(
                     number,
+                    inset,
                     support = "Número",
                     trailing = {
                         LarButton(
@@ -362,12 +365,13 @@ private fun DocumentDetail(
                     },
                 )
             }
-            dateText(document.text("issued_on"))?.let { ListRow(it, support = "Emissão") }
+            dateText(document.text("issued_on"))?.let { ListRow(it, inset, support = "Emissão") }
             document.expiresOn()?.let {
                 val days = noticeOf(document, state.documentTypes)
-                ListRow(fullDate(it), support = "Validade · avisa $days ${if (days == 1) "dia" else "dias"} antes")
+                val unit = if (days == 1) "dia" else "dias"
+                ListRow(fullDate(it), inset, support = "Validade · avisa $days $unit antes")
             }
-            document.text("notes")?.let { ListRow(it, support = "Notas") }
+            document.text("notes")?.let { ListRow(it, inset, support = "Notas") }
         }
         LarButton("Editar", edit, icon = R.drawable.ms_edit)
         LarButton("Apagar documento", { deleting = true }, variant = LarButtonVariant.Danger)
