@@ -173,7 +173,7 @@ jobs:
         working-directory: infra
       - name: Sem o dono certo na pasta de arquivos, a API não sobe e diz o que fazer
         run: |
-          mkdir -p "$LAR_DATA_DIR/pgdata" "$LAR_DATA_DIR/files"
+          mkdir -p "$LAR_DATA_DIR/pgdata" "$LAR_DATA_DIR/files" "$LAR_DATA_DIR/backup-status"
           chmod 700 "$LAR_DATA_DIR/files"
           if docker compose up -d --build --wait --wait-timeout 90 postgres api; then
             echo "A API subiu sem poder gravar os arquivos." >&2
@@ -255,6 +255,22 @@ jobs:
         working-directory: infra
         env:
           COMPOSE_FILE: compose.yaml:../.github/backup-ci.compose.yaml
+      - name: A API lê a situação do backup
+        run: |
+          docker compose exec -T api node --input-type=module <<'JS'
+          const base = 'http://127.0.0.1:3000/api/v1';
+          const login = await fetch(`${base}/session`, {
+            method: 'POST',
+            headers: { 'x-requested-with': 'lar', 'content-type': 'application/json' },
+            body: JSON.stringify({ login: 'ana', password: 'telhado-azul-77', remember: false }),
+          });
+          const cookie = login.headers.getSetCookie()[0].split(';')[0];
+          const response = await fetch(`${base}/server/status`, { headers: { cookie } });
+          const kinds = (await response.json()).alerts.map((alert) => alert.kind).join(' ');
+          console.log(response.status, kinds);
+          if (!kinds.includes('hd_never') || kinds.includes('status_missing')) process.exit(1);
+          JS
+        working-directory: infra
       - name: HD ligado depois do contêiner, e conferência
         run: |
           sudo mount -t tmpfs -o size=100m tmpfs "$BACKUP_HD_DIR/backup-casa"

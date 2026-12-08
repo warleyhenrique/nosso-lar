@@ -747,7 +747,7 @@ O que o admin vê no Hoje (cartão de aviso, só para admin):
 |---|---|
 | Backup falhou | `ok: false` no arquivo de situação, ou sem execução há mais de 36 h |
 | B2 acima de 10 GB | `size_bytes` acima de 10.000.000.000 (GB decimal, como o B2 cobra) |
-| HD sem cópia há 7 dias | `hd.last_ok_at` há mais de 7 dias, ou nenhuma cópia até hoje |
+| HD sem cópia há 7 dias | `hd.last_ok_at` há 7 dias ou mais, ou nenhuma cópia até hoje |
 | Disco em 80% | `data_used_pct` ≥ 80 |
 | Teste de restauração atrasado | Mais de 100 dias, ou nenhum teste anotado |
 | Certificado perto de vencer (ainda não feito) | Menos de 14 dias. Fica fora da F1.7: para ler a validade, a API precisaria do `acme.json`, que guarda as chaves privadas |

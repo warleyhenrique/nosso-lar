@@ -40,6 +40,8 @@ tags:
     description: Arquivos pelo hash. Na F1.1c, só a foto de perfil (ADR 0037).
   - name: sync
     description: Troca de mudanças entre o celular e o servidor (docs/05-sync.md).
+  - name: server
+    description: A situação do servidor, para o admin
 paths:
   /hello:
     get:
@@ -2397,6 +2399,28 @@ paths:
           $ref: '#/components/responses/Error'
         '401':
           $ref: '#/components/responses/Error'
+  /server/status:
+    get:
+      tags: [server]
+      operationId: getServerStatus
+      summary: Avisos do servidor e do backup (só admin)
+      description: >-
+        Lê o arquivo de situação que o backup grava e devolve o que precisa de atenção, pelos
+        limites de docs/08-operacao.md. Lista vazia quer dizer que está tudo em dia.
+      security:
+        - webSession: []
+        - deviceToken: []
+      responses:
+        '200':
+          description: Os avisos que valem agora.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ServerStatus'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
 components:
   securitySchemes:
     deviceToken:
@@ -2414,6 +2438,41 @@ components:
           schema:
             $ref: '#/components/schemas/Error'
   schemas:
+    ServerStatus:
+      type: object
+      additionalProperties: false
+      required: [alerts]
+      properties:
+        alerts:
+          type: array
+          items:
+            $ref: '#/components/schemas/ServerAlert'
+    ServerAlert:
+      type: object
+      additionalProperties: false
+      required: [kind]
+      properties:
+        kind:
+          type: string
+          enum:
+            - status_missing
+            - backup_failed
+            - backup_stale
+            - b2_over_limit
+            - hd_stale
+            - hd_never
+            - disk_high
+            - restore_test_late
+        since:
+          type: string
+          format: date-time
+          description: Só em backup_stale. Quando o backup rodou pela última vez.
+        days:
+          type: integer
+          description: Só em hd_stale. Dias sem cópia no HD.
+        pct:
+          type: integer
+          description: Só em disk_high. Uso do disco de dados.
     Error:
       type: object
       additionalProperties: false
