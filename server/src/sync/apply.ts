@@ -1044,12 +1044,14 @@ const SPECS: Record<EntityName, Spec> = {
     creation: ['person_id', 'type_id'],
     defaults: async () => {},
     // Recusar perderia o documento: o tipo apagado enquanto a mudança esperava vira "Outro".
-    prune: async (client, values) => {
+    // No celular, o tipo criado sem rede também pode ter sido recusado, por nome repetido.
+    prune: async (client, values, writer) => {
       if (typeof values.type_id !== 'string') return [];
-      const gone = await client.query('select 1 from document_type where id = $1 and deleted_at is not null', [
-        values.type_id,
-      ]);
-      if (!gone.rowCount) return [];
+      const { rows } = await client.query<{ deleted_at: Date | null }>(
+        'select deleted_at from document_type where id = $1',
+        [values.type_id],
+      );
+      if (rows[0] ? !rows[0].deleted_at : !writer.deviceId) return [];
       values.type_id = OTHER_DOCUMENT_TYPE;
       return ['type_id'];
     },
@@ -1184,14 +1186,17 @@ async function forgetInReminders(client: pg.PoolClient, writer: Writer, personId
     [personId],
   );
   for (const { id } of about.rows) await erase(client, writer, 'reminder', id, now);
-  const { rows } = await client.query<{ id: string; user_id: string; alone: boolean }>(
-    `select r.id, u.id as user_id, cardinality(r.recipient_user_ids) = 1 as alone from reminder r
+  const { rows } = await client.query<{ id: string; user_id: string; alone: boolean; document_id: string | null }>(
+    `select r.id, u.id as user_id, cardinality(r.recipient_user_ids) = 1 as alone,
+       case when r.origin = 'expiry' then r.linked_id end as document_id from reminder r
      join "user" u on u.id = any(r.recipient_user_ids)
      where u.person_id = $1 and r.deleted_at is null order by r.id`,
     [personId],
   );
-  for (const { id, user_id: userId, alone } of rows) {
-    if (alone) await erase(client, writer, 'reminder', id, now);
+  for (const { id, user_id: userId, alone, document_id: documentId } of rows) {
+    // O de validade não fica sem ninguém: os avisados são refeitos.
+    if (alone && documentId) await syncExpiryReminder(client, writer, documentId, true, now);
+    else if (alone) await erase(client, writer, 'reminder', id, now);
     else await removeFrom(client, writer, 'reminder', 'recipient_user_ids', id, userId, now);
   }
 }
@@ -1548,6 +1553,8 @@ export async function applyChange(
   if (!row) await spec.defaults(client, values, writer);
   // Os nomes das colunas vêm sempre desta lista, nunca do que o cliente mandou.
   const changed = spec.fields.filter((field) => values[field] !== undefined);
+  // Só veio o que quem grava é a casa (`builtin`): não há o que gravar.
+  if (!changed.length) return rejected('invalid');
 
   const conflicts = changed.flatMap((field) => {
     const base = Number(baseVersions[field] ?? 0);

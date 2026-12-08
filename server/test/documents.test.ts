@@ -175,6 +175,18 @@ describe('apagar (critério 7, sem arquivo)', () => {
     expect(bruno.rows.has(reminder.id)).toBe(false);
   });
 
+  it('apagar o único avisado refaz os avisados, em vez de perder o aviso', async () => {
+    const paulo = await addUser(database.db, 'paulo', { role: 'member' });
+    const davi = await addPerson(database.db, { name: 'Davi Souza', guardian_user_ids: [paulo] });
+    await cnh(davi, { type_id: TYPES.rg });
+    const [before] = await reminders();
+    expect(before.recipient_user_ids).toEqual([paulo]);
+    const person = await personOf(paulo);
+    await database.db.query('update "user" set active = false where id = $1', [paulo]);
+    expect((await call('DELETE', `/people/${person}`)).statusCode).toBe(204);
+    expect(await reminders()).toMatchObject([{ id: before.id, recipient_user_ids: [house.ana] }]);
+  });
+
   it('apagar a pessoa apaga os documentos dela', async () => {
     const paulo = await addPerson(database.db, { name: 'Paulo Souza' });
     const document = await cnh(paulo);
@@ -252,13 +264,32 @@ describe('sync', () => {
     expect(await reasons(bruno)).toEqual(['invalid']);
   });
 
-  it('apagar vence editar (cenário 31)', async () => {
+  it('apagar vence editar, e o lembrete some junto (cenário 31)', async () => {
     const document = await cnh();
+    const [reminder] = await reminders();
+    await ana.sync();
     await bruno.sync();
+    expect(ana.rows.has(reminder.id)).toBe(true);
     await call('DELETE', `/documents/${document.id}`);
     bruno.change(document.id, { number: '9' }, 'document');
     expect(await reasons(bruno)).toEqual(['deleted']);
     expect(bruno.rows.has(document.id)).toBe(false);
+    await ana.sync();
+    expect(ana.rows.has(document.id)).toBe(false);
+    expect(ana.rows.has(reminder.id)).toBe(false);
+  });
+
+  it('tipo recusado por nome repetido: o documento dele entra como "Outro"', async () => {
+    await create('/document-types', { name: 'Contrato' });
+    const type = bruno.create({ name: 'contrato' }, 'document_type');
+    const id = bruno.create({ person_id: people.bruno, type_id: type }, 'document');
+    expect(await reasons(bruno)).toEqual(['invalid', undefined]);
+    expect(bruno.rows.get(id)?.values.type_id).toBe(TYPES.other);
+  });
+
+  it('só `builtin` num tipo é recusado, sem travar a fila', async () => {
+    bruno.change(TYPES.rg, { builtin: false }, 'document_type');
+    expect(await reasons(bruno)).toEqual(['invalid']);
   });
 
   it('documento criado no celular sem rede ganha o lembrete no primeiro sync', async () => {
