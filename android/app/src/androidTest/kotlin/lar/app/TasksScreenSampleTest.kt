@@ -5,6 +5,9 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Surface
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.assertCountEquals
@@ -174,6 +177,20 @@ class TasksScreenSampleTest {
         compose.onNodeWithText("Ninguém").assertExists()
         compose.onNodeWithText("Escolher data").assertExists()
         png("tarefas-nova.png")
+    }
+
+    @Test
+    fun novaPeloHojeNaoHerdaAEdicao() {
+        var startNew by mutableStateOf(false)
+        compose.setContent {
+            LarTheme { TasksContent(family, false, NOW, nothing, startNew = startNew, started = { startNew = false }) }
+        }
+        compose.onNodeWithText("Assinar a agenda escolar").performClick()
+        compose.onNodeWithText("Editar").performClick()
+        compose.onNodeWithText("Editar tarefa").assertExists()
+        startNew = true
+        compose.onNodeWithText("Nova tarefa").assertExists()
+        compose.onNodeWithText("Assinar a agenda escolar").assertDoesNotExist()
     }
 
     @Test

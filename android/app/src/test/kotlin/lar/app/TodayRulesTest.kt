@@ -1,0 +1,206 @@
+package lar.app
+
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonPrimitive
+import lar.app.tasks.Freq
+import lar.app.tasks.Recurrence
+import lar.app.tasks.toJson
+import lar.app.today.AdminAlert
+import lar.app.today.Alert
+import lar.app.today.TodayData
+import lar.app.today.adminText
+import lar.app.today.greeting
+import lar.app.today.longDate
+import lar.app.today.nothingToday
+import lar.app.today.packAlerts
+import lar.app.today.todayOf
+import lar.app.today.unpackAlerts
+import java.time.Instant
+import java.time.ZoneId
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNull
+
+// Os critérios de docs/modulos/hoje.md, com os mesmos casos da web (today-rules.test.ts).
+
+private val ZONE = ZoneId.of("America/Sao_Paulo")
+
+/** Quinta, 10/06/2027, 09:00 na casa. */
+private val THURSDAY = Instant.parse("2027-06-10T12:00:00Z")
+private val FRIDAY = Instant.parse("2027-06-11T12:00:00Z")
+
+private fun row(
+    id: String,
+    vararg values: Pair<String, String>,
+) = localRow(id, *values.map { (field, value) -> field to (JsonPrimitive(value) as JsonElement) }.toTypedArray())
+
+private val trash =
+    localRow(
+        "t-lixo",
+        "title" to text("Levar o lixo reciclável"),
+        "assignee_person_id" to text("p-bruno"),
+        "due_date" to text("2027-06-10"),
+        "recurrence" to Recurrence(Freq.Weekly).toJson(),
+    )
+
+private val house =
+    TodayData(
+        userId = "u-ana",
+        users = listOf(row("u-ana", "person_id" to "p-ana"), row("u-bruno", "person_id" to "p-bruno")),
+        people =
+            listOf(
+                row("p-ana", "name" to "Ana Souza"),
+                row("p-bruno", "name" to "Bruno Souza"),
+                row("p-clara", "name" to "Clara Souza", "birth_date" to "2018-06-11"),
+            ),
+        groups = listOf(localRow("g-pais", "name" to text("pais"), "member_person_ids" to texts("p-ana", "p-bruno"))),
+        events =
+            listOf(
+                localRow(
+                    "e-natacao",
+                    "title" to text("Natação da Clara"),
+                    "starts_at" to text("2027-06-11T19:30:00Z"),
+                    "ends_at" to text("2027-06-11T20:30:00Z"),
+                    "participant_ids" to texts("p-clara"),
+                ),
+                localRow(
+                    "e-reuniao",
+                    "title" to text("Reunião de pais"),
+                    "starts_at" to text("2027-06-11T22:00:00Z"),
+                    "ends_at" to text("2027-06-11T23:00:00Z"),
+                    "group_ids" to texts("g-pais"),
+                ),
+            ),
+        tasks =
+            listOf(
+                trash,
+                row(
+                    "t-agenda",
+                    "title" to "Assinar a agenda escolar",
+                    "assignee_person_id" to "p-ana",
+                    "due_date" to "2027-06-11",
+                ),
+                row("t-velha", "title" to "Pagar a luz", "due_date" to "2027-06-08"),
+            ),
+        reminders =
+            listOf(
+                localRow(
+                    "r-roupa",
+                    "title" to text("Tirar a roupa da máquina"),
+                    "fires_at" to text("2027-06-10T23:00:00Z"),
+                    "recipient_user_ids" to texts("u-bruno"),
+                ),
+                localRow(
+                    "r-cnh",
+                    "origin" to text("expiry"),
+                    "linked_id" to text("d-cnh"),
+                    "recipient_user_ids" to texts("u-ana"),
+                ),
+            ),
+        documentTypes = listOf(row("cnh", "name" to "CNH", "notice_days" to "60")),
+        documents = listOf(row("d-cnh", "person_id" to "p-ana", "type_id" to "cnh", "expires_on" to "2027-07-20")),
+        lists = listOf(row("l-mercado", "name" to "Mercado", "kind" to "shopping")),
+        items =
+            listOf(
+                row("i-1", "list_id" to "l-mercado", "text" to "Leite"),
+                row("i-2", "list_id" to "l-mercado", "text" to "Pão"),
+                row("i-3", "list_id" to "l-mercado", "text" to "Café", "checked" to "true"),
+            ),
+    )
+
+private val bruno = house.copy(userId = "u-bruno")
+
+private fun List<lar.app.sync.LocalRow>.titles() = map { it.text("title") }
+
+class TodayRulesTest {
+    @Test
+    fun `criterio 1, o Bruno ve o lixo e a roupa`() {
+        val today = todayOf(bruno, THURSDAY, ZONE, onlyMine = false)
+        assertEquals(listOf<String?>("Levar o lixo reciclável"), today.tasks.titles())
+        assertEquals(listOf("Tirar a roupa da máquina"), today.reminders.map { it.firing.title })
+    }
+
+    @Test
+    fun `criterio 2, a CNH aparece para a Ana e nao para o Bruno`() {
+        val mine = todayOf(house, THURSDAY, ZONE, onlyMine = false).alerts.filterIsInstance<Alert.Expiring>()
+        assertEquals(listOf("Sua CNH vence em 40 dias"), mine.map { it.text })
+        val his = todayOf(bruno, THURSDAY, ZONE, onlyMine = false).alerts.filterIsInstance<Alert.Expiring>()
+        assertEquals(emptyList(), his)
+    }
+
+    @Test
+    fun `a atrasada de outro dia vai para os Avisos, e o filtro vale nela`() {
+        val family = todayOf(house, THURSDAY, ZONE, onlyMine = false)
+        assertEquals(
+            listOf<String?>("Pagar a luz"),
+            family.alerts.filterIsInstance<Alert.Late>().map { it.task.text("title") },
+        )
+        val mine = todayOf(house, THURSDAY, ZONE, onlyMine = true)
+        assertEquals(emptyList(), mine.alerts.filterIsInstance<Alert.Late>())
+    }
+
+    @Test
+    fun `criterio 7, So eu da Ana na sexta`() {
+        val mine = todayOf(house, FRIDAY, ZONE, onlyMine = true)
+        assertEquals(listOf<String?>("Assinar a agenda escolar"), mine.tasks.titles())
+        // A reunião é do grupo dela; a natação é só da Clara, e ser responsável não conta.
+        assertEquals(listOf("Reunião de pais"), mine.events.map { it.instance.title })
+        assertEquals(emptyList(), mine.birthdays)
+        val family = todayOf(house, FRIDAY, ZONE, onlyMine = false)
+        assertEquals(listOf("Natação da Clara", "Reunião de pais"), family.events.map { it.instance.title })
+        assertEquals(1, family.birthdays.size)
+    }
+
+    @Test
+    fun `compras conta so o que falta pegar`() {
+        val shopping = todayOf(house, THURSDAY, ZONE, onlyMine = true).shopping
+        assertEquals(listOf("Mercado: 2 itens"), shopping.map { it.text })
+    }
+
+    @Test
+    fun `criterio 5, a que repete marcada sai de hoje`() {
+        // Quem apaga a conclusão no "Desfazer" é o ViewModel, no banco.
+        val done = row("c-1", "task_id" to "t-lixo", "occurrence_date" to "2027-06-10")
+        val after = todayOf(bruno.copy(completions = listOf(done)), THURSDAY, ZONE, onlyMine = false)
+        assertEquals(emptyList(), after.tasks)
+    }
+
+    @Test
+    fun `So eu mostra o evento da familia toda`() {
+        val party =
+            localRow(
+                "e-churrasco",
+                "title" to text("Churrasco"),
+                "starts_at" to text("2027-06-10T22:00:00Z"),
+                "ends_at" to text("2027-06-10T23:00:00Z"),
+            )
+        val mine = todayOf(house.copy(events = listOf(party)), THURSDAY, ZONE, onlyMine = true)
+        assertEquals(listOf("Churrasco"), mine.events.map { it.instance.title })
+    }
+
+    @Test
+    fun `saudacao e data no fuso da casa`() {
+        assertEquals("Bom dia, Ana", greeting(THURSDAY, "Ana"))
+        assertEquals("Boa tarde, Ana", greeting(Instant.parse("2027-06-10T15:00:00Z"), "Ana"))
+        assertEquals("Boa noite", greeting(Instant.parse("2027-06-10T07:59:00Z"), null))
+        assertEquals("Quinta, 10 de junho", longDate(THURSDAY))
+        assertEquals("Nada para hoje. Aproveite a manhã.", nothingToday(THURSDAY))
+    }
+
+    @Test
+    fun `criterios 3 e 4, os textos do cartao Administracao`() {
+        val alerts = listOf(AdminAlert("backup_failed"), AdminAlert("disk_high", pct = 82))
+        assertEquals(alerts, unpackAlerts(packAlerts(alerts)))
+        assertEquals(
+            listOf("O backup de hoje falhou", "Disco do servidor em 82%"),
+            alerts.mapNotNull(::adminText),
+        )
+        assertEquals(
+            "O backup não roda desde 08/06",
+            adminText(AdminAlert("backup_stale", since = "2027-06-08T23:30-03:00")),
+        )
+        // Um aviso que este app não conhece não vira linha.
+        assertNull(adminText(AdminAlert("algo_novo")))
+        assertEquals(emptyList(), unpackAlerts("não é JSON"))
+    }
+}

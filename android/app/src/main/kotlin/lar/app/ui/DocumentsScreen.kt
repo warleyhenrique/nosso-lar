@@ -126,6 +126,9 @@ internal fun DocumentsScreen(
     model: LarViewModel,
     jumpTo: String?,
     jumped: () -> Unit,
+    /** O Hoje pediu um formulário novo; `started` avisa que já abriu. */
+    startNew: Boolean = false,
+    started: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val actions =
@@ -148,7 +151,7 @@ internal fun DocumentsScreen(
                 accessLog = { FileOps.accessLog(app, it) },
             )
         }
-    DocumentsContent(state, refreshing, LocalDate.now(), actions, jumpTo, jumped)
+    DocumentsContent(state, refreshing, LocalDate.now(), actions, jumpTo, jumped, startNew, started)
 }
 
 @Composable
@@ -159,6 +162,8 @@ internal fun DocumentsContent(
     actions: DocumentActions,
     jumpTo: String? = null,
     jumped: () -> Unit = {},
+    startNew: Boolean = false,
+    started: () -> Unit = {},
 ) {
     // A criança não vê documentos, nem os que o celular ainda guardava.
     if (isChild(state.role)) {
@@ -178,10 +183,19 @@ internal fun DocumentsContent(
     var logged by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(jumpTo) {
         if (jumpTo != null) {
+            // Um formulário aberto continua como estava: o documento aparece quando ele fechar.
             opened = jumpTo
-            editing = null
             viewing = null
             jumped()
+        }
+    }
+
+    LaunchedEffect(startNew) {
+        if (startNew) {
+            opened = null
+            viewing = null
+            editing = ""
+            started()
         }
     }
 
@@ -193,7 +207,10 @@ internal fun DocumentsContent(
             LaunchedEffect(id) { editing = null }
         } else {
             BackHandler { editing = null }
-            DocumentForm(state, row, person, today, actions) { editing = null }
+            // Trocar de item com o formulário aberto começa outro, sem herdar os campos.
+            key(id) {
+                DocumentForm(state, row, person, today, actions) { editing = null }
+            }
         }
         return
     }

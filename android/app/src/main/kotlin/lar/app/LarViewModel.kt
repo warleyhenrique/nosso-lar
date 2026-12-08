@@ -131,6 +131,11 @@ data class HomeState(
     /** Os arquivos que estão neste celular, pelo hash. */
     val localFiles: Map<String, LocalFile> = emptyMap(),
     val fileLimit: Long = DEFAULT_LIMIT,
+    /** O filtro do Hoje, guardado no celular. */
+    val todayOnlyMine: Boolean = false,
+    /** Os avisos do servidor (só o admin tem), como `packAlerts` guarda. */
+    val serverStatus: String? = null,
+    val serverStatusAt: Long? = null,
 )
 
 private class HomeFiles(
@@ -231,6 +236,9 @@ private fun watchHome(database: LarDatabase): Flow<HomeState> {
                 completions = completions,
                 agendaFilter = AgendaFilter(meta[MetaKeys.AGENDA_PERSON], meta[MetaKeys.AGENDA_TAG]),
                 birthdaysOn = meta[MetaKeys.BIRTHDAYS] != "0",
+                todayOnlyMine = meta[MetaKeys.TODAY_ONLY_ME] == "1",
+                serverStatus = meta[MetaKeys.SERVER_STATUS],
+                serverStatusAt = meta[MetaKeys.SERVER_STATUS_AT]?.toLongOrNull(),
             )
         }
     val warnings =
@@ -468,6 +476,35 @@ class LarViewModel(
     fun saveEvents(operations: List<Operation>) {
         val database = store.current() ?: return
         change { engine -> perform(RoomSyncStore(database), engine, operations) }
+    }
+
+    /** "Desfazer" do Hoje. `task` é a linha como estava antes de marcar. */
+    fun undoTask(task: LocalRow) {
+        if (task.recurrence() == null) {
+            markTask(task, false)
+            return
+        }
+        val database = store.current() ?: return
+        val date = task.dueDate()?.toString() ?: return
+        // Lê o banco: a conclusão recém-gravada pode ainda não ter chegado à tela.
+        change { engine ->
+            val rows = RoomSyncStore(database)
+            rows.transaction {
+                database
+                    .sync()
+                    .completionsOf(task.id)
+                    .filter { mark ->
+                        mark.occurrenceDate == date && rows.pendingFor(mark.id).none { it.op == DELETE }
+                    }.forEach { engine.delete(TASK_COMPLETION, it.id) }
+            }
+        }
+    }
+
+    fun todayOnlyMine(on: Boolean) {
+        val database = store.current() ?: return
+        viewModelScope.launch {
+            onDatabase { database.sync().put(LocalMeta(MetaKeys.TODAY_ONLY_ME, if (on) "1" else "0")) }
+        }
     }
 
     fun filterAgenda(filter: AgendaFilter) {

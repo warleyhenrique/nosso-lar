@@ -30,6 +30,19 @@ class RoleChangeTest {
     fun close() = database.close()
 
     @Test
+    fun quemDeixaDeSerAdminNaoGuardaASituacaoDoServidor() {
+        val dao = database.sync()
+        database.keepRole("admin")
+        dao.put(LocalMeta(MetaKeys.SERVER_STATUS, "[]"))
+        dao.put(LocalMeta(MetaKeys.SERVER_STATUS_AT, "1"))
+
+        database.keepRole("member")
+
+        assertNull(dao.meta(MetaKeys.SERVER_STATUS))
+        assertNull(dao.meta(MetaKeys.SERVER_STATUS_AT))
+    }
+
+    @Test
     fun virarCriancaApagaOsDocumentosEVoltarPedeACasaDeNovo() {
         val dao = database.sync()
         database.keepRole("member")

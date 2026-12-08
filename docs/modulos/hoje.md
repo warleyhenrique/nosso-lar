@@ -37,16 +37,17 @@ O Hoje é uma coluna de cartões (`../design/componentes.md`). Cada cartão só 
 - Cada cartão mostra no máximo 3 linhas e "Ver tudo", que abre o módulo. Em Tarefas de hoje as 3 linhas são do cartão todo, ordenadas por quem faz, cada uma com o avatar. O cartão Administração mostra todos os seus avisos e não tem "Ver tudo".
 - A saudação no topo muda com a hora: "Bom dia, Ana" (das 05:00 às 11:59), "Boa tarde, Ana" (das 12:00 às 17:59) e "Boa noite, Ana" (das 18:00 às 04:59), com a data ("Quinta, 10 de junho"). O dia e a hora são os do fuso da casa.
 - Filtro "Só eu / Família" no topo (padrão Família). A escolha fica guardada no aparelho (no navegador, na web). "Só eu" mostra só o que é meu:
-  - eventos em que sou participante, direto ou por grupo, e o aniversário só se for o meu;
+  - eventos em que sou participante, direto ou por grupo, e os da família toda (sem participantes, `agenda.md`); o aniversário, só se for o meu;
   - tarefas em que sou **quem faz**, direto ou por grupo;
   - lembretes em que sou avisado.
   Ser responsável por uma criança não põe o que é dela no "Só eu". Compras não muda com o filtro.
 
 ### Avisos: cada um os seus
 
-- Notificações desligadas e alarme exato negado são do próprio celular, com os textos e os botões de `lembretes.md`.
-- Tarefas atrasadas seguem o filtro: com "Família", todas as que eu vejo; com "Só eu", as minhas.
-- Documentos vencendo são os do cartão "Vencendo" de Documentos (dentro do aviso ou vencidos) **em que sou avisado no lembrete de validade**. O próprio documento aparece como "Sua CNH vence em 40 dias"; o de outra pessoa, como "O RG de Clara vence em 20 dias". Lembrete pausado não tira o documento do cartão.
+- Notificações desligadas e alarme exato negado são do próprio celular, com os textos e os botões de `lembretes.md`. Aparecem como faixas acima dos cartões, mesmo num dia vazio.
+- Tarefas atrasadas seguem o filtro: com "Família", todas as que eu vejo; com "Só eu", as minhas. Aqui entram as de dias anteriores; a de hoje com a hora já passada fica em "Tarefas de hoje", marcada "Atrasada", para não aparecer duas vezes.
+- Primeiro os documentos, depois as tarefas. Passando de 3 linhas, "Ver tudo" abre o módulo da primeira que ficou de fora.
+- Documentos vencendo são os do cartão "Vencendo" de Documentos (dentro do aviso ou vencidos) **em que sou avisado no lembrete de validade**. O próprio documento aparece como "Sua CNH vence em 40 dias"; o de outra pessoa, como "RG de Clara vence em 20 dias" (como na notificação). O vencido diz "venceu". Lembrete pausado não tira o documento do cartão.
 
 ### Cartão Administração
 
@@ -68,7 +69,7 @@ O uso do disco é o medido no último backup. No app, sem conexão, o cartão mo
 ### Ações no Hoje
 
 - Marcar tarefa como feita (com "Desfazer" por 4 s). A marca é gravada na hora; "Desfazer" desmarca.
-- Tocar em qualquer linha abre o item.
+- Tocar em qualquer linha abre o item. O aniversário abre a Agenda no dia, e o lembrete avulso, a tela Lembretes.
 - (+) abre a folha "Adicionar" (`../design/componentes.md`): Evento, Tarefa, Lembrete, Item de compras e Documento. Cada opção abre o formulário novo do módulo.
 
 ### Hoje da criança (F4)
