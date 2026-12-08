@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { DocumentType, FamilyDocument, Me, Person } from '../src/api';
 import { documentChanges, documentDraft, expiryOf, matches, sortDocuments } from '../src/document-rules';
 import { DocumentsScreen } from '../src/documents';
-import { fitWithin, prepareFile } from '../src/file-rules';
+import { downloadAs, fitWithin, prepareFile } from '../src/file-rules';
 
 // O que precisa de um navegador de verdade: desenhar a foto e o PDF.
 vi.mock('../src/photo-canvas', () => ({
@@ -145,6 +145,12 @@ describe('o que se aceita guardar', () => {
     expect(fitWithin(800, 600, 2560)).toEqual({ width: 800, height: 600 });
   });
 
+  it('o nome para baixar segue o conteúdo', () => {
+    const bytes = (text: string) => new TextEncoder().encode(text).buffer;
+    expect(downloadAs('Frente.png', bytes('%PDF-1.4'))).toEqual({ name: 'Frente.pdf', type: 'application/pdf' });
+    expect(downloadAs('Frente', bytes('\u0000')).name).toBe('Frente.jpg');
+  });
+
   it('outro tipo não entra', async () => {
     expect(await prepareFile(file('image/heic'))).toEqual({ problem: 'Só dá para guardar PDF, JPG ou PNG.' });
   });
@@ -223,6 +229,31 @@ describe('arquivos na tela Documentos', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Apagar' }));
     await screen.findByText('A versão anterior mudou em outro aparelho. Confira antes de apagar.');
     expect(asked('PATCH', '/attachments/a-cnh')).toHaveLength(0);
+  });
+
+  const pick = (name: string, type: string) => new File(['%PDF-1.4'], name, { type });
+  const choose = (label: string, ...chosen: File[]) =>
+    fireEvent.change(screen.getByText(label).querySelector('input')!, { target: { files: chosen } });
+
+  it('trocar manda só o arquivo novo; tirar pede confirmação', async () => {
+    const files = await open();
+    expect(screen.getByRole('button', { name: 'Quem abriu' })).toBeTruthy();
+    choose('Trocar arquivo', pick('Nova.pdf', 'application/pdf'));
+    await waitFor(() => expect(asked('PATCH', '/attachments/a-cnh')).toHaveLength(1));
+    expect(Object.keys(await asked('PATCH', '/attachments/a-cnh')[0]!.json())).toEqual(['blob_id']);
+    fireEvent.click(files.getByRole('button', { name: 'Tirar este arquivo' }));
+    expect(asked('DELETE', '/attachments/a-cnh')).toHaveLength(0);
+    fireEvent.click(screen.getByRole('button', { name: 'Tirar' }));
+    await waitFor(() => expect(asked('DELETE', '/attachments/a-cnh')).toHaveLength(1));
+  });
+
+  it('o aviso de um arquivo recusado não some com o envio dos outros', async () => {
+    await open();
+    choose('Adicionar arquivo', pick('foto.heic', 'image/heic'), pick('Verso.pdf', 'application/pdf'));
+    await screen.findByText(
+      'foto.heic: Só dá para guardar PDF, JPG ou PNG. Os que vinham depois não foram enviados.',
+    );
+    expect(asked('POST', '/attachments')).toHaveLength(0);
   });
 
   it('o arquivo escolhido vira rascunho: os bytes, o documento e o anexo, nessa ordem', async () => {

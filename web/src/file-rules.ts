@@ -30,6 +30,18 @@ export function fitWithin(width: number, height: number, side: number): { width:
   return { width: Math.max(1, Math.round(width * scale)), height: Math.max(1, Math.round(height * scale)) };
 }
 
+/** O tipo e o nome para baixar saem do conteúdo: a versão anterior ou um arquivo trocado pode ser de outro. */
+export function downloadAs(name: string, bytes: ArrayBuffer): { name: string; type: string } {
+  const head = new Uint8Array(bytes.slice(0, 4)).join(',');
+  const [extension, type] =
+    head === '37,80,68,70'
+      ? ['pdf', 'application/pdf']
+      : head === '137,80,78,71'
+        ? ['png', 'image/png']
+        : ['jpg', 'image/jpeg'];
+  return { name: `${name.replace(/\.(pdf|jpe?g|png)$/i, '')}.${extension}`, type };
+}
+
 export type Prepared = { blob: Blob; name: string; problem?: undefined } | { problem: string };
 
 /** O PDF vai como está; a foto é reduzida e refeita, sem os metadados (onde fica a localização). */

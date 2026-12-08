@@ -30,7 +30,7 @@ import { ConfirmDialog, LarButton, LarCard, LarCheckbox, LarSelect, LarTextField
 import { documentCreate, emptyDraft } from './document-rules';
 import { openPages } from './file-pages';
 import type { Pages } from './file-pages';
-import { ACCEPT, fileLabel, NOT_ACCEPTED, prepareFile, tooBig } from './file-rules';
+import { ACCEPT, downloadAs, fileLabel, NOT_ACCEPTED, prepareFile, tooBig } from './file-rules';
 import { errorMessage, OFFLINE } from './messages';
 import { shownName } from './people';
 import { cx } from './ui/cx';
@@ -98,7 +98,8 @@ function FileButton({
   );
 }
 
-type Opened = { id: string; previous: boolean };
+/** `blob`: o que foi pedido. Se o anexo passa a apontar outro, o visualizador fecha. */
+type Opened = { id: string; previous: boolean; blob: string };
 
 const ZOOM = ['w-full', 'w-3/2', 'w-2/1'] as const;
 
@@ -136,7 +137,7 @@ function FileViewer({
   onExpired: () => void;
 }) {
   const [pages, setPages] = useState<Pages | null>(null);
-  const [content, setContent] = useState<Blob | null>(null);
+  const [content, setContent] = useState<ArrayBuffer | null>(null);
   const [error, setError] = useState('');
   const [turns, setTurns] = useState(0);
   const [zoom, setZoom] = useState(0);
@@ -147,6 +148,7 @@ function FileViewer({
     let alive = true;
     let opened: Pages | undefined;
     void (async () => {
+      let bytes: ArrayBuffer;
       try {
         const result = await readAttachment(attachment.id, previous);
         if (result.error) {
@@ -154,9 +156,15 @@ function FileViewer({
           else if (alive) setError(CANNOT_OPEN);
           return;
         }
-        if (alive) setContent(new Blob([result.data], { type: previous ? '' : attachment.mime }));
+        bytes = result.data;
+      } catch {
+        if (alive) setError(OFFLINE);
+        return;
+      }
+      if (alive) setContent(bytes);
+      try {
         // O pdf.js fica com os bytes que recebe: vai uma cópia.
-        opened = await openPages(result.data.slice(0));
+        opened = await openPages(bytes.slice(0));
         if (alive) setPages(opened);
         else opened.close();
       } catch {
@@ -167,14 +175,15 @@ function FileViewer({
       alive = false;
       opened?.close();
     };
-  }, [attachment.id, attachment.mime, previous]);
+  }, [attachment.id, previous]);
 
   /** Baixa o que já veio: não é abrir de novo. */
   function download() {
-    const url = URL.createObjectURL(content!);
+    const { name, type } = downloadAs(attachment.name, content!);
+    const url = URL.createObjectURL(new Blob([content!], { type }));
     const link = document.createElement('a');
     link.href = url;
-    link.download = attachment.name;
+    link.download = name;
     link.click();
     URL.revokeObjectURL(url);
   }
@@ -258,11 +267,13 @@ export function DocumentFiles({
   const [removing, setRemoving] = useState<Attachment | null>(null);
   const [dropping, setDropping] = useState<Attachment | null>(null);
   const files = filesOf(attachments, document.id);
-  const viewed = files.find((one) => one.id === opened?.id);
+  const viewed = files.find(
+    (one) => one.id === opened?.id && (opened.previous ? one.previous_blob_id : one.blob_id) === opened.blob,
+  );
 
   async function put(file: File, write: (sent: { blob_id: string; name: string }) => Promise<ApiError | null>) {
     let message = '';
-    await run(async () => {
+    const ok = await run(async () => {
       const sent = await send(file);
       if ('message' in sent) {
         message = sent.message;
@@ -271,14 +282,20 @@ export function DocumentFiles({
       return 'error' in sent ? sent.error : write(sent);
     });
     if (message) onProblem(message);
+    return { ok: ok && !message, message };
   }
 
   const add = async (chosen: File[]) => {
-    for (const file of chosen) {
-      await put(file, async (sent) => {
+    for (const [index, file] of chosen.entries()) {
+      const { ok, message } = await put(file, async (sent) => {
         const result = await createAttachment({ owner_kind: 'document', owner_id: document.id, ...sent });
         return result.error ?? null;
       });
+      if (ok) continue;
+      // Para no primeiro: o próximo envio apagaria o aviso deste.
+      const rest = index + 1 < chosen.length ? ' Os que vinham depois não foram enviados.' : '';
+      if (message) onProblem(`${file.name}: ${message}${rest}`);
+      return;
     }
   };
 
@@ -294,7 +311,11 @@ export function DocumentFiles({
                 <span className="truncate text-body-md text-on-surface">{file.name}</span>
                 <span className="text-label-md text-on-surface-variant">{fileLabel(file.mime, file.size)}</span>
               </div>
-              <LarButton size="sm" variant="secondary" onClick={() => setOpened({ id: file.id, previous: false })}>
+              <LarButton
+                size="sm"
+                variant="secondary"
+                onClick={() => setOpened({ id: file.id, previous: false, blob: file.blob_id })}
+              >
                 Abrir
               </LarButton>
             </div>
@@ -315,7 +336,11 @@ export function DocumentFiles({
                 <span className="flex-1">
                   Versão anterior{file.replaced_at ? `, trocada em ${brDay(file.replaced_at)}` : ''}
                 </span>
-                <LarButton size="sm" variant="ghost" onClick={() => setOpened({ id: file.id, previous: true })}>
+                <LarButton
+                  size="sm"
+                  variant="ghost"
+                  onClick={() => setOpened({ id: file.id, previous: true, blob: file.previous_blob_id! })}
+                >
                   Abrir anterior
                 </LarButton>
                 <LarButton size="sm" variant="ghost" onClick={() => setDropping(file)}>
@@ -341,7 +366,7 @@ export function DocumentFiles({
       <FileButton label="Adicionar arquivo" multiple disabled={saving} onChoose={(chosen) => void add(chosen)} />
       {viewed && opened && (
         <FileViewer
-          key={`${opened.id}:${opened.previous}`}
+          key={`${opened.id}:${opened.previous}:${opened.blob}`}
           attachment={viewed}
           previous={opened.previous}
           onClose={() => setOpened(null)}
@@ -403,7 +428,9 @@ export function RenewPanel({
   onClose: () => void;
 }) {
   const files = filesOf(attachments, document.id);
-  const [expires, setExpires] = useState(document.expires_on ?? '');
+  // Como estava ao abrir: salvar não desfaz a validade que outro aparelho mudou nesse meio tempo.
+  const [before] = useState(document.expires_on ?? '');
+  const [expires, setExpires] = useState(before);
   const [which, setWhich] = useState(files[0]?.id ?? '');
   const [file, setFile] = useState<File | null>(null);
   // Tirado por outro aparelho: não se troca outro no lugar sem a pessoa escolher.
@@ -426,7 +453,7 @@ export function RenewPanel({
           : ((await createAttachment({ owner_kind: 'document', owner_id: document.id, ...sent })).error ?? null);
         if (problem) return problem;
       }
-      if (expires === (document.expires_on ?? '')) return null;
+      if (expires === before) return null;
       return updateDocument(document.id, { expires_on: expires || null });
     });
     if (message) onProblem(message);
@@ -635,6 +662,7 @@ export function DropArea({
           <span className="min-w-40 flex-1 truncate pb-3 text-body-md text-on-surface">{draft.file.name}</span>
           <LarSelect
             label="De quem"
+            disabled={!!draft.documentId}
             value={draft.personId}
             onChange={(event) => change(draft.key, { personId: event.target.value, problem: undefined })}
           >
@@ -647,6 +675,7 @@ export function DropArea({
           </LarSelect>
           <LarSelect
             label="Tipo"
+            disabled={!!draft.documentId}
             value={draft.typeId}
             onChange={(event) => change(draft.key, { typeId: event.target.value, problem: undefined })}
           >
@@ -664,6 +693,12 @@ export function DropArea({
             Descartar
           </LarButton>
           {draft.problem && <Notice kind="error">{draft.problem}</Notice>}
+          {draft.documentId && busy !== draft.key && (
+            <Notice kind="attention">
+              O documento já foi criado, sem o arquivo. Guardar tenta o arquivo de novo; Descartar deixa o documento
+              sem ele.
+            </Notice>
+          )}
         </div>
       ))}
     </LarCard>
