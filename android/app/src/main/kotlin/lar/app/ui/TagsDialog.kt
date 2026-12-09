@@ -150,6 +150,12 @@ private fun TagForm(
             })
         },
         dismiss = { LarButton("Cancelar", close, variant = LarButtonVariant.Ghost) },
+        delete =
+            if (tag != null && !fixed) {
+                { LarButton("Apagar", { removing = true }, variant = LarButtonVariant.Danger) }
+            } else {
+                null
+            },
     ) {
         Column(
             Modifier.verticalScroll(rememberScrollState()),
@@ -176,9 +182,6 @@ private fun TagForm(
                 },
             )
             if (tried && problem != null) Notice(problem)
-            if (tag != null && !fixed) {
-                LarButton("Apagar", { removing = true }, variant = LarButtonVariant.Danger)
-            }
         }
     }
 }

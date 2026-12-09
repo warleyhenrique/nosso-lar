@@ -762,6 +762,12 @@ private fun ListEditor(
             )
         },
         dismiss = { LarButton("Cancelar", close, variant = LarButtonVariant.Ghost) },
+        delete =
+            if (list == null) {
+                null
+            } else {
+                { LarButton("Apagar lista", { confirming = true }, variant = LarButtonVariant.Danger) }
+            },
     ) {
         Column(
             Modifier.verticalScroll(rememberScrollState()),
@@ -799,7 +805,6 @@ private fun ListEditor(
                     },
                     variant = LarButtonVariant.Ghost,
                 )
-                LarButton("Apagar lista", { confirming = true }, variant = LarButtonVariant.Danger)
             }
         }
     }

@@ -646,6 +646,12 @@ private fun TaskDetail(
         onDismiss = close,
         confirm = { if (edit != null) LarButton("Editar", edit) },
         dismiss = { LarButton("Fechar", close, variant = LarButtonVariant.Ghost) },
+        delete =
+            if (edit == null) {
+                null
+            } else {
+                { LarButton("Apagar", { confirming = true }, variant = LarButtonVariant.Danger) }
+            },
     ) {
         Column(
             Modifier.verticalScroll(rememberScrollState()),
@@ -682,7 +688,6 @@ private fun TaskDetail(
                 }
             }
             task.rejection?.let { Rejection(it) }
-            if (edit != null) LarButton("Apagar", { confirming = true }, variant = LarButtonVariant.Danger)
         }
     }
 }

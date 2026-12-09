@@ -856,6 +856,14 @@ private fun EventDetail(
         onDismiss = close,
         confirm = { LarButton("Editar", edit) },
         dismiss = { LarButton("Fechar", close, variant = LarButtonVariant.Ghost) },
+        delete = {
+            // Com repetição, quem pergunta é o "Apagar quais?".
+            LarButton(
+                "Apagar",
+                { if (event.recurrence == null) confirming = true else remove() },
+                variant = LarButtonVariant.Danger,
+            )
+        },
     ) {
         Column(
             Modifier.verticalScroll(rememberScrollState()),
@@ -874,12 +882,6 @@ private fun EventDetail(
             instance.location?.let { Text("Local: $it") }
             instance.notes?.let { Text(it) }
             event.rejection?.let { Rejection(it) }
-            // Com repetição, quem pergunta é o "Apagar quais?".
-            LarButton(
-                "Apagar",
-                { if (event.recurrence == null) confirming = true else remove() },
-                variant = LarButtonVariant.Danger,
-            )
         }
     }
 }

@@ -180,7 +180,7 @@ class AgendaScreenSampleTest {
         compose.onAllNodesWithText("Natação da Clara").onFirst().performClick()
         compose.onNodeWithText("Quem: Clara").assertIsDisplayed()
         png("agenda-detalhe.png", dialog = true)
-        compose.onNodeWithText("Apagar").performScrollTo().performClick()
+        compose.onNodeWithText("Apagar").performClick()
         compose.onNodeWithText("Apagar quais?").assertIsDisplayed()
         compose.onNodeWithText("Só este").assertIsDisplayed()
         png("agenda-quais.png", dialog = true)
