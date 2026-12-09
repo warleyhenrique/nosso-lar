@@ -2,7 +2,8 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Icon } from '../src/icons';
-import { IconButton, LarCheckbox, Notice, PersonAvatar, Segmented, Snackbar } from '../src/components';
+import { ConfirmDialog, IconButton, LarCheckbox, Notice, PersonAvatar, Segmented, Snackbar } from '../src/components';
+import { useState } from 'react';
 
 afterEach(() => {
   cleanup();
@@ -82,5 +83,29 @@ describe('componentes da base', () => {
     expect(icon?.getAttribute('aria-hidden')).toBe('true');
     expect(icon?.getAttribute('data-icon')).toBe('shopping_cart');
     expect(icon?.classList.contains('icon-fill')).toBe(true);
+  });
+});
+
+describe('janela de confirmação', () => {
+  it('devolve o foco a quem abriu ao fechar', () => {
+    function Host() {
+      const [open, setOpen] = useState(false);
+      return (
+        <>
+          <button onClick={() => setOpen(true)}>Abrir</button>
+          {open && (
+            <ConfirmDialog title="Apagar?" action="Apagar" onCancel={() => setOpen(false)} onConfirm={() => setOpen(false)}>
+              <p>Texto</p>
+            </ConfirmDialog>
+          )}
+        </>
+      );
+    }
+    render(<Host />);
+    const opener = screen.getByRole('button', { name: 'Abrir' });
+    opener.focus();
+    fireEvent.click(opener);
+    fireEvent.click(screen.getByRole('button', { name: 'Cancelar', hidden: true }));
+    expect(document.activeElement).toBe(opener);
   });
 });

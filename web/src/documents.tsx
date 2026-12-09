@@ -231,11 +231,11 @@ export function DocumentsScreen({
     <Th aria-sort={sort.key === key ? (sort.descending ? 'descending' : 'ascending') : undefined}>
       <button
         type="button"
-        className={cx('cursor-pointer rounded-sm text-label-md', FOCUS)}
+        className={cx('min-h-9 cursor-pointer rounded-sm text-label-md', FOCUS)}
         onClick={() => setSort({ key, descending: sort.key === key && !sort.descending })}
       >
         {label}
-        {sort.key === key ? (sort.descending ? ' ↓' : ' ↑') : ''}
+        {sort.key === key && <span aria-hidden="true">{sort.descending ? ' ↓' : ' ↑'}</span>}
       </button>
     </Th>
   );

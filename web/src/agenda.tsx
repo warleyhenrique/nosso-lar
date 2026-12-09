@@ -468,10 +468,11 @@ export function AgendaScreen({
           >
             <button
               type="button"
-              aria-label={`Novo evento em ${dayTitle(date)}`}
+              aria-label={`Novo evento em ${dayTitle(date)}${date === today ? ' (hoje)' : ''}`}
+              aria-current={date === today ? 'date' : undefined}
               onClick={() => setPanel({ kind: 'new', date })}
               className={cx(
-                'size-7 cursor-pointer self-start rounded-full text-label-lg',
+                'size-9 cursor-pointer self-start rounded-full text-label-lg',
                 date === today ? 'bg-primary text-on-primary' : 'text-on-surface hover:bg-surface-container',
                 FOCUS,
               )}
@@ -508,10 +509,11 @@ export function AgendaScreen({
               <th key={date} scope="col" className="border-l border-outline-variant/60 p-1 text-left">
                 <button
                   type="button"
-                  aria-label={`Novo evento em ${dayTitle(date)}`}
+                  aria-label={`Novo evento em ${dayTitle(date)}${date === today ? ' (hoje)' : ''}`}
+                  aria-current={date === today ? 'date' : undefined}
                   onClick={() => setPanel({ kind: 'new', date })}
                   className={cx(
-                    'cursor-pointer rounded-full px-2 py-1 text-label-lg',
+                    'min-h-9 cursor-pointer rounded-full px-3 py-1 text-label-lg',
                     date === today ? 'bg-primary text-on-primary' : 'text-on-surface hover:bg-surface-container',
                     FOCUS,
                   )}
@@ -834,12 +836,15 @@ function ScopeDialog({ question, onClose }: { question: Question; onClose: () =>
         question.run(scope);
       }}
     >
-      {question.options.map((option) => (
-        <label key={option} className="flex min-h-11 cursor-pointer items-center gap-3 text-on-surface">
-          <input type="radio" name="scope" checked={scope === option} onChange={() => setScope(option)} />
-          {SCOPE_NAMES[option]}
-        </label>
-      ))}
+      <fieldset className="m-0 flex flex-col border-0 p-0">
+        <legend className="sr-only">{question.title}</legend>
+        {question.options.map((option) => (
+          <label key={option} className="flex min-h-11 cursor-pointer items-center gap-3 text-on-surface">
+            <input type="radio" name="scope" checked={scope === option} onChange={() => setScope(option)} />
+            {SCOPE_NAMES[option]}
+          </label>
+        ))}
+      </fieldset>
       {question.hint && <p className="m-0 text-body-sm text-on-surface-variant">{question.hint}</p>}
     </ConfirmDialog>
   );

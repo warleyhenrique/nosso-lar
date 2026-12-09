@@ -100,7 +100,9 @@ export function PageHeader({
       )}
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="flex min-w-0 flex-col gap-1">
-          <h1 className="m-0 font-display text-headline-lg text-on-surface">{title}</h1>
+          <h1 tabIndex={-1} className="m-0 font-display text-headline-lg text-on-surface outline-none">
+            {title}
+          </h1>
           {description && <p className="m-0 text-body-lg text-on-surface-variant">{description}</p>}
         </div>
         {actions && <div className="flex items-center gap-2">{actions}</div>}

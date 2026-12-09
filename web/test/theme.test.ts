@@ -31,6 +31,7 @@ const TEXT_PAIRS: [string, string][] = [
   ['on-surface', 'surface-bright'],
   ['on-surface', 'surface-container'],
   ['on-surface-variant', 'surface'],
+  ['error', 'surface-container-low'],
   ['on-surface-variant', 'surface-bright'],
   ['on-primary', 'primary'],
   ['on-primary-container', 'primary-container'],
