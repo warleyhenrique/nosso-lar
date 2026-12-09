@@ -440,7 +440,7 @@ export function ListsScreen({
       <ListPickerItem
         icon={ICONS[list.icon as ListIcon]?.[0] ?? ICONS.list[0]}
         title={list.name}
-        support={list.id === selectedId && items ? `${open.length} faltando` : undefined}
+        support={list.id === selectedId && items ? `${open.length} para pegar` : undefined}
         selected={list.id === selectedId}
         onClick={() => {
           void settle();
@@ -478,7 +478,7 @@ export function ListsScreen({
             onSubmit={(event) => void saveItem(event, item)}
           >
             <LarTextField label="Item" name="text" defaultValue={item.text} maxLength={120} autoFocus />
-            <LarTextField label="Quantidade do item" name="quantity" defaultValue={item.quantity} maxLength={40} />
+            <LarTextField label="Quantidade" name="quantity" defaultValue={item.quantity} maxLength={40} />
             <LarButton type="submit">Salvar</LarButton>
             <LarButton variant="ghost" onClick={() => setEditing('')}>
               Cancelar
@@ -587,7 +587,7 @@ export function ListsScreen({
                       </ChipButton>
                       <IconButton
                         icon="close"
-                        label={`Remover ${favorite.text} dos favoritos`}
+                        label={`Tirar ${favorite.text} de sempre compramos`}
                         onClick={() => void run(() => quietly(deleteFavorite(selectedId, favorite.id)))}
                       />
                     </li>
@@ -686,7 +686,7 @@ export function ListsScreen({
                 onChange={() => setDuplicate(null)}
               >
                 <LarTextField label="Adicionar à lista" name="text" placeholder="Adicionar à lista" maxLength={120} />
-                <LarTextField label="Quantidade" name="quantity" placeholder="Quantidade" maxLength={40} />
+                <LarTextField label="Quantidade" name="quantity" maxLength={40} />
                 <LarButton type="submit">Adicionar</LarButton>
               </form>
               {duplicate && (

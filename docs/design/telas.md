@@ -60,7 +60,7 @@ Na tela de Listas do app, estas escolhas do HTML **não** passam:
 - "Para pegar" como título de seção: o termo é só da contagem do alto (glossário).
 - Estrela vazia nos itens e toque na estrela: favorito é pelo toque longo; só o favorito mostra a estrela cheia.
 - Chips de "Sempre compramos" em várias cores: só `pastel-butter`.
-- Campo único "Adicionar item (ex.: Maçã 1 kg)": são "Adicionar à lista" e "Qtd.".
+- Campo único "Adicionar item (ex.: Maçã 1 kg)": são "Adicionar à lista" e "Quantidade".
 - Botão "Nova lista" com `playlist_add`: `add`, com "Editar lista" ao lado.
 - Hoje com `wb_sunny`: `today` (tabela de ícones).
 

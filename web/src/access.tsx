@@ -180,7 +180,7 @@ export function AccessActions({
       {dialog === 'demote' && (
         <ConfirmDialog
           title="Deixar de ser admin?"
-          action="Confirmar"
+          action="Deixar de ser admin"
           disabled={busy}
           onCancel={close}
           onConfirm={() => void change({ role: 'member' })}

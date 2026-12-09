@@ -118,7 +118,7 @@ type Chosen =
 /** `before` é o evento como estava ao abrir: um recarregamento não pode virar mudança de quem edita. */
 type Panel = { kind: 'new'; date: string } | { kind: 'edit'; before: EventDraft } | { kind: 'tags' } | null;
 /** Uma gravação à espera da escolha "Só este / Este e os próximos / Todos". */
-type Question = { title: string; options: Scope[]; hint: string; run: (scope: Scope) => void };
+type Question = { title: string; action: string; danger: boolean; options: Scope[]; hint: string; run: (scope: Scope) => void };
 
 const VIEWS: { value: View; label: string }[] = [
   { value: 'month', label: 'Mês' },
@@ -334,6 +334,8 @@ export function AgendaScreen({
     if (!event.recurrence) return void run(plan('all'), warning);
     setQuestion({
       title: 'Mudar quais?',
+      action: 'Salvar',
+      danger: false,
       options: scopes(event, date, before, after),
       hint: splitBlocked(event, date) ? SHORT_MONTH : '',
       run: (scope) => {
@@ -348,6 +350,8 @@ export function AgendaScreen({
     if (!event.recurrence) return setRemoving(event);
     setQuestion({
       title: 'Apagar quais?',
+      action: 'Apagar',
+      danger: true,
       options: scopes(event, date),
       hint: splitBlocked(event, date) ? SHORT_MONTH : '',
       run: (scope) => void run(deletePlan(event, exceptions, date, scope)),
@@ -822,8 +826,8 @@ function ScopeDialog({ question, onClose }: { question: Question; onClose: () =>
   return (
     <ConfirmDialog
       title={question.title}
-      action="Confirmar"
-      danger={false}
+      action={question.action}
+      danger={question.danger}
       onCancel={onClose}
       onConfirm={() => {
         onClose();
