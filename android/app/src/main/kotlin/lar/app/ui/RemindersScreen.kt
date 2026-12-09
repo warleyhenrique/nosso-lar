@@ -406,7 +406,7 @@ private fun Section(
                         LarIcon(
                             originIcon(line.firing.origin),
                             null,
-                            Modifier.padding(LarTheme.spacing.sm).size(24.dp),
+                            Modifier.size(24.dp),
                             MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     },
@@ -476,6 +476,13 @@ private fun ReminderDetail(
         onDismiss = close,
         confirm = { if (manual && adult) LarButton("Editar", edit) },
         dismiss = { LarButton("Fechar", close, variant = LarButtonVariant.Ghost) },
+        // O de validade sai junto com o documento.
+        delete =
+            if (adult && reminder.origin() != FROM_DOCUMENT) {
+                { LarButton("Apagar", { confirming = true }, variant = LarButtonVariant.Danger) }
+            } else {
+                null
+            },
     ) {
         Column(
             Modifier.verticalScroll(rememberScrollState()),
@@ -534,10 +541,6 @@ private fun ReminderDetail(
                         },
                         variant = LarButtonVariant.Secondary,
                     )
-                }
-                // O de validade sai junto com o documento.
-                if (!expiry) {
-                    LarButton("Apagar", { confirming = true }, variant = LarButtonVariant.Danger)
                 }
             } else {
                 Muted(warnsText(reminder.recipients(), state.userId, state.users, state.people))

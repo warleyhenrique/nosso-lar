@@ -96,6 +96,7 @@ Círculo de 32, 40 ou 56 px (e 96 no perfil), fundo pastel da pessoa, inicial es
 - `Snackbar`: `inverse-surface`, 4 s, com "Desfazer". Apagar item, "Limpar pegos" e desfazer seguem a spec de Listas.
 - `EmptyState`: ícone de 48 px em `on-surface-variant`, frase que diz o que falta e o próximo passo.
 - `ConfirmDialog`: sobre `scrim`, cartão `xl`, ícone opcional, título, texto, "Cancelar" (ghost) e a ação. Foco preso e `Esc` fecha. Só para o que não tem "Desfazer" (apagar pessoa).
+- Nas janelas do app (detalhe de evento, tarefa e lembrete; editar etiqueta, tipo de documento e lista), o que apaga fica na linha dos botões, à esquerda; fechar e a ação principal, à direita.
 
 ### Navegação — `Shell`, `NavItem`, `PageHeader`
 
@@ -110,6 +111,8 @@ Círculo de 32, 40 ou 56 px (e 96 no perfil), fundo pastel da pessoa, inicial es
 `BrandMark`: a placa da casa (`tokens.md`, Marca). `IconTile`: placa de 40 ou 48 px com o ícone, `tone` `primary` (fundo `primary` a 10%) ou `neutral`. `DayTile`: placa de 44 px com canto `lg` em `surface-container-low`, o dia da semana em `label-sm` e o número em `title-md` (Próximos dias do Hoje); o leitor de tela ouve "sex, 11/06".
 
 ## No app (Compose)
+
+No app, o `LarCard` não tem espaço por dentro, para a divisória e o toque irem até a borda; `ListRow`, títulos e textos recuam md (16) dela, com md entre o ícone e o texto. A linha com caixa de marcar começa em xs, porque o alvo de 48 dp dá o recuo. Um Ghost na beira do conteúdo usa `ghostEdge`, e o rótulo alinha com o texto. Fora de cartão (diálogo, formulário), a linha não recua.
 
 Cada peça é um arquivo em `android/app/src/main/kotlin/lar/app/ui/kit/`, com o nome da tabela: `LarButton`, `LarIconButton` (o `IconButton`), `ListTab` (a escolha da lista, em pílula), `ChipButton`, `LarCard`, `ListRow`, `LarCheckbox`, `Notice`, `LarSnackbar`, `EmptyState`, `LarDialog` e `ConfirmDialog`, `LarTextField`, `BottomBar`, `PersonAvatar`, `ColorPicker`, `LarFilterChip` (filtro e escolha de papel), `Badge`, `DayTile`, `DescriptionItem`, `BrandMark` e `EntryFrame` (a moldura das telas de entrada: marca e cartão no meio). A `EntryFrame` mostra o nome da casa embaixo da marca em "quem usa" e na senha; nas outras telas, "Servidor da casa". O `LarTextField` tem ícone à esquerda, campo secreto e erro; no campo secreto, "Mostrar" / "Esconder" é opcional (a senha tem, o PIN não). As telas só passam disposição. O que apaga é `Danger`.
 

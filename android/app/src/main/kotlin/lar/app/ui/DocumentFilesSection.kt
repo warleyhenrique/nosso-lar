@@ -73,6 +73,7 @@ import lar.app.ui.kit.LarFilterChip
 import lar.app.ui.kit.ListRow
 import lar.app.ui.kit.Notice
 import lar.app.ui.kit.NoticeTone
+import lar.app.ui.kit.ghostEdge
 import lar.app.ui.theme.LarIcon
 import lar.app.ui.theme.LarTheme
 import java.time.LocalDate
@@ -262,8 +263,8 @@ private fun FileCard(
             Modifier
                 .fillMaxWidth()
                 .clickable(role = Role.Button, onClickLabel = "Abrir") { view(attachment.id, false) }
-                .padding(LarTheme.spacing.sm),
-            horizontalArrangement = Arrangement.spacedBy(LarTheme.spacing.sm),
+                .padding(horizontal = LarTheme.spacing.md, vertical = LarTheme.spacing.sm),
+            horizontalArrangement = Arrangement.spacedBy(LarTheme.spacing.md),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Thumb(attachment, mime, local != null, actions)
@@ -276,21 +277,19 @@ private fun FileCard(
         }
         ListRow(
             "Manter offline",
-            Modifier
-                .toggleable(kept, role = Role.Switch) { actions.keepOffline(attachment.id, it) }
-                .padding(start = LarTheme.spacing.sm),
+            Modifier.toggleable(kept, role = Role.Switch) { actions.keepOffline(attachment.id, it) },
             support = if (kept && local == null) "Baixa quando a casa estiver por perto" else null,
             trailing = { Switch(kept, onCheckedChange = null) },
         )
         if (attachment.text("previous_blob_id") != null) {
             ListRow(
                 "Versão anterior",
-                Modifier.padding(start = LarTheme.spacing.sm),
                 support = replacedOn(attachment)?.let { "trocada em $it" },
                 trailing = {
                     LarButton(
                         "Abrir",
                         { view(attachment.id, true) },
+                        Modifier.ghostEdge(atEnd = true),
                         variant = LarButtonVariant.Ghost,
                         size = LarButtonSize.Sm,
                     )
@@ -298,6 +297,7 @@ private fun FileCard(
                         LarButton(
                             "Apagar",
                             { dropping = true },
+                            Modifier.ghostEdge(atEnd = true),
                             variant = LarButtonVariant.Ghost,
                             size = LarButtonSize.Sm,
                         )
@@ -306,24 +306,26 @@ private fun FileCard(
             )
         }
         FlowRow(
-            Modifier.padding(horizontal = LarTheme.spacing.sm, vertical = LarTheme.spacing.xs),
+            Modifier.padding(horizontal = LarTheme.spacing.md, vertical = LarTheme.spacing.xs),
             horizontalArrangement = Arrangement.spacedBy(LarTheme.spacing.sm),
         ) {
             LarButton(
                 if (replacing) "Cancelar troca" else "Trocar arquivo",
                 { replacing = !replacing },
+                Modifier.ghostEdge(),
                 variant = LarButtonVariant.Ghost,
                 size = LarButtonSize.Sm,
             )
             LarButton(
                 "Tirar este arquivo",
                 { removing = true },
+                Modifier.ghostEdge(),
                 variant = LarButtonVariant.Ghost,
                 size = LarButtonSize.Sm,
             )
         }
         if (replacing) {
-            Column(Modifier.padding(LarTheme.spacing.sm)) {
+            Column(Modifier.padding(LarTheme.spacing.md)) {
                 FilePicker(actions) {
                     actions.replace(attachment.id, it)
                     replacing = false
@@ -378,7 +380,7 @@ internal fun RenewPanel(
     val unchosen = file != null && files.isNotEmpty() && target == null
     LarCard {
         Column(
-            Modifier.padding(LarTheme.spacing.sm),
+            Modifier.padding(LarTheme.spacing.md),
             verticalArrangement = Arrangement.spacedBy(LarTheme.spacing.sm),
         ) {
             Text("Renovar", style = MaterialTheme.typography.titleMedium)

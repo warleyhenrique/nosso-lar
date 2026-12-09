@@ -185,9 +185,7 @@ fun PersonScreen(
                 ListRow(
                     title = next.title,
                     modifier =
-                        Modifier
-                            .clickable(role = Role.Button) { openDay(next.date) }
-                            .padding(start = LarTheme.spacing.sm),
+                        Modifier.clickable(role = Role.Button) { openDay(next.date) },
                     support = next.support,
                     leading = {
                         Icon(
@@ -432,10 +430,7 @@ private fun Check(
     checked: Boolean,
     onChange: (Boolean) -> Unit,
 ) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        LarCheckbox(checked, onChange)
-        Text(label, style = MaterialTheme.typography.bodyLarge)
-    }
+    ListRow(label, control = true, leading = { LarCheckbox(checked, onChange) })
 }
 
 @Composable

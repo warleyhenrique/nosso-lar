@@ -338,9 +338,7 @@ private fun People(
             ListRow(
                 title = name,
                 modifier =
-                    Modifier
-                        .clickable(role = Role.Button) { open(Place.Person(person.id)) }
-                        .padding(start = LarTheme.spacing.sm),
+                    Modifier.clickable(role = Role.Button) { open(Place.Person(person.id)) },
                 support = details(person, today).ifEmpty { null },
                 leading = { Avatar(person.text("color"), name.take(1).uppercase(), person.text(PHOTO), 40.dp) },
                 extra = {

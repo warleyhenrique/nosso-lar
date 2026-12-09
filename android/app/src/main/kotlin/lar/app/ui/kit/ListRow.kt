@@ -17,25 +17,33 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import lar.app.ui.theme.LarTheme
 
-/** Linha de lista, de 56 dp: o pego fica riscado e apagado. O toque vem no `modifier`. */
+/**
+ * Linha de lista, de 56 dp: o pego fica riscado e apagado. O toque vem no `modifier`. Com `control`, o
+ * que vai à esquerda é uma caixa de 48 dp, e o alvo de toque dela já dá o recuo.
+ */
 @Composable
 fun ListRow(
     title: String,
     modifier: Modifier = Modifier,
     support: String? = null,
     done: Boolean = false,
-    leading: @Composable () -> Unit = {},
+    control: Boolean = false,
+    leading: (@Composable () -> Unit)? = null,
     extra: @Composable ColumnScope.() -> Unit = {},
     trailing: @Composable RowScope.() -> Unit = {},
 ) {
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
+    val edge = LocalCardInset.current
+    val start = if (control) LarTheme.spacing.xs else edge
+    // Com o `spacedBy`, dá md entre o ícone e o texto.
+    val gap = if (leading != null && !control) LarTheme.spacing.md - LarTheme.spacing.xs else 0.dp
     Row(
-        modifier.fillMaxWidth().heightIn(min = 56.dp).padding(start = LarTheme.spacing.xs, end = 12.dp),
+        modifier.fillMaxWidth().heightIn(min = 56.dp).padding(start = start, end = edge),
         horizontalArrangement = Arrangement.spacedBy(LarTheme.spacing.xs),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        leading()
-        Column(Modifier.weight(1f).padding(vertical = LarTheme.spacing.sm)) {
+        leading?.invoke()
+        Column(Modifier.weight(1f).padding(start = gap).padding(vertical = LarTheme.spacing.sm)) {
             Text(
                 title,
                 style = MaterialTheme.typography.bodyLarge,

@@ -716,9 +716,7 @@ private fun Items(
             ListRow(
                 title = birthday.title,
                 modifier =
-                    Modifier
-                        .clickable(role = Role.Button) { go.openBirthday(birthday) }
-                        .padding(start = LarTheme.spacing.sm),
+                    Modifier.clickable(role = Role.Button) { go.openBirthday(birthday) },
                 support = "Dia todo",
                 leading = { Dots(state, emptyList(), listOf(birthday)) },
                 trailing = {
@@ -736,12 +734,7 @@ private fun Items(
             val time = item.time?.let(::clock) ?: "Dia todo"
             ListRow(
                 title = item.instance.title,
-                modifier =
-                    Modifier
-                        .clickable(
-                            role = Role.Button,
-                        ) { go.open(item) }
-                        .padding(start = LarTheme.spacing.sm),
+                modifier = Modifier.clickable(role = Role.Button) { go.open(item) },
                 support = (listOf(time) + tags).joinToString(" · "),
                 leading = { Dots(state, listOf(item)) },
                 extra = { item.event.rejection?.let { Rejection(it) } },
@@ -863,6 +856,14 @@ private fun EventDetail(
         onDismiss = close,
         confirm = { LarButton("Editar", edit) },
         dismiss = { LarButton("Fechar", close, variant = LarButtonVariant.Ghost) },
+        delete = {
+            // Com repetição, quem pergunta é o "Apagar quais?".
+            LarButton(
+                "Apagar",
+                { if (event.recurrence == null) confirming = true else remove() },
+                variant = LarButtonVariant.Danger,
+            )
+        },
     ) {
         Column(
             Modifier.verticalScroll(rememberScrollState()),
@@ -881,12 +882,6 @@ private fun EventDetail(
             instance.location?.let { Text("Local: $it") }
             instance.notes?.let { Text(it) }
             event.rejection?.let { Rejection(it) }
-            // Com repetição, quem pergunta é o "Apagar quais?".
-            LarButton(
-                "Apagar",
-                { if (event.recurrence == null) confirming = true else remove() },
-                variant = LarButtonVariant.Danger,
-            )
         }
     }
 }

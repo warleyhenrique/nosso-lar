@@ -37,6 +37,7 @@ import lar.app.ui.kit.LarTextField
 import lar.app.ui.kit.ListRow
 import lar.app.ui.kit.Notice
 import lar.app.ui.kit.NoticeTone
+import lar.app.ui.kit.ghostEdge
 import lar.app.ui.theme.LarIcon
 import lar.app.ui.theme.LarTheme
 
@@ -264,10 +265,15 @@ fun DevicesSection(
             connected.forEach { device ->
                 ListRow(
                     title = if (device.current) "${device.name} (este)" else device.name,
-                    modifier = Modifier.padding(start = LarTheme.spacing.sm),
                     support = deviceAbout(device.lastSeenAt, device.appVersion, device.push),
                     leading = { LarIcon(R.drawable.ms_smartphone, null) },
-                    trailing = { Small("Desconectar", variant = LarButtonVariant.Ghost) { asking = device } },
+                    trailing = {
+                        Small(
+                            "Desconectar",
+                            Modifier.ghostEdge(atEnd = true),
+                            LarButtonVariant.Ghost,
+                        ) { asking = device }
+                    },
                 )
             }
         }
@@ -301,11 +307,12 @@ fun DevicesSection(
 @Composable
 private fun Small(
     text: String,
+    modifier: Modifier = Modifier,
     variant: LarButtonVariant = LarButtonVariant.Secondary,
     enabled: Boolean = true,
     onClick: () -> Unit,
 ) {
-    LarButton(text, onClick, variant = variant, size = LarButtonSize.Sm, enabled = enabled)
+    LarButton(text, onClick, modifier, variant = variant, size = LarButtonSize.Sm, enabled = enabled)
 }
 
 @Composable

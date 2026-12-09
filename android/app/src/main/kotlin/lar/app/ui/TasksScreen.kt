@@ -514,6 +514,7 @@ private fun CompletionRow(
         modifier = Modifier.clickable(role = Role.Button) { open(task.id) },
         support = listOfNotNull(date, by).joinToString(" · "),
         done = true,
+        control = true,
         leading = {
             LarCheckbox(
                 true,
@@ -569,6 +570,7 @@ private fun TaskRow(
         modifier = Modifier.clickable(role = Role.Button) { open(task.id) },
         support = support,
         done = done,
+        control = true,
         leading = {
             LarCheckbox(
                 done,
@@ -644,6 +646,12 @@ private fun TaskDetail(
         onDismiss = close,
         confirm = { if (edit != null) LarButton("Editar", edit) },
         dismiss = { LarButton("Fechar", close, variant = LarButtonVariant.Ghost) },
+        delete =
+            if (edit == null) {
+                null
+            } else {
+                { LarButton("Apagar", { confirming = true }, variant = LarButtonVariant.Danger) }
+            },
     ) {
         Column(
             Modifier.verticalScroll(rememberScrollState()),
@@ -680,7 +688,6 @@ private fun TaskDetail(
                 }
             }
             task.rejection?.let { Rejection(it) }
-            if (edit != null) LarButton("Apagar", { confirming = true }, variant = LarButtonVariant.Danger)
         }
     }
 }

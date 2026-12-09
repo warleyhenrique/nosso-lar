@@ -262,6 +262,7 @@ private fun TypeForm(
         return
     }
     val problem = typeProblem(state.documentTypes, type?.id, name, notice)
+    val removable = type != null && !fixed && state.role == "admin"
     LarDialog(
         title = if (type == null) "Novo tipo" else "Mudar tipo",
         onDismiss = close,
@@ -276,6 +277,12 @@ private fun TypeForm(
             })
         },
         dismiss = { LarButton("Cancelar", close, variant = LarButtonVariant.Ghost) },
+        delete =
+            if (removable && !used) {
+                { LarButton("Apagar", { removing = true }, variant = LarButtonVariant.Danger) }
+            } else {
+                null
+            },
     ) {
         Column(
             Modifier.verticalScroll(rememberScrollState()),
@@ -300,13 +307,7 @@ private fun TypeForm(
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
             )
             if (tried && problem != null) Notice(problem)
-            if (type != null && !fixed && state.role == "admin") {
-                if (used) {
-                    Muted("Há documentos deste tipo: ele não pode ser apagado.")
-                } else {
-                    LarButton("Apagar", { removing = true }, variant = LarButtonVariant.Danger)
-                }
-            }
+            if (removable && used) Muted("Há documentos deste tipo: ele não pode ser apagado.")
         }
     }
 }

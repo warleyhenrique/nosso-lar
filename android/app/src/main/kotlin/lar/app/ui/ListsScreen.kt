@@ -35,6 +35,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -105,8 +106,10 @@ import lar.app.ui.kit.LarSnackbar
 import lar.app.ui.kit.LarTextField
 import lar.app.ui.kit.ListRow
 import lar.app.ui.kit.ListTab
+import lar.app.ui.kit.LocalCardInset
 import lar.app.ui.kit.Notice
 import lar.app.ui.kit.NoticeTone
+import lar.app.ui.kit.ghostEdge
 import lar.app.ui.theme.LarIcon
 import lar.app.ui.theme.LarTheme
 import kotlin.math.roundToInt
@@ -452,34 +455,47 @@ private fun Items(
             shape = MaterialTheme.shapes.extraLarge,
             color = MaterialTheme.colorScheme.surfaceContainerLow,
         ) {
-            Column(Modifier.padding(LarTheme.spacing.md)) {
-                if (open.isEmpty()) Text("Pegou tudo.", style = MaterialTheme.typography.titleMedium)
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Row(
-                        Modifier
-                            .weight(1f)
-                            .heightIn(min = 48.dp)
-                            .clickable(role = Role.Button, onClick = toggleChecked)
-                            .semantics { stateDescription = if (showChecked) "Aberto" else "Fechado" },
-                        horizontalArrangement = Arrangement.spacedBy(LarTheme.spacing.xs),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text(pickedTitle(checked.size), style = MaterialTheme.typography.labelLarge)
-                        LarIcon(R.drawable.ms_chevron_right, null, Modifier.rotate(if (showChecked) 90f else 0f))
+            // As linhas dos pegos alinham com as da lista de cima, como num cartão.
+            CompositionLocalProvider(LocalCardInset provides LarTheme.spacing.md) {
+                Column(Modifier.padding(vertical = LarTheme.spacing.md)) {
+                    val side = Modifier.padding(horizontal = LarTheme.spacing.md)
+                    if (open.isEmpty()) Text("Pegou tudo.", side, style = MaterialTheme.typography.titleMedium)
+                    Row(side, verticalAlignment = Alignment.CenterVertically) {
+                        Row(
+                            Modifier
+                                .weight(1f)
+                                .heightIn(min = 48.dp)
+                                .clickable(role = Role.Button, onClick = toggleChecked)
+                                .semantics { stateDescription = if (showChecked) "Aberto" else "Fechado" },
+                            horizontalArrangement = Arrangement.spacedBy(LarTheme.spacing.xs),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(pickedTitle(checked.size), style = MaterialTheme.typography.labelLarge)
+                            LarIcon(R.drawable.ms_chevron_right, null, Modifier.rotate(if (showChecked) 90f else 0f))
+                        }
+                        if (!child) {
+                            LarButton(
+                                "Limpar pegos",
+                                { actions.clearChecked(checked.map { it.id }) },
+                                Modifier.ghostEdge(atEnd = true),
+                                variant = LarButtonVariant.Ghost,
+                                size = LarButtonSize.Sm,
+                            )
+                        }
                     }
-                    if (!child) {
-                        LarButton(
-                            "Limpar pegos",
-                            { actions.clearChecked(checked.map { it.id }) },
-                            variant = LarButtonVariant.Ghost,
-                            size = LarButtonSize.Sm,
-                        )
-                    }
-                }
-                if (showChecked) {
-                    checked.forEachIndexed { index, item ->
-                        key(item.id) {
-                            ItemRow(state, actions, opened, item, { editing = item }, null, index < checked.lastIndex)
+                    if (showChecked) {
+                        checked.forEachIndexed { index, item ->
+                            key(item.id) {
+                                ItemRow(
+                                    state,
+                                    actions,
+                                    opened,
+                                    item,
+                                    { editing = item },
+                                    null,
+                                    index < checked.lastIndex,
+                                )
+                            }
                         }
                     }
                 }
@@ -569,6 +585,7 @@ private fun ItemRow(
                     Modifier.combinedClickable(onClick = toggle, onLongClick = { if (editable) menu = true }),
                 support = itemSupport(item.text("quantity"), by, asked),
                 done = done,
+                control = true,
                 leading = { LarCheckbox(done, { toggle() }, enabled = !child) },
                 extra = { item.rejection?.let { Rejection(it) } },
             ) {
@@ -745,6 +762,12 @@ private fun ListEditor(
             )
         },
         dismiss = { LarButton("Cancelar", close, variant = LarButtonVariant.Ghost) },
+        delete =
+            if (list == null) {
+                null
+            } else {
+                { LarButton("Apagar lista", { confirming = true }, variant = LarButtonVariant.Danger) }
+            },
     ) {
         Column(
             Modifier.verticalScroll(rememberScrollState()),
@@ -782,7 +805,6 @@ private fun ListEditor(
                     },
                     variant = LarButtonVariant.Ghost,
                 )
-                LarButton("Apagar lista", { confirming = true }, variant = LarButtonVariant.Danger)
             }
         }
     }
