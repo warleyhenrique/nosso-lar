@@ -94,7 +94,7 @@ export const ACK_COLUMNS = `id, reminder_id, ${instant('occurrence_at')}, action
   ${ofReminder('created_by')}, ${ofReminder('recipient_user_ids')}`;
 
 export const DOCUMENT_TYPE_COLUMNS = 'id, name, notice_days, builtin, versions, deleted_at';
-export const DOCUMENT_COLUMNS = `id, person_id, type_id, title, number, issued_on::text as issued_on,
+export const DOCUMENT_COLUMNS = `id, person_ids, type_id, title, number, issued_on::text as issued_on,
   expires_on::text as expires_on, notice_days, notes, versions, deleted_at`;
 
 export const ATTACHMENT_COLUMNS = `id, owner_kind, owner_id, blob_id, name, position, mime, size, previous_blob_id,

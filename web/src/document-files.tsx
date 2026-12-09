@@ -566,7 +566,43 @@ export function AccessLog({
   );
 }
 
-type Draft = { key: number; file: File; personId: string; typeId: string; documentId?: string; problem?: string };
+/** De quem é o documento: uma caixa por pessoa e "Toda a família", que marca as pessoas de agora. */
+export function PeopleChoice({
+  people,
+  value,
+  disabled,
+  onChange,
+}: {
+  people: Person[];
+  value: string[];
+  disabled?: boolean;
+  onChange: (ids: string[]) => void;
+}) {
+  const toggle = (id: string) => onChange(value.includes(id) ? value.filter((one) => one !== id) : [...value, id]);
+  const everyone = people.length > 0 && people.every((one) => value.includes(one.id));
+  return (
+    <fieldset className="m-0 flex min-w-0 flex-col gap-1 border-0 p-0" disabled={disabled}>
+      <legend className="p-0 text-label-lg text-on-surface">De quem</legend>
+      <div className="flex flex-wrap gap-x-4">
+        {people.map((one) => (
+          <LarCheckbox
+            key={one.id}
+            label={shownName(one)}
+            checked={value.includes(one.id)}
+            onChange={() => toggle(one.id)}
+          />
+        ))}
+        <LarCheckbox
+          label="Toda a família"
+          checked={everyone}
+          onChange={() => onChange(everyone ? [] : people.map((one) => one.id))}
+        />
+      </div>
+    </fieldset>
+  );
+}
+
+type Draft = { key: number; file: File; personIds: string[]; typeId: string; documentId?: string; problem?: string };
 
 /** Área de envio: cada arquivo arrastado vira um rascunho de documento. */
 export function DropArea({
@@ -577,6 +613,7 @@ export function DropArea({
 }: {
   people: Person[];
   types: DocumentType[];
+  /** O filtro da tela: começa marcado nos rascunhos. */
   person: string;
   run: Run;
 }) {
@@ -597,13 +634,13 @@ export function DropArea({
   }, []);
 
   const add = (files: File[]) =>
-    setDrafts((old) => [...old, ...files.map((file) => ({ key: ++next.current, file, personId: person, typeId: '' }))]);
+    setDrafts((old) => [...old, ...files.map((file) => ({ key: ++next.current, file, personIds: person ? [person] : [], typeId: '' }))]);
   const change = (key: number, fields: Partial<Draft>) =>
     setDrafts((old) => old.map((one) => (one.key === key ? { ...one, ...fields } : one)));
   const remove = (key: number) => setDrafts((old) => old.filter((one) => one.key !== key));
 
   async function keep(draft: Draft) {
-    if (!draft.personId) return change(draft.key, { problem: 'Escolha de quem é.' });
+    if (!draft.personIds.length) return change(draft.key, { problem: 'Escolha de quem é.' });
     if (!draft.typeId) return change(draft.key, { problem: 'Escolha o tipo.' });
     setBusy(draft.key);
     let message = '';
@@ -618,7 +655,7 @@ export function DropArea({
       let documentId = draft.documentId;
       if (!documentId) {
         const created = await createDocument(
-          documentCreate({ ...emptyDraft(draft.personId), typeId: draft.typeId }),
+          documentCreate({ ...emptyDraft(draft.personIds), typeId: draft.typeId }),
         );
         if (created.error) return created.error;
         documentId = created.data.id;
@@ -660,19 +697,12 @@ export function DropArea({
       {drafts.map((draft) => (
         <div key={draft.key} role="group" aria-label={draft.file.name} className="flex flex-wrap items-end gap-2">
           <span className="min-w-40 flex-1 truncate pb-3 text-body-md text-on-surface">{draft.file.name}</span>
-          <LarSelect
-            label="De quem"
+          <PeopleChoice
+            people={people}
             disabled={!!draft.documentId}
-            value={draft.personId}
-            onChange={(event) => change(draft.key, { personId: event.target.value, problem: undefined })}
-          >
-            <option value="">Escolha</option>
-            {people.map((one) => (
-              <option key={one.id} value={one.id}>
-                {shownName(one)}
-              </option>
-            ))}
-          </LarSelect>
+            value={draft.personIds}
+            onChange={(personIds) => change(draft.key, { personIds, problem: undefined })}
+          />
           <LarSelect
             label="Tipo"
             disabled={!!draft.documentId}

@@ -56,8 +56,15 @@ export function matches(document: FamilyDocument, types: DocumentType[], query: 
   return !!digits && !!document.number && bare(document.number).includes(digits);
 }
 
+/** "Ana", "Ana e Bruno", "Ana, Bruno e Clara". */
+export function peopleText(names: string[]): string {
+  if (names.length < 2) return names[0] ?? '';
+  return `${names.slice(0, -1).join(', ')} e ${names.at(-1)}`;
+}
+
 export type DocumentDraft = {
-  personId: string;
+  /** Na ordem da escolha: a primeira é a do aviso de validade. */
+  personIds: string[];
   typeId: string;
   title: string;
   number: string;
@@ -68,8 +75,8 @@ export type DocumentDraft = {
   notes: string;
 };
 
-export const emptyDraft = (personId = ''): DocumentDraft => ({
-  personId,
+export const emptyDraft = (personIds: string[] = []): DocumentDraft => ({
+  personIds,
   typeId: '',
   title: '',
   number: '',
@@ -80,7 +87,7 @@ export const emptyDraft = (personId = ''): DocumentDraft => ({
 });
 
 export const documentDraft = (document: FamilyDocument): DocumentDraft => ({
-  personId: document.person_id,
+  personIds: [...document.person_ids],
   typeId: document.type_id,
   title: document.title ?? '',
   number: document.number ?? '',
@@ -96,14 +103,14 @@ export function noticeDays(typed: string): number | null {
 }
 
 export function documentProblem(draft: DocumentDraft): string {
-  if (!draft.personId) return 'Escolha de quem é.';
+  if (!draft.personIds.length) return 'Escolha de quem é.';
   if (!draft.typeId) return 'Escolha o tipo.';
   if (draft.notice.trim() && noticeDays(draft.notice) === null) return BAD_NOTICE;
   return '';
 }
 
 const fieldsOf = (draft: DocumentDraft) => ({
-  person_id: draft.personId,
+  person_ids: draft.personIds,
   type_id: draft.typeId,
   title: draft.title.trim() || null,
   number: draft.number.trim() || null,
@@ -119,7 +126,9 @@ export const documentCreate = (draft: DocumentDraft): DocumentCreate => fieldsOf
 export function documentChanges(before: DocumentDraft, draft: DocumentDraft): DocumentFields {
   const was = fieldsOf(before);
   return Object.fromEntries(
-    Object.entries(fieldsOf(draft)).filter(([field, value]) => was[field as keyof typeof was] !== value),
+    Object.entries(fieldsOf(draft)).filter(
+      ([field, value]) => JSON.stringify(was[field as keyof typeof was]) !== JSON.stringify(value),
+    ),
   ) as DocumentFields;
 }
 

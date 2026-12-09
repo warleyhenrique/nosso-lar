@@ -49,12 +49,13 @@ import {
   matches,
   noticeDays,
   noticeOf,
+  peopleText,
   sortDocuments,
   typeName,
   typeProblem,
 } from './document-rules';
 import type { DocumentDraft, SortKey } from './document-rules';
-import { AccessLog, DocumentFiles, DropArea, RenewPanel } from './document-files';
+import { AccessLog, DocumentFiles, DropArea, PeopleChoice, RenewPanel } from './document-files';
 import { errorMessage, OFFLINE } from './messages';
 import { Avatar, shownName } from './people';
 import { homeToday } from './task-rules';
@@ -180,13 +181,11 @@ export function DocumentsScreen({
   if (!data) return error ? <Notice kind="error">{error}</Notice> : null;
 
   const today = homeToday(new Date());
-  const owner = (document: FamilyDocument) => data.people.find((one) => one.id === document.person_id);
-  const whose = (document: FamilyDocument) => {
-    const found = owner(document);
-    return found ? shownName(found) : '';
-  };
+  const owners = (document: FamilyDocument) =>
+    document.person_ids.flatMap((id) => data.people.find((one) => one.id === id) ?? []);
+  const whose = (document: FamilyDocument) => peopleText(owners(document).map(shownName));
   const filtered = data.people.find((one) => one.id === person);
-  const theirs = data.documents.filter((one) => !filtered || one.person_id === filtered.id);
+  const theirs = data.documents.filter((one) => !filtered || one.person_ids.includes(filtered.id));
   const found = theirs.filter((one) => matches(one, data.types, query));
   const urgent = expiring(found, data.types, today);
   const selected = data.documents.find((one) => one.id === chosen);
@@ -243,11 +242,11 @@ export function DocumentsScreen({
   const detail = (document: FamilyDocument) => {
     const days = noticeOf(document, data.types);
     const number = document.number;
-    // Admin, a própria pessoa e quem responde por ela (docs/02-permissoes.md).
+    // Admin, uma das pessoas do documento e quem responde por alguma delas (docs/02-permissoes.md).
     const seesLog =
       me.role === 'admin' ||
-      document.person_id === me.person_id ||
-      !!owner(document)?.guardian_user_ids?.includes(me.user_id);
+      document.person_ids.includes(me.person_id) ||
+      owners(document).some((one) => one.guardian_user_ids?.includes(me.user_id));
     const mine = data.people.find((one) => one.id === me.person_id);
     return (
       <LarCard padding="lg" aria-label="Documento">
@@ -473,7 +472,7 @@ export function DocumentsScreen({
                       <Td>{documentName(one, data.types)}</Td>
                       <Td>
                         <span className="flex items-center gap-2">
-                          {owner(one) && <Avatar person={owner(one)!} size={32} />}
+                          {owners(one)[0] && <Avatar person={owners(one)[0]!} size={32} />}
                           {whose(one)}
                         </span>
                       </Td>
@@ -520,7 +519,7 @@ function DocumentForm({
   onSave: (before: DocumentDraft, draft: DocumentDraft) => void;
   onCancel: () => void;
 }) {
-  const [before] = useState(() => (opened === 'new' ? emptyDraft(person) : documentDraft(opened)));
+  const [before] = useState(() => (opened === 'new' ? emptyDraft(person ? [person] : []) : documentDraft(opened)));
   const [draft, setDraft] = useState(before);
   const [problem, setProblem] = useState('');
   const change = (fields: Partial<DocumentDraft>) => {
@@ -541,14 +540,7 @@ function DocumentForm({
     <LarCard padding="lg">
       <form className="flex flex-col gap-4" aria-label={heading} onSubmit={submit}>
         <h2 className="m-0 font-display text-headline-sm text-on-surface">{heading}</h2>
-        <LarSelect label="De quem" value={draft.personId} onChange={(event) => change({ personId: event.target.value })}>
-          <option value="">Escolha</option>
-          {data.people.map((one) => (
-            <option key={one.id} value={one.id}>
-              {shownName(one)}
-            </option>
-          ))}
-        </LarSelect>
+        <PeopleChoice people={data.people} value={draft.personIds} onChange={(personIds) => change({ personIds })} />
         <LarSelect label="Tipo" value={draft.typeId} onChange={(event) => change({ typeId: event.target.value })}>
           <option value="">Escolha</option>
           {data.types.map((one) => (

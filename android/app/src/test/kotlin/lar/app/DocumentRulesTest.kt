@@ -4,16 +4,20 @@ import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonPrimitive
+import lar.app.data.documentPeopleJson
 import lar.app.documents.DocumentDraft
 import lar.app.documents.Expiry
 import lar.app.documents.ExpiryTone
+import lar.app.documents.byPerson
 import lar.app.documents.documentDraftOf
 import lar.app.documents.documentFields
 import lar.app.documents.documentName
+import lar.app.documents.documentPeople
 import lar.app.documents.documentProblem
 import lar.app.documents.expiring
 import lar.app.documents.expiryOf
 import lar.app.documents.matches
+import lar.app.documents.peopleText
 import lar.app.documents.seesAccessLog
 import lar.app.documents.shortNumber
 import lar.app.documents.typeFields
@@ -48,7 +52,7 @@ private val types =
 private val license =
     localRow(
         "d-cnh",
-        "person_id" to text("p-ana"),
+        "person_ids" to texts("p-ana"),
         "type_id" to text("cnh"),
         "number" to text("123.456.789-00"),
         "expires_on" to text("2027-07-20"),
@@ -99,18 +103,18 @@ class DocumentRulesTest {
             documentFields(before, before.copy(number = " ", notice = "90")),
         )
         assertEquals(
-            setOf("person_id", "type_id"),
-            documentFields(null, DocumentDraft(personId = "p-ana", typeId = "rg")).keys,
+            setOf("person_ids", "type_id"),
+            documentFields(null, DocumentDraft(personIds = listOf("p-ana"), typeId = "rg")).keys,
         )
     }
 
     @Test
     fun `o que falta no documento e no tipo`() {
         assertEquals("Escolha de quem é.", documentProblem(DocumentDraft()))
-        assertEquals("Escolha o tipo.", documentProblem(DocumentDraft(personId = "p")))
+        assertEquals("Escolha o tipo.", documentProblem(DocumentDraft(personIds = listOf("p"))))
         assertEquals(
             "A antecedência vai de 1 a 365 dias.",
-            documentProblem(DocumentDraft(personId = "p", typeId = "rg", notice = "0")),
+            documentProblem(DocumentDraft(personIds = listOf("p"), typeId = "rg", notice = "0")),
         )
         assertEquals("Já existe um tipo com esse nome.", typeProblem(types, null, " cnh ", "30"))
         assertNull(typeProblem(types, "cnh", "CNH", "45"))
@@ -132,6 +136,20 @@ class DocumentRulesTest {
             documents = listOf(license),
             documentTypes = types,
         )
+
+    @Test
+    fun `o aviso de documento dividido diz de quem e`() {
+        val shared = license.copy(values = license.values + ("person_ids" to texts("p-ana", "p-bruno")))
+        val both =
+            data.copy(
+                documents = listOf(shared),
+                people = data.people + localRow("p-bruno", "name" to text("Bruno Souza")),
+            )
+        val from = Instant.parse("2027-05-21T00:00:00Z")
+        val to = Instant.parse("2027-05-22T00:00:00Z")
+        val firings = plan(both, "u-ana", from, to, HOME, birthdays = false)
+        assertEquals(listOf("CNH de Ana e Bruno vence em 60 dias"), firings.map { it.title })
+    }
 
     @Test
     fun `criterio 2 - avisa a Ana as 09h, 60 dias antes`() {
@@ -184,11 +202,52 @@ class AccessLogRuleTest {
     private val child = row("p-lia", "guardian_user_ids" to JsonArray(listOf(JsonPrimitive("u-bruno"))))
 
     @Test
-    fun `quem abriu aparece para o admin, a propria pessoa e quem responde por ela`() {
-        assertTrue(seesAccessLog("admin", "u-ana", users, row("p-ana")))
-        assertTrue(seesAccessLog("member", "u-bruno", users, row("p-bruno")))
-        assertTrue(seesAccessLog("member", "u-bruno", users, child))
-        assertFalse(seesAccessLog("member", "u-bruno", users, row("p-ana")))
-        assertFalse(seesAccessLog("child", "u-bruno", users, row("p-bruno")))
+    fun `quem abriu aparece para o admin, uma das pessoas e quem responde por alguma`() {
+        assertTrue(seesAccessLog("admin", "u-ana", users, listOf(row("p-ana"))))
+        assertTrue(seesAccessLog("member", "u-bruno", users, listOf(row("p-bruno"))))
+        assertTrue(seesAccessLog("member", "u-bruno", users, listOf(child)))
+        assertFalse(seesAccessLog("member", "u-bruno", users, listOf(row("p-ana"))))
+        assertFalse(seesAccessLog("child", "u-bruno", users, listOf(row("p-bruno"))))
+        // Documento dividido: basta ser uma das pessoas ou responsável por uma delas.
+        assertTrue(seesAccessLog("member", "u-bruno", users, listOf(row("p-ana"), row("p-bruno"))))
+        assertTrue(seesAccessLog("member", "u-bruno", users, listOf(row("p-ana"), child)))
+        assertFalse(seesAccessLog("member", "u-bruno", users, listOf(row("p-ana"), row("p-clara"))))
+    }
+
+    @Test
+    fun `os nomes juntos - um, dois e tres`() {
+        assertEquals("Ana", peopleText(listOf("Ana")))
+        assertEquals("Ana e Bruno", peopleText(listOf("Ana", "Bruno")))
+        assertEquals("Ana, Bruno e Clara", peopleText(listOf("Ana", "Bruno", "Clara")))
+    }
+
+    @Test
+    fun `o documento dividido aparece no grupo de cada pessoa`() {
+        val ana = row("p-ana", "name" to text("Ana"))
+        val bruno = row("p-bruno", "name" to text("Bruno"))
+        val shared = license.copy(values = license.values + ("person_ids" to texts("p-ana", "p-bruno")))
+        val groups = byPerson(listOf(shared, row("d-rg", "person_ids" to texts("p-bruno"))), listOf(bruno, ana), types)
+        assertEquals(listOf("p-ana", "p-bruno"), groups.map { it.first.id })
+        assertEquals(listOf("d-cnh"), groups[0].second.map { it.id })
+        assertEquals(listOf("d-cnh", "d-rg"), groups[1].second.map { it.id })
+        assertEquals(listOf("p-ana", "p-bruno"), documentPeople(shared, listOf(bruno, ana)).map { it.id })
+    }
+
+    @Test
+    fun `a lista de pessoas vai como lista, e so quando mudou`() {
+        val before = documentDraftOf(license)
+        assertEquals(listOf("p-ana"), before.personIds)
+        assertEquals(emptyMap(), documentFields(before, before.copy(personIds = listOf("p-ana"))))
+        assertEquals(
+            mapOf("person_ids" to JsonArray(listOf(JsonPrimitive("p-ana"), JsonPrimitive("p-bruno")))),
+            documentFields(before, before.copy(personIds = listOf("p-ana", "p-bruno"))),
+        )
+    }
+
+    @Test
+    fun `a coluna antiga com um id solto e lida como lista de um`() {
+        assertEquals("[\"p-ana\"]", documentPeopleJson("p-ana"))
+        assertEquals("[\"p-ana\",\"p-bruno\"]", documentPeopleJson("[\"p-ana\",\"p-bruno\"]"))
+        assertEquals("[]", documentPeopleJson(""))
     }
 }

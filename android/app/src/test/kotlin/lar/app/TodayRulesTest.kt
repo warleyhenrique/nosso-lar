@@ -101,7 +101,15 @@ private val house =
                 ),
             ),
         documentTypes = listOf(row("cnh", "name" to "CNH", "notice_days" to "60")),
-        documents = listOf(row("d-cnh", "person_id" to "p-ana", "type_id" to "cnh", "expires_on" to "2027-07-20")),
+        documents =
+            listOf(
+                localRow(
+                    "d-cnh",
+                    "person_ids" to texts("p-ana"),
+                    "type_id" to text("cnh"),
+                    "expires_on" to text("2027-07-20"),
+                ),
+            ),
         lists = listOf(row("l-mercado", "name" to "Mercado", "kind" to "shopping")),
         items =
             listOf(
@@ -127,6 +135,18 @@ class TodayRulesTest {
         val today = todayOf(bruno, THURSDAY, ZONE, onlyMine = false)
         assertEquals(listOf<String?>("Levar o lixo reciclável"), today.tasks.titles())
         assertEquals(listOf("Tirar a roupa da máquina"), today.reminders.map { it.firing.title })
+    }
+
+    @Test
+    fun `documento dividido diz de quem e - Sua so quando e so meu`() {
+        val shared =
+            house.documents.single().copy(
+                values =
+                    house.documents.single().values + ("person_ids" to texts("p-ana", "p-bruno")),
+            )
+        val data = house.copy(documents = listOf(shared))
+        val mine = todayOf(data, THURSDAY, ZONE, onlyMine = false).alerts.filterIsInstance<Alert.Expiring>()
+        assertEquals(listOf("CNH de Ana e Bruno vence em 40 dias"), mine.map { it.text })
     }
 
     @Test

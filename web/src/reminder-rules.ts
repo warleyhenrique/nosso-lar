@@ -16,7 +16,7 @@ import type {
   TaskCompletion,
   User,
 } from './api';
-import { documentName, expiringText, noticeOf } from './document-rules';
+import { documentName, expiringText, noticeOf, peopleText } from './document-rules';
 import { shownName } from './people';
 import { addDays, expand, instantOf, occurrences, sameRule, wallOf } from './recurrence';
 import type { Recurrence } from './recurrence';
@@ -145,8 +145,8 @@ function expiryMoments(reminder: Reminder, data: ReminderData): Moment[] {
   if (!document?.expires_on) return [];
   const expires = document.expires_on;
   const types = data.documentTypes ?? [];
-  const person = data.people?.find((one) => one.id === document.person_id);
-  const name = documentName(document, types) + (person ? ` de ${shownName(person)}` : '');
+  const owners = document.person_ids.flatMap((id) => data.people?.find((one) => one.id === id) ?? []);
+  const name = documentName(document, types) + (owners.length ? ` de ${peopleText(owners.map(shownName))}` : '');
   return [noticeOf(document, types), 0].map((before) => {
     const at = instantOf(addDays(expires, -before), EXPIRY_TIME, reminder.timezone);
     return { key: at, at, title: `${name} ${expiringText(before)}`, date: expires };

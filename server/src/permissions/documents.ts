@@ -6,7 +6,7 @@ export const DOCUMENT_TYPE_FIELDS = ['name', 'notice_days', 'builtin'] as const;
 export type DocumentTypeField = (typeof DOCUMENT_TYPE_FIELDS)[number];
 
 export const DOCUMENT_FIELDS = [
-  'person_id',
+  'person_ids',
   'type_id',
   'title',
   'number',
@@ -16,6 +16,9 @@ export const DOCUMENT_FIELDS = [
   'notes',
 ] as const;
 export type DocumentField = (typeof DOCUMENT_FIELDS)[number];
+
+/** O app até a versão 250 manda e lê `person_id` (a primeira pessoa). Sai quando o app mínimo passar dele. */
+export const LEGACY_DOCUMENT_PERSON_FIELD = 'person_id';
 
 /** Os campos do anexo. `mime`, `size`, `previous_blob_id` e `replaced_at` quem grava é a casa. */
 export const ATTACHMENT_FIELDS = [
@@ -40,13 +43,14 @@ export const canSeeDocuments = (actor: Actor): boolean => actor.role !== 'child'
 export const canWriteDocuments = (actor: Actor): boolean => actor.role !== 'child';
 export const canDeleteDocumentType = (actor: Actor): boolean => actor.role === 'admin';
 
-/** "Quem abriu": o admin vê tudo; o outro adulto, os próprios e os de quem é responsável. */
+/** "Quem abriu": o admin vê tudo; o outro adulto, se for uma das pessoas do documento ou responsável por uma. */
 export const canSeeAccessLog = (
   actor: Pick<Me, 'role' | 'user_id' | 'person_id'>,
-  person: { id: string; guardian_user_ids: string[] },
+  people: { id: string; guardian_user_ids: string[] }[],
 ): boolean =>
   actor.role === 'admin' ||
-  (actor.role === 'member' && (person.id === actor.person_id || person.guardian_user_ids.includes(actor.user_id)));
+  (actor.role === 'member' &&
+    people.some((person) => person.id === actor.person_id || person.guardian_user_ids.includes(actor.user_id)));
 
 /** Para onde vai o documento cujo tipo foi apagado enquanto a mudança esperava. */
 export const OTHER_DOCUMENT_TYPE = '019c0000-0000-7000-8000-00000000d008';

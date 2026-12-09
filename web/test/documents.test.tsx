@@ -3,7 +3,7 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { DocumentType, FamilyDocument, Me, Person } from '../src/api';
-import { documentChanges, documentDraft, expiryOf, matches, sortDocuments } from '../src/document-rules';
+import { documentChanges, documentDraft, expiryOf, matches, peopleText, sortDocuments } from '../src/document-rules';
 import { DocumentsScreen } from '../src/documents';
 import { downloadAs, fitWithin, prepareFile } from '../src/file-rules';
 
@@ -27,12 +27,12 @@ const people: Person[] = [
 ];
 const license: FamilyDocument = {
   id: 'd-cnh',
-  person_id: 'p-ana',
+  person_ids: ['p-ana'],
   type_id: 'cnh',
   number: '00123456789',
   expires_on: '2027-07-20',
 };
-const card: FamilyDocument = { id: 'd-rg', person_id: 'p-davi', type_id: 'rg', number: '12.345.678-9' };
+const card: FamilyDocument = { id: 'd-rg', person_ids: ['p-davi'], type_id: 'rg', number: '12.345.678-9' };
 const me = { user_id: 'u-ana', name: 'Ana', role: 'admin' } as Me;
 
 describe('regras de documento', () => {
@@ -55,6 +55,20 @@ describe('regras de documento', () => {
       sortDocuments([card, license], types, () => '', 'expiry', descending).map((one) => one.id);
     expect(ids(false)).toEqual(['d-cnh', 'd-rg']);
     expect(ids(true)).toEqual(['d-cnh', 'd-rg']);
+  });
+
+  it('os nomes juntos: um, dois e três', () => {
+    expect(peopleText(['Ana'])).toBe('Ana');
+    expect(peopleText(['Ana', 'Bruno'])).toBe('Ana e Bruno');
+    expect(peopleText(['Ana', 'Bruno', 'Clara'])).toBe('Ana, Bruno e Clara');
+  });
+
+  it('a lista de pessoas só vai quando mudou', () => {
+    const before = documentDraft(license);
+    expect(documentChanges(before, { ...before, personIds: ['p-ana'] })).toEqual({});
+    expect(documentChanges(before, { ...before, personIds: ['p-ana', 'p-davi'] })).toEqual({
+      person_ids: ['p-ana', 'p-davi'],
+    });
   });
 
   it('só vai o que mudou', () => {
@@ -110,13 +124,31 @@ describe('tela Documentos', () => {
     const form = screen.getByRole('form', { name: 'Novo documento' });
     fireEvent.click(within(form).getByRole('button', { name: 'Salvar' }));
     expect(screen.getByText('Escolha de quem é.')).toBeTruthy();
-    fireEvent.change(within(form).getByLabelText('De quem'), { target: { value: 'p-davi' } });
+    fireEvent.click(within(form).getByRole('checkbox', { name: 'Davi' }));
     fireEvent.change(within(form).getByLabelText('Tipo'), { target: { value: 'rg' } });
     fireEvent.change(within(form).getByLabelText('Número'), { target: { value: ' 987 ' } });
     fireEvent.click(within(form).getByRole('button', { name: 'Salvar' }));
     await waitFor(() => expect(calls.some((one) => one.method === 'POST')).toBe(true));
     const sent = await calls.find((one) => one.method === 'POST')!.clone().json();
-    expect(sent).toMatchObject({ person_id: 'p-davi', type_id: 'rg', number: '987', expires_on: null });
+    expect(sent).toMatchObject({ person_ids: ['p-davi'], type_id: 'rg', number: '987', expires_on: null });
+  });
+
+  it('documento de duas pessoas: "De quem" junta os nomes, o filtro pega qualquer uma e "Toda a família" marca todas', async () => {
+    documents = [{ ...license, person_ids: ['p-ana', 'p-davi'] }];
+    show();
+    const urgent = await screen.findByRole('region', { name: 'Vencendo' });
+    expect(within(urgent).getByRole('button', { name: 'CNH de Ana e Davi' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Davi' }));
+    expect(within(screen.getByRole('table', { name: 'Documentos' })).getByText('Ana e Davi')).toBeTruthy();
+    fireEvent.click(screen.getAllByRole('button', { name: 'Novo documento' })[0]!);
+    const form = screen.getByRole('form', { name: 'Novo documento' });
+    fireEvent.click(within(form).getByRole('checkbox', { name: 'Toda a família' }));
+    fireEvent.change(within(form).getByLabelText('Tipo'), { target: { value: 'rg' } });
+    fireEvent.click(within(form).getByRole('button', { name: 'Salvar' }));
+    await waitFor(() => expect(calls.some((one) => one.method === 'POST')).toBe(true));
+    expect(await calls.find((one) => one.method === 'POST')!.clone().json()).toMatchObject({
+      person_ids: ['p-ana', 'p-davi'],
+    });
   });
 
   it('o filtro de quem não tem documento oferece adicionar', async () => {
@@ -264,7 +296,7 @@ describe('arquivos na tela Documentos', () => {
     const draft = within(screen.getByRole('group', { name: 'RG.pdf' }));
     fireEvent.click(draft.getByRole('button', { name: 'Guardar' }));
     expect(draft.getByText('Escolha de quem é.')).toBeTruthy();
-    fireEvent.change(draft.getByLabelText('De quem'), { target: { value: 'p-davi' } });
+    fireEvent.click(draft.getByRole('checkbox', { name: 'Davi' }));
     fireEvent.change(draft.getByLabelText('Tipo'), { target: { value: 'rg' } });
     fireEvent.click(draft.getByRole('button', { name: 'Guardar' }));
     await waitFor(() => expect(screen.queryByRole('group', { name: 'RG.pdf' })).toBeNull());

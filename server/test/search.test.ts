@@ -126,7 +126,7 @@ beforeEach(async () => {
     ends_at: '2027-06-15T20:00:00-03:00',
   });
   await create('/documents', {
-    person_id: anaPerson,
+    person_ids: [anaPerson],
     type_id: TYPES.cnh,
     expires_on: '2027-07-20',
     number: 'FZ123456',
@@ -187,6 +187,17 @@ describe('o que cada um acha', () => {
     const hits = await search('cnh ana', bruno);
     expect(hits).toHaveLength(1);
     expect(JSON.stringify(hits)).not.toContain('FZ123456');
+  });
+
+  it('documento de duas pessoas aparece uma vez, com os dois nomes, e acha por qualquer uma', async () => {
+    const { rows } = await database.db.query(`select id from person where name ilike 'Bruno%'`);
+    const bruno = rows[0].id as string;
+    const anaId = (await call('GET', '/documents')).json()[0].person_ids[0] as string;
+    await create('/documents', { person_ids: [anaId, bruno], type_id: TYPES.rg, title: 'Certidão de casamento' });
+    const hits = await search('casamento');
+    expect(hits).toHaveLength(1);
+    expect(hits[0]!.detail).toMatch(/^RG · .+ e .+/);
+    expect(await search('casamento bruno')).toHaveLength(1);
   });
 
   it('critério 9: a criança só acha o que a listagem dela mostra', async () => {

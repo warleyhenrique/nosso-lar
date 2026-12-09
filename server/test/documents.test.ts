@@ -51,7 +51,7 @@ const create = async (url: string, payload: object, headers = web) => {
 const listed = async (url: string, headers = web) => (await call('GET', url, undefined, headers)).json() as Json[];
 
 const cnh = (personId = people.ana, fields: object = {}) =>
-  create('/documents', { person_id: personId, type_id: TYPES.cnh, expires_on: '2027-07-20', ...fields });
+  create('/documents', { person_ids: [personId], type_id: TYPES.cnh, expires_on: '2027-07-20', ...fields });
 
 const reminders = async () =>
   (
@@ -126,7 +126,7 @@ describe('lembrete de validade', () => {
     expect((await reminders())[0].recipient_user_ids).toHaveLength(2);
 
     await ana.sync();
-    await call('PATCH', `/documents/${document.id}`, { person_id: people.bruno });
+    await call('PATCH', `/documents/${document.id}`, { person_ids: [people.bruno] });
     expect(await reminders()).toMatchObject([
       { id: reminder.id, subject_person_id: people.bruno, recipient_user_ids: [house.bruno] },
     ]);
@@ -166,7 +166,7 @@ describe('apagar (critério 7, sem arquivo)', () => {
     await bruno.sync();
     expect((await call('DELETE', `/documents/${document.id}`)).statusCode).toBe(204);
     const { rows } = await database.db.query('select * from document where id = $1', [document.id]);
-    expect(rows[0]).toMatchObject({ person_id: null, type_id: null, number: null, notes: null, expires_on: null });
+    expect(rows[0]).toMatchObject({ person_ids: [], type_id: null, number: null, notes: null, expires_on: null });
     expect(await reminders()).toEqual([]);
     await ana.sync();
     await bruno.sync();
@@ -207,14 +207,14 @@ describe('permissões', () => {
     await child.client.sync();
     expect(child.client.rows.has(document.id)).toBe(false);
     expect(child.client.rows.has(TYPES.rg)).toBe(false);
-    child.client.create({ person_id: child.personId, type_id: TYPES.rg }, 'document');
+    child.client.create({ person_ids: [child.personId], type_id: TYPES.rg }, 'document');
     child.client.create({ name: 'gibi' }, 'document_type');
     expect(await reasons(child.client)).toEqual(['forbidden', 'forbidden']);
   });
 
   it('o membro cria, vê, muda e apaga documentos de qualquer adulto', async () => {
     const headers = await house.web('bruno');
-    const document = await create('/documents', { person_id: people.ana, type_id: TYPES.rg }, headers);
+    const document = await create('/documents', { person_ids: [people.ana], type_id: TYPES.rg }, headers);
     expect((await call('GET', `/documents/${document.id}`, undefined, headers)).statusCode).toBe(200);
     const changed = await call('PATCH', `/documents/${document.id}`, { number: '1' }, headers);
     expect(changed.statusCode).toBe(200);
@@ -252,7 +252,7 @@ describe('sync', () => {
     const type = await create('/document-types', { name: 'Contrato' });
     await bruno.sync();
     await call('DELETE', `/document-types/${type.id}`);
-    const id = bruno.create({ person_id: people.bruno, type_id: type.id }, 'document');
+    const id = bruno.create({ person_ids: [people.bruno], type_id: type.id }, 'document');
     expect(await reasons(bruno)).toEqual([undefined]);
     expect(bruno.rows.get(id)?.values.type_id).toBe(TYPES.other);
   });
@@ -282,7 +282,7 @@ describe('sync', () => {
   it('tipo recusado por nome repetido: o documento dele entra como "Outro"', async () => {
     await create('/document-types', { name: 'Contrato' });
     const type = bruno.create({ name: 'contrato' }, 'document_type');
-    const id = bruno.create({ person_id: people.bruno, type_id: type }, 'document');
+    const id = bruno.create({ person_ids: [people.bruno], type_id: type }, 'document');
     expect(await reasons(bruno)).toEqual(['invalid', undefined]);
     expect(bruno.rows.get(id)?.values.type_id).toBe(TYPES.other);
   });
@@ -293,8 +293,132 @@ describe('sync', () => {
   });
 
   it('documento criado no celular sem rede ganha o lembrete no primeiro sync', async () => {
-    const id = bruno.create({ person_id: people.bruno, type_id: TYPES.rg, expires_on: '2027-08-01' }, 'document');
+    const id = bruno.create({ person_ids: [people.bruno], type_id: TYPES.rg, expires_on: '2027-08-01' }, 'document');
     await bruno.sync();
     expect(await reminders()).toMatchObject([{ linked_id: id, recipient_user_ids: [house.bruno] }]);
+  });
+});
+
+describe('de mais de uma pessoa (F1.6c)', () => {
+  it('guarda a lista na ordem e devolve a primeira como person_id só no pull', async () => {
+    const document = await cnh(people.ana, { person_ids: [people.ana, people.bruno] });
+    expect(document.person_ids).toEqual([people.ana, people.bruno]);
+    await bruno.sync();
+    expect(bruno.rows.get(document.id)?.values).toMatchObject({
+      person_ids: [people.ana, people.bruno],
+      person_id: people.ana,
+    });
+  });
+
+  it('recusa lista vazia, repetida ou com pessoa que não existe', async () => {
+    const make = (person_ids: string[]) => call('POST', '/documents', { person_ids, type_id: TYPES.cnh });
+    expect((await make([])).statusCode).toBe(400);
+    expect((await make([people.ana, people.ana.toUpperCase()])).statusCode).toBe(400);
+    expect((await make(['01890000-0000-7000-8000-000000000000'])).statusCode).toBe(400);
+  });
+
+  it('o aviso vai à união das pessoas, com a primeira como assunto', async () => {
+    const davi = await addPerson(database.db, { name: 'Davi Souza', guardian_user_ids: [house.ana] });
+    const paulo = await addPerson(database.db, { name: 'Paulo Souza' });
+    await cnh(people.ana, { person_ids: [people.bruno, people.ana] });
+    await cnh(people.ana, { person_ids: [davi, people.bruno] });
+    await cnh(people.ana, { person_ids: [people.ana, paulo] });
+    const [first, second, third] = await reminders();
+    expect(first.subject_person_id).toBe(people.bruno);
+    expect([...first.recipient_user_ids].sort()).toEqual([house.ana, house.bruno].sort());
+    expect(second.subject_person_id).toBe(davi);
+    expect([...second.recipient_user_ids].sort()).toEqual([house.ana, house.bruno].sort());
+    // Paulo não tem login nem responsável: entra quem gravou (a Ana, na web).
+    expect(third.recipient_user_ids).toEqual([house.ana]);
+  });
+
+  it('mudar a lista refaz os avisados e o assunto; mudar só a validade não', async () => {
+    const document = await cnh();
+    const [reminder] = await reminders();
+    await call('PATCH', `/reminders/${reminder.id}`, { recipient_user_ids: [house.ana, house.bruno] });
+    await call('PATCH', `/documents/${document.id}`, { expires_on: '2028-01-01' });
+    expect((await reminders())[0].recipient_user_ids).toHaveLength(2);
+    await call('PATCH', `/documents/${document.id}`, { person_ids: [people.bruno, people.ana] });
+    expect(await reminders()).toMatchObject([{ id: reminder.id, subject_person_id: people.bruno }]);
+  });
+
+  it('apagar uma pessoa tira ela do documento dividido e leva o aviso à que sobrou', async () => {
+    const paulo = await addPerson(database.db, { name: 'Paulo Souza' });
+    const shared = await cnh(paulo, { person_ids: [paulo, people.ana] });
+    await ana.sync();
+    expect((await call('DELETE', `/people/${paulo}`)).statusCode).toBe(204);
+    expect(await listed('/documents')).toMatchObject([{ id: shared.id, person_ids: [people.ana] }]);
+    expect(await reminders()).toMatchObject([
+      { linked_id: shared.id, subject_person_id: people.ana, recipient_user_ids: [house.ana] },
+    ]);
+    await ana.sync();
+    expect(ana.rows.get(shared.id)?.values).toMatchObject({ person_ids: [people.ana], person_id: people.ana });
+  });
+
+  it('a criança não vê o documento dividido que tem a pessoa dela, nem o histórico', async () => {
+    const child = await childPhone();
+    const shared = await cnh(people.ana, { person_ids: [people.ana, child.personId] });
+    expect((await call('GET', `/documents/${shared.id}/access-log`, undefined, child.auth)).statusCode).toBe(404);
+    expect((await call('GET', `/documents/${shared.id}`, undefined, child.auth)).statusCode).toBe(404);
+    await child.client.sync();
+    expect(child.client.rows.has(shared.id)).toBe(false);
+  });
+
+  it('reordenar só as pessoas que não são a primeira não refaz os avisados', async () => {
+    const paulo = await addPerson(database.db, { name: 'Paulo Souza' });
+    const document = await cnh(people.ana, { person_ids: [people.ana, people.bruno, paulo] });
+    const [reminder] = await reminders();
+    await call('PATCH', `/reminders/${reminder.id}`, { recipient_user_ids: [house.ana] });
+    await call('PATCH', `/documents/${document.id}`, { person_ids: [people.ana, paulo, people.bruno] });
+    expect((await reminders())[0].recipient_user_ids).toEqual([house.ana]);
+    await call('PATCH', `/documents/${document.id}`, { person_ids: [people.bruno, people.ana, paulo] });
+    expect((await reminders())[0].subject_person_id).toBe(people.bruno);
+  });
+
+  it('o app 250 cria e muda com person_id: vira lista, e a resposta traz person_id', async () => {
+    const id = bruno.create({ person_id: people.bruno, type_id: TYPES.rg }, 'document');
+    expect(await reasons(bruno)).toEqual([undefined]);
+    expect(bruno.rows.get(id)?.values).toMatchObject({ person_id: people.bruno });
+    expect(
+      (await database.db.query('select person_ids from document where id = $1', [id])).rows[0].person_ids,
+    ).toEqual([people.bruno]);
+    bruno.change(id, { person_id: people.ana }, 'document');
+    expect(await reasons(bruno)).toEqual([undefined]);
+    expect(
+      (await database.db.query('select person_ids from document where id = $1', [id])).rows[0].person_ids,
+    ).toEqual([people.ana]);
+  });
+
+  it('pessoa apagada enquanto a mudança esperava sai da lista (cenário 45)', async () => {
+    const paulo = await addPerson(database.db, { name: 'Paulo Souza' });
+    const document = await cnh();
+    await bruno.sync();
+    await call('DELETE', `/people/${paulo}`);
+    bruno.change(document.id, { person_ids: [people.ana, paulo] }, 'document');
+    expect(await reasons(bruno)).toEqual([undefined]);
+    expect(bruno.rows.get(document.id)?.values.person_ids).toEqual([people.ana]);
+  });
+
+  it('só pessoas apagadas: documento novo morre (deleted) e o que existe volta (invalid)', async () => {
+    const paulo = await addPerson(database.db, { name: 'Paulo Souza' });
+    const document = await cnh();
+    await bruno.sync();
+    await call('DELETE', `/people/${paulo}`);
+    bruno.change(document.id, { person_ids: [paulo] }, 'document');
+    bruno.create({ person_ids: [paulo], type_id: TYPES.rg }, 'document');
+    expect(await reasons(bruno)).toEqual(['invalid', 'deleted']);
+  });
+
+  it('dois celulares mudam a lista sem rede: fica a de quem sincronizou por último (cenário 44)', async () => {
+    const document = await cnh();
+    await ana.sync();
+    await bruno.sync();
+    ana.change(document.id, { person_ids: [people.ana, people.bruno] }, 'document');
+    bruno.change(document.id, { person_ids: [people.bruno] }, 'document');
+    await reasons(ana);
+    await reasons(bruno);
+    expect(
+      (await database.db.query('select person_ids from document where id = $1', [document.id])).rows[0].person_ids,
+    ).toEqual([people.bruno]);
   });
 });

@@ -12,9 +12,11 @@ import lar.app.agenda.expand
 import lar.app.agenda.instantOf
 import lar.app.agenda.wire
 import lar.app.documents.documentName
+import lar.app.documents.documentPeople
 import lar.app.documents.expiresOn
 import lar.app.documents.expiringText
 import lar.app.documents.noticeOf
+import lar.app.documents.peopleText
 import lar.app.people.ids
 import lar.app.people.shownName
 import lar.app.sync.LocalRow
@@ -245,8 +247,8 @@ private fun expiryMoments(
 ): List<Moment> {
     val document = data.documents.find { it.id == reminder.text("linked_id") } ?: return emptyList()
     val expires = document.expiresOn() ?: return emptyList()
-    val person = data.people.find { it.id == document.text("person_id") }
-    val whose = person?.let { " de ${shownName(it)}" }.orEmpty()
+    val owners = documentPeople(document, data.people)
+    val whose = owners.takeIf { it.isNotEmpty() }?.let { " de ${peopleText(it.map(::shownName))}" }.orEmpty()
     val name = documentName(document, data.documentTypes) + whose
     return listOf(noticeOf(document, data.documentTypes), 0).map { before ->
         val at = instantOf(expires.minusDays(before.toLong()), EXPIRY_TIME, reminder.zone())

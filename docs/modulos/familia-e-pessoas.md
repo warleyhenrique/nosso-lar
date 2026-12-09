@@ -31,7 +31,7 @@ Ter num lugar só as pessoas da família, as que moram na casa e as de fora, e d
 - A cor vem da paleta de pessoas (`../design/tokens.md`). Ao criar, o app sugere a primeira cor ainda não usada.
 - Foto (ADR 0037): tirada ou escolhida no celular, ou escolhida no computador. No computador, JPG ou PNG; no celular, qualquer foto que ele abra. Sai sempre em JPG. Recorta-se um quadrado do tamanho do lado menor, que se desliza pelo lado maior (sem zoom), e ela é reduzida a 512 px antes de subir. Na pessoa ficam os botões de escolher (no site, "Escolher foto"/"Trocar foto"; no app, "Usar a câmera"/"Escolher da galeria") e "Remover foto". Quem edita a pessoa troca a foto. Sem conexão, o app mostra a foto na hora e a envia no sync seguinte; o site precisa da casa.
 - Pessoa de fora (`lives_here = false`) aparece em Família numa seção "De fora da casa" (no app; na web, é marcada na tabela), com aniversário e documentos, e não aparece em "Quem está usando?".
-- Apagar uma pessoa: só admin, digitando o nome para confirmar. Apaga junto documentos, participações em eventos, tarefas e lembretes dela (`../06-seguranca.md`, Apagar de verdade). Não dá para apagar a pessoa de um usuário ativo: primeiro desative o usuário.
+- Apagar uma pessoa: só admin, digitando o nome para confirmar. Apaga junto os documentos só dela (nos que divide com outras pessoas, apenas a tira da lista), participações em eventos, tarefas e lembretes dela (`../06-seguranca.md`, Apagar de verdade). Não dá para apagar a pessoa de um usuário ativo: primeiro desative o usuário.
 
 ### Usuário
 
@@ -121,7 +121,7 @@ Os critérios 5 e 6 dependem de módulos que ainda não existem. Na F1.1 testa-s
 6. **Dado** o grupo "filhos", **quando** Bruno cria uma tarefa para o grupo, **então** ela aparece para Clara e Davi nas tarefas por pessoa.
 7. **Dado** o "Celular do Bruno" pareado, **quando** Ana o desconecta pela web, **então** a próxima chamada do celular recebe `401` e o app apaga os dados locais.
 8. **Dado** Clara nascida em 21/07/2017 e hoje 10/06/2027, **quando** a tela mostra a idade, **então** mostra "9 anos".
-9. **Dado** Ana apaga Helena (sem usuário), **quando** confirma digitando o nome, **então** os documentos de Helena somem do servidor e dos celulares.
+9. **Dado** Ana apaga Helena (sem usuário), **quando** confirma digitando o nome, **então** os documentos só de Helena somem do servidor e dos celulares, e os que ela divide com outras pessoas ficam, sem ela.
 10. **Dado** Bruno no app offline, **quando** escolhe uma foto para Davi, **então** ela aparece na hora e, depois do sync, aparece na web e no celular da Ana.
 
 ## Fora desta fase

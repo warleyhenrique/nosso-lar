@@ -23,8 +23,10 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.io.PlatformTestStorageRegistry
+import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonPrimitive
 import lar.app.data.LocalFile
+import lar.app.people.idList
 import lar.app.sync.LocalRow
 import lar.app.ui.AppBottomBar
 import lar.app.ui.DocumentActions
@@ -40,8 +42,21 @@ private val TODAY = LocalDate.parse("2027-06-10")
 
 private fun row(
     id: String,
-    vararg values: Pair<String, String>,
-) = LocalRow(id, values.associate { (field, value) -> field to JsonPrimitive(value) })
+    vararg values: Pair<String, Any>,
+) = LocalRow(
+    id,
+    values.associate { (field, value) ->
+        val json: JsonElement =
+            if (value is List<*>) {
+                idList(
+                    value.map { it.toString() },
+                )
+            } else {
+                JsonPrimitive(value.toString())
+            }
+        field to json
+    },
+)
 
 private fun type(
     id: String,
@@ -75,15 +90,15 @@ private val family =
             listOf(
                 row(
                     "d-cnh",
-                    "person_id" to "p-ana",
+                    "person_ids" to listOf("p-ana"),
                     "type_id" to "cnh",
                     "number" to "00123456789",
                     "expires_on" to "2027-07-20",
                 ),
-                row("d-rg", "person_id" to "p-davi", "type_id" to "rg", "number" to "12.345.678-9"),
+                row("d-rg", "person_ids" to listOf("p-davi"), "type_id" to "rg", "number" to "12.345.678-9"),
                 row(
                     "d-plan",
-                    "person_id" to "p-davi",
+                    "person_ids" to listOf("p-davi"),
                     "type_id" to "plan",
                     "title" to "Plano de saúde",
                     "expires_on" to "2028-01-31",

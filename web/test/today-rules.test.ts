@@ -18,7 +18,7 @@ const NOW = new Date('2027-06-10T15:00:00Z');
 const ZONE = 'America/Sao_Paulo';
 
 const type: DocumentType = { id: id(50), name: 'CNH', notice_days: 60 } as DocumentType;
-const license: FamilyDocument = { id: id(51), type_id: type.id, person_id: ana.id, expires_on: '2027-07-20' } as FamilyDocument;
+const license: FamilyDocument = { id: id(51), type_id: type.id, person_ids: [ana.id], expires_on: '2027-07-20' } as FamilyDocument;
 const expiry: Reminder = {
   id: id(52),
   title: 'CNH',
@@ -58,6 +58,12 @@ describe('o que o Hoje mostra', () => {
     expect(mine.alerts[0]).toEqual({ kind: 'expiring', documentId: license.id, text: 'Sua CNH vence em 40 dias' });
     const his = todayOf(data(brunoUser.id), NOW, ZONE, false);
     expect(his.alerts.filter((one) => one.kind === 'expiring')).toEqual([]);
+  });
+
+  it('documento dividido diz de quem é; "Sua" só quando é só meu', () => {
+    const shared = { ...license, person_ids: [ana.id, bruno.id] };
+    const text = todayOf(data(anaUser.id, { documents: [shared] }), NOW, ZONE, false).alerts[0]!;
+    expect(text).toMatchObject({ text: 'CNH de Ana e Bruno vence em 40 dias' });
   });
 
   it('o de outra pessoa leva o nome, e o vencido diz que venceu', () => {

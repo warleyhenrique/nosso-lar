@@ -114,3 +114,60 @@ it('a 0013 roda sobre um banco com foto de perfil, que continua valendo', async 
     await other.drop();
   }
 });
+
+it('a 0015 passa a pessoa de cada documento para a lista e leva o campo aos celulares', async () => {
+  const other = await createTestDb();
+  try {
+    const names = (await readdir(new URL('../src/db/migrations/', import.meta.url))).sort();
+    for (const name of names.filter((name) => name < '0015')) await other.db.query(await sql(name));
+    const person = '019c0000-0000-7000-8000-000000000001';
+    const user = '019c0000-0000-7000-8000-000000000002';
+    const alive = '019c0000-0000-7000-8000-0000000000a1';
+    const gone = '019c0000-0000-7000-8000-0000000000a2';
+    const type = '019c0000-0000-7000-8000-00000000d002';
+    await other.db.query(
+      `insert into person (id, name, created_at, updated_at) values ($1, 'Ana Souza', now(), now())`,
+      [person],
+    );
+    await other.db.query(
+      `insert into "user" (id, person_id, login, password_hash, role, created_at, updated_at)
+       values ($1, $2, 'ana', 'x', 'admin', now(), now())`,
+      [user, person],
+    );
+    await other.db.query(
+      `insert into document (id, person_id, type_id, versions, created_at, updated_at)
+       values ($1, $2, $3, '{"person_id": 1}', now(), now())`,
+      [alive, person, type],
+    );
+    await other.db.query(`insert into document (id, versions, created_at, updated_at, deleted_at)
+       values ($1, '{}', now(), now(), now())`, [gone]);
+    await other.db.query(
+      `insert into change_log (entity, entity_id, op, fields, at) values ('document', $1, 'upsert', array['person_id'], now())`,
+      [alive],
+    );
+    await other.db.query(
+      `insert into access_log (id, user_id, kind, item_id, owner_id, person_id, version, action, at, received_at)
+       values ($1, $2, 'document_file', $1, $3, $4, 'current', 'opened', now(), now())`,
+      ['019c0000-0000-7000-8000-0000000000b1', user, alive, person],
+    );
+    await other.db.query(await sql('0015_document_people.sql'));
+
+    const documents = (await other.db.query('select id, person_ids, versions from document order by id')).rows;
+    expect(documents[0]).toMatchObject({ id: alive, person_ids: [person] });
+    expect(documents[0].versions).toHaveProperty('person_ids');
+    expect(documents[0].versions).not.toHaveProperty('person_id');
+    // A marca de exclusão fica sem conteúdo.
+    expect(documents[1]).toMatchObject({ id: gone, person_ids: [] });
+    const log = (await other.db.query(`select fields from change_log where entity = 'document'`)).rows;
+    expect(log.length).toBeGreaterThan(0);
+    expect(log.every((row) => row.fields.length === 1 && row.fields[0] === 'person_ids')).toBe(true);
+    expect((await other.db.query('select person_ids from access_log')).rows).toEqual([{ person_ids: [person] }]);
+    // Documento vivo sem pessoa não passa mais.
+    await expect(
+      other.db.query(`insert into document (id, type_id, versions, created_at, updated_at)
+         values ('019c0000-0000-7000-8000-0000000000a3', $1, '{}', now(), now())`, [type]),
+    ).rejects.toThrow();
+  } finally {
+    await other.drop();
+  }
+});

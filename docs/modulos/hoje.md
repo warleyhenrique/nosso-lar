@@ -61,7 +61,7 @@ O Hoje é uma coluna de cartões (`../design/componentes.md`). Cada cartão só 
 - Notificações desligadas e alarme exato negado são do próprio celular, com os textos e os botões de `lembretes.md`. Aparecem como faixas acima dos cartões, mesmo num dia vazio.
 - Tarefas atrasadas seguem o filtro: com "Família", todas as que eu vejo; com "Só eu", as minhas. Aqui entram as de dias anteriores; a de hoje com a hora já passada fica em "Tarefas de hoje", marcada "Atrasada", para não aparecer duas vezes.
 - Primeiro os documentos, depois as tarefas. Passando de 3 linhas, "Ver tudo" abre o módulo da primeira que ficou de fora.
-- Documentos vencendo são os do cartão "Vencendo" de Documentos (dentro do aviso ou vencidos) **em que sou avisado no lembrete de validade**. O próprio documento aparece como "Sua CNH vence em 40 dias"; o de outra pessoa, como "RG de Clara vence em 20 dias" (como na notificação). O vencido diz "venceu". Lembrete pausado não tira o documento do cartão.
+- Documentos vencendo são os do cartão "Vencendo" de Documentos (dentro do aviso ou vencidos) **em que sou avisado no lembrete de validade**. O próprio documento aparece como "Sua CNH vence em 40 dias"; o de outra pessoa, como "RG de Clara vence em 20 dias" (como na notificação); o de várias pessoas, "Contrato de Ana e Bruno vence em 20 dias" ("Sua" só quando é só meu). O vencido diz "venceu". Lembrete pausado não tira o documento do cartão.
 
 ### Cartão Administração
 
