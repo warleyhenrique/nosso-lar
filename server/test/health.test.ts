@@ -359,7 +359,79 @@ describe('integridade', () => {
   });
   it('a busca não acha texto de saúde', async () => {
     await ok('PATCH', `/people/${p.davi}/emergency-card`, { allergies: 'dipirona' });
-    const response = await call('POST', '/search', { query: 'dipirona' });
-    if (response.statusCode === 200) expect(JSON.stringify(response.json())).not.toContain('dipirona');
+    const response = await call('POST', '/search', { q: 'dipirona' });
+    expect(response.statusCode, response.body).toBe(200);
+    expect(JSON.stringify(response.json())).not.toContain('dipirona');
+  });
+});
+
+describe('revisão: fechando as pontas', () => {
+  it('apagar a ficha ou o perfil por sync é recusado: o id é fixo e não se recria', async () => {
+    const saved = await ok('PATCH', `/people/${p.davi}/emergency-card`, { allergies: 'dipirona' });
+    anaPhone.remove(saved.id, 'emergency_card');
+    expect((await anaPhone.push())[0]).toMatchObject({ status: 'rejected', reason: 'forbidden' });
+    expect((await card(p.davi)).allergies).toBe('dipirona');
+  });
+
+  it('o Bruno não grava o perfil da Ana pelo celular (forbidden)', async () => {
+    brunoPhone.change(healthId('health_profile', p.ana), { person_id: p.ana, diet_restrictions: 'x' }, 'health_profile');
+    expect((await brunoPhone.push())[0]).toMatchObject({ status: 'rejected', reason: 'forbidden' });
+  });
+
+  it('contato com urn:uuid é recusado, sem erro 500', async () => {
+    const id = healthId('emergency_card', p.davi);
+    anaPhone.change(
+      id,
+      { person_id: p.davi, emergency_contacts: [{ person_id: `urn:uuid:${p.ana}` }] },
+      'emergency_card',
+    );
+    expect((await anaPhone.push())[0]).toMatchObject({ status: 'rejected', reason: 'invalid' });
+  });
+
+  it('contato em maiúsculas sai da ficha quando a pessoa é apagada', async () => {
+    const id = healthId('emergency_card', p.clara);
+    brunoPhone.change(id, { person_id: p.clara, emergency_contacts: [{ person_id: p.davi.toUpperCase() }] }, 'emergency_card');
+    expect((await brunoPhone.push())[0]).toMatchObject({ status: 'accepted' });
+    expect((await call('DELETE', `/people/${p.davi}`)).statusCode).toBe(204);
+    expect((await card(p.clara, bruno)).emergency_contacts).toEqual([]);
+  });
+
+  it('a trava vale também para quem grava (PATCH e POST)', async () => {
+    const fresh = await house.web('ana');
+    expect((await call('PATCH', `/people/${p.davi}/emergency-card`, { allergies: 'x' }, fresh)).statusCode).toBe(403);
+    expect((await call('POST', '/health-professionals', { name: 'X', person_ids: [p.davi] }, fresh)).json()).toEqual({
+      error: 'health_locked',
+    });
+  });
+
+  it('a ficha sem login desliga quando a pessoa ganha acesso de adulto', async () => {
+    await ok('PATCH', `/people/${p.davi}/emergency-card`, { without_login: true });
+    const { createUser } = await import('../src/auth/accounts.js');
+    const { FAST_HASH } = await import('./helpers/db.js');
+    await createUser(database.db, { personId: p.davi, login: 'davi', role: 'member' }, new Date(house.clock.now), FAST_HASH);
+    expect((await card(p.davi)).without_login).toBe(false);
+  });
+
+  it('a ficha sem login desliga quando a data de nascimento passa dos 18 anos', async () => {
+    await ok('PATCH', `/people/${p.davi}/emergency-card`, { without_login: true });
+    expect((await call('PATCH', `/people/${p.davi}`, { birth_date: '1990-01-01' })).statusCode).toBe(200);
+    expect((await card(p.davi)).without_login).toBe(false);
+  });
+
+  it('adulto rebaixado a criança recebe revoke da saúde; ao voltar, recebe tudo de novo', async () => {
+    const profile = await ok('PATCH', `/people/${p.bruno}/health-profile`, { diet_restrictions: 'sem lactose' }, bruno);
+    const cardOfDavi = await ok('PATCH', `/people/${p.davi}/emergency-card`, { allergies: 'dipirona' });
+    await brunoPhone.pull();
+    expect(brunoPhone.rows.has(profile.id)).toBe(true);
+    expect(brunoPhone.rows.has(cardOfDavi.id)).toBe(true);
+    const { updateUser } = await import('../src/auth/accounts.js');
+    await updateUser(database.db, house.bruno, { role: 'child' }, new Date(house.clock.now));
+    await brunoPhone.pull();
+    expect(brunoPhone.rows.has(profile.id)).toBe(false);
+    expect(brunoPhone.rows.has(cardOfDavi.id)).toBe(false);
+    await updateUser(database.db, house.bruno, { role: 'member' }, new Date(house.clock.now));
+    await brunoPhone.pull();
+    expect(brunoPhone.rows.get(profile.id)?.values.diet_restrictions).toBe('sem lactose');
+    expect(brunoPhone.rows.get(cardOfDavi.id)?.values.allergies).toBe('dipirona');
   });
 });

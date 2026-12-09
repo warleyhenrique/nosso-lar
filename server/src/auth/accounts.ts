@@ -2,7 +2,7 @@ import type pg from 'pg';
 import { transaction } from '../db/pool.js';
 import type { Db } from '../db/pool.js';
 import { uuidv7 } from '../db/uuid.js';
-import { applyPersonChange, lockSync, recordUser } from '../sync/apply.js';
+import { applyPersonChange, dropWithoutLogin, grantAllHealth, lockSync, recordUser } from '../sync/apply.js';
 import { hashPassword } from './password.js';
 import type { HashParams } from './password.js';
 import type { Me } from './session.js';
@@ -54,6 +54,8 @@ export async function createUser(
       [userId, personId, login, hash, role, now],
     );
     await recordUser(client, userId, now);
+    // Quem ganha acesso de adulto deixa de ter ficha sem login (ADR 0044).
+    await dropWithoutLogin(client, { userId: null, deviceId: null }, personId, now);
   });
   return { userId, password };
 }
@@ -67,8 +69,8 @@ export async function updateUser(
 ): Promise<void> {
   await transaction(db, async (client) => {
     await lockUsers(client);
-    const { rows } = await client.query<{ role: Me['role']; active: boolean; gone: boolean }>(
-      `select u.role, u.active, p.deleted_at is not null as gone
+    const { rows } = await client.query<{ role: Me['role']; active: boolean; gone: boolean; person_id: string }>(
+      `select u.role, u.active, u.person_id, p.deleted_at is not null as gone
        from "user" u join person p on p.id = u.person_id where u.id = $1`,
       [userId],
     );
@@ -105,6 +107,9 @@ export async function updateUser(
     if (role !== user.role) {
       const all = await client.query<{ id: string }>('select id from "user" order by created_at, id');
       for (const { id } of all.rows) await recordUser(client, id, now, ['login', 'role']);
+      // Adulto vira criança, ou o contrário: a saúde que cada celular recebe muda (docs/05-sync.md).
+      if ((role === 'child') !== (user.role === 'child')) await grantAllHealth(client, now);
+      await dropWithoutLogin(client, { userId: null, deviceId: null }, user.person_id, now);
     }
   });
 }

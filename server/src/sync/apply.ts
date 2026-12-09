@@ -338,6 +338,45 @@ async function forgetHealth(client: pg.PoolClient, writer: Writer, personId: str
   }
 }
 
+/**
+ * A ficha sem login é só de criança sem usuário adulto. Mudou a data de nascimento, ou a pessoa ganhou
+ * acesso: se deixou de valer, a opção desliga e a cópia do celular some no próximo sync.
+ */
+export async function dropWithoutLogin(
+  client: pg.PoolClient,
+  writer: Pick<Writer, 'userId' | 'deviceId'>,
+  personId: string,
+  now: Date,
+): Promise<void> {
+  const { rows } = await client.query<{ id: string; birth_date: string | null; adult: boolean }>(
+    `select c.id, p.birth_date::text as birth_date,
+       exists (select 1 from "user" u where u.person_id = p.id and u.role in ('admin', 'member')) as adult
+     from emergency_card c join person p on p.id = c.person_id
+     where c.person_id = $1 and c.deleted_at is null and c.without_login`,
+    [personId],
+  );
+  const row = rows[0];
+  if (!row || (!row.adult && isChildAge(row.birth_date, now))) return;
+  const seq = await record(client, writer, 'emergency_card', row.id, 'upsert', ['without_login'], now);
+  await client.query(
+    `update emergency_card set without_login = false,
+       versions = versions || jsonb_build_object('without_login', $2::bigint), updated_at = $3 where id = $1`,
+    [row.id, seq, now],
+  );
+}
+
+/** Quem vira adulto ou criança muda o que vê da saúde: cada cadastro volta a ser decidido (`grant`). */
+export async function grantAllHealth(client: pg.PoolClient, now: Date): Promise<void> {
+  await lockSync(client);
+  const none = { userId: null, deviceId: null };
+  const { rows } = await client.query<{ entity: 'emergency_card' | 'health_profile' | 'health_professional'; id: string }>(
+    `select 'emergency_card' as entity, id from emergency_card where deleted_at is null
+     union all select 'health_profile', id from health_profile where deleted_at is null
+     union all select 'health_professional', id from health_professional where deleted_at is null`,
+  );
+  for (const { entity, id } of rows) await record(client, none, entity, id, 'grant', [], now);
+}
+
 /** O documento do plano foi apagado: a ficha deixa de apontar para ele. */
 async function forgetInsurance(client: pg.PoolClient, writer: Writer, documentId: string, now: Date): Promise<void> {
   const { rows } = await client.query<{ id: string }>(
@@ -382,15 +421,21 @@ const healthSpecs: Pick<Record<EntityName, Spec>, 'emergency_card' | 'health_pro
     table: 'emergency_card',
     fields: EMERGENCY_CARD_FIELDS,
     canWrite: (writer) => writer.role !== 'child',
-    canDelete: (writer) => writer.role !== 'child',
+    // Só `forgetHealth` apaga: o id é fixo por pessoa, e uma ficha apagada não se recria.
+    canDelete: () => false,
     authorize: (client, writer, entityId, change) => authorizeHealthRow(client, writer, 'emergency_card', entityId, change),
     required: ['person_id', 'emergency_contacts', 'without_login'],
     creation: ['person_id'],
     defaults: async () => {},
     // Uma pessoa apagada enquanto a mudança esperava sai dos contatos, e o resto vale.
     prune: async (client, values) => {
-      const contacts = values.emergency_contacts as EmergencyContact[] | undefined;
-      if (!contacts) return [];
+      const sent = values.emergency_contacts as EmergencyContact[] | undefined;
+      if (!sent) return [];
+      // Sempre em minúsculas: `forgetHealth` procura o contato assim.
+      const contacts = sent.map((contact) =>
+        'person_id' in contact ? { person_id: contact.person_id.toLowerCase() } : contact,
+      );
+      values.emergency_contacts = contacts;
       const ids = contacts.flatMap((contact) => ('person_id' in contact ? [contact.person_id] : []));
       if (!ids.length) return [];
       const { rows } = await client.query<{ id: string }>(
@@ -441,7 +486,7 @@ const healthSpecs: Pick<Record<EntityName, Spec>, 'emergency_card' | 'health_pro
     table: 'health_profile',
     fields: HEALTH_PROFILE_FIELDS,
     canWrite: (writer) => writer.role !== 'child',
-    canDelete: (writer) => writer.role !== 'child',
+    canDelete: () => false,
     authorize: (client, writer, entityId, change) => authorizeHealthRow(client, writer, 'health_profile', entityId, change),
     required: ['person_id'],
     creation: ['person_id'],
@@ -2064,7 +2109,13 @@ async function applyOne(
   await lockSync(client);
   const spec = SPECS[entity];
   // O contrato aceita `urn:uuid:...` como UUID e o Postgres não: seria um erro 500.
-  const ids = Object.entries(fields).flatMap(([field, value]) => (/_ids?$/.test(field) ? [value].flat() : []));
+  const contactIds = ((fields.emergency_contacts as EmergencyContact[] | undefined) ?? []).flatMap((contact) =>
+    'person_id' in contact ? [contact.person_id] : [],
+  );
+  const ids = [
+    ...Object.entries(fields).flatMap(([field, value]) => (/_ids?$/.test(field) ? [value].flat() : [])),
+    ...contactIds,
+  ];
   if ([entityId, ...ids].some((id) => /^urn:/i.test(String(id)))) return rejected('invalid');
   const allowed = op === 'delete' ? spec.canDelete(writer) : spec.canWrite(writer, fields);
   if (!allowed) return rejected('forbidden');
@@ -2228,6 +2279,9 @@ async function applyOne(
   }
   if (entity === 'person' && row && values.guardian_user_ids !== undefined) {
     await grantHealth(client, writer, entityId, now);
+  }
+  if (entity === 'person' && row && values.birth_date !== undefined) {
+    await dropWithoutLogin(client, writer, entityId, now);
   }
   if (entity === 'document') await syncExpiryReminder(client, writer, entityId, movedDocument, now);
   if (photo && values.photo_sha256 !== undefined) released.add(photo);

@@ -3017,7 +3017,8 @@ components:
             web_not_allowed, too_many_attempts, password_change_required, too_short, too_long,
             too_common, same_as_current, device_revoked, not_found, forbidden, deleted, too_large,
             push_endpoint_not_allowed, has_active_user, login_taken,
-            already_has_access, last_admin, hash_mismatch, unsupported_type ou internal.
+            already_has_access, last_admin, hash_mismatch, unsupported_type, health_locked (a saúde na web
+            pede a senha de novo) ou internal.
         retry_after_seconds:
           type: integer
           description: Só em too_many_attempts.

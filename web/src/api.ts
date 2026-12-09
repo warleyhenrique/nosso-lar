@@ -59,6 +59,17 @@ export type EventException = components['schemas']['EventException'];
 export type SearchResult = components['schemas']['SearchResult'];
 export type EventExceptionFields = components['schemas']['EventExceptionFields'];
 
+export type EmergencyCard = components['schemas']['EmergencyCard'];
+export type EmergencyCardFields = components['schemas']['EmergencyCardFields'];
+export type EmergencyContact = components['schemas']['EmergencyContact'];
+export type HealthProfile = components['schemas']['HealthProfile'];
+export type HealthProfileFields = components['schemas']['HealthProfileFields'];
+export type HealthProfessional = components['schemas']['HealthProfessional'];
+export type HealthProfessionalCreate = components['schemas']['HealthProfessionalCreate'];
+export type HealthProfessionalFields = components['schemas']['HealthProfessionalFields'];
+export type HealthPersonAccess = components['schemas']['HealthPersonAccess'];
+export type EmergencyOpening = components['schemas']['EmergencyOpeningEntry'];
+
 export const IDLE_MS = 15 * 60_000;
 export const ACTIVITY_KEY = 'lar.lastCall';
 
@@ -592,4 +603,83 @@ export async function getAppRelease(): Promise<Result<AppRelease | null>> {
 export async function searchAll(q: string, signal?: AbortSignal): Promise<Result<SearchResult[]>> {
   const { data, error } = await client().POST('/search', { body: { q }, signal });
   return data ? { data } : failure(error);
+}
+
+// --- Saúde (F2.1). Na web, `health_locked` pede a senha de novo (docs/06-seguranca.md). ---
+
+export async function unlockHealth(password: string): Promise<ApiError | null> {
+  const { response, error } = await client().POST('/session/health-unlock', { body: { password } });
+  return response.ok ? null : failure(error).error;
+}
+
+export async function listHealthPeople(): Promise<Result<HealthPersonAccess[]>> {
+  const { data, error } = await client().GET('/health/people');
+  return data ? { data } : failure(error);
+}
+
+export async function getEmergencyCard(personId: string): Promise<Result<EmergencyCard>> {
+  const { data, error } = await client().GET('/people/{person_id}/emergency-card', {
+    params: { path: { person_id: personId } },
+  });
+  return data ? { data } : failure(error);
+}
+
+export async function updateEmergencyCard(personId: string, body: EmergencyCardFields): Promise<Result<EmergencyCard>> {
+  const { data, error } = await client().PATCH('/people/{person_id}/emergency-card', {
+    params: { path: { person_id: personId } },
+    body,
+  });
+  return data ? { data } : failure(error);
+}
+
+export async function getEmergencyOpenings(personId: string): Promise<Result<EmergencyOpening[]>> {
+  const { data, error } = await client().GET('/people/{person_id}/emergency-card/openings', {
+    params: { path: { person_id: personId } },
+  });
+  return data ? { data } : failure(error);
+}
+
+export async function getHealthProfile(personId: string): Promise<Result<HealthProfile>> {
+  const { data, error } = await client().GET('/people/{person_id}/health-profile', {
+    params: { path: { person_id: personId } },
+  });
+  return data ? { data } : failure(error);
+}
+
+export async function updateHealthProfile(personId: string, body: HealthProfileFields): Promise<Result<HealthProfile>> {
+  const { data, error } = await client().PATCH('/people/{person_id}/health-profile', {
+    params: { path: { person_id: personId } },
+    body,
+  });
+  return data ? { data } : failure(error);
+}
+
+export async function listHealthProfessionals(personId?: string): Promise<Result<HealthProfessional[]>> {
+  const { data, error } = await client().GET('/health-professionals', {
+    params: { query: personId ? { person_id: personId } : {} },
+  });
+  return data ? { data } : failure(error);
+}
+
+export async function createHealthProfessional(body: HealthProfessionalCreate): Promise<Result<HealthProfessional>> {
+  const { data, error } = await client().POST('/health-professionals', { body });
+  return data ? { data } : failure(error);
+}
+
+export async function updateHealthProfessional(
+  id: string,
+  body: HealthProfessionalFields,
+): Promise<ApiError | null> {
+  const { response, error } = await client().PATCH('/health-professionals/{professional_id}', {
+    params: { path: { professional_id: id } },
+    body,
+  });
+  return response.ok ? null : failure(error).error;
+}
+
+export async function deleteHealthProfessional(id: string): Promise<ApiError | null> {
+  const { response, error } = await client().DELETE('/health-professionals/{professional_id}', {
+    params: { path: { professional_id: id } },
+  });
+  return response.ok ? null : failure(error).error;
 }

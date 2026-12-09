@@ -270,15 +270,27 @@ export async function syncRoutes(app: FastifyInstance, { db, now, contract }: Op
         // A marca de manter offline é só de quem a fez, inclusive a exclusão (ADR 0040).
         if (entry.entity === 'keep_offline' && (row as SyncRow & { user_id: string }).user_id !== me.user_id) return [];
         // Fora os lembretes, `grant` só existe para o celular de criança.
-        const reminding = entry.entity === 'reminder' || entry.entity === 'reminder_ack' || healthEntity(entry.entity);
+        const reminding =
+          entry.entity === 'reminder' ||
+          entry.entity === 'reminder_ack' ||
+          healthEntity(entry.entity) ||
+          entry.entity === 'emergency_card';
         if (entry.op === 'grant' && !mine && !reminding) return [];
         let entryFields = entry.fields;
         // A ficha vai a todos os adultos, nunca à criança. Perfil e profissional, só a quem vê a
         // saúde da pessoa (a marca de exclusão não leva conteúdo e vai a todo adulto).
-        if (entry.entity === 'emergency_card' && !canSeeEmergencyCard(me)) return [];
+        if (entry.entity === 'emergency_card' && !canSeeEmergencyCard(me)) {
+          // Quem virou criança apaga o que tinha; o resto da criança não recebe nada.
+          return entry.op === 'grant' ? [{ ...base, op: 'revoke', fields: {}, versions: {} }] : [];
+        }
+        if (entry.entity === 'emergency_card' && entry.op === 'grant' && !row.deleted_at) {
+          entryFields = EMERGENCY_CARD_FIELDS.filter((field) => row.versions[field] !== undefined);
+        }
         let healthPeopleSeen: string[] | null = null;
         if (healthEntity(entry.entity)) {
-          if (me.role === 'child') return [];
+          if (me.role === 'child') {
+            return entry.op === 'grant' ? [{ ...base, op: 'revoke', fields: {}, versions: {} }] : [];
+          }
           if (!row.deleted_at) {
             const ofRow = row as SyncRow & { person_id?: string; person_ids?: string[] };
             const owners = entry.entity === 'health_profile' ? [ofRow.person_id!] : ofRow.person_ids!;
