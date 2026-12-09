@@ -46,7 +46,7 @@ import {
   past,
   warnsText,
 } from './reminder-rules';
-import { documentName } from './document-rules';
+import { documentName, peopleText } from './document-rules';
 import type { Line, ManualDraft, ReminderData } from './reminder-rules';
 import { RepeatFields } from './repeat';
 import { dueText, homeToday, markFields } from './task-rules';
@@ -215,8 +215,11 @@ export function RemindersScreen({
     if (reminder.title) return reminder.title;
     const document = data.documents?.find((one) => one.id === reminder.linked_id);
     if (document) {
-      const person = data.people.find((one) => one.id === document.person_id);
-      return documentName(document, data.documentTypes ?? []) + (person ? ` de ${shownName(person)}` : '');
+      const owners = document.person_ids.flatMap((id) => data.people.find((one) => one.id === id) ?? []);
+      return (
+        documentName(document, data.documentTypes ?? []) +
+        (owners.length ? ` de ${peopleText(owners.map(shownName))}` : '')
+      );
     }
     return [...data.events, ...data.tasks].find((one) => one.id === reminder.linked_id)?.title ?? '';
   };

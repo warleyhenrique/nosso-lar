@@ -9,6 +9,7 @@ import {
   ATTACHMENT_FIELDS,
   canSeeDocuments,
   DOCUMENT_FIELDS,
+  LEGACY_DOCUMENT_PERSON_FIELD,
   DOCUMENT_TYPE_FIELDS,
   KEEP_OFFLINE_FIELDS,
 } from '../permissions/documents.js';
@@ -282,6 +283,11 @@ export async function syncRoutes(app: FastifyInstance, { db, now, contract }: Op
         const source = row as unknown as Record<string, unknown>;
         const fields = Object.fromEntries(names.map((field) => [field, seen(field) ? source[field] : null]));
         const versions = Object.fromEntries(names.map((field) => [field, row.versions[field]!]));
+        // Compatibilidade com o app até a versão 250, que só entende `person_id` (a primeira pessoa).
+        if (entry.entity === 'document' && Array.isArray(fields.person_ids)) {
+          fields[LEGACY_DOCUMENT_PERSON_FIELD] = fields.person_ids[0] ?? null;
+          versions[LEGACY_DOCUMENT_PERSON_FIELD] = versions.person_ids!;
+        }
         // Quem criou o lembrete nunca muda; a versão 1 faz o celular guardar uma vez.
         const creator = entry.entity === 'reminder' ? (row as SyncRow & Audienced).created_by : null;
         if (creator) {

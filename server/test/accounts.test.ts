@@ -77,6 +77,7 @@ describe('migrações e CLI', () => {
       '0012_documents.sql',
       '0013_attachments.sql',
       '0014_app_release.sql',
+      '0015_document_people.sql',
     ]);
     expect(await migrate(database.db)).toEqual([]);
   });

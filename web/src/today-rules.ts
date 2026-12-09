@@ -17,7 +17,7 @@ import type {
 } from './api';
 import { agendaDays, dayTitle, daysOf } from './agenda-rules';
 import type { AgendaItem, Birthday } from './agenda-rules';
-import { documentName, expiring, expiringText } from './document-rules';
+import { documentName, expiring, expiringText, peopleText } from './document-rules';
 import { shownName } from './people';
 import { listing } from './reminder-rules';
 import type { Line } from './reminder-rules';
@@ -83,8 +83,10 @@ function yours(name: string): string {
 
 function expiringAlert(document: FamilyDocument, data: TodayData, me: string | undefined, today: string): Alert {
   const name = documentName(document, data.documentTypes);
-  const owner = data.people.find((person) => person.id === document.person_id);
-  const subject = document.person_id === me ? yours(name) : owner ? `${name} de ${shownName(owner)}` : name;
+  const owners = document.person_ids.flatMap((id) => data.people.find((person) => person.id === id) ?? []);
+  // "Sua CNH" só quando o documento é só meu; dividido, "Contrato de Ana e Bruno".
+  const only = document.person_ids.length === 1 && document.person_ids[0] === me;
+  const subject = only ? yours(name) : owners.length ? `${name} de ${peopleText(owners.map(shownName))}` : name;
   const days = Math.round((Date.parse(document.expires_on!) - Date.parse(today)) / 86_400_000);
   const rest = days < 0 ? 'venceu' : expiringText(days);
   return { kind: 'expiring', documentId: document.id, text: `${subject} ${rest}` };

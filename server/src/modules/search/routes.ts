@@ -205,13 +205,27 @@ export async function searchRoutes(app: FastifyInstance, { db, contract }: Optio
       if (kinds.includes('document')) {
         const rows = await run(
           'coalesce(d.title, dt.name)',
-          `concat_ws(' ', d.title, dt.name, p.name)`,
-          `d.id, coalesce(d.title, dt.name) as title, dt.name || ' · ' || p.name as detail,
+          `concat_ws(' ', d.title, dt.name, p.names)`,
+          `d.id, coalesce(d.title, dt.name) as title, dt.name as type_name, p.shown,
            to_char(d.expires_on, 'YYYY-MM-DD') as date`,
-          `document d join document_type dt on dt.id = d.type_id join person p on p.id = d.person_id`,
+          `document d join document_type dt on dt.id = d.type_id
+           cross join lateral (select string_agg(pe.name, ' ') as names,
+               array_agg(pe.name order by u.ord) as shown
+             from unnest(d.person_ids) with ordinality u(pid, ord) join person pe on pe.id = u.pid) p`,
           'd.deleted_at is null',
         );
-        out.push(...cut(rows, 'document'));
+        // "CNH · Ana e Bruno": os nomes na ordem do documento.
+        out.push(
+          ...cut(
+            rows.map((row) => {
+              const shown = (row as unknown as { shown: string[] }).shown;
+              const names =
+                shown.length > 1 ? `${shown.slice(0, -1).join(', ')} e ${shown.at(-1)}` : (shown[0] ?? '');
+              return { ...row, detail: `${(row as unknown as { type_name: string }).type_name} · ${names}` };
+            }),
+            'document',
+          ),
+        );
       }
 
       return out;

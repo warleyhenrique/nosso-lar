@@ -247,11 +247,21 @@ const SPECS: Record<EntityName, Spec> = {
         [entityId],
       );
       for (const { id } of tasks.rows) await erase(client, writer, 'task', id, now);
-      const documents = await client.query<{ id: string }>(
-        'select id from document where person_id = $1 and deleted_at is null order by id',
+      // O documento dividido com outras pessoas fica sem ela, e o aviso passa à primeira que sobrou.
+      // Tem de vir antes de `forgetInReminders`, que apagaria o aviso do documento.
+      const documents = await client.query<{ id: string; alone: boolean }>(
+        `select id, cardinality(person_ids) = 1 as alone from document
+         where $1::uuid = any(person_ids) and deleted_at is null order by id`,
         [entityId],
       );
-      for (const { id } of documents.rows) await erase(client, writer, 'document', id, now);
+      for (const { id, alone } of documents.rows) {
+        if (alone) {
+          await erase(client, writer, 'document', id, now);
+        } else {
+          await removeFrom(client, writer, 'document', 'person_ids', id, entityId, now);
+          await syncExpiryReminder(client, writer, id, true, now);
+        }
+      }
       await forgetInReminders(client, writer, entityId, now);
       // Sai dos eventos. O que era só dela é apagado: sem ninguém, viraria da família toda.
       const events = await client.query<{ id: string; alone: boolean }>(
@@ -1050,38 +1060,55 @@ const SPECS: Record<EntityName, Spec> = {
     fields: DOCUMENT_FIELDS,
     canWrite: canWriteDocuments,
     canDelete: canWriteDocuments,
-    required: ['person_id', 'type_id'],
-    creation: ['person_id', 'type_id'],
+    required: ['person_ids', 'type_id'],
+    creation: ['person_ids', 'type_id'],
     defaults: async () => {},
     // Recusar perderia o documento: o tipo apagado enquanto a mudança esperava vira "Outro".
     // No celular, o tipo criado sem rede também pode ter sido recusado, por nome repetido.
+    // Uma pessoa apagada em outro lugar sai da lista, como no grupo, e o resto da mudança vale.
     prune: async (client, values, writer) => {
-      if (typeof values.type_id !== 'string') return [];
-      const { rows } = await client.query<{ deleted_at: Date | null }>(
-        'select deleted_at from document_type where id = $1',
-        [values.type_id],
-      );
-      if (rows[0] ? !rows[0].deleted_at : !writer.deviceId) return [];
-      values.type_id = OTHER_DOCUMENT_TYPE;
-      return ['type_id'];
+      const adjusted: string[] = [];
+      if (typeof values.type_id === 'string') {
+        const { rows } = await client.query<{ deleted_at: Date | null }>(
+          'select deleted_at from document_type where id = $1',
+          [values.type_id],
+        );
+        if (rows[0] ? rows[0].deleted_at : writer.deviceId) {
+          values.type_id = OTHER_DOCUMENT_TYPE;
+          adjusted.push('type_id');
+        }
+      }
+      const people = values.person_ids as string[] | undefined;
+      if (people) {
+        const { rows } = await client.query<{ id: string }>(
+          'select id from person where id = any($1::uuid[]) and deleted_at is not null',
+          [people],
+        );
+        if (rows.length) {
+          const gone = new Set(rows.map((row) => row.id));
+          values.person_ids = people.filter((id) => !gone.has(id.toLowerCase()));
+          adjusted.push('person_ids');
+        }
+      }
+      return adjusted;
     },
     check: async (client, entityId, values) => {
       if (typeof values.type_id === 'string') {
         const type = await client.query('select 1 from document_type where id = $1', [values.type_id]);
         if (!type.rowCount) return false;
       }
-      if (typeof values.person_id !== 'string') return true;
-      const person = await client.query<{ deleted_at: Date | null }>('select deleted_at from person where id = $1', [
-        values.person_id,
-      ]);
-      if (!person.rows[0]) return false;
-      if (!person.rows[0].deleted_at) return true;
-      // Novo, o documento morre com a pessoa. O que já existe continua onde está.
-      const exists = await client.query('select 1 from document where id = $1', [entityId]);
-      return exists.rowCount ? false : 'deleted';
+      const people = values.person_ids as string[] | undefined;
+      if (!people) return true;
+      if (!people.length) {
+        // Todas foram apagadas enquanto a mudança esperava. Novo, o documento morre com elas.
+        // O que já existe continua onde está.
+        const exists = await client.query('select 1 from document where id = $1', [entityId]);
+        return exists.rowCount ? false : 'deleted';
+      }
+      return allMatch(client, 'select 1 from person where id = any($1::uuid[]) and deleted_at is null', people);
     },
     canBeDeleted: async () => true,
-    blank: `person_id = null, type_id = null, title = null, number = null, issued_on = null, expires_on = null,
+    blank: `person_ids = '{}', person_id = null, type_id = null, title = null, number = null, issued_on = null, expires_on = null,
       notice_days = null, notes = null`,
     // Os arquivos vão junto, cada anexo com a própria entrada.
     afterDelete: async (client, writer, entityId, now) => {
@@ -1230,17 +1257,27 @@ const SPECS: Record<EntityName, Spec> = {
   },
 };
 
-/** Quem é avisado da validade: o próprio adulto; senão os responsáveis; senão quem gravou. */
-async function expiryRecipients(client: pg.PoolClient, writer: Writer, personId: string): Promise<string[]> {
+/**
+ * Quem é avisado da validade, pessoa por pessoa: o próprio adulto; senão os responsáveis; senão
+ * quem gravou. O aviso de um documento de várias pessoas vai à união deles.
+ */
+async function expiryRecipients(client: pg.PoolClient, writer: Writer, personIds: string[]): Promise<string[]> {
   const adults = `from "user" u where u.active and u.role in ('admin', 'member')`;
-  const own = await client.query<{ id: string }>(`select u.id ${adults} and u.person_id = $1`, [personId]);
-  if (own.rows.length) return own.rows.map((row) => row.id);
-  const guardians = await client.query<{ id: string }>(
-    `select u.id ${adults} and u.id in (select unnest(guardian_user_ids) from person where id = $1) order by u.id`,
-    [personId],
-  );
-  if (guardians.rows.length) return guardians.rows.map((row) => row.id);
-  return writer.userId ? [writer.userId] : [];
+  const told = new Set<string>();
+  for (const personId of personIds) {
+    const own = await client.query<{ id: string }>(`select u.id ${adults} and u.person_id = $1`, [personId]);
+    let ids = own.rows.map((row) => row.id);
+    if (!ids.length) {
+      const guardians = await client.query<{ id: string }>(
+        `select u.id ${adults} and u.id in (select unnest(guardian_user_ids) from person where id = $1) order by u.id`,
+        [personId],
+      );
+      ids = guardians.rows.map((row) => row.id);
+    }
+    if (!ids.length && writer.userId) ids = [writer.userId];
+    for (const id of ids) told.add(id);
+  }
+  return [...told].sort();
 }
 
 /**
@@ -1255,18 +1292,19 @@ async function syncExpiryReminder(
   moved: boolean,
   now: Date,
 ): Promise<void> {
-  const { rows } = await client.query<{ person_id: string; expires_on: string | null }>(
-    'select person_id, expires_on::text as expires_on from document where id = $1',
+  const { rows } = await client.query<{ person_ids: string[]; expires_on: string | null }>(
+    'select person_ids, expires_on::text as expires_on from document where id = $1',
     [documentId],
   );
-  const { person_id: personId, expires_on: expiresOn } = rows[0]!;
+  const { person_ids: personIds, expires_on: expiresOn } = rows[0]!;
+  const personId = personIds[0]!;
   const current = await client.query<{ id: string }>(
     `select id from reminder where linked_id = $1 and origin = 'expiry' and deleted_at is null`,
     [documentId],
   );
   const id = current.rows[0]?.id;
   if (id ? !moved : !expiresOn) return;
-  const recipients = await expiryRecipients(client, writer, personId);
+  const recipients = await expiryRecipients(client, writer, personIds);
   if (!recipients.length) return;
   const values: Values = { subject_person_id: personId, recipient_user_ids: recipients };
   if (!id) {
@@ -1429,13 +1467,13 @@ async function keepAlive(
   if (kept.join() !== ids.join()) set(field, kept);
 }
 
-type ListField = 'tag_ids' | 'group_ids' | 'participant_ids' | 'recipient_user_ids';
+type ListField = 'tag_ids' | 'group_ids' | 'participant_ids' | 'recipient_user_ids' | 'person_ids';
 
 /** Tira um id de uma lista numa linha, registrando a mudança para chegar aos celulares. */
 async function removeFrom(
   client: pg.PoolClient,
   writer: Writer,
-  entity: 'task' | 'event' | 'reminder',
+  entity: 'task' | 'event' | 'reminder' | 'document',
   field: ListField,
   rowId: string,
   gone: string,
@@ -1658,6 +1696,30 @@ export async function recordUser(
 export async function applyChange(
   client: pg.PoolClient,
   author: Writer,
+  change: EntityChange,
+  now: Date,
+): Promise<ApplyResult> {
+  const { entity } = change;
+  let { fields, baseVersions = {} } = change;
+  // App até a versão 250: `person_id` vira `person_ids` (docs/05-sync.md). Antes de tudo, porque
+  // `required` e `creation` olham o campo novo. Se vierem os dois, vale a lista.
+  const legacy = entity === 'document' && 'person_id' in fields;
+  if (legacy) {
+    const { person_id: one, ...rest } = fields;
+    fields = 'person_ids' in rest ? rest : { ...rest, person_ids: one === null ? null : [String(one)] };
+    const { person_id: seen, ...bases } = baseVersions;
+    baseVersions = 'person_ids' in bases || seen === undefined ? bases : { ...bases, person_ids: seen };
+  }
+  const result = await applyOne(client, author, { ...change, fields, baseVersions }, now);
+  if (legacy && result.status === 'accepted' && result.versions.person_ids !== undefined) {
+    result.versions.person_id = result.versions.person_ids;
+  }
+  return result;
+}
+
+async function applyOne(
+  client: pg.PoolClient,
+  author: Writer,
   { entity, entityId, op, fields, baseVersions = {} }: EntityChange,
   now: Date,
 ): Promise<ApplyResult> {
@@ -1764,8 +1826,8 @@ export async function applyChange(
   const toldBefore = entity === 'reminder' && row ? (await reminderOf(client, entityId))!.recipient_user_ids : [];
   // Mudar o documento de pessoa refaz os avisados da validade. Olhar antes de gravar.
   const movedDocument =
-    entity === 'document' && row && typeof values.person_id === 'string'
-      ? (await client.query('select 1 from document where id = $1 and person_id <> $2', [entityId, values.person_id]))
+    entity === 'document' && row && Array.isArray(values.person_ids)
+      ? (await client.query('select 1 from document where id = $1 and person_ids <> $2::uuid[]', [entityId, values.person_ids]))
           .rowCount === 1
       : false;
 

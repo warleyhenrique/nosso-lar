@@ -84,7 +84,7 @@ describe('quando cada lembrete toca', () => {
       exceptions: (one.exceptions ?? []).map((fields, n) => ({ id: `e${n}`, event_id: 'item', ...fields }) as never),
       tasks: one.task ? [{ id: 'item', ...one.task } as never] : [],
       completions: (one.completions ?? []).map((fields, n) => ({ id: `c${n}`, task_id: 'item', ...fields }) as never),
-      documents: one.document ? [{ id: 'item', person_id: ana.id, ...one.document } as never] : [],
+      documents: one.document ? [{ id: 'item', person_ids: [ana.id], ...one.document } as never] : [],
       documentTypes: (one.types ?? []) as never,
     });
     const found = firingsOf(mine, all, one.from, one.to, one.zone ?? 'America/Sao_Paulo');

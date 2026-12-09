@@ -137,10 +137,10 @@ export async function attachmentRoutes(app: FastifyInstance, { db, now, contract
   const record = (
     entry: { id: string; userId: string; deviceId: string | null; itemId: string; version: Version; at: Date },
     action: 'opened' | 'downloaded',
-    where: { documentId: string | null; personId: string | null },
+    where: { documentId: string | null; personIds: string[] | null },
   ) =>
     db.query(
-      `insert into access_log (id, user_id, device_id, kind, item_id, owner_id, person_id, version, action, at,
+      `insert into access_log (id, user_id, device_id, kind, item_id, owner_id, person_ids, version, action, at,
          received_at)
        values ($1, $2, $3, 'document_file', $4, $5, $6, $7, $8, $9, $10) on conflict (id) do nothing`,
       [
@@ -149,7 +149,7 @@ export async function attachmentRoutes(app: FastifyInstance, { db, now, contract
         entry.deviceId,
         entry.itemId,
         where.documentId,
-        where.personId,
+        where.personIds,
         entry.version,
         action,
         entry.at,
@@ -186,7 +186,7 @@ export async function attachmentRoutes(app: FastifyInstance, { db, now, contract
       await record(
         { id: uuidv7(), userId: me.user_id, deviceId, itemId: request.params.id, version: asked, at: now() },
         keeping ? 'downloaded' : 'opened',
-        { documentId: file.document_id, personId: file.person_id },
+        { documentId: file.document_id, personIds: file.person_ids },
       );
       // `attachment`: aberto direto no navegador, baixa em vez de rodar na origem da casa.
       return reply.header('Content-Disposition', 'attachment').type(file.mime).send(content);
@@ -287,11 +287,11 @@ export async function attachmentRoutes(app: FastifyInstance, { db, now, contract
       if (request.validationError) return notFound(reply);
       const { me } = request.actor!;
       const owner = await db.query<{ id: string; guardian_user_ids: string[] }>(
-        `select p.id, p.guardian_user_ids from document d join person p on p.id = d.person_id
+        `select p.id, p.guardian_user_ids from document d join person p on p.id = any(d.person_ids)
          where d.id = $1 and d.deleted_at is null`,
         [request.params.id],
       );
-      if (!owner.rows[0] || !canSeeAccessLog(me, owner.rows[0])) return notFound(reply);
+      if (!owner.rows.length || !canSeeAccessLog(me, owner.rows)) return notFound(reply);
       const { rows } = await db.query<{
         user_id: string;
         device_name: string | null;
@@ -339,8 +339,8 @@ export async function attachmentRoutes(app: FastifyInstance, { db, now, contract
           continue;
         }
         // O anexo apagado depois da abertura ainda conta; o que a casa nunca viu, não.
-        const { rows } = await db.query<{ document_id: string | null; person_id: string | null }>(
-          `select d.id as document_id, d.person_id from attachment a
+        const { rows } = await db.query<{ document_id: string | null; person_ids: string[] | null }>(
+          `select d.id as document_id, d.person_ids from attachment a
            left join document d on d.id = a.owner_id where a.id = $1`,
           [entry.attachment_id],
         );
@@ -354,7 +354,7 @@ export async function attachmentRoutes(app: FastifyInstance, { db, now, contract
         await record(
           { id: entry.id, userId: me.user_id, deviceId, itemId: entry.attachment_id, version: entry.version, at },
           'opened',
-          { documentId: rows[0].document_id, personId: rows[0].person_id },
+          { documentId: rows[0].document_id, personIds: rows[0].person_ids },
         );
         results.push({ id: entry.id, status: 'accepted' });
       }

@@ -82,7 +82,7 @@ const upload = async (content: Buffer, headers = web) => {
 };
 
 const document = (personId = people.ana, headers = web) =>
-  create('/documents', { person_id: personId, type_id: TYPES.cnh }, headers);
+  create('/documents', { person_ids: [personId], type_id: TYPES.cnh }, headers);
 
 /** Documento com um arquivo, pela web. */
 const withFile = async (content = pdf(), personId = people.ana) => {
@@ -165,7 +165,7 @@ describe('anexo', () => {
 
   it('Bruno cria offline o documento de Davi com foto; chega à Ana e à web (critério 1, cenário 32)', async () => {
     const photo = jpeg({ width: 1200, height: 800 });
-    const owner = bruno.create({ person_id: people.davi, type_id: TYPES.cnh, number: '12.345' }, 'document');
+    const owner = bruno.create({ person_ids: [people.davi], type_id: TYPES.cnh, number: '12.345' }, 'document');
     const attached = bruno.create(attachFields(owner, sha256(photo)), 'attachment');
     await upload(photo, brunoAuth);
     expect((await bruno.sync()).map((result) => result.status)).toEqual(['accepted', 'accepted']);
@@ -176,7 +176,7 @@ describe('anexo', () => {
   });
 
   it('o anexo cujo arquivo não chegou é recusado; os dados do documento ficam (cenário 33)', async () => {
-    const owner = ana.create({ person_id: people.ana, type_id: TYPES.cnh }, 'document');
+    const owner = ana.create({ person_ids: [people.ana], type_id: TYPES.cnh }, 'document');
     ana.create(attachFields(owner, sha256(pdf(5))), 'attachment');
     expect((await ana.sync()).map((result) => result.status)).toEqual(['accepted', 'rejected']);
   });
@@ -346,7 +346,7 @@ describe('limpeza dos arquivos', () => {
   });
 
   it('apagar o documento tira os arquivos na hora, com a miniatura e o lembrete (critério 7, cenário 39)', async () => {
-    const owner = await create('/documents', { person_id: people.bruno, type_id: TYPES.cnh, expires_on: '2027-07-20' });
+    const owner = await create('/documents', { person_ids: [people.bruno], type_id: TYPES.cnh, expires_on: '2027-07-20' });
     const first = (await upload(pdf())).hash;
     const attachment = await create('/attachments', attachFields(owner.id, first));
     const second = (await upload(pdf(2))).hash;
@@ -596,6 +596,17 @@ describe('permissões', () => {
       );
     expect(await status(web)).toEqual({ ana: 200, bruno: 200, davi: 200, helena: 200 });
     expect(await status(brunoWeb)).toEqual({ ana: 404, bruno: 200, davi: 200, helena: 404 });
+  });
+
+  it('documento de várias pessoas: o membro vê se for uma delas ou responsável por uma; abrir grava a lista', async () => {
+    const shared = await document(people.ana);
+    await call('PATCH', `/documents/${shared.id}`, { person_ids: [people.ana, people.bruno] });
+    const onlyAna = await document(people.ana);
+    expect((await call('GET', `/documents/${shared.id}/access-log`, undefined, brunoWeb)).statusCode).toBe(200);
+    expect((await call('GET', `/documents/${onlyAna.id}/access-log`, undefined, brunoWeb)).statusCode).toBe(404);
+    // Com Davi na lista, Bruno (responsável por ele) vê o histórico.
+    await call('PATCH', `/documents/${onlyAna.id}`, { person_ids: [people.ana, people.davi] });
+    expect((await call('GET', `/documents/${onlyAna.id}/access-log`, undefined, brunoWeb)).statusCode).toBe(200);
   });
 });
 

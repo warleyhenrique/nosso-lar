@@ -26,7 +26,7 @@ export interface AttachmentFile {
   mime: string;
   thumb_sha256: string | null;
   document_id: string;
-  person_id: string;
+  person_ids: string[];
 }
 
 /** O arquivo de um anexo (o atual ou a versão anterior), se quem pede vê o documento. */
@@ -39,7 +39,7 @@ export async function visibleAttachment(
   if (!canSeeDocuments(actor)) return null;
   const column = version === 'previous' ? 'a.previous_blob_id' : 'a.blob_id';
   const { rows } = await db.query<AttachmentFile>(
-    `select b.sha256, b.mime, b.thumb_sha256, d.id as document_id, d.person_id from attachment a
+    `select b.sha256, b.mime, b.thumb_sha256, d.id as document_id, d.person_ids from attachment a
      join document d on d.id = a.owner_id and d.deleted_at is null
      join blob b on b.sha256 = ${column}
      where a.id = $1 and a.deleted_at is null`,

@@ -2552,7 +2552,7 @@ components:
           type: string
         detail:
           type: string
-          description: '"em Mercado", "CNH · Ana", "Arquivada" ou o parentesco. Ausente quando não há.'
+          description: '"em Mercado", "CNH · Ana e Bruno", "Arquivada" ou o parentesco. Ausente quando não há.'
         date:
           type: string
           format: date
@@ -4143,14 +4143,25 @@ components:
     Document:
       type: object
       additionalProperties: false
-      required: [id, person_id, type_id]
+      required: [id, person_ids, type_id]
       properties:
         id:
           type: string
           format: uuid
+        person_ids:
+          type: array
+          description: As pessoas do documento. A primeira é a do aviso de validade.
+          minItems: 1
+          maxItems: 200
+          uniqueItems: true
+          items:
+            type: string
+            format: uuid
         person_id:
           type: string
           format: uuid
+          deprecated: true
+          description: A primeira de `person_ids`, para o app até a versão 250. Vindo do app, vira `[person_id]`; se vierem os dois, vale `person_ids`.
         type_id:
           type: string
           format: uuid
@@ -4183,11 +4194,22 @@ components:
       type: object
       additionalProperties: false
       minProperties: 1
-      description: Ausente não muda; `null` apaga o valor. `person_id` e `type_id` não se apagam.
+      description: Ausente não muda; `null` apaga o valor. `person_ids` e `type_id` não se apagam.
       properties:
+        person_ids:
+          type: array
+          description: As pessoas do documento. A primeira é a do aviso de validade.
+          minItems: 1
+          maxItems: 200
+          uniqueItems: true
+          items:
+            type: string
+            format: uuid
         person_id:
           type: string
           format: uuid
+          deprecated: true
+          description: A primeira de `person_ids`, para o app até a versão 250. Vindo do app, vira `[person_id]`; se vierem os dois, vale `person_ids`.
         type_id:
           type: string
           format: uuid
@@ -4225,11 +4247,17 @@ components:
     DocumentCreate:
       type: object
       additionalProperties: false
-      required: [person_id, type_id]
+      required: [person_ids, type_id]
       properties:
-        person_id:
-          type: string
-          format: uuid
+        person_ids:
+          type: array
+          description: As pessoas do documento. A primeira é a do aviso de validade.
+          minItems: 1
+          maxItems: 200
+          uniqueItems: true
+          items:
+            type: string
+            format: uuid
         type_id:
           type: string
           format: uuid
