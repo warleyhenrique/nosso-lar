@@ -48,7 +48,9 @@ class HealthRoomTest {
     private val engine = SyncEngine(store)
 
     @Before
-    fun clean() = EmergencyFiles.of(context).deleteAll()
+    fun clean() {
+        EmergencyFiles.of(context).deleteAll()
+    }
 
     @After
     fun close() {
