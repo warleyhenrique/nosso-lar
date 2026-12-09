@@ -236,10 +236,11 @@ class HealthScreenSampleTest {
         // A criança tem o interruptor; o adulto não.
         compose.onNodeWithText("Abrir a ficha sem PIN neste celular").performScrollTo().assertIsDisplayed()
         png("saude-ficha-form.png")
-        compose.onNodeWithText("Condições").performScrollTo().performClick()
-        compose.onAllNodesWithText("Condições").onFirst().performTextInput("asma")
+        // Os campos de texto, de cima para baixo: alergias, condições.
+        compose.onAllNodes(hasSetTextAction())[1].performScrollTo().performTextInput("asma")
         compose.onNodeWithText("Salvar").performScrollTo().performClick()
         compose.runOnIdle {
+            assertEquals(1, saved.size, "gravações: $saved")
             val (id, fields, entity) = saved.single()
             assertEquals(cardId("p-davi"), id)
             assertEquals(EMERGENCY_CARD, entity)
