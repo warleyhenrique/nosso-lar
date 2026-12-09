@@ -269,11 +269,14 @@ private fun watchHome(database: LarDatabase): Flow<HomeState> {
             dao.watchDocumentTypes(),
             dao.watchDeleting(),
         ) { documents, types, deleting ->
-            // Apagar a pessoa apaga os documentos dela: já somem junto.
+            // Apagar a pessoa apaga os documentos só dela: já somem junto. O dividido fica com as outras.
             val kept =
                 documents
                     .map { it.toLocal() }
-                    .filterNot { it.id in deleting || it.text("person_id") in deleting }
+                    .filterNot { document ->
+                        val people = document.ids("person_ids")
+                        document.id in deleting || (people.isNotEmpty() && deleting.containsAll(people))
+                    }
             kept to types.map { it.toLocal() }.filterNot { it.id in deleting }
         }
     val files =

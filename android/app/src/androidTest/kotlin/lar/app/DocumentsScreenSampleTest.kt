@@ -75,15 +75,15 @@ private val family =
             listOf(
                 row(
                     "d-cnh",
-                    "person_id" to "p-ana",
+                    "person_ids" to listOf("p-ana"),
                     "type_id" to "cnh",
                     "number" to "00123456789",
                     "expires_on" to "2027-07-20",
                 ),
-                row("d-rg", "person_id" to "p-davi", "type_id" to "rg", "number" to "12.345.678-9"),
+                row("d-rg", "person_ids" to listOf("p-davi"), "type_id" to "rg", "number" to "12.345.678-9"),
                 row(
                     "d-plan",
-                    "person_id" to "p-davi",
+                    "person_ids" to listOf("p-davi"),
                     "type_id" to "plan",
                     "title" to "Plano de saúde",
                     "expires_on" to "2028-01-31",

@@ -94,7 +94,15 @@ private val family =
                 row("r-cnh", "origin" to "expiry", "linked_id" to "d-cnh").with("recipient_user_ids", "u-ana"),
             ),
         documentTypes = listOf(row("cnh", "name" to "CNH", "notice_days" to "60")),
-        documents = listOf(row("d-cnh", "person_id" to "p-ana", "type_id" to "cnh", "expires_on" to "2027-07-20")),
+        documents =
+            listOf(
+                row(
+                    "d-cnh",
+                    "person_ids" to listOf("p-ana"),
+                    "type_id" to "cnh",
+                    "expires_on" to "2027-07-20",
+                ),
+            ),
         lists = listOf(row("l-mercado", "name" to "Mercado", "kind" to "shopping")),
         items = listOf(row("i-1", "list_id" to "l-mercado", "text" to "Leite")),
     )

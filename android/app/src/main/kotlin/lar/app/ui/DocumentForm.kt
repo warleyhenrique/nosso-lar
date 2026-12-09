@@ -69,8 +69,8 @@ internal fun DocumentForm(
 ) {
     // Como estava ao abrir: salvar não desfaz o que outro mudou e ninguém aqui tocou.
     val before = remember(row?.id) { row?.let(::documentDraftOf) }
-    val start = before ?: DocumentDraft(personId = person)
-    var owner by rememberSaveable { mutableStateOf(start.personId) }
+    val start = before ?: DocumentDraft(personIds = listOfNotNull(person))
+    var owners by rememberSaveable { mutableStateOf(start.personIds) }
     var type by rememberSaveable { mutableStateOf(start.typeId) }
     var title by rememberSaveable { mutableStateOf(start.title) }
     var number by rememberSaveable { mutableStateOf(start.number) }
@@ -85,7 +85,7 @@ internal fun DocumentForm(
     var preparing by remember { mutableStateOf(false) }
     val draft =
         DocumentDraft(
-            owner,
+            owners,
             type,
             title,
             number,
@@ -104,9 +104,14 @@ internal fun DocumentForm(
         )
         Text("De quem", style = MaterialTheme.typography.labelLarge)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(LarTheme.spacing.sm)) {
+            val everyone = state.people.map { it.id }
             state.people.sortedBy { !livesHere(it) }.forEach {
-                LarFilterChip(shownName(it), owner == it.id, { owner = it.id })
+                val on = it.id in owners
+                LarFilterChip(shownName(it), on, { owners = if (on) owners - it.id else owners + it.id })
             }
+            // Uma cópia das pessoas de agora: quem for cadastrado depois não entra.
+            val all = everyone.isNotEmpty() && owners.containsAll(everyone)
+            LarFilterChip("Toda a família", all, { owners = if (all) emptyList() else everyone })
         }
         Text("Tipo", style = MaterialTheme.typography.labelLarge)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(LarTheme.spacing.sm)) {

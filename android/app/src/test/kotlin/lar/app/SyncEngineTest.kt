@@ -454,6 +454,38 @@ class SyncEngineTest {
         }
 
     @Test
+    fun `documento da casa so com person_ids e o person_id do app antigo e ignorado`() =
+        runTest {
+            val incoming =
+                listOf(
+                    Incoming(
+                        "d",
+                        "upsert",
+                        JsonObject(
+                            mapOf(
+                                "person_ids" to JsonArray(listOf(JsonPrimitive("p-ana"), JsonPrimitive("p-bruno"))),
+                                "person_id" to JsonPrimitive("p-ana"),
+                            ),
+                        ),
+                        mapOf("person_ids" to 3L, "person_id" to 3L),
+                        "document",
+                    ),
+                )
+            val transport =
+                object : SyncTransport {
+                    override suspend fun push(changes: List<PendingMutation>) = emptyList<Outcome>()
+
+                    override suspend fun pull(after: Long) = Page(incoming, 1, hasMore = false)
+                }
+
+            a.engine.sync(transport)
+
+            val row = a.store.people["d"]!!
+            assertEquals(setOf("person_ids"), row.values.keys)
+            assertEquals(setOf("person_ids"), row.versions.keys)
+        }
+
+    @Test
     fun `lista vazia num item sem lista nao vira mudanca`() =
         runTest {
             val id = a.engine.write(null, text("name" to "filhos"), "group")

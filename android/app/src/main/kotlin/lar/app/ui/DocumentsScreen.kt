@@ -49,12 +49,14 @@ import lar.app.documents.ExpiryTone
 import lar.app.documents.PickedFile
 import lar.app.documents.byPerson
 import lar.app.documents.documentName
+import lar.app.documents.documentPeople
 import lar.app.documents.expiresOn
 import lar.app.documents.expiring
 import lar.app.documents.expiryOf
 import lar.app.documents.filesOf
 import lar.app.documents.matches
 import lar.app.documents.noticeOf
+import lar.app.documents.peopleText
 import lar.app.documents.seesAccessLog
 import lar.app.documents.shortNumber
 import lar.app.documents.typeName
@@ -65,6 +67,7 @@ import lar.app.files.Loaded
 import lar.app.files.NOT_ACCEPTED
 import lar.app.files.PHOTO
 import lar.app.lists.isChild
+import lar.app.people.ids
 import lar.app.people.shownName
 import lar.app.sync.DOCUMENT
 import lar.app.sync.LocalRow
@@ -290,7 +293,7 @@ private fun Listed(
         modifier = Modifier.fillMaxWidth(),
         leadingIcon = R.drawable.ms_search,
     )
-    val theirs = state.documents.filter { chosen == null || it.text("person_id") == chosen.id }
+    val theirs = state.documents.filter { chosen == null || chosen.id in it.ids("person_ids") }
     if (theirs.isEmpty() && chosen != null) {
         val name = shownName(chosen)
         EmptyState(R.drawable.ms_description, "Nada de $name por aqui.", "")
@@ -312,12 +315,14 @@ private fun Listed(
             ExpiringRows(state, urgent, today, open)
         }
     }
-    byPerson(found, state.people, state.documentTypes).forEach { (owner, documents) ->
-        Column(verticalArrangement = Arrangement.spacedBy(LarTheme.spacing.sm)) {
-            Owner(owner)
-            Rows(state, documents, today, open)
+    byPerson(found, state.people, state.documentTypes)
+        .filter { (owner, _) -> chosen == null || owner.id == chosen.id }
+        .forEach { (owner, documents) ->
+            Column(verticalArrangement = Arrangement.spacedBy(LarTheme.spacing.sm)) {
+                Owner(owner)
+                Rows(state, documents, today, open)
+            }
         }
-    }
 }
 
 /** O destaque de validade é compacto; os detalhes completos continuam agrupados por pessoa abaixo. */
@@ -331,7 +336,8 @@ private fun ExpiringRows(
     LarCard {
         documents.forEachIndexed { index, document ->
             if (index > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-            val owner = state.people.find { it.id == document.text("person_id") }?.let(::shownName)
+            val owner =
+                peopleText(documentPeople(document, state.people).map(::shownName)).ifEmpty { null }
             val status = expiryOf(document, state.documentTypes, today)?.text
             ListRow(
                 title = documentName(document, state.documentTypes),
@@ -465,11 +471,11 @@ private fun DocumentDetail(
     var history by rememberSaveable { mutableStateOf(false) }
     val context = LocalContext.current
     val name = documentName(document, state.documentTypes)
-    val owner = state.people.find { it.id == document.text("person_id") }
+    val owners = documentPeople(document, state.people)
     DocumentColumn {
         LarIconButton(R.drawable.ms_arrow_back, "Voltar", back)
         Text(name, Modifier.heading(), style = MaterialTheme.typography.headlineLarge)
-        owner?.let { Owner(it) }
+        owners.forEach { Owner(it) }
         ExpiryChip(state, document, today)
         document.rejection?.let { Rejection(it) }
         FilesSection(state, document.id, actions, view)
@@ -505,14 +511,14 @@ private fun DocumentDetail(
         } else {
             LarButton("Renovar", { renewing = true }, variant = LarButtonVariant.Secondary, icon = R.drawable.ms_sync)
         }
-        if (seesAccessLog(state.role, state.userId, state.users, owner)) {
+        if (seesAccessLog(state.role, state.userId, state.users, owners)) {
             LarButton("Quem abriu", { history = true }, variant = LarButtonVariant.Ghost, icon = R.drawable.ms_history)
         }
         LarButton("Apagar documento", { deleting = true }, variant = LarButtonVariant.Danger)
     }
     if (history) AccessDialog(state, document.id, actions) { history = false }
     if (deleting) {
-        val whose = owner?.let { " de ${shownName(it)}" }.orEmpty()
+        val whose = owners.takeIf { it.isNotEmpty() }?.let { " de ${peopleText(it.map(::shownName))}" }.orEmpty()
         ConfirmDialog(
             title = "Apagar “$name$whose”?",
             text = "Some do servidor e dos celulares. Não dá para desfazer.",

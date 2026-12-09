@@ -45,6 +45,8 @@ import lar.app.agenda.clock
 import lar.app.agenda.fullDate
 import lar.app.agenda.weekdayName
 import lar.app.documents.documentName
+import lar.app.documents.documentPeople
+import lar.app.documents.peopleText
 import lar.app.files.PHOTO
 import lar.app.lists.isChild
 import lar.app.people.shownName
@@ -346,7 +348,8 @@ private fun title(
     val id = reminder.text("linked_id")
     val document = state.documents.find { it.id == id }
     if (document != null) {
-        val whose = state.people.find { it.id == document.text("person_id") }?.let { " de ${shownName(it)}" }
+        val owners = documentPeople(document, state.people)
+        val whose = owners.takeIf { it.isNotEmpty() }?.let { " de ${peopleText(it.map(::shownName))}" }
         return documentName(document, state.documentTypes) + whose.orEmpty()
     }
     return (state.events + state.tasks).find { it.id == id }?.text("title").orEmpty()

@@ -6,6 +6,8 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.intOrNull
 import lar.app.lists.textKey
+import lar.app.people.idList
+import lar.app.people.ids
 import lar.app.people.shownName
 import lar.app.sync.LocalRow
 import java.time.LocalDate
@@ -108,13 +110,26 @@ fun matches(
 /** Na lista só o fim do número aparece: o número inteiro fica no documento. */
 fun shortNumber(number: String): String = if (number.length <= 4) number else "final ${number.takeLast(4)}"
 
-/** Cada pessoa com os documentos dela, por nome. Quem não tem nenhum não aparece. */
+/** "Ana", "Ana e Bruno", "Ana, Bruno e Clara". */
+fun peopleText(names: List<String>): String =
+    if (names.size < 2) names.firstOrNull().orEmpty() else "${names.dropLast(1).joinToString(", ")} e ${names.last()}"
+
+/** As pessoas do documento, na ordem dele. */
+fun documentPeople(
+    document: LocalRow,
+    people: List<LocalRow>,
+): List<LocalRow> = document.ids("person_ids").mapNotNull { id -> people.find { it.id == id } }
+
+/** Cada pessoa com os documentos dela, por nome. O dividido aparece no grupo de cada uma. */
 fun byPerson(
     documents: List<LocalRow>,
     people: List<LocalRow>,
     types: List<LocalRow>,
 ): List<Pair<LocalRow, List<LocalRow>>> {
-    val theirs = documents.groupBy { it.text("person_id") }
+    val theirs =
+        documents
+            .flatMap { document -> document.ids("person_ids").map { it to document } }
+            .groupBy({ it.first }, { it.second })
     return people
         .filter { it.id in theirs }
         .sortedBy { textKey(shownName(it)) }
@@ -122,7 +137,8 @@ fun byPerson(
 }
 
 data class DocumentDraft(
-    val personId: String? = null,
+    /** Na ordem da escolha: a primeira é a do aviso de validade. */
+    val personIds: List<String> = emptyList(),
     val typeId: String? = null,
     val title: String = "",
     val number: String = "",
@@ -135,7 +151,7 @@ data class DocumentDraft(
 
 fun documentDraftOf(document: LocalRow): DocumentDraft =
     DocumentDraft(
-        personId = document.text("person_id"),
+        personIds = document.ids("person_ids"),
         typeId = document.text("type_id"),
         title = document.text("title").orEmpty(),
         number = document.text("number").orEmpty(),
@@ -151,7 +167,7 @@ private const val BAD_NOTICE = "A antecedência vai de 1 a 365 dias."
 
 fun documentProblem(draft: DocumentDraft): String? =
     when {
-        draft.personId == null -> "Escolha de quem é."
+        draft.personIds.isEmpty() -> "Escolha de quem é."
         draft.typeId == null -> "Escolha o tipo."
         draft.notice.isNotBlank() && days(draft.notice) == null -> BAD_NOTICE
         else -> null
@@ -160,7 +176,7 @@ fun documentProblem(draft: DocumentDraft): String? =
 private fun fieldsOf(draft: DocumentDraft): Map<String, JsonElement> {
     fun text(value: String?): JsonElement = value?.trim()?.takeIf { it.isNotEmpty() }?.let(::JsonPrimitive) ?: JsonNull
     return mapOf(
-        "person_id" to text(draft.personId),
+        "person_ids" to idList(draft.personIds),
         "type_id" to text(draft.typeId),
         "title" to text(draft.title),
         "number" to text(draft.number),

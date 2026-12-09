@@ -214,11 +214,16 @@ data class DocumentTypeEntity(
     val rejection: String?,
 )
 
-/** Um documento de uma pessoa. A criança não recebe nenhum. */
+/** Um documento de uma ou mais pessoas. A criança não recebe nenhum. */
 @Entity(tableName = "document")
 data class DocumentEntity(
     @PrimaryKey val id: String,
-    @ColumnInfo(name = "person_id") val personId: String,
+    /**
+     * As pessoas, numa lista JSON. A coluna ainda se chama `person_id` (guardava uma pessoa só até o
+     * app 250), para o banco não mudar de esquema; a linha antiga, com um id solto, é lida como lista
+     * de um (`documentPeopleJson`). O nome muda quando a compatibilidade com o app 250 sair.
+     */
+    @ColumnInfo(name = "person_id") val personIds: String,
     @ColumnInfo(name = "type_id") val typeId: String,
     val title: String?,
     val number: String?,

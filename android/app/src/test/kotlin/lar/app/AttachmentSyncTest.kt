@@ -1,6 +1,7 @@
 package lar.app
 
 import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -184,7 +185,7 @@ class AttachmentSyncTest {
     @Test
     fun `o documento vai e o anexo espera o arquivo, com a marca dele`() =
         runTest {
-            val document = engine.write(null, text("person_id" to "p"), DOCUMENT)
+            val document = engine.write(null, mapOf("person_ids" to JsonArray(listOf(JsonPrimitive("p")))), DOCUMENT)
             val attachment = attach()
             val mark = engine.write(null, text("attachment_id" to attachment), KEEP_OFFLINE)
             engine.write(attachment, text("name" to "Verso"), ATTACHMENT)
@@ -217,7 +218,7 @@ class AttachmentSyncTest {
     fun `o que vem depois de um lote inteiro esperando tambem vai`() =
         runTest {
             repeat(201) { attach() }
-            val document = engine.write(null, text("person_id" to "p"), DOCUMENT)
+            val document = engine.write(null, mapOf("person_ids" to JsonArray(listOf(JsonPrimitive("p")))), DOCUMENT)
 
             sync()
 

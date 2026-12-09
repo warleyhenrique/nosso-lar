@@ -40,7 +40,7 @@ private fun mainField(entity: String) =
         TASK_COMPLETION, EVENT_EXCEPTION -> "occurrence_date"
         REMINDER -> "origin"
         REMINDER_ACK -> "occurrence_at"
-        DOCUMENT -> "person_id"
+        DOCUMENT -> "person_ids"
         ATTACHMENT -> "blob_id"
         KEEP_OFFLINE -> "attachment_id"
         else -> "name"
@@ -409,6 +409,8 @@ class SyncEngine(
         val versions = row.versions.toMutableMap()
         val confirmed = row.confirmed.toMutableMap()
         change.fields.forEach { (field, value) ->
+            // A casa ainda manda `person_id` (a primeira pessoa) para o app 250; aqui vale a lista.
+            if (row.entity == DOCUMENT && field == "person_id") return@forEach
             val version = change.versions[field] ?: return@forEach
             if (version <= (versions[field] ?: 0)) return@forEach
             versions[field] = version

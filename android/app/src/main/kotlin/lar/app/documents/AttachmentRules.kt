@@ -43,17 +43,17 @@ fun nextPosition(
     documentId: String,
 ): Long = filesOf(attachments, documentId).maxOfOrNull { (it.text("position")?.toLongOrNull() ?: 0) + 1 } ?: 0
 
-/** "Quem abriu" (docs/02-permissoes.md): o admin, a própria pessoa e quem responde por ela. */
+/** "Quem abriu" (docs/02-permissoes.md): o admin, uma das pessoas do documento e quem responde por alguma. */
 fun seesAccessLog(
     role: String?,
     userId: String?,
     users: List<LocalRow>,
-    person: LocalRow?,
+    people: List<LocalRow>,
 ): Boolean {
     if (role == "admin") return true
-    if (role != "member" || person == null || userId == null) return false
+    if (role != "member" || userId == null) return false
     val mine = users.find { it.id == userId }?.text("person_id")
-    return person.id == mine || userId in person.ids("guardian_user_ids")
+    return people.any { it.id == mine || userId in it.ids("guardian_user_ids") }
 }
 
 /** O arquivo ainda não está na casa: é novo ou foi trocado aqui. */

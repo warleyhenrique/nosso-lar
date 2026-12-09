@@ -16,9 +16,11 @@ import lar.app.agenda.agendaException
 import lar.app.agenda.days
 import lar.app.agenda.weekdayName
 import lar.app.documents.documentName
+import lar.app.documents.documentPeople
 import lar.app.documents.expiresOn
 import lar.app.documents.expiring
 import lar.app.documents.expiringText
+import lar.app.documents.peopleText
 import lar.app.lists.archived
 import lar.app.lists.checked
 import lar.app.lists.orderLists
@@ -140,12 +142,13 @@ private fun expiringAlert(
     today: LocalDate,
 ): Alert.Expiring {
     val name = documentName(document, data.documentTypes)
-    val personId = document.text("person_id")
-    val owner = data.people.find { it.id == personId }
+    val personIds = document.ids("person_ids")
+    val owners = documentPeople(document, data.people)
+    // "Sua CNH" só quando o documento é só meu; dividido, "Contrato de Ana e Bruno".
     val subject =
         when {
-            personId == myPersonId -> yours(name)
-            owner != null -> "$name de ${shownName(owner)}"
+            personIds.size == 1 && personIds.first() == myPersonId -> yours(name)
+            owners.isNotEmpty() -> "$name de ${peopleText(owners.map(::shownName))}"
             else -> name
         }
     val days = ChronoUnit.DAYS.between(today, document.expiresOn())

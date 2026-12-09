@@ -82,6 +82,14 @@ private val TEXT_FIELDS =
 /** O mapa de versões sem a da foto (migração 3 para 4). */
 fun withoutPhotoVersion(versions: String): String = JsonObject(parse(versions) - PHOTO).toString()
 
+/** A coluna `person_id` do documento: um id solto (app até o 250) ou uma lista JSON. Sempre devolve a lista. */
+fun documentPeopleJson(stored: String): String =
+    when {
+        stored.isBlank() -> "[]"
+        stored.trimStart().startsWith("[") -> stored
+        else -> JsonArray(listOf(JsonPrimitive(stored))).toString()
+    }
+
 fun withoutRecurrenceVersion(versions: String): String = JsonObject(parse(versions) - "recurrence").toString()
 
 private fun parse(json: String): JsonObject = Json.parseToJsonElement(json).jsonObject
@@ -192,7 +200,7 @@ fun DocumentTypeEntity.toLocal(): LocalRow {
 
 fun DocumentEntity.toLocal(): LocalRow {
     val values = mutableMapOf<String, JsonElement>()
-    values.putText("person_id", personId)
+    values.putList("person_ids", documentPeopleJson(personIds))
     values.putText("type_id", typeId)
     values.putText("title", title)
     values.putText("number", number)
@@ -270,7 +278,7 @@ private fun LocalRow.toDocumentType() =
 private fun LocalRow.toDocument() =
     DocumentEntity(
         id = id,
-        personId = text("person_id").orEmpty(),
+        personIds = listJson("person_ids"),
         typeId = text("type_id").orEmpty(),
         title = text("title"),
         number = text("number"),
