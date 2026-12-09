@@ -100,7 +100,7 @@ Base: quinta, 10/06/2027, 09:00; o arquivo de situação é o exemplo de `../08-
 12. **Dado** que Ana escolheu "Escuro" na web com o computador no claro, **quando** recarrega a página ou sai e volta à tela Entrar, **então** a página já abre escura; noutro navegador continua "Igual ao computador".
 13. **Dado** a web em "Escuro", **quando** Ana volta para "Igual ao computador" com o computador no claro, **então** a página fica clara na hora.
 14. **Dado** a web em "Escuro", **quando** Ana imprime a lista de compras, **então** o papel sai preto sobre branco.
-15. **Dado** o modo escuro, **quando** os testes de contraste rodam na web e no app, **então** todo texto passa de 4,5:1 e toda borda de campo, ícone e foco passa de 3:1 sobre o seu fundo.
+15. **Dado** o modo escuro, **quando** os testes de contraste rodam na web e no app, **então** todo texto passa de 4,5:1 e toda borda de campo, ícone e foco passa de 3:1 sobre o seu fundo. Ficam fora as marcas decorativas, a cor das pessoas e o `accent` (`../design/tokens.md`).
 16. **Dado** Bruno (membro), **quando** abre Ajustes na web ou no app, **então** vê e muda a Aparência.
 
 ## Fora desta fase
