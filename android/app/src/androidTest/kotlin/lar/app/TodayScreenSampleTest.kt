@@ -195,20 +195,66 @@ class TodayScreenSampleTest {
         compose.onNodeWithText("As notificações do Nosso Lar estão desligadas.", substring = true).assertIsDisplayed()
     }
 
+    private val quiet =
+        family.copy(
+            role = "member",
+            events = emptyList(),
+            tasks = emptyList(),
+            reminders = emptyList(),
+            documents = emptyList(),
+            items = emptyList(),
+        )
+
     @Test
     fun nadaParaHoje() {
-        show(
-            family.copy(
-                role = "member",
-                events = emptyList(),
-                tasks = emptyList(),
-                reminders = emptyList(),
-                documents = emptyList(),
-                items = emptyList(),
-            ),
-        )
+        val chosen = mutableListOf<String>()
+        show(quiet, TodayActions(add = { chosen += it }))
         compose.onNodeWithText("Nada para hoje. Aproveite a manhã.").assertIsDisplayed()
+        compose.onNodeWithText("Nenhuma tarefa para hoje.").assertIsDisplayed()
         png("hoje-vazio.png")
+        compose.onNodeWithText("Semana livre por enquanto.").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Nova tarefa").performScrollTo().performClick()
+        assertEquals(listOf("task"), chosen)
+    }
+
+    @Test
+    fun proximosDiasEProximasTarefas() {
+        val meeting =
+            row(
+                "e-escola",
+                "title" to "Reunião da escola",
+                "starts_at" to "2027-06-15T22:00:00Z",
+                "ends_at" to "2027-06-15T23:00:00Z",
+            )
+        val sign =
+            row("t-agenda", "title" to "Assinar a agenda", "assignee_person_id" to "p-ana", "due_date" to "2027-06-11")
+        val opened = mutableListOf<String>()
+        show(
+            quiet.copy(events = listOf(meeting), tasks = listOf(sign)),
+            TodayActions(openAgenda = { day, _ -> opened += day }),
+        )
+        compose.onNodeWithText("Assinar a agenda").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("amanhã · Ana").assertIsDisplayed()
+        compose.onNodeWithText("Reunião da escola").performScrollTo()
+        compose.onNodeWithContentDescription("ter, 15/06", useUnmergedTree = true).assertIsDisplayed()
+        png("hoje-proximos.png")
+        compose.onNodeWithText("Reunião da escola").performClick()
+        assertEquals(listOf("2027-06-15"), opened)
+    }
+
+    @Test
+    fun aCriancaNaoTemBotaoDeCriar() {
+        show(quiet.copy(role = "child"))
+        compose.onNodeWithText("Nenhuma tarefa para hoje.").assertIsDisplayed()
+        compose.onNodeWithText("Nova tarefa").assertDoesNotExist()
+        compose.onNodeWithText("Novo evento").assertDoesNotExist()
+    }
+
+    @Test
+    fun noPrimeiroSyncNaoHaCartoes() {
+        show(quiet.copy(firstSync = true))
+        compose.onNodeWithText("Agenda de hoje").assertDoesNotExist()
+        compose.onNodeWithText("Nenhuma tarefa para hoje.").assertDoesNotExist()
     }
 
     @Test

@@ -21,14 +21,14 @@ import {
 } from './api';
 import type { ApiError, Me, Task } from './api';
 import { HOME_ZONE } from './agenda-rules';
-import { EmptyState, IconTile, LarButton, LarCard, ListRow, MarkButton, Notice, PageHeader, Segmented, Snackbar } from './components';
+import { DayTile, IconTile, LarButton, LarCard, ListRow, MarkButton, Notice, PageHeader, Segmented, Snackbar } from './components';
 import { errorMessage, OFFLINE } from './messages';
 import { Avatar, shownName } from './people';
 import type { Line } from './reminder-rules';
 import { wallOf } from './recurrence';
 import { dueText, homeToday, markFields, overdue } from './task-rules';
-import { adminText, CARD_LINES, greeting, longDate, nothing, nothingToday, todayOf } from './today-rules';
-import type { Alert, TodayData } from './today-rules';
+import { adminText, CARD_LINES, greeting, longDate, nothingToday, shortDay, todayOf } from './today-rules';
+import type { Alert, Coming, TodayData } from './today-rules';
 import { cx, FOCUS } from './ui/cx';
 
 /** A escolha "Só eu / Família" fica guardada no navegador. */
@@ -68,6 +68,8 @@ export function TodayScreen({ me, onExpired, links }: { me: Me; onExpired: () =>
   const [data, setData] = useState<TodayData | null>(null);
   const [admin, setAdmin] = useState<string[]>([]);
   const [error, setError] = useState('');
+  /** Sem os itens de alguma lista, Compras não diz que não há o que comprar. */
+  const [itemsMissing, setItemsMissing] = useState(false);
   const [onlyMine, setOnlyMine] = useState(() => localStorage.getItem(SCOPE_KEY) === 'mine');
   /** A tarefa recém-marcada, enquanto dá para desfazer. */
   const [marked, setMarked] = useState<{ task: Task; n: number } | null>(null);
@@ -148,6 +150,7 @@ export function TodayScreen({ me, onExpired, links }: { me: Me; onExpired: () =>
         lists: lists.data!,
         items: new Map(shopping.map((list, index) => [list.id, found[index]?.data ?? []])),
       });
+      setItemsMissing(found.some((result) => !result || (result.error && result.error.error !== 'not_found')));
       setAdmin((status?.data?.alerts ?? []).flatMap((alert) => adminText(alert) ?? []));
       setError(silent ? OFFLINE : '');
       if (wrong) fail(wrong);
@@ -268,25 +271,81 @@ export function TodayScreen({ me, onExpired, links }: { me: Me; onExpired: () =>
     else links.reminders();
   }
 
-  function cards() {
-    if (!today || !data) return null;
-    if (nothing(today) && !admin.length) {
+  const people = (ids: string[] | undefined) => (
+    <span className="flex gap-1">
+      {ids?.map((id) => {
+        const one = person(id);
+        return (
+          one && (
+            <span key={id} role="img" aria-label={shownName(one)}>
+              <Avatar person={one} />
+            </span>
+          )
+        );
+      })}
+    </span>
+  );
+
+  /** O botão do cartão sem linhas. A criança vê só a frase. */
+  const create = (kind: AddKind, label: string) => (child ? undefined : { label, onClick: () => add(kind) });
+
+  const taskRow = (task: Task, due: string | undefined) => {
+    const one = person(task.assignee_person_id);
+    return (
+      <ListRow
+        key={task.id}
+        start={<MarkButton checked={false} label={`Feita: ${task.title}`} onClick={() => done(task)} />}
+        title={<RowLink onClick={() => links.tasks(task.id)}>{task.title}</RowLink>}
+        support={[
+          due,
+          assignee(task),
+          // Em "Próximas tarefas" a hora já vem junto do dia.
+          !due && task.due_time?.slice(0, 5),
+          overdue(task, now) && 'Atrasada',
+        ]
+          .filter(Boolean)
+          .join(' · ')}
+        end={one && <Avatar person={one} />}
+      />
+    );
+  };
+
+  function comingRow(line: Coming) {
+    const tile = (
+      <DayTile
+        weekday={shortDay(line.date).slice(0, 3)}
+        day={String(Number(line.date.slice(8)))}
+        label={shortDay(line.date)}
+      />
+    );
+    if (line.kind === 'birthday') {
       return (
-        <EmptyState
-          icon="today"
-          title={nothingToday(now)}
-          action={
-            !child && (
-              <LarButton icon="add" onClick={() => add('event')}>
-                Novo evento
-              </LarButton>
-            )
-          }
-        >
-          O que entrar na agenda aparece aqui.
-        </EmptyState>
+        <ListRow
+          key={line.birthday.key}
+          start={tile}
+          title={<RowLink onClick={() => links.agenda(undefined, line.date)}>{line.birthday.title}</RowLink>}
+          support="Dia todo"
+        />
       );
     }
+    const { item, until } = line;
+    return (
+      <ListRow
+        key={item.key}
+        start={tile}
+        title={
+          <RowLink onClick={() => links.agenda(item.event.id, item.instance.date || line.date)}>
+            {item.instance.title}
+          </RowLink>
+        }
+        support={[item.time || 'Dia todo', until && `até ${shortDay(until)}`].filter(Boolean).join(' · ')}
+        end={people(item.event.participant_ids)}
+      />
+    );
+  }
+
+  function cards() {
+    if (!today || !data) return null;
     const date = homeToday(now);
     const agenda = [
       ...today.birthdays.map((party) => (
@@ -301,23 +360,13 @@ export function TodayScreen({ me, onExpired, links }: { me: Me; onExpired: () =>
           key={item.key}
           title={<RowLink onClick={() => links.agenda(item.event.id, item.instance.date || date)}>{item.instance.title}</RowLink>}
           support={item.time || 'Dia todo'}
-          end={
-            <span className="flex gap-1">
-              {item.event.participant_ids?.map((id) => {
-                const one = person(id);
-                return (
-                  one && (
-                    <span key={id} role="img" aria-label={shownName(one)}>
-                      <Avatar person={one} />
-                    </span>
-                  )
-                );
-              })}
-            </span>
-          }
+          end={people(item.event.participant_ids)}
         />
       )),
     ];
+    const todayTasks = today.tasks.filter((task) => !leaving.includes(task.id));
+    // Só quando hoje não tem o que fazer: é para adiantar.
+    const nextTasks = todayTasks.length ? [] : today.nextTasks.filter((task) => !leaving.includes(task.id));
     // "Ver tudo" abre o módulo do primeiro que ficou de fora.
     const hidden = today.alerts[CARD_LINES];
     return (
@@ -329,33 +378,42 @@ export function TodayScreen({ me, onExpired, links }: { me: Me; onExpired: () =>
             lines={today.alerts.slice(0, CARD_LINES).map(alertRow)}
             all={hidden && (() => (hidden.kind === 'late' ? links.tasks() : links.documents()))}
           />
-          <TodayCard order="order-3" title="Agenda de hoje" lines={agenda.slice(0, CARD_LINES)} all={() => links.agenda()} />
+          <TodayCard
+            order="order-3"
+            title="Agenda de hoje"
+            lines={agenda.slice(0, CARD_LINES)}
+            all={() => links.agenda()}
+            empty={{ text: nothingToday(now), action: create('event', 'Novo evento') }}
+          />
           <TodayCard
             order="order-4"
             title="Tarefas de hoje"
             all={() => links.tasks()}
-            lines={today.tasks
-              .filter((task) => !leaving.includes(task.id))
+            lines={todayTasks.slice(0, CARD_LINES).map((task) => taskRow(task, undefined))}
+            empty={{
+              text: today.allDone ? 'Tudo feito por hoje.' : 'Nenhuma tarefa para hoje.',
+              action: create('task', 'Nova tarefa'),
+            }}
+          />
+          <TodayCard
+            order="order-5"
+            title="Próximas tarefas"
+            all={() => links.tasks()}
+            lines={nextTasks
               .slice(0, CARD_LINES)
-              .map((task) => {
-              const one = person(task.assignee_person_id);
-              return (
-                <ListRow
-                  key={task.id}
-                  start={<MarkButton checked={false} label={`Feita: ${task.title}`} onClick={() => done(task)} />}
-                  title={<RowLink onClick={() => links.tasks(task.id)}>{task.title}</RowLink>}
-                  support={[assignee(task), task.due_time?.slice(0, 5), overdue(task, now) && 'Atrasada']
-                    .filter(Boolean)
-                    .join(' · ')}
-                  end={one && <Avatar person={one} />}
-                />
-              );
-            })}
+              .map((task) => taskRow(task, dueText(task.due_date!, task.due_time, now)))}
           />
         </div>
         <div className={COLUMN}>
           <TodayCard
-            order="order-5"
+            order="order-2"
+            title="Administração"
+            lines={admin.map((text) => (
+              <ListRow key={text} start={<IconTile icon="server" tone="neutral" />} title={text} />
+            ))}
+          />
+          <TodayCard
+            order="order-6"
             title="Lembretes de hoje"
             all={links.reminders}
             lines={today.reminders.slice(0, CARD_LINES).map((line) => (
@@ -366,9 +424,10 @@ export function TodayScreen({ me, onExpired, links }: { me: Me; onExpired: () =>
                 support={wallOf(line.at, myZone()).time}
               />
             ))}
+            empty={{ text: 'Nenhum lembrete para hoje.', action: create('reminder', 'Novo lembrete') }}
           />
           <TodayCard
-            order="order-6"
+            order="order-7"
             title="Compras"
             all={() => links.lists()}
             lines={today.shopping.slice(0, CARD_LINES).map((line) => (
@@ -378,13 +437,14 @@ export function TodayScreen({ me, onExpired, links }: { me: Me; onExpired: () =>
                 title={<RowLink onClick={() => links.lists(line.listId)}>{line.text}</RowLink>}
               />
             ))}
+            empty={itemsMissing ? undefined : { text: 'Nada para comprar.', action: create('item', 'Item de compras') }}
           />
           <TodayCard
-            order="order-2 min-[1100px]:order-last"
-            title="Administração"
-            lines={admin.map((text) => (
-              <ListRow key={text} start={<IconTile icon="server" tone="neutral" />} title={text} />
-            ))}
+            order="order-8"
+            title="Próximos dias"
+            all={() => links.agenda()}
+            lines={today.coming.slice(0, CARD_LINES).map(comingRow)}
+            empty={{ text: 'Semana livre por enquanto.' }}
           />
         </div>
       </div>
@@ -446,30 +506,43 @@ function RowLink({ onClick, children }: { onClick: () => void; children: ReactNo
   );
 }
 
-/** Um cartão do Hoje: o título, as linhas e o "Ver tudo". Sem linhas, não aparece. */
+/** Um cartão do Hoje: o título, as linhas e o "Ver tudo". Sem linhas, mostra `empty` ou não aparece. */
 function TodayCard({
   title,
   lines,
   all,
   order,
+  empty,
 }: {
   title: string;
   lines: ReactNode[];
   all?: () => void;
   order: string;
+  empty?: { text: string; action?: { label: string; onClick: () => void } };
 }) {
-  if (!lines.length) return null;
+  if (!lines.length && !empty) return null;
   return (
     <LarCard aria-label={title} className={order}>
       <div className="flex min-h-11 items-center justify-between gap-3">
         <h2 className="m-0 font-display text-headline-sm text-on-surface">{title}</h2>
-        {all && (
+        {all && lines.length > 0 && (
           <LarButton variant="ghost" aria-label={`Ver tudo de ${title}`} onClick={all}>
             Ver tudo
           </LarButton>
         )}
       </div>
-      <div>{lines}</div>
+      {lines.length ? (
+        <div>{lines}</div>
+      ) : (
+        <div className="flex flex-col items-start gap-2">
+          <p className="m-0 text-body-md text-on-surface-variant">{empty!.text}</p>
+          {empty!.action && (
+            <LarButton variant="ghost" icon="add" onClick={empty!.action.onClick} className="-ml-3">
+              {empty!.action.label}
+            </LarButton>
+          )}
+        </div>
+      )}
     </LarCard>
   );
 }

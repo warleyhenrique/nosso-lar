@@ -35,7 +35,7 @@ Quando a tela do Stitch for implementada, estas frases e escolhas **não** passa
 
 Do `tarefas.html` não passam: "Criar" (fica "Nova tarefa"); "Concluídas" ("Feitas"); "Responsável" como quem faz a tarefa ("Quem faz"); as abas "Da família", "Minhas" e "Atrasadas" (fica o seletor de agrupamento Por pessoa, Por etiqueta, Por data); "Mensal" na linha (os textos são os da repetição, como "Todo mês"); a etiqueta "Manutenção", que não é de fábrica. Também não passam o campo "Adicionar tarefa rápida" (fica o botão "Nova tarefa") e "responsável" no subtítulo.
 
-Do `hoje.html` não passam: "Próximos dias", Remédios, calorias, "Planejar a semana" e a frase sobre alarmes sincronizados.
+Do `hoje.html` passa "Próximos dias" (F1.7b), com "Ver tudo" no lugar de "Ver mês", o título de aniversário da Agenda e "Dia todo". Não passam: Remédios, calorias, "Planejar a semana" e a frase sobre alarmes sincronizados.
 
 Do `ajustes.html` não passam: "Gerenciar aparelhos"; a frase de apoio de "Aparência" (ficam o título e as três escolhas de `../modulos/ajustes.md`); "Nosso Lar v1.4.2 (Web + Android)"; "Sincronizado com o aplicativo Android"; "Em funcionamento" fixo; e o endereço `http://` local (mostra o da casa).
 

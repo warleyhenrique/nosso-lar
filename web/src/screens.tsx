@@ -267,7 +267,8 @@ export function HomeScreen({
 
   const openEventIn = (eventId?: string, date?: string) => {
     navigate(AGENDA_PATH);
-    if (eventId) setOpenEvent({ eventId, date: date ?? '' });
+    // Só com a data, a Agenda abre naquele dia.
+    if (eventId || date) setOpenEvent({ eventId: eventId ?? '', date: date ?? '' });
   };
   const openTaskIn = (id?: string) => {
     navigate(TASKS_PATH);

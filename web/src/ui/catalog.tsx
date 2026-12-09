@@ -11,6 +11,7 @@ import {
   EmptyState,
   FilterChips,
   IconButton,
+  DayTile,
   IconTile,
   LarButton,
   LarCard,
@@ -217,6 +218,7 @@ export function Catalog() {
           <IconTile icon="shopping" />
           <IconTile icon="family" size={48} />
           <IconTile icon="document" tone="neutral" />
+          <DayTile weekday="sex" day="11" label="sex, 11/06" />
         </div>
       </Block>
       <Block title="Avisos">

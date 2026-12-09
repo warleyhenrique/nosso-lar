@@ -45,18 +45,20 @@ import lar.app.tasks.homeNow
 import lar.app.tasks.overdue
 import lar.app.today.Alert
 import lar.app.today.CARD_LINES
+import lar.app.today.Coming
 import lar.app.today.Today
 import lar.app.today.TodayData
 import lar.app.today.adminText
 import lar.app.today.greeting
 import lar.app.today.longDate
 import lar.app.today.nothingToday
+import lar.app.today.shortDay
 import lar.app.today.statusAge
 import lar.app.today.todayOf
 import lar.app.today.unpackAlerts
 import lar.app.ui.kit.AddOption
 import lar.app.ui.kit.AddSheet
-import lar.app.ui.kit.EmptyState
+import lar.app.ui.kit.DayTile
 import lar.app.ui.kit.LarButton
 import lar.app.ui.kit.LarButtonSize
 import lar.app.ui.kit.LarButtonVariant
@@ -202,19 +204,20 @@ internal fun TodayContent(
                 }
                 Banners(state, actions.dismissNotice)
                 AlarmWarnings(health)
-                if (today.empty && admin.isEmpty()) {
-                    if (!state.firstSync) NothingToday(now, child) { actions.add(ADD_EVENT) }
-                    return@Column
+                // Enquanto os dados chegam, nenhum cartão diz que não há nada (a faixa já avisa).
+                if (state.firstSync) return@Column
+                val mark = { task: LocalRow ->
+                    actions.done(task)
+                    marked = task
                 }
                 AlertsCard(state, today, now, actions)
                 AdminCard(admin, state, now)
                 AgendaCard(state, today, now, zone, actions)
-                TasksCard(state, today, now, actions) { task ->
-                    actions.done(task)
-                    marked = task
-                }
-                RemindersCard(today, zone, actions)
-                ShoppingCard(today, actions)
+                TasksCard(state, today, now, actions, mark)
+                NextTasksCard(state, today, now, actions, mark)
+                RemindersCard(state, today, zone, actions)
+                ShoppingCard(state, today, actions)
+                ComingCard(state, today, now, actions)
             }
         }
         marked?.let { task ->
@@ -237,17 +240,20 @@ internal fun TodayContent(
     }
 }
 
-@Composable
-private fun NothingToday(
-    now: Instant,
-    child: Boolean,
-    newEvent: () -> Unit,
-) {
-    EmptyState(R.drawable.ms_today, nothingToday(now), "O que entrar na agenda aparece aqui.")
-    if (!child) {
-        LarButton("Novo evento", newEvent, Modifier.fillMaxWidth(), icon = R.drawable.ms_add)
-    }
-}
+/** A frase do cartão sem linhas e o botão de criar, que a criança não vê. */
+private class Empty(
+    val text: String,
+    val action: String? = null,
+    val onClick: () -> Unit = {},
+)
+
+private fun emptyCard(
+    state: HomeState,
+    actions: TodayActions,
+    text: String,
+    action: String,
+    kind: String,
+) = Empty(text, action.takeUnless { isChild(state.role) }) { actions.add(kind) }
 
 /** Um cartão do Hoje: o título, as linhas separadas e o "Ver tudo". */
 @Composable
@@ -255,8 +261,9 @@ private fun TodayCard(
     title: String,
     lines: List<@Composable () -> Unit>,
     all: (() -> Unit)?,
+    empty: Empty? = null,
 ) {
-    if (lines.isEmpty()) return
+    if (lines.isEmpty() && empty == null) return
     LarCard {
         Row(
             Modifier.fillMaxWidth().padding(start = LarTheme.spacing.md, end = LarTheme.spacing.sm),
@@ -267,7 +274,7 @@ private fun TodayCard(
                 Modifier.weight(1f).padding(vertical = 12.dp),
                 style = MaterialTheme.typography.titleMedium,
             )
-            if (all != null) {
+            if (all != null && lines.isNotEmpty()) {
                 LarButton(
                     "Ver tudo",
                     all,
@@ -280,6 +287,24 @@ private fun TodayCard(
         lines.forEach { line ->
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
             line()
+        }
+        if (lines.isEmpty() && empty != null) {
+            Column(Modifier.padding(horizontal = LarTheme.spacing.md).padding(bottom = LarTheme.spacing.sm)) {
+                Text(
+                    empty.text,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                if (empty.action != null) {
+                    LarButton(
+                        empty.action,
+                        empty.onClick,
+                        variant = LarButtonVariant.Ghost,
+                        size = LarButtonSize.Sm,
+                        icon = R.drawable.ms_add,
+                    )
+                }
+            }
         }
     }
 }
@@ -422,7 +447,12 @@ private fun AgendaCard(
         val marker: @Composable () -> Unit = { NowMarker() }
         if (at <= shown.size) shown.add(at, marker)
     }
-    TodayCard("Agenda de hoje", shown, open.takeIf { lines.isNotEmpty() })
+    TodayCard(
+        "Agenda de hoje",
+        shown,
+        open,
+        emptyCard(state, actions, nothingToday(now), "Novo evento", ADD_EVENT),
+    )
 }
 
 @Composable
@@ -460,27 +490,37 @@ private fun TasksCard(
     actions: TodayActions,
     mark: (LocalRow) -> Unit,
 ) {
+    val text = if (today.allDone) "Tudo feito por hoje." else "Nenhuma tarefa para hoje."
     TodayCard(
         "Tarefas de hoje",
         today.tasks.take(CARD_LINES).map { task ->
             @Composable {
-                val title = task.text("title").orEmpty()
-                val person = state.people.find { it.id == task.text("assignee_person_id") }
                 val hour = task.dueTime()?.let(::clock)
                 val late = if (overdue(task, now)) "Atrasada" else null
-                ListRow(
-                    title = title,
-                    modifier = Modifier.clickable(role = Role.Button) { actions.openTask(task.id) },
-                    support = listOfNotNull(assigneeName(state, task), hour, late).joinToString(" · ").ifEmpty { null },
-                    leading = {
-                        LarCheckbox(
-                            false,
-                            { mark(task) },
-                            modifier = Modifier.semantics { contentDescription = "Feita: $title" },
-                        )
-                    },
-                    trailing = { person?.let { Face(it) } },
-                )
+                TaskLine(state, task, listOf(assigneeName(state, task), hour, late), actions, mark)
+            }
+        },
+        { actions.openTask(null) },
+        emptyCard(state, actions, text, "Nova tarefa", ADD_TASK),
+    )
+}
+
+/** Só quando hoje não tem o que fazer: é para adiantar. */
+@Composable
+private fun NextTasksCard(
+    state: HomeState,
+    today: Today,
+    now: Instant,
+    actions: TodayActions,
+    mark: (LocalRow) -> Unit,
+) {
+    if (today.tasks.isNotEmpty()) return
+    TodayCard(
+        "Próximas tarefas",
+        today.nextTasks.take(CARD_LINES).map { task ->
+            @Composable {
+                val due = task.dueDate()?.let { dueText(it, task.dueTime(), homeNow(now).toLocalDate()) }
+                TaskLine(state, task, listOf(due, assigneeName(state, task)), actions, mark)
             }
         },
         { actions.openTask(null) },
@@ -488,7 +528,88 @@ private fun TasksCard(
 }
 
 @Composable
+private fun TaskLine(
+    state: HomeState,
+    task: LocalRow,
+    support: List<String?>,
+    actions: TodayActions,
+    mark: (LocalRow) -> Unit,
+) {
+    val title = task.text("title").orEmpty()
+    val person = state.people.find { it.id == task.text("assignee_person_id") }
+    ListRow(
+        title = title,
+        modifier = Modifier.clickable(role = Role.Button) { actions.openTask(task.id) },
+        support = support.filterNotNull().joinToString(" · ").ifEmpty { null },
+        leading = {
+            LarCheckbox(
+                false,
+                { mark(task) },
+                modifier = Modifier.semantics { contentDescription = "Feita: $title" },
+            )
+        },
+        trailing = { person?.let { Face(it) } },
+    )
+}
+
+@Composable
+private fun ComingCard(
+    state: HomeState,
+    today: Today,
+    now: Instant,
+    actions: TodayActions,
+) {
+    val tomorrow = homeNow(now).toLocalDate().plusDays(1)
+    TodayCard(
+        "Próximos dias",
+        today.coming.take(CARD_LINES).map { line ->
+            @Composable {
+                val tile: @Composable () -> Unit = {
+                    DayTile(
+                        shortDay(line.date).take(3),
+                        line.date.dayOfMonth.toString(),
+                        shortDay(line.date),
+                        Modifier.padding(start = LarTheme.spacing.sm),
+                    )
+                }
+                when (line) {
+                    is Coming.Party ->
+                        ListRow(
+                            title = line.birthday.title,
+                            modifier =
+                                Modifier.clickable(role = Role.Button) {
+                                    actions.openAgenda(line.date.toString(), null)
+                                },
+                            support = "Dia todo",
+                            leading = tile,
+                        )
+                    is Coming.Meeting -> {
+                        val item = line.item
+                        val who = item.event.participantIds.mapNotNull { id -> state.people.find { it.id == id } }
+                        val until = line.until?.let { "até ${shortDay(it)}" }
+                        ListRow(
+                            title = item.instance.title,
+                            modifier =
+                                Modifier.clickable(role = Role.Button) {
+                                    actions.openAgenda(line.date.toString(), "${item.event.id}|${item.instance.date}")
+                                },
+                            support =
+                                listOfNotNull(item.time?.let(::clock) ?: "Dia todo", until).joinToString(" · "),
+                            leading = tile,
+                            trailing = { who.forEach { Face(it) } },
+                        )
+                    }
+                }
+            }
+        },
+        { actions.openAgenda(tomorrow.toString(), null) },
+        Empty("Semana livre por enquanto."),
+    )
+}
+
+@Composable
 private fun RemindersCard(
+    state: HomeState,
     today: Today,
     zone: ZoneId,
     actions: TodayActions,
@@ -510,11 +631,13 @@ private fun RemindersCard(
             }
         },
         actions.openReminders,
+        emptyCard(state, actions, "Nenhum lembrete para hoje.", "Novo lembrete", ADD_REMINDER),
     )
 }
 
 @Composable
 private fun ShoppingCard(
+    state: HomeState,
     today: Today,
     actions: TodayActions,
 ) {
@@ -534,5 +657,6 @@ private fun ShoppingCard(
             }
         },
         { actions.openList(null) },
+        emptyCard(state, actions, "Nada para comprar.", "Item de compras", ADD_ITEM),
     )
 }

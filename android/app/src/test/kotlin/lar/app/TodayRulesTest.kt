@@ -7,15 +7,18 @@ import lar.app.tasks.Recurrence
 import lar.app.tasks.toJson
 import lar.app.today.AdminAlert
 import lar.app.today.Alert
+import lar.app.today.Coming
 import lar.app.today.TodayData
 import lar.app.today.adminText
 import lar.app.today.greeting
 import lar.app.today.longDate
 import lar.app.today.nothingToday
 import lar.app.today.packAlerts
+import lar.app.today.shortDay
 import lar.app.today.todayOf
 import lar.app.today.unpackAlerts
 import java.time.Instant
+import java.time.LocalDate
 import java.time.ZoneId
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -112,6 +115,12 @@ private val bruno = house.copy(userId = "u-bruno")
 
 private fun List<lar.app.sync.LocalRow>.titles() = map { it.text("title") }
 
+private fun Coming.title() =
+    when (this) {
+        is Coming.Party -> birthday.title
+        is Coming.Meeting -> item.instance.title
+    }
+
 class TodayRulesTest {
     @Test
     fun `criterio 1, o Bruno ve o lixo e a roupa`() {
@@ -176,6 +185,58 @@ class TodayRulesTest {
             )
         val mine = todayOf(house.copy(events = listOf(party)), THURSDAY, ZONE, onlyMine = true)
         assertEquals(listOf("Churrasco"), mine.events.map { it.instance.title })
+    }
+
+    @Test
+    fun `proximos dias vai de amanha ate daqui a 7, com o aniversario primeiro`() {
+        val family = todayOf(house, THURSDAY, ZONE, onlyMine = false).coming
+        assertEquals(
+            listOf("Aniversário de Clara Souza · 9 anos", "Natação da Clara", "Reunião de pais"),
+            family.map { it.title() },
+        )
+        val mine = todayOf(house, THURSDAY, ZONE, onlyMine = true).coming
+        assertEquals(listOf("Reunião de pais"), mine.map { it.title() })
+        assertEquals("sex, 11/06", shortDay(mine.single().date))
+    }
+
+    @Test
+    fun `o de varios dias aparece uma vez, e o que ja esta em hoje nao repete`() {
+        fun days(
+            id: String,
+            title: String,
+            from: String,
+            to: String,
+        ) = localRow(
+            id,
+            "title" to text(title),
+            "all_day" to JsonPrimitive(true),
+            "start_date" to text(from),
+            "end_date" to text(to),
+        )
+        val events =
+            listOf(
+                days("e-viagem", "Viagem", "2027-06-12", "2027-06-14"),
+                days("e-obra", "Obra", "2027-06-09", "2027-06-15"),
+                days("e-longe", "Daqui a 8", "2027-06-18", "2027-06-18"),
+            )
+        val data = house.copy(events = events, people = emptyList())
+        val coming = todayOf(data, THURSDAY, ZONE, onlyMine = false).coming
+        assertEquals(listOf("Viagem"), coming.map { it.title() })
+        assertEquals(LocalDate.parse("2027-06-14"), (coming.single() as Coming.Meeting).until)
+    }
+
+    @Test
+    fun `proximas tarefas sem as que repetem nem as de depois dos 7 dias`() {
+        val far = row("t-cnh", "title" to "Renovar a CNH", "due_date" to "2027-07-15", "assignee_person_id" to "p-ana")
+        val mine = todayOf(house.copy(tasks = house.tasks + far), THURSDAY, ZONE, onlyMine = true)
+        assertEquals(listOf<String?>("Assinar a agenda escolar"), mine.nextTasks.titles())
+        // O lixo, marcado hoje, volta só na semana que vem, e não como algo a adiantar.
+        val done =
+            row("c-1", "task_id" to "t-lixo", "occurrence_date" to "2027-06-10", "done_at" to "2027-06-10T11:00:00Z")
+        val after = todayOf(bruno.copy(completions = listOf(done)), THURSDAY, ZONE, onlyMine = true)
+        assertEquals(emptyList(), after.nextTasks)
+        assertEquals(true, after.allDone)
+        assertEquals(false, mine.allDone)
     }
 
     @Test
