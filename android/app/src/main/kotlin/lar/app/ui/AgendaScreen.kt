@@ -290,7 +290,7 @@ internal fun AgendaContent(
                 }
                 val options = scopes(event, date, was, next)
                 question =
-                    Question("Mudar quais?", options, splitBlocked(event, date)) {
+                    Question("Mudar quais?", "Salvar", false, options, splitBlocked(event, date)) {
                         val changes = plan(it)
                         actions.saveEvents(changes)
                         if (changes.any { change -> change.entity == EVENT && change.id == null }) {
@@ -355,7 +355,7 @@ internal fun AgendaContent(
                     actions.saveEvents(deletePlan(shown, exceptions, date, Scope.All))
                 } else {
                     question =
-                        Question("Apagar quais?", scopes(shown, date), splitBlocked(shown, date)) {
+                        Question("Apagar quais?", "Apagar", true, scopes(shown, date), splitBlocked(shown, date)) {
                             actions.saveEvents(deletePlan(shown, exceptions, date, it))
                         }
                 }
@@ -401,6 +401,8 @@ private class Navigation(
 
 private class Question(
     val title: String,
+    val action: String,
+    val danger: Boolean,
     val options: List<Scope>,
     val blocked: Boolean,
     val run: (Scope) -> Unit,
@@ -416,10 +418,10 @@ private fun ScopeDialog(
         title = question.title,
         onDismiss = close,
         confirm = {
-            LarButton("Confirmar", {
+            LarButton(question.action, {
                 close()
                 question.run(chosen)
-            })
+            }, variant = if (question.danger) LarButtonVariant.Danger else LarButtonVariant.Primary)
         },
         dismiss = { LarButton("Cancelar", close, variant = LarButtonVariant.Ghost) },
     ) {

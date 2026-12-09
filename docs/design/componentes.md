@@ -80,7 +80,7 @@ Círculo de 32, 40 ou 56 px (e 96 no perfil), fundo pastel da pessoa, inicial es
 ### Item de lista — `ListRow`, `ListPickerItem`
 
 - `ListRow` (item da lista de compras): 56 px, caixa de marcar, texto (riscado e apagado quando pego), quantidade e "pedido por" em `body-sm`, estrela e botões de editar e apagar à direita (aparecem no mouse e no foco).
-- `ListPickerItem` (a escolha da lista): placa de ícone, nome, "6 faltando" e, escolhido, fundo `primary-container` suave e barra de 3 px `primary`.
+- `ListPickerItem` (a escolha da lista): placa de ícone, nome, "6 para pegar" e, escolhido, fundo `primary-container` suave e barra de 3 px `primary`.
 
 ### Tabela — `Table`, `TableGroup`, `TableRow`, `DescriptionList`
 

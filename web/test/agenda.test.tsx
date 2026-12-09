@@ -77,7 +77,7 @@ describe('Agenda na web', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Natação da Clara, sexta, 11/06' }));
     fireEvent.click(screen.getByRole('button', { name: 'Apagar' }));
     const dialog = screen.getByRole('dialog', { name: 'Apagar quais?' });
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Confirmar' }));
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Apagar' }));
     await vi.waitFor(() => expect(sent('POST')).toHaveLength(1));
     expect(await sent('POST')[0]!.json()).toEqual({ event_id: 'e1', occurrence_date: '2027-06-11', cancelled: true });
   });

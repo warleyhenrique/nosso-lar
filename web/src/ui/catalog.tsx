@@ -98,7 +98,7 @@ export function Catalog() {
       </Block>
       <Block title="Campos">
         <div className="grid max-w-xl grid-cols-2 gap-4">
-          <LarTextField label="Usuário" icon="person" hint="Como a pessoa entra." />
+          <LarTextField label="Login" icon="person" hint="Como a pessoa entra." />
           <LarTextField label="Senha" type="password" icon="lock" />
           <LarTextField label="Nome" error="Escreva o nome." defaultValue="" />
           <LarSelect label="Papel" hint="Quem administra a casa.">
@@ -161,8 +161,8 @@ export function Catalog() {
         </div>
       </Block>
       <Block title="Linhas, tabela e detalhes">
-        <ListPickerItem icon="shopping" title="Mercado" support="6 faltando" selected />
-        <ListPickerItem icon="pill" title="Farmácia" support="2 faltando" />
+        <ListPickerItem icon="shopping" title="Mercado" support="6 para pegar" selected />
+        <ListPickerItem icon="pill" title="Farmácia" support="2 para pegar" />
         <div>
           <ListRow
             start={<LarCheckbox label="" />}
@@ -222,7 +222,7 @@ export function Catalog() {
         </div>
       </Block>
       <Block title="Avisos">
-        <Notice kind="error">Usuário ou senha incorretos. Confira os dados e tente novamente.</Notice>
+        <Notice kind="error">Login ou senha incorretos. Confira os dados e tente novamente.</Notice>
         <Notice kind="attention">O RG de Clara vence em 20 dias.</Notice>
         <Notice kind="info">Tudo certo por aqui.</Notice>
         <Notice kind="offline" action={<LarButton variant="ghost">Tentar de novo</LarButton>}>

@@ -119,7 +119,7 @@ Um termo, um significado. Se um termo mudar aqui, muda no código, nos testes, n
 | Termo | No código | Significado |
 |---|---|---|
 | **Sincronização** | `sync` | Troca de mudanças entre o banco local do celular e o servidor. A web não sincroniza: lê e grava direto na API. |
-| **Estado da conexão** | — | Faixa que diz ao usuário onde está. Web: "Conectado à casa" ou "Sem conexão com a casa". App: "Salvo no celular" (sem rede, tudo gravado e à espera de sincronizar) e "Sincronizado". Nunca "Offline ok". |
+| **Estado da conexão** | — | Faixa que diz ao usuário onde está. Web: "Conectado à casa" ou "Sem conexão com a casa". App: "Sem conexão com a casa. N mudanças esperando a VPN." (sem rede, tudo gravado no celular e à espera de sincronizar) e "Sincronizado às HH:MM". Nunca "Offline ok". |
 | **Registro de mudanças** | `change_log` | Tabela do servidor onde cada mudança aceita ganha um número sequencial. |
 | **Mudança** | `change` | Uma criação, edição ou exclusão de um item, com só os campos mudados. |
 | **Envio** | `sync_push` | A parte do sync em que o celular manda as mudanças pendentes, antes do pull. A rota é `/sync/push`; apesar do nome no código, não é o push. |

@@ -295,7 +295,7 @@ describe('Família > Acesso', () => {
     await open();
     pick('Ana');
     press('Tornar membro');
-    press('Confirmar');
+    press('Deixar de ser admin');
     expect(await screen.findByText(/A casa precisa de pelo menos um admin/)).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Redefinir senha' })).toBeNull();
   });

@@ -43,7 +43,7 @@ export function ListRow({
   );
 }
 
-/** Uma lista na lista de listas ("Mercado, 6 faltando"). A escolhida leva `aria-current`. */
+/** Uma lista na lista de listas ("Mercado, 6 para pegar"). A escolhida leva `aria-current`. */
 export function ListPickerItem({
   icon,
   title,
