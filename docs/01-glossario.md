@@ -84,7 +84,7 @@ Um termo, um significado. Se um termo mudar aqui, muda no código, nos testes, n
 |---|---|---|
 | **Perfil de saúde** | `health_profile` | Os dados de saúde de uma pessoa: tipo sanguíneo, alergias, condições, restrições alimentares, plano, contatos de emergência. Um por pessoa. |
 | **Ficha de emergência** | `emergency_card` | Resumo de uma tela do perfil de saúde, sempre offline, que qualquer adulto abre. Nunca mostra exames. |
-| **Profissional de saúde** | `health_professional` | Médico, dentista ou outro profissional: nome, especialidade, telefone, local. Cadastro compartilhado da família. |
+| **Profissional de saúde** | `health_professional` | Médico, dentista ou outro profissional: nome, especialidade, telefone, local. Ligado a uma ou mais pessoas e visto só por quem vê a saúde delas (ADR 0041). |
 | **Consulta** | `appointment` | Ida a um profissional: data, motivo, anotações e anexos. A futura aparece na agenda. |
 | **Retorno** | `follow_up` | Consulta futura marcada a partir de outra. |
 | **Exame** | `exam` | Exame de uma pessoa, com estado (pedido, agendado, feito, resultado recebido) e o PDF do resultado. Sem valores digitados (ADR 0021). |

@@ -334,11 +334,11 @@ Lembretes `expiry` são criados pela API quando um documento ganha validade, um 
 | Entidade | Campos principais |
 |---|---|
 | `health_profile` | `person_id` (único), `blood_type`, `allergies`, `conditions`, `diet_restrictions`, `insurance_document_id`, `emergency_contact_ids`, `professional_ids`, `emergency_card_without_login` |
-| `health_professional` | `name`, `specialty`, `phone`, `location` |
+| `health_professional` | `name`, `specialty`, `phone`, `location`, `person_ids` (pessoas a cujo perfil está ligado; ADR 0041) |
 | `appointment` | `person_id`, `professional_id`, `starts_at`, `reason`, `notes`, `follow_up_of_id`, `event_id` |
 | `exam` | `person_id`, `name`, `status` (`requested`, `scheduled`, `done`, `result_received`), `requested_by_professional_id`, `appointment_id`, `scheduled_at`, `lab`, `event_id`. Resultado como attachment |
-| `vaccination` | `person_id`, `vaccine`, `dose_label`, `applied_on`, `place`, `lot`, `next_due_on` |
-| `medication` | `person_id`, `name`, `dose`, `times` (horas do dia), `as_needed`, `starts_on`, `ends_on`, `continuous`, `prescribed_by_id`, `prescription_expires_on` |
+| `vaccination` | `person_id`, `vaccine`, `dose_label`, `applied_on` (nulo = dose esperada), `due_on` (data esperada, do calendário), `calendar_key` (nulo = dose avulsa; ADR 0042), `place`, `lot`, `next_due_on` |
+| `medication` | `person_id`, `name`, `dose`, `times` (horas do dia), `as_needed`, `min_interval_hours` (só "se precisar"), `starts_on`, `ends_on`, `continuous`, `prescribed_by_id`. Receita fica para depois (`modulos/saude.md`) |
 | `dose` (só acréscimo) | `medication_id`, `scheduled_at`, `status` (`taken`, `skipped`, `missed`), `by_user_id`, `at` |
 
 ## Fase 3: medições e alimentação (resumo, revisar antes da fase)
