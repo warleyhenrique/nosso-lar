@@ -281,13 +281,15 @@ export function HomeScreen({
             : 'Listas';
 
   // Trocou de página: o foco vai ao título, e o leitor de tela anuncia onde está.
-  const first = useRef(true);
+  const previous = useRef(title);
   useEffect(() => {
-    if (first.current) {
-      first.current = false;
-      return;
-    }
-    if (!printing) document.querySelector<HTMLElement>('main h1')?.focus();
+    if (previous.current === title) return;
+    previous.current = title;
+    if (printing) return;
+    // Uma tela que já abriu um campo (atalho "adicionar", busca) fica com o foco nele.
+    const main = document.querySelector<HTMLElement>('main');
+    if (main && main.contains(document.activeElement) && document.activeElement !== main) return;
+    main?.querySelector<HTMLElement>('h1')?.focus();
   }, [title, printing]);
 
   // A aba do navegador diz onde se está.

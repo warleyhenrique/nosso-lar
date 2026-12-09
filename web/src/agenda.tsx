@@ -836,8 +836,8 @@ function ScopeDialog({ question, onClose }: { question: Question; onClose: () =>
         question.run(scope);
       }}
     >
-      <fieldset className="m-0 flex flex-col border-0 p-0">
-        <legend className="sr-only">{question.title}</legend>
+      <fieldset className="m-0 flex min-w-0 flex-col border-0 p-0">
+        <legend className="sr-only">Aplicar a</legend>
         {question.options.map((option) => (
           <label key={option} className="flex min-h-11 cursor-pointer items-center gap-3 text-on-surface">
             <input type="radio" name="scope" checked={scope === option} onChange={() => setScope(option)} />
