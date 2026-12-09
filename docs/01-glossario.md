@@ -35,7 +35,7 @@ Um termo, um significado. Se um termo mudar aqui, muda no código, nos testes, n
 
 | Termo | No código | Significado |
 |---|---|---|
-| **Documento** | `document` | Registro de um documento de uma pessoa: tipo, número, validade e, opcionalmente, arquivos. |
+| **Documento** | `document` | Registro de um documento de uma ou mais pessoas (`person_ids`, ao menos uma): tipo, número, validade e, opcionalmente, arquivos. "Toda a família" na tela marca as pessoas cadastradas naquele momento; o documento nunca fica sem pessoa (no evento, lista vazia é a família toda). |
 | **Tipo de documento** | `document_type` | Categoria editável (RG, CPF, CNH, passaporte, certidão, carteirinha do plano). Define a antecedência padrão do aviso de validade. |
 | **Busca em tudo** | `search` | Janela da web, aberta com Ctrl K, que acha o que o usuário pode ver em todos os módulos. |
 | **Arquivo** | `blob` | Conteúdo binário (PDF, JPG, PNG) anexado a um documento, consulta, exame, vacina ou receita. Guardado em disco no servidor (na pasta `files`), identificado pelo hash. |

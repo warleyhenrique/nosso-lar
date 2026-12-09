@@ -5,11 +5,11 @@
 - **Modelo:** `document_type`, `document`, `attachment`, `blob` (`../03-modelo-de-dados.md`)
 - **Permissões:** linhas "Tipos de documento" e "Documentos e seus arquivos" de `../02-permissoes.md`. Adultos veem os documentos de todos; a criança não vê documentos.
 - **Telas:** sem tela do Stitch: derivadas das outras e do kit (`../design/telas.md`)
-- **Em duas partes:** F1.6a, os dados e o aviso de validade (critérios 2, 3, 8 e o 7 sem arquivo); F1.6b, os arquivos (1, 4, 5, 6, 9 e o 7 completo)
+- **Em três partes:** F1.6a, os dados e o aviso de validade (critérios 2, 3, 8 e o 7 sem arquivo); F1.6b, os arquivos (1, 4, 5, 6, 9 e o 7 completo); F1.6c, documento de mais de uma pessoa (critérios 10 e 11)
 
 ## Objetivo
 
-Guardar os documentos de cada pessoa (dados e arquivo) e avisar antes de vencerem. Os dados ficam sempre no celular; o arquivo vem quando alguém abre ou marca para manter offline.
+Guardar os documentos de cada pessoa, ou de várias (a certidão de casamento, o documento do carro: dados e arquivo) e avisar antes de vencerem. Os dados ficam sempre no celular; o arquivo vem quando alguém abre ou marca para manter offline.
 
 ## Histórias
 
@@ -19,6 +19,7 @@ Guardar os documentos de cada pessoa (dados e arquivo) e avisar antes de vencere
 4. Como adulto, quero marcar a carteirinha do plano do meu filho como "manter offline", para mostrar no pronto-socorro sem conexão.
 5. Como adulto, na web, quero ver todos os documentos numa tabela ordenada por validade.
 6. Como adulto, quero trocar o arquivo de um documento renovado sem perder a versão anterior de imediato.
+7. Como adulto, quero pôr um documento para mais de uma pessoa (certidão de casamento, documento do carro, contrato), para guardar uma vez só.
 
 ## Regras
 
@@ -30,14 +31,14 @@ Guardar os documentos de cada pessoa (dados e arquivo) e avisar antes de vencere
 
 ### Documento
 
-- Campos: pessoa (obrigatório), tipo (obrigatório), título (se vazio, a tela mostra o tipo), número, emissão, validade, antecedência do aviso (sobrepõe a do tipo), notas.
+- Campos: pessoas (uma ou mais, obrigatório; a primeira é a do aviso de validade), tipo (obrigatório), título (se vazio, a tela mostra o tipo), número, emissão, validade, antecedência do aviso (sobrepõe a do tipo), notas.
 - Um documento pode ter **vários arquivos** (frente e verso, páginas). Cada arquivo é um `attachment` com posição.
 - Arquivo: foto pela câmera, foto da galeria ou arquivo (PDF, JPG, PNG, até 20 MB). Fotos são reduzidas antes de subir (`../05-sync.md`).
 - O número aparece com botão "Copiar". Copiar não registra acesso; abrir o arquivo registra (`../06-seguranca.md`).
 
 ### Validade e aviso
 
-- Com validade preenchida, a API cria o lembrete de validade (`../07-lembretes.md`): N dias antes e no dia, às 09:00, avisando o próprio (adulto) ou os responsáveis (criança).
+- Com validade preenchida, a API cria o lembrete de validade (`../07-lembretes.md`): N dias antes e no dia, às 09:00, avisando o próprio (adulto) ou os responsáveis (criança) de cada pessoa do documento, sem repetir ninguém.
 - Situação calculada e mostrada como chip:
 
 | Situação | Quando | Chip |
@@ -73,10 +74,10 @@ Guardar os documentos de cada pessoa (dados e arquivo) e avisar antes de vencere
 
 - Entra em "Mais", na barra de baixo.
 
-- Agrupado por pessoa (avatar e nome), cada documento numa linha com placa de ícone, tipo ou título, número abreviado e chip de situação.
+- Agrupado por pessoa (avatar e nome), cada documento numa linha (o de várias pessoas aparece no grupo de cada uma; com o filtro de uma pessoa, só no dela) com placa de ícone, tipo ou título, número abreviado e chip de situação.
 - No topo, um cartão "Vencendo" com os que estão dentro do aviso ou vencidos, se houver.
 - Filtro por pessoa (chips). Busca pelo tipo, título ou número.
-- (+) "Novo documento": escolher pessoa, tipo, tirar foto ou escolher arquivo, depois os dados.
+- (+) "Novo documento": escolher as pessoas (chips; "Toda a família" marca as pessoas cadastradas agora), tipo, tirar foto ou escolher arquivo, depois os dados.
 
 ### App — Documento
 
@@ -86,8 +87,8 @@ Guardar os documentos de cada pessoa (dados e arquivo) e avisar antes de vencere
 
 ### Web — Documentos
 
-- Tabela (Documento, De quem, Validade, Situação) ordenável, com filtro de pessoa e "/" para filtrar.
-- Área de envio para arrastar vários arquivos: cada arquivo vira um rascunho de documento em que a pessoa escolhe de quem é e o tipo.
+- Tabela (Documento, De quem, Validade, Situação) ordenável, com filtro de pessoa (pega qualquer uma da lista) e "/" para filtrar. "De quem" mostra "Ana e Bruno" e o avatar da primeira.
+- Área de envio para arrastar vários arquivos: cada arquivo vira um rascunho de documento em que se escolhe de quem é (uma ou mais pessoas) e o tipo.
 - Detalhe do documento ao lado, com o visualizador de PDF.
 
 ## Estados vazios e de erro
@@ -113,6 +114,8 @@ Guardar os documentos de cada pessoa (dados e arquivo) e avisar antes de vencere
 7. **Dado** Ana apaga o RG de Bruno, **quando** confirma, **então** o documento e o arquivo somem do servidor e dos dois celulares, junto com o lembrete de validade dele.
 8. **Dado** um usuário `child` (teste), **quando** pede a lista de documentos, **então** recebe uma lista vazia e `404` ao pedir um documento pelo id.
 9. **Dado** dois documentos com o mesmo PDF, **quando** os dois sobem, **então** o servidor guarda um só arquivo.
+10. **Dado** o contrato de aluguel de Ana e Bruno com validade, **quando** é salvo, **então** existe um lembrete avisando Ana e Bruno, sobre Ana (a primeira), e o documento aparece no filtro de cada um. Apagar Bruno deixa o documento com Ana e o aviso só para ela; apagar Ana e Bruno apaga o documento.
+11. **Dado** o app 250, **quando** cria ou muda um documento com `person_id`, **então** a casa guarda `[person_id]` e devolve `person_id` (a primeira) nos documentos de várias pessoas.
 
 ## Fora desta fase
 

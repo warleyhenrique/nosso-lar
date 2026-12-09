@@ -118,6 +118,8 @@ Casos especiais:
 | Etiqueta: dois criam o mesmo nome | A segunda é recusada como `invalid`, com aviso; os usos dela são podados |
 | Manter offline: a mesma pessoa marca o mesmo arquivo em dois aparelhos | A segunda é recusada como `invalid`; o app a descarta sem aviso |
 | Apagar a versão anterior que já mudou na casa, mesmo por uma troca deste celular | Recusada como `invalid`, com aviso: apagar não tem volta |
+| Documento: dois mudam a lista de pessoas | `person_ids` é campo comum, como `member_person_ids` de grupo: fica a lista de quem sincronizou por último, e uma inclusão pode se perder |
+| Documento: pessoa apagada enquanto a mudança esperava | Ela sai da lista e o resto vale. Se a lista fica vazia, o documento novo recebe `deleted` e a mudança de um que já existe recebe `invalid` |
 | Dose: dois marcam "Tomei" | Os dois `dose` ficam registrados; a tela mostra o primeiro (`07-lembretes.md`) |
 
 ### Registros só de acréscimo
@@ -275,6 +277,10 @@ Cada um vira um teste automatizado (dois clientes simulados contra a API) e um r
 41. **Mesmo arquivo em dois documentos.** Um arquivo só na casa; apagar um documento mantém o do outro.
 42. **App atualizado com anexos.** A migração do banco local zera o cursor e os anexos que já existiam chegam.
 43. **App antigo demais.** Com o mínimo acima da versão do celular, o envio e o recebimento respondem `426`; nada pendente se perde, e o download da versão nova continua valendo.
+44. **Mesmo campo na lista de pessoas.** A põe Bruno e B põe Clara num documento de Ana, os dois sem rede. Fica a lista de quem sincronizou por último, e os dois celulares terminam iguais.
+45. **Pessoa apagada com mudança esperando.** B põe Helena num documento sem rede enquanto o admin apaga Helena. A mudança entra sem ela.
+46. **Apagar uma pessoa de documento dividido.** O documento fica com as outras, o aviso passa à primeira que sobrou e os celulares recebem a lista nova. O documento só dela some.
+47. **App 250.** Cria e edita com `person_id` (vira `[person_id]`) e recebe `person_id`, a primeira pessoa, de um documento de duas; o documento dividido aparece só no grupo da primeira, e mudar "De quem" nele troca a lista por uma pessoa só.
 
 ### Limites de "Este e os próximos"
 

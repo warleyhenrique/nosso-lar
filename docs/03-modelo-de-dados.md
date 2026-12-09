@@ -103,7 +103,8 @@ O celular recebe uma cópia só de leitura. O do admin recebe `id`, `person_id`,
 
 | Campo | Tipo | Obrig. | Notas |
 |---|---|---|---|
-| `person_id` | id | sim | De quem é |
+| `person_ids` | lista de ids | sim, ≥ 1 | De quem é, sem repetir. A primeira é a do aviso de validade (assunto do lembrete) |
+| `person_id` | id | não | Sem uso desde a F1.6c (guardava uma pessoa só); sai numa fatia própria, quando o app mínimo passar do 250. A casa ainda o aceita do app 250 (vira `[person_id]`) e o devolve no sync como a primeira de `person_ids` |
 | `type_id` | id | sim | |
 | `title` | texto | não | Até 80 caracteres. Se vazio, a tela mostra o nome do tipo |
 | `number` | texto | não | Até 60 caracteres |
@@ -114,7 +115,7 @@ O celular recebe uma cópia só de leitura. O do admin recebe `id`, `person_id`,
 
 - Se o tipo escolhido foi apagado enquanto a mudança esperava (ou, vindo do celular, nunca chegou à casa porque o nome já existia), a casa troca para "Outro" em vez de recusar, para o documento não se perder.
 - O lembrete de validade nunca fica sem avisado: apagado o único, os avisados são refeitos.
-- Apagar o documento apaga os anexos e o lembrete de validade dele. Apagar uma pessoa apaga os documentos dela.
+- Apagar o documento apaga os anexos e o lembrete de validade dele. Apagar uma pessoa a tira da lista dos documentos que divide com outras (o aviso passa à primeira que sobrou); só apaga o documento em que ela era a única.
 
 ### `blob` (só servidor)
 
@@ -314,7 +315,7 @@ Lembretes `expiry` são criados pela API quando um documento ganha validade, um 
 | `schema_migration` | Quais migrações já rodaram |
 | `device_token` | Hash do token de cada celular |
 | `app_release` | APK publicado: `version_code`, `version_name`, `sha256`, `size_bytes`, `cert_sha256`, `published_at` (ADR 0029). No disco (`files/app/`) fica só o arquivo da versão mais nova |
-| `access_log` | Histórico de acesso, só acréscimo: `id`, `user_id`, `device_id` (nulo na web), `kind` (`document_file`; exames na F2), `item_id` (o anexo), `owner_id` e `person_id` (documento e pessoa na hora do acesso), `version` (`current` \| `previous`), `action` (`opened` \| `downloaded`), `at`, `received_at`. Por 2 anos (`06-seguranca.md`) |
+| `access_log` | Histórico de acesso, só acréscimo: `id`, `user_id`, `device_id` (nulo na web), `kind` (`document_file`; exames na F2), `item_id` (o anexo), `owner_id` e `person_ids` (documento e pessoas na hora do acesso; `person_id`, de antes da F1.6c, fica sem uso), `version` (`current` \| `previous`), `action` (`opened` \| `downloaded`), `at`, `received_at`. Por 2 anos (`06-seguranca.md`) |
 
 ## Só no celular
 

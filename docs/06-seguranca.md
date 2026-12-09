@@ -181,7 +181,7 @@ restic cifra tudo antes de sair (AES-256). A senha do repositório fica no servi
 - Na web, o detalhe mostra só a miniatura. O arquivo só é carregado quando a pessoa toca em "Abrir", para olhar a lista não virar registro.
 - Compartilhar com outro app do celular cria uma cópia temporária sem cifra, apagada ao fechar o visualizador, na abertura do app ou depois de 1 h.
 - Não registra: ler listas, agenda e dados de documento sem o arquivo.
-- Quem vê: o dono do item (ou os responsáveis, se for de criança) e o admin, em "Quem abriu" no próprio item.
+- Quem vê: o dono do item (ou os responsáveis, se for de criança) e o admin, em "Quem abriu" no próprio item. No documento de várias pessoas, vê quem é uma delas ou responsável por alguma.
 - Guardado por 2 anos.
 
 ## Segredos

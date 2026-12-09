@@ -41,7 +41,7 @@ V = vê, C = cria, E = edita, A = apaga, — = nada.
 | Tipos de documento | V C E A | V C E | — |
 | Documentos e seus arquivos | V C E A | V C E A | — |
 | Manter offline (só a própria marca) | V C A | V C A | — |
-| Histórico de acesso de documentos | V (todos) | V (dos próprios documentos e dos de quem é responsável) | — |
+| Histórico de acesso de documentos | V (todos) | V (dos documentos em que é uma das pessoas e dos de quem é responsável por alguma delas) | — |
 | Agenda: eventos | V C E A | V C E A | V; C E A só eventos que ela criou |
 | Etiquetas | V C E A | V C E A | V |
 | Listas de compras (`kind = shopping`) | V C E A | V C E A | V; C item como pedido; edita e apaga só os próprios pedidos; não marca, edita nem apaga item de outros |
@@ -63,7 +63,7 @@ Notas:
 - **Pedido**: item cujo `requested_by_person_id` é a pessoa da criança. Ela o cria sem marcar, e nele muda só o texto e a quantidade.
 - **Foto de perfil**: troca ou tira quem edita a pessoa; baixa quem vê a pessoa (a criança também); envia a imagem só admin e membro.
 - **Apagar uma pessoa** é só do admin, porque apaga junto tudo o que é dela (`06-seguranca.md`).
-- **Adultos veem os documentos de todos**, inclusive os do outro adulto. A restrição de documentos é só para a criança (ADR 0007).
+- **Adultos veem os documentos de todos**, inclusive os do outro adulto. A restrição de documentos é só para a criança (ADR 0007). Ter mais de uma pessoa no documento (F1.6c) não muda isso: ver, editar e apagar seguem o papel, e a lista de pessoas só define de quem é, quem é avisado e quem vê o histórico.
 - **Manter offline** (F1.6b): cada um liga e desliga só a própria marca, e ninguém vê a do outro (ADR 0040).
 - **Histórico de acesso**: só a casa grava; o celular só manda as aberturas feitas no arquivo que ele já tinha. Ninguém muda nem apaga.
 - **Lembrete** é visto por quem o criou e pelos seus avisados. Um adulto pode criar lembrete com qualquer avisado, e muda e apaga os que vê; a criança cria só para si e não muda nem apaga. Marcar "Feito" ou "Dispensar" é de quem vê. Avisado precisa poder ver o item de origem.
@@ -120,7 +120,7 @@ O mascaramento é feito na API e no sync: o celular do outro adulto recebe só o
 
 ### Histórico de acesso
 
-Abrir um exame ou o arquivo de um documento grava quem abriu e quando. O dono e os responsáveis veem o histórico do que é seu; o admin vê o de documentos.
+Abrir um exame ou o arquivo de um documento grava quem abriu e quando. O dono e os responsáveis veem o histórico do que é seu; o admin vê o de documentos. Documento de mais de uma pessoa: vê quem é uma delas ou responsável por alguma, e o histórico mostra as aberturas de todos.
 
 ## Fase 3
 

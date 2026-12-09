@@ -26,7 +26,7 @@ Achar qualquer coisa que o usuário pode ver sem passar pelos módulos, com Ctrl
 | Lista | nome | "Arquivada", se for o caso |
 | Item de lista | texto | "em Mercado" |
 | Lembrete | título | data |
-| Documento | título, nome do tipo e nome da pessoa | "CNH · Ana" |
+| Documento | título, nome do tipo e nomes das pessoas | "CNH · Ana", "RG · Ana e Bruno" |
 
 - Fora da busca: login e usuários, grupos, etiquetas, favoritos, nomes de anexo, histórico de acesso, Ajustes, exceções de evento ("Só este"), aniversários (a pessoa já aparece) e lembretes sem título próprio (os criados a partir de um evento ou de uma tarefa).
 - O **número do documento não casa e não aparece**: ele é dado sensível e não vira termo de busca.

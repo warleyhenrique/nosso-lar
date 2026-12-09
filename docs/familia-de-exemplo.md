@@ -38,6 +38,7 @@ Antes da F4, Clara é pessoa sem login, e os testes da coluna `child` usam um us
 | Clara | Certidão de nascimento | — | — | certidao-clara.pdf |
 | Davi | Carteirinha do plano de saúde | 0099887766 | 31/12/2027 | carteirinha-davi.jpg |
 | Helena | RG | 98.765.432-1 | — | — |
+| Ana e Bruno | Outro, título "Contrato de aluguel" | — | 30/09/2027 | — |
 
 Números inventados.
 
@@ -74,6 +75,7 @@ Números inventados.
 |---|---|---|---|
 | Tirar a roupa da máquina | Bruno | Bruno | 10/06/2027 20:00 |
 | Aviso de validade: CNH da Ana | Ana | Ana | 21/05/2027 09:00 (60 dias antes) |
+| Aviso de validade: Contrato de aluguel | Ana (a primeira) | Ana, Bruno | 31/08/2027 09:00 (30 dias antes) |
 | Natação: levar touca | Clara | Ana, Bruno | quartas e sextas 16:30 |
 
 ## Saúde (F2, só para testes da fase 2)
