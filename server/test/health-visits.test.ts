@@ -279,6 +279,20 @@ describe('critério 9: as consultas de uma criança, para os dois responsáveis'
   });
 });
 
+describe('busca', () => {
+  it('o Bruno busca pelo médico da Ana e só acha o compromisso mascarado; a Ana acha o título real', async () => {
+    const doctor = await ok('POST', '/health-professionals', { name: 'Dra. Marta Lima', location: 'Clínica Sol', person_ids: [p.ana] });
+    await consulta(p.ana, { professional_id: doctor.id });
+    const search = async (q: string, headers: Headers) =>
+      (await ok('POST', '/search', { q }, headers)).results?.filter((r: Json) => r.kind === 'event') ?? (await ok('POST', '/search', { q }, headers));
+    const titles = async (q: string, headers: Headers) => JSON.stringify(await search(q, headers));
+    expect(await titles('marta', bruno)).not.toMatch(/Marta|Clínica/);
+    expect(await titles('clinica', bruno)).not.toMatch(/Marta|Clínica/);
+    expect(await titles('compromisso', bruno)).toMatch(/Compromisso · Ana/);
+    expect(await titles('marta', ana)).toMatch(/Consulta · Dra. Marta Lima/);
+  });
+});
+
 describe('permissões', () => {
   it('o outro adulto não cria nem lista a consulta de quem não vê', async () => {
     expect((await call('POST', '/appointments', { person_id: p.ana, starts_at: IN_FUTURE }, bruno)).statusCode).toBe(404);

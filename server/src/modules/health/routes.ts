@@ -434,11 +434,16 @@ export async function healthRoutes(app: FastifyInstance, { db, now, contract }: 
     { schema: { params: professionalParams }, attachValidation: true, preHandler: guard('session') },
     async (request, reply) => {
       if (request.validationError || !(await known(request, request.params.id))) return notFound(reply);
-      // Em uso por uma consulta ou exame: não se apaga; o cliente mostra quais (ADR 0041).
+      // Em uso por uma consulta ou exame de quem o usuário vê: não se apaga. Só olha as pessoas que ele vê
+      // (o resto não é dele; o sync só as desliga).
+      const me = request.session!.me;
+      const all = await people();
+      const seenIds = all.filter((person) => canSeeHealth(me, person)).map((person) => person.id);
       const used = await db.query<{ id: string }>(
-        `select id from appointment where professional_id = $1 and deleted_at is null
-         union select id from exam where requested_by_professional_id = $1 and deleted_at is null`,
-        [request.params.id.toLowerCase()],
+        `select id from appointment where professional_id = $1 and deleted_at is null and person_id = any($2::uuid[])
+         union select id from exam where requested_by_professional_id = $1 and deleted_at is null
+           and person_id = any($2::uuid[])`,
+        [request.params.id.toLowerCase(), seenIds],
       );
       if (used.rowCount) return reply.code(409).send({ error: 'in_use' });
       const result = await write(request, {

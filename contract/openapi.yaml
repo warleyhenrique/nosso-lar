@@ -2670,6 +2670,9 @@ paths:
           $ref: '#/components/responses/Error'
         '404':
           $ref: '#/components/responses/Error'
+        '409':
+          description: Em uso por uma consulta ou exame de quem o usuário vê (`in_use`). Não se apaga.
+          $ref: '#/components/responses/Error'
   /people/{person_id}/appointments:
     get:
       tags: [health]
