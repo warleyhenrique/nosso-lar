@@ -256,7 +256,7 @@ const claraUser = async () =>
   (await database.db.query(`select id from "user" where login = 'clara'`)).rows[0]?.id as string | undefined;
 
 describe('o contrato', () => {
-  it.each(['a', '  a  ', ' ', 'x'.repeat(101)])('recusa o termo %j', async (q) => {
+  it.each(['a', '  a  ', ' ', '	x', 'x'.repeat(101), 'ab\u0000'])('recusa o termo %j', async (q) => {
     expect((await call('POST', '/search', { q })).statusCode).toBe(400);
   });
 
@@ -288,7 +288,7 @@ describe('o contrato', () => {
       document: '/documents',
     };
     for (const headers of [ana, bruno, clara]) {
-      for (const q of ['a', 'e', 'o', 'ana', 'presente', 'cnh', 'roupa', 'helena'].filter((t) => t.length > 1)) {
+      for (const q of ['an', 're', 'de', 'ana', 'presente', 'cnh', 'roupa', 'helena']) {
         for (const hit of await search(q, headers)) {
           if (hit.kind === 'list_item') {
             const items = (await call('GET', `/lists/${hit.list_id}/items`, undefined, headers)).json() as Json[];

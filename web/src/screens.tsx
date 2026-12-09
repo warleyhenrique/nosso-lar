@@ -205,8 +205,17 @@ export function HomeScreen({
   const [listId, setListId] = useState('');
   /** O formulário novo que o "Adicionar" do Hoje pediu. */
   const [creating, setCreating] = useState<AddKind>();
+  /** A Busca em tudo (Ctrl K) aberta. */
+  const [searching, setSearching] = useState(false);
+  /** O lembrete e a pessoa que a busca pediu para abrir. */
+  const [reminderId, setReminderId] = useState('');
+  const [personId, setPersonId] = useState('');
+  /** Sobe a cada escolha da busca: a tela de destino recomeça já no item. */
+  const [opened, setOpened] = useState(0);
   useEffect(() => {
     const back = () => {
+      setReminderId('');
+      setPersonId('');
       setTaskId('');
       setOpenEvent(undefined);
       setDocumentId('');
@@ -218,7 +227,21 @@ export function HomeScreen({
     return () => window.removeEventListener('popstate', back);
   }, []);
 
+  // Ctrl K (Cmd K no Mac) abre a busca, menos com outra janela aberta ou no papel.
+  useEffect(() => {
+    const press = (event: KeyboardEvent) => {
+      if (!(event.ctrlKey || event.metaKey) || event.altKey || event.shiftKey || event.key.toLowerCase() !== 'k') return;
+      if (PRINT_PATH.test(window.location.pathname)) return;
+      event.preventDefault();
+      if (!document.querySelector('dialog[open]')) setSearching(true);
+    };
+    window.addEventListener('keydown', press);
+    return () => window.removeEventListener('keydown', press);
+  }, []);
+
   function navigate(to: string) {
+    setReminderId('');
+    setPersonId('');
     setTaskId('');
     setOpenEvent(undefined);
     setDocumentId('');
@@ -282,6 +305,22 @@ export function HomeScreen({
     navigate(LISTS_PATH);
     setListId(id ?? '');
   };
+  function chosen(result: SearchResult) {
+    setSearching(false);
+    const target = targetOf(result, todayKey());
+    setOpened((count) => count + 1);
+    if (target.to === 'agenda') openEventIn(target.id, target.date);
+    else if (target.to === 'tasks') openTaskIn(target.id);
+    else if (target.to === 'documents') openDocumentIn(target.id);
+    else if (target.to === 'lists') openListIn(target.id);
+    else if (target.to === 'reminders') {
+      navigate(REMINDERS_PATH);
+      setReminderId(target.id);
+    } else {
+      navigate(DEVICES_PATH);
+      setPersonId(target.id);
+    }
+  }
   const links: TodayLinks = {
     agenda: openEventIn,
     tasks: openTaskIn,
@@ -319,18 +358,22 @@ export function HomeScreen({
       ]}
       onNavigate={navigate}
       onLogout={onLogout}
+      onSearch={() => setSearching(true)}
     >
+      <CommandPalette open={searching} onClose={() => setSearching(false)} onOpen={chosen} onExpired={onExpired} />
       {error && <Notice kind="error">{error}</Notice>}
       {today ? (
         <TodayScreen me={me} onExpired={onExpired} links={links} />
       ) : settings ? (
         <SettingsScreen me={me} onExpired={onExpired} />
       ) : family ? (
-        <PeopleSection me={me} onExpired={onExpired} onSelfChanged={onSelfChanged} />
+        <PeopleSection key={opened} me={me} onExpired={onExpired} onSelfChanged={onSelfChanged} openId={personId} />
       ) : tasks ? (
-        <TasksScreen me={me} onExpired={onExpired} taskId={taskId} startNew={creating === 'task'} />
+        <TasksScreen key={opened} me={me} onExpired={onExpired} taskId={taskId} startNew={creating === 'task'} />
       ) : reminders ? (
         <RemindersScreen
+          key={opened}
+          openId={reminderId}
           me={me}
           onExpired={onExpired}
           startNew={creating === 'reminder'}
@@ -339,9 +382,10 @@ export function HomeScreen({
           onOpenDocument={openDocumentIn}
         />
       ) : documents ? (
-        <DocumentsScreen me={me} onExpired={onExpired} openId={documentId} startNew={creating === 'document'} />
+        <DocumentsScreen key={opened} me={me} onExpired={onExpired} openId={documentId} startNew={creating === 'document'} />
       ) : agenda ? (
         <AgendaScreen
+          key={opened}
           openEvent={openEvent}
           startNew={creating === 'event'}
           me={me}
@@ -349,7 +393,7 @@ export function HomeScreen({
           onOpenTask={openTaskIn}
         />
       ) : (
-        <ListsScreen onExpired={onExpired} openId={listId} startItem={creating === 'item'} />
+        <ListsScreen key={opened} onExpired={onExpired} openId={listId} startItem={creating === 'item'} />
       )}
     </Shell>
   );

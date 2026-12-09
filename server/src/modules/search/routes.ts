@@ -64,9 +64,11 @@ export async function searchRoutes(app: FastifyInstance, { db, contract }: Optio
       if (request.validationError) return reply.code(400).send({ error: 'invalid_request' });
       const { me } = request.actor!;
 
+      // O Postgres não guarda NUL em texto.
+      if (request.body.q.includes('\u0000')) return reply.code(400).send({ error: 'invalid_request' });
       // A mesma normalização do banco (sem acento, caixa nem espaços repetidos) dos dois lados.
-      const { rows: normalized } = await db.query<{ key: string }>('select tag_key(btrim($1)) as key', [
-        request.body.q,
+      const { rows: normalized } = await db.query<{ key: string }>('select btrim(tag_key($1)) as key', [
+        request.body.q.trim(),
       ]);
       const key = normalized[0]!.key;
       const words = [...new Set(key.split(' ').filter(Boolean))].slice(0, MAX_WORDS);
