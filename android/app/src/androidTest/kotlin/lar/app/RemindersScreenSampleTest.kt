@@ -253,7 +253,7 @@ class RemindersScreenSampleTest {
         png("ajustes-membro.png")
     }
 
-    // Critérios 10 e 16 de docs/modulos/ajustes.md: o membro também escolhe.
+    // Critério 16 de docs/modulos/ajustes.md: o membro também escolhe.
     @Test
     fun aparenciaNoEscuro() {
         dark = true
