@@ -1,5 +1,5 @@
 import type { FormEvent, ReactNode } from 'react';
-import { useEffect, useLayoutEffect, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { changePassword, login } from './api';
 import type { Me, SearchResult } from './api';
 import { AGENDA_PATH, AgendaScreen } from './agenda';
@@ -279,6 +279,18 @@ export function HomeScreen({
           : documents
             ? 'Documentos'
             : 'Listas';
+
+  // Trocou de página: o foco vai ao título, e o leitor de tela anuncia onde está.
+  const previous = useRef(title);
+  useEffect(() => {
+    if (previous.current === title) return;
+    previous.current = title;
+    if (printing) return;
+    // Uma tela que já abriu um campo (atalho "adicionar", busca) fica com o foco nele.
+    const main = document.querySelector<HTMLElement>('main');
+    if (main && main.contains(document.activeElement) && document.activeElement !== main) return;
+    main?.querySelector<HTMLElement>('h1')?.focus();
+  }, [title, printing]);
 
   // A aba do navegador diz onde se está.
   useLayoutEffect(() => {

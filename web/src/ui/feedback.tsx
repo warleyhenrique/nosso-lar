@@ -113,8 +113,14 @@ export function ConfirmDialog({
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   const id = useId();
+  const opener = useRef<HTMLElement | null>(null);
   useEffect(() => {
+    // Quem abriu a janela recebe o foco de volta ao fechar (Cancelar, a ação ou Esc).
+    if (!opener.current && document.activeElement instanceof HTMLElement) opener.current = document.activeElement;
     ref.current?.showModal();
+    return () => {
+      if (opener.current?.isConnected) opener.current.focus();
+    };
   }, []);
   return (
     <dialog
