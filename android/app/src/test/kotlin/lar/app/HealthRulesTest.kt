@@ -40,8 +40,6 @@ private fun row(
     vararg values: Pair<String, JsonElement>,
 ) = LocalRow(id, values.toMap())
 
-private fun text(value: String) = JsonPrimitive(value)
-
 private val TODAY = LocalDate.parse("2027-06-10")
 private val ANA = row("p-ana", "name" to text("Ana Souza"), "birth_date" to text("1990-03-02"))
 private val DAVI =

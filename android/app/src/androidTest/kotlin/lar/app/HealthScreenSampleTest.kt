@@ -376,6 +376,4 @@ class HealthScreenSampleTest {
     }
 }
 
-private fun androidx.compose.ui.test.SemanticsNodeInteraction.assertDoesNotExistCompat() =
-    androidx.compose.ui.test
-        .run { assertDoesNotExist() }
+private fun androidx.compose.ui.test.SemanticsNodeInteraction.assertDoesNotExistCompat() = assertDoesNotExist()

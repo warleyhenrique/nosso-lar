@@ -64,7 +64,7 @@ export async function createUser(
 export async function updateUser(
   db: Db,
   userId: string,
-  changes: { role?: Role; active?: boolean },
+  changes: { role?: Me['role']; active?: boolean },
   now: Date,
 ): Promise<void> {
   await transaction(db, async (client) => {

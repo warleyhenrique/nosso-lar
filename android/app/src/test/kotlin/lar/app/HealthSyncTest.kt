@@ -72,7 +72,7 @@ private class Memory : SyncStore {
 }
 
 /** A casa em memória: aceita tudo, ou recusa com um motivo, e entrega o que for posto em `incoming`. */
-private class House : SyncTransport {
+private class HealthHouse : SyncTransport {
     val pushed = mutableListOf<PendingMutation>()
     val incoming = mutableListOf<Incoming>()
     var refuse: String? = null
@@ -96,8 +96,6 @@ private class House : SyncTransport {
     }
 }
 
-private fun text(value: String) = JsonPrimitive(value)
-
 private fun upsert(
     entity: String,
     id: String,
@@ -112,7 +110,7 @@ private fun revoke(
 /** Cenários 6 e 7 de docs/05-sync.md, e a gravação da ficha sem rede (docs/modulos/saude.md, F2.1). */
 class HealthSyncTest {
     private val store = Memory()
-    private val house = House()
+    private val house = HealthHouse()
     private val engine = SyncEngine(store)
 
     @Test
@@ -221,7 +219,7 @@ class HealthSyncTest {
         }
 
     @Test
-    fun `a casa recusa o que e novo: a ficha e o profissional somem com um aviso`() =
+    fun `a casa recusa o que e novo, a ficha e o profissional somem com um aviso`() =
         runTest {
             house.refuse = "forbidden"
             engine.write(cardId(DAVI), mapOf("person_id" to text(DAVI), "allergies" to text("x")), EMERGENCY_CARD)

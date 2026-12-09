@@ -25,8 +25,6 @@ private fun row(
     vararg values: Pair<String, JsonElement>,
 ) = LocalRow(id, values.toMap())
 
-private fun text(value: String) = JsonPrimitive(value)
-
 private val PHOTO = "jpeg do davi".toByteArray()
 
 private val PEOPLE =
@@ -155,7 +153,7 @@ class EmergencyCopyTest {
     }
 
     @Test
-    fun `refeita inteira: desligar, perder a pessoa ou ficar sem ninguem apaga o arquivo`() {
+    fun `refeita inteira, desligar ou perder a pessoa ou ficar sem ninguem apaga o arquivo`() {
         copy.write(entries(listOf(card("p-davi", true), card("p-clara", true))))
         assertEquals(listOf("p-clara", "p-davi"), copy.read().map { it.personId })
         // Desligou a Clara: só o Davi sobra.
