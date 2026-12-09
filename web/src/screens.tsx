@@ -235,7 +235,7 @@ export function HomeScreen({
   // Ctrl K (Cmd K no Mac) abre a busca, menos com outra janela aberta ou no papel.
   useEffect(() => {
     const press = (event: KeyboardEvent) => {
-      if (!(event.ctrlKey || event.metaKey) || event.altKey || event.shiftKey || event.key.toLowerCase() !== 'k') return;
+      if (!(event.ctrlKey || event.metaKey) || event.altKey || event.shiftKey || (event.key.toLowerCase() !== 'k' && event.code !== 'KeyK')) return;
       if (PRINT_PATH.test(window.location.pathname)) return;
       event.preventDefault();
       if (!document.querySelector('dialog[open]')) setSearching(true);

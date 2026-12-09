@@ -270,10 +270,8 @@ describe('barra lateral', () => {
     render(<App />);
     await screen.findByRole('heading', { name: 'Listas' });
     fireEvent.click(screen.getByRole('link', { name: 'Tarefas' }));
-    await act(() => vi.advanceTimersByTimeAsync(50));
-    await act(() => vi.advanceTimersByTimeAsync(50));
+    expect(await screen.findByRole('heading', { name: 'Tarefas' })).toBeTruthy();
     expect(window.location.pathname).toBe('/tarefas');
-    expect(document.title).toBe('Tarefas · Nosso Lar');
     expect(document.title).toBe('Tarefas · Nosso Lar');
     expect(screen.getByRole('link', { name: 'Listas' }).getAttribute('aria-current')).toBeNull();
   });
@@ -324,7 +322,6 @@ describe('Busca em tudo (Ctrl K)', () => {
     fireEvent.change(box, { target: { value: 'mochila' } });
     await act(() => vi.advanceTimersByTimeAsync(300));
     fireEvent.click(await screen.findByRole('option', { name: /Arrumar a mochila/ }));
-    await act(() => vi.advanceTimersByTimeAsync(50));
     await act(() => vi.advanceTimersByTimeAsync(50));
     expect(window.location.pathname).toBe('/tarefas');
     expect(document.title).toBe('Tarefas · Nosso Lar');

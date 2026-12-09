@@ -138,4 +138,18 @@ describe('Busca em tudo', () => {
     await wait(10);
     expect(screen.getAllByRole('option')).toHaveLength(1);
   });
+
+  it('enquanto a busca nova não volta, não se escolhe na lista antiga', async () => {
+    palette();
+    type('mochila');
+    await wait(300);
+    const box = screen.getByRole('combobox');
+    type('mochila azul');
+    expect(screen.getByRole('status').textContent).toBe('Buscando…');
+    fireEvent.keyDown(box, { key: 'Enter' });
+    expect(onOpen).not.toHaveBeenCalled();
+    await wait(300);
+    fireEvent.keyDown(box, { key: 'Enter' });
+    expect(onOpen).toHaveBeenCalledTimes(1);
+  });
 });

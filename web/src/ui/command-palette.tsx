@@ -5,11 +5,11 @@ import { Icon } from '../icons';
 import { errorMessage, OFFLINE } from '../messages';
 import { countText, detailText, EMPTY_HINT, emptyText, groupResults, termOf } from '../search-rules';
 import { Notice } from './feedback';
-import { cx, FOCUS } from './cx';
+import { cx } from './cx';
 
 const DEBOUNCE_MS = 200;
 
-type State = { kind: 'idle' } | { kind: 'busy' } | { kind: 'done'; term: string; results: SearchResult[] } | { kind: 'error'; message: string };
+type State = { kind: 'idle' } | { kind: 'done'; term: string; results: SearchResult[] } | { kind: 'error'; message: string };
 
 /** Busca em tudo (docs/design/componentes.md): janela modal com campo e resultados agrupados. */
 export function CommandPalette({
@@ -60,7 +60,6 @@ export function CommandPalette({
     }
     const controller = new AbortController();
     const timer = setTimeout(async () => {
-      setState({ kind: 'busy' });
       try {
         const { data, error } = await searchAll(term, controller.signal);
         if (controller.signal.aborted) return;
@@ -84,6 +83,8 @@ export function CommandPalette({
 
   const sections = state.kind === 'done' ? groupResults(state.results) : [];
   const flat = sections.flatMap((section) => section.results);
+  // Enquanto a busca nova não volta, a lista antiga fica à vista, mas não se escolhe nela.
+  const fresh = state.kind === 'done' && state.term === termOf(typed);
   const rowId = (index: number) => `${id}-${index}`;
 
   function choose(result: SearchResult) {
@@ -91,7 +92,7 @@ export function CommandPalette({
   }
 
   function key(event: React.KeyboardEvent) {
-    if (flat.length === 0) return;
+    if (flat.length === 0 || !fresh) return;
     const move = (to: number) => {
       event.preventDefault();
       setActive(to);
@@ -99,24 +100,24 @@ export function CommandPalette({
     };
     if (event.key === 'ArrowDown') move((active + 1) % flat.length);
     else if (event.key === 'ArrowUp') move((active - 1 + flat.length) % flat.length);
-    else if (event.key === 'Home') move(0);
-    else if (event.key === 'End') move(flat.length - 1);
-    else if (event.key === 'Enter') {
+    else if (event.key === 'Enter' && !event.nativeEvent.isComposing) {
       event.preventDefault();
       choose(flat[active]!);
     }
   }
 
   const status =
-    state.kind === 'idle'
-      ? typed.trim() === '' || termOf(typed) !== null
+    termOf(typed) === null
+      ? typed.trim() === ''
         ? ''
         : EMPTY_HINT
-      : state.kind === 'done'
-        ? flat.length === 0
-          ? emptyText(state.term)
-          : countText(flat.length)
-        : '';
+      : state.kind === 'error'
+        ? ''
+        : !fresh
+          ? 'Buscando…'
+          : flat.length === 0
+            ? emptyText(state.term)
+            : countText(flat.length);
   let index = -1;
 
   return (
@@ -138,7 +139,7 @@ export function CommandPalette({
             aria-expanded={flat.length > 0}
             aria-controls={`${id}-list`}
             aria-autocomplete="list"
-            aria-activedescendant={flat.length > 0 ? rowId(active) : undefined}
+            aria-activedescendant={flat.length > 0 && fresh ? rowId(active) : undefined}
             autoComplete="off"
             spellCheck={false}
             maxLength={100}
@@ -177,9 +178,8 @@ export function CommandPalette({
                         onClick={() => choose(result)}
                         onMouseMove={() => active !== mine && setActive(mine)}
                         className={cx(
-                          'flex min-h-11 cursor-pointer items-center gap-3 rounded-md px-3 py-2',
-                          FOCUS,
-                          mine === active && 'bg-primary-container/40',
+                          'flex min-h-11 cursor-pointer items-center gap-3 rounded-md border-l-4 px-3 py-2',
+                          mine === active && fresh ? 'border-primary bg-primary-container' : 'border-transparent',
                         )}
                       >
                         <span className="text-on-surface-variant">
