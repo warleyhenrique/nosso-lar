@@ -694,10 +694,10 @@ export function ListsScreen({
                   kind="info"
                   action={
                     <>
-                      <LarButton variant="ghost" onClick={() => void sum(duplicate)}>
+                      <LarButton variant="plain" onClick={() => void sum(duplicate)}>
                         Somar a quantidade
                       </LarButton>
-                      <LarButton variant="ghost" onClick={() => setDuplicate(null)}>
+                      <LarButton variant="plain" onClick={() => setDuplicate(null)}>
                         Deixar como está
                       </LarButton>
                     </>

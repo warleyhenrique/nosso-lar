@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 // Critérios de docs/modulos/ajustes.md na web.
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Me, ServerStatus } from '../src/api';
 import { SettingsScreen } from '../src/settings';
@@ -54,6 +54,7 @@ beforeEach(() => {
   published = true;
   demoted = false;
   paths = [];
+  window.localStorage.clear();
   vi.stubGlobal('fetch', async (request: Request) => {
     const path = new URL(request.url).pathname;
     paths.push(path);
@@ -88,7 +89,6 @@ describe('Ajustes', () => {
     ])
       expect(screen.getByText(text)).toBeTruthy();
     expect(screen.queryByText('Celular do Bruno')).toBeNull();
-    expect(screen.queryByText('Aparência')).toBeNull();
   });
 
   it('o membro vê só os celulares dele, e a web não pede as rotas do servidor', async () => {
@@ -98,6 +98,18 @@ describe('Ajustes', () => {
     expect(screen.queryByText('Backup')).toBeNull();
     expect(screen.queryByText('Celular da Ana')).toBeNull();
     expect(paths.filter((path) => /server\/status|app\/release/.test(path))).toEqual([]);
+  });
+
+  it('o membro escolhe a Aparência, que fica só neste navegador', async () => {
+    render(<SettingsScreen me={brunoMe} onExpired={() => {}} />);
+    await screen.findByText('Celular do Bruno');
+    const pressed = (name: string) => screen.getByRole('button', { name }).getAttribute('aria-pressed');
+    expect(pressed('Igual ao computador')).toBe('true');
+    fireEvent.click(screen.getByRole('button', { name: 'Escuro' }));
+    expect(pressed('Escuro')).toBe('true');
+    expect(document.documentElement.dataset.theme).toBe('dark');
+    expect(window.localStorage.getItem('lar.appearance')).toBe('dark');
+    expect(screen.getByText('Vale só para este navegador.')).toBeTruthy();
   });
 
   it('quem deixa de ser admin com a tela aberta perde os cartões e mantém os celulares', async () => {

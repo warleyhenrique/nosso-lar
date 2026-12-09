@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useState } from 'react';
 import { getAppRelease, getServerStatus, listDevices } from './api';
+import { chooseAppearance, readAppearance } from './appearance';
+import type { Appearance } from './appearance';
 import type { ApiError, AppRelease, Device, Me, ServerStatus } from './api';
-import { DescriptionList, IconTile, LarButton, LarCard, Notice, PageHeader, StatusBadge } from './components';
+import { DescriptionList, IconTile, LarButton, LarCard, Notice, PageHeader, Segmented, StatusBadge } from './components';
 import { formatSeen } from './dates';
 import { errorMessage, OFFLINE } from './messages';
 import { backupLines, diskText, publishedText } from './settings-rules';
@@ -18,7 +20,7 @@ type Loaded = {
   server?: { status: ServerStatus; release: AppRelease | null };
 };
 
-/** Ajustes (docs/modulos/ajustes.md): o servidor da casa para o admin, os próprios celulares para todos. */
+/** Ajustes (docs/modulos/ajustes.md): o servidor da casa para o admin; os próprios celulares e a Aparência para todos. */
 export function SettingsScreen({ me, onExpired }: { me: Me; onExpired: () => void }) {
   const [loaded, setLoaded] = useState<Loaded>();
   const [error, setError] = useState('');
@@ -68,7 +70,7 @@ export function SettingsScreen({ me, onExpired }: { me: Me; onExpired: () => voi
         <Notice
           kind="error"
           action={
-            <LarButton variant="ghost" size="sm" onClick={() => void load()}>
+            <LarButton variant="plain" size="sm" onClick={() => void load()}>
               Tentar de novo
             </LarButton>
           }
@@ -78,6 +80,7 @@ export function SettingsScreen({ me, onExpired }: { me: Me; onExpired: () => voi
       )}
       {loaded?.server && <ServerCards {...loaded.server} />}
       {loaded && <MyDevices devices={loaded.devices} />}
+      <AppearanceCard />
     </div>
   );
 }
@@ -122,6 +125,34 @@ function ServerCards({ status, release }: { status: ServerStatus; release: AppRe
         </LarCard>
       )}
     </div>
+  );
+}
+
+const APPEARANCES: { value: Appearance; label: string }[] = [
+  { value: 'light', label: 'Claro' },
+  { value: 'dark', label: 'Escuro' },
+  { value: 'system', label: 'Igual ao computador' },
+];
+
+/** Não depende da casa: aparece mesmo sem resposta. */
+function AppearanceCard() {
+  const [appearance, setAppearance] = useState(readAppearance);
+  return (
+    <LarCard>
+      <div className="flex flex-col items-start gap-3">
+        <h2 className={CARD_TITLE}>Aparência</h2>
+        <Segmented
+          label="Aparência"
+          options={APPEARANCES}
+          value={appearance}
+          onChange={(choice) => {
+            chooseAppearance(choice);
+            setAppearance(choice);
+          }}
+        />
+        <p className={SUPPORT}>Vale só para este navegador.</p>
+      </div>
+    </LarCard>
   );
 }
 

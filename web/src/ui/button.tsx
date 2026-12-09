@@ -7,10 +7,12 @@ const BASE =
   'inline-flex shrink-0 cursor-pointer self-start items-center justify-center gap-2 rounded-full text-label-lg transition-colors duration-state-change ease-state-change disabled:cursor-default disabled:opacity-50 enabled:active:brightness-90';
 
 const VARIANTS = {
-  primary: 'bg-primary text-on-primary hover:enabled:bg-primary-container',
+  primary: 'bg-primary text-on-primary hover:enabled:bg-primary-container hover:enabled:text-on-primary-container',
   secondary: 'bg-secondary-container text-on-secondary-container hover:enabled:brightness-95',
   ghost: 'bg-transparent text-primary hover:enabled:bg-surface-container',
   danger: 'bg-error-container text-on-error-container hover:enabled:brightness-95',
+  /** Ação dentro de um `Notice`: segue a cor do texto do aviso, que vale nos dois modos. */
+  plain: 'bg-transparent text-current hover:enabled:bg-current/10',
 } as const;
 
 /** Altura e folga lateral por tamanho. O texto sem moldura (`ghost`) tem folga menor, para alinhar com o texto ao lado. */
@@ -40,7 +42,7 @@ export function LarButton({
   return (
     <button
       type={type}
-      className={cx(BASE, VARIANTS[variant], SIZES[size][variant === 'ghost' ? 'ghost' : 'filled'], FOCUS, className)}
+      className={cx(BASE, VARIANTS[variant], SIZES[size][variant === 'ghost' || variant === 'plain' ? 'ghost' : 'filled'], FOCUS, className)}
       {...props}
     >
       {icon && <Icon name={icon} size={18} />}

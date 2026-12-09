@@ -35,10 +35,11 @@ Para conferir as peças juntas contra o Stitch, rode `pnpm --filter @lar/web dev
 
 | Variante | Fundo | Texto | Uso |
 |---|---|---|---|
-| `primary` | `primary` (mouse: `primary-container`) | `on-primary` | A ação principal. **Um por tela** |
+| `primary` | `primary` (mouse: `primary-container`) | `on-primary` (mouse: `on-primary-container`) | A ação principal. **Um por tela** |
 | `secondary` | `secondary-container` | `on-secondary-container` | Ações ordinárias ("Imprimir", "Editar pessoa") |
 | `ghost` | transparente | `primary` | Ação de texto ("Cancelar", "Mudar") |
 | `danger` | `error-container` | `on-error-container` | O que apaga ou tira acesso |
+| `plain` | transparente (mouse: a cor do texto a 10%) | a cor do texto em volta | Ação dentro de um `Notice` |
 
 - Pílula. `size`: `md` (44 px) ou `sm` (36 px, só dentro de linha). Ícone opcional à esquerda, 8 px do texto, ao tamanho de 20.
 - Estados: normal, mouse, pressionado (escurece), foco, desligado (50%, sem mouse), carregando (texto "Salvando…").
@@ -51,6 +52,8 @@ Props: `icon`, `label` (vira `aria-label` e dica), `filled`, `pressed`, `tone` (
 ### Chip de ação e filtro — `ChipButton`, `FilterChips`
 
 Chip de ação (os favoritos "Sempre compramos"): pílula `pastel-butter`, ícone `add` e texto. `FilterChips`: grupo de chips com `aria-pressed` (Todos, Casa, Avós, Novo grupo; depois o filtro de pessoas). Escolhido: `primary` com `on-primary`; não escolhido: `surface-container` com `on-surface`.
+
+`Segmented`: duas ou três escolhas numa pílula `surface-container`, a escolhida em `surface-bright` com texto `primary` (a Aparência de Ajustes).
 
 ### Campos — `LarTextField`, `LarSelect`, `LarCheckbox`, `ColorPicker`
 
@@ -100,7 +103,7 @@ Círculo de 32, 40 ou 56 px (e 96 no perfil), fundo pastel da pessoa, inicial es
 - `NavItem`: ícone e rótulo, 44 px, canto `md`. Atual: `primary` com `on-primary`. `soon`: texto apagado e `Badge` "em breve", `aria-disabled`, sem link e sem foco.
 - Itens da barra, em ordem: Hoje, Agenda, Listas, Tarefas, Família, Documentos, Saúde, Ajustes. Item sem tela aparece como "em breve".
 - `PageHeader`: título `headline-lg`, uma frase de apoio, "Voltar para ..." quando for subpágina, e ações à direita.
-- App: `BottomBar` com os mesmos itens principais e `AddSheet` (folha que sobe, com uma linha de ícone e nome por opção) para adicionar. Na web, o mesmo "Adicionar" é um botão no alto do Hoje que abre as opções.
+- App: `BottomBar` com os mesmos itens principais e `AddSheet` (folha que sobe, com uma linha de ícone e nome por opção) para adicionar. A barra é `surface-bright`; o item escolhido tem a pílula `pastel-butter` com o ícone em `on-pastel-butter` e o rótulo em `primary`. Na web, o mesmo "Adicionar" é um botão no alto do Hoje que abre as opções.
 
 ### Marca — `BrandMark`, `IconTile`
 
