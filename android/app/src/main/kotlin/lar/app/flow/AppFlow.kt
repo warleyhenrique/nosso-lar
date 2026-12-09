@@ -73,6 +73,7 @@ class AppFlow(
     private val state = MutableStateFlow<Screen>(Screen.Loading)
     val screen: StateFlow<Screen> = state.asStateFlow()
 
+    @Volatile
     private var data: VaultData? = null
 
     fun start() {
@@ -96,7 +97,9 @@ class AppFlow(
         val saved = data ?: return false
         if (saved.pinHash == null || state.value !is Screen.Locked) return false
         store.openDatabase(saved)
-        return true
+        // Saiu da casa enquanto o banco abria: o que acabou de abrir é lixo de um cofre apagado.
+        if (data == null) store.wipe()
+        return data != null
     }
 
     suspend fun connect(address: String) {

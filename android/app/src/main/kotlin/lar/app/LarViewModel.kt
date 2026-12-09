@@ -648,6 +648,7 @@ class LarViewModel(
                 if (it is Screen.Disconnected) SyncScheduler.cancel(getApplication())
                 // Chegar ao Home já passou por `enter()`, que abre o banco.
                 if (it is Screen.Home) warmed.value = true
+                if (it is Screen.Connect || it is Screen.Disconnected) warmed.value = false
             }
         }
     }

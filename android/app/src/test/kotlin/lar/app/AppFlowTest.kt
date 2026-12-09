@@ -153,6 +153,13 @@ class AppFlowTest {
 
             assertEquals(true, flow.warmUp())
             assertEquals(true, store.opened)
+
+            // Com o PIN certo depois do aquecimento, chega ao Home com o banco aberto.
+            flow.unlock("123456")
+            assertIs<Screen.Home>(flow.screen.value)
+            assertEquals(true, store.opened)
+            // Já no Home, não há o que aquecer.
+            assertEquals(false, flow.warmUp())
         }
 
     @Test
