@@ -102,6 +102,17 @@ Sem rede, o passo 4 não acontece: o reforço toca mesmo que alguém já tenha d
 
 Dois "Tomei" para a mesma dose: os dois `dose` ficam registrados. A tela mostra o primeiro, e o histórico mostra os dois, para que se perceba se o remédio foi dado duas vezes.
 
+## Febre: medir a cada X minutos (F2.6)
+
+Alarme com `origin = fever`, no canal "Remédios", para os mesmos avisados das doses. Diferente da dose, o horário não é fixo: o próximo toque é `última medição + intervalo` do episódio.
+
+1. Ao abrir o episódio e a cada medição registrada, cada celular agenda o próximo alarme a partir da última medição que conhece.
+2. Quando um avisado registra uma medição, o push acorda os outros celulares, que cancelam o alarme atual e reagendam.
+3. Sem registro, toca de novo a cada 10 minutos, até alguém registrar, adiar ou encerrar. "Adiar 10 min" é local.
+4. Encerrar o episódio cancela os alarmes em todos os celulares.
+
+"Registrar" abre a medição e pede o PIN. Sem rede, pode tocar a mais, com o aviso de talvez já ter sido medido. Detalhes em `modulos/saude.md`.
+
 "Se precisar" (`as_needed`): remédio sem horário fixo não gera lembrete. Registrar uma dose mostra quando foi a última e o intervalo mínimo, se houver.
 
 ## O que chega aos outros celulares

@@ -122,9 +122,9 @@ O mascaramento é feito na API e no sync: o celular do outro adulto recebe só o
 
 Abrir um exame ou o arquivo de um documento grava quem abriu e quando. O dono e os responsáveis veem o histórico do que é seu; o admin vê o de documentos. Documento de mais de uma pessoa: vê quem é uma delas ou responsável por alguma, e o histórico mostra as aberturas de todos.
 
-## Fase 3
+## Medições, febre e fase 3
 
-Medições e diário alimentar seguem a regra da saúde: só o dono e os responsáveis veem. A base de alimentos e as refeições salvas são da família e todos os adultos veem.
+Episódios de febre, temperatura, peso e altura (F2.6 e F2.7) e, na F3, as outras medições e o diário alimentar seguem a regra da saúde: só o dono e os responsáveis veem. A base de alimentos e as refeições salvas são da família e todos os adultos veem.
 
 ## Fase 4: criança com login
 

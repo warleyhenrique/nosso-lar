@@ -280,7 +280,7 @@ Para tarefa com repetição (F1.3b): `task_id`, `occurrence_date`, `done_by`, `d
 | `title` | texto | no `manual` | Nulo nos de origem: o título é o do item |
 | `subject_person_id` | id | não | Sobre quem |
 | `recipient_user_ids` | ids de usuário | sim, ≥ 1 | Avisados (ADR 0008) |
-| `origin` | `manual` \| `event` \| `task` \| `expiry` \| `medication` | sim | Não muda. `expiry` desde a F1.6; `medication` na F2 |
+| `origin` | `manual` \| `event` \| `task` \| `expiry` \| `medication` \| `fever` | sim | Não muda. `expiry` desde a F1.6; `medication` na F2.4; `fever` na F2.6 |
 | `linked_kind`, `linked_id` | `event` \| `task` \| `document`, id | nos de origem | O item de origem. Não mudam |
 | `fires_at` | instante | manual de uma vez | |
 | `time_of_day`, `start_date`, `recurrence` | hora, data, objeto | manual repetido | Os três juntos. `start_date` é a data de onde a regra conta; `recurrence` tem o formato do evento |
@@ -335,12 +335,21 @@ Lembretes `expiry` são criados pela API quando um documento ganha validade, um 
 | Entidade | Campos principais |
 |---|---|
 | `health_profile` | `person_id` (único), `blood_type`, `allergies`, `conditions`, `diet_restrictions`, `insurance_document_id`, `emergency_contact_ids`, `professional_ids`, `emergency_card_without_login` |
-| `health_professional` | `name`, `specialty`, `phone`, `location` |
+| `health_professional` | `name`, `specialty`, `phone`, `location`, `person_ids` (pessoas a cujo perfil está ligado; ADR 0041) |
 | `appointment` | `person_id`, `professional_id`, `starts_at`, `reason`, `notes`, `follow_up_of_id`, `event_id` |
 | `exam` | `person_id`, `name`, `status` (`requested`, `scheduled`, `done`, `result_received`), `requested_by_professional_id`, `appointment_id`, `scheduled_at`, `lab`, `event_id`. Resultado como attachment |
-| `vaccination` | `person_id`, `vaccine`, `dose_label`, `applied_on`, `place`, `lot`, `next_due_on` |
-| `medication` | `person_id`, `name`, `dose`, `times` (horas do dia), `as_needed`, `starts_on`, `ends_on`, `continuous`, `prescribed_by_id`, `prescription_expires_on` |
+| `vaccination` | `person_id`, `vaccine`, `dose_label`, `applied_on` (nulo = dose esperada), `due_on` (data esperada, do calendário), `calendar_key` (nulo = dose avulsa; ADR 0042), `place`, `lot`, `next_due_on` |
+| `medication` | `person_id`, `name`, `dose`, `times` (horas do dia), `as_needed`, `min_interval_hours` (só "se precisar"), `starts_on`, `ends_on`, `continuous`, `prescribed_by_id`. Receita fica para depois (`modulos/saude.md`) |
 | `dose` (só acréscimo) | `medication_id`, `scheduled_at`, `status` (`taken`, `skipped`, `missed`), `by_user_id`, `at` |
+
+### F2.6 e F2.7: febre, peso e altura (ADR 0043)
+
+| Entidade | Campos principais |
+|---|---|
+| `fever_episode` | `person_id`, `started_at`, `ended_at` (nulo = aberto; só um aberto por pessoa), `interval_minutes` (15 a 240, padrão 60), `note` |
+| `measurement` (só acréscimo; entra na F2.6) | `person_id`, `type` (`temperature_c`, `weight_kg`, `height_cm`; na F3 os outros), `value`, `unit`, `measured_at`, `source` (`manual` \| `health_connect`), `by_user_id`, `episode_id` (só temperatura), `site` (só temperatura: axilar, boca, ouvido, testa, reto) |
+
+O `measurement` completo (com `source_app` e `hc_record_id`) é o da F3 abaixo; a F2 usa só os campos acima.
 
 ## Fase 3: medições e alimentação (resumo, revisar antes da fase)
 

@@ -1,6 +1,6 @@
 # Módulos
 
-Uma spec por módulo. Aqui estão os da **fase 1**. Os de saúde (F2) e de medições e alimentação (F3), e o `09-health-connect.md`, só são escritos quando a fase anterior estiver em uso (ADR 0030).
+Uma spec por módulo. Aqui estão os da **fase 1** e a de **saúde (F2)**, escrita antes por pedido do Warley (09/12/2026). Os de medições e alimentação (F3) e o `09-health-connect.md` só são escritos quando a fase anterior estiver em uso (ADR 0030).
 
 | Módulo | Arquivo | Fase |
 |---|---|---|
@@ -13,6 +13,7 @@ Uma spec por módulo. Aqui estão os da **fase 1**. Os de saúde (F2) e de medi�
 | Hoje | `hoje.md` | F1 |
 | Ajustes | `ajustes.md` | F1 |
 | Busca em tudo | `busca.md` | F1 |
+| Saúde | `saude.md` | F2 |
 
 ## Como cada spec está organizada
 

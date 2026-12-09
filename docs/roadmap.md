@@ -70,19 +70,25 @@ A F1.1 foi dividida em três para os PRs ficarem revisáveis. A F1.2 foi dividid
 
 Objetivo: vacinas, remédios e exames dos filhos estão no app.
 
-A spec é escrita quando a F1 estiver em uso (ADR 0030). Já decidido: regra de dono e responsáveis (ADR 0019), exames só em PDF (ADR 0021), mascaramento na agenda, ficha de emergência sem login para crianças, reforço de dose (`07-lembretes.md`), histórico de acesso. Fatias previstas, a detalhar:
+Spec escrita em `modulos/saude.md` (09/12/2026). Decidido: dono e responsáveis (ADR 0019), exames só em PDF (ADR 0021), profissionais ligados ao perfil (ADR 0041), calendário de vacinas embutido até os 19 anos (ADR 0042), mascaramento na agenda, ficha sem login para crianças, reforço de dose (`07-lembretes.md`), histórico de acesso. Os adultos entram desde a F2.
 
-1. Perfil de saúde, profissionais de saúde e ficha de emergência (com impressão em A4).
-2. Consultas e exames, com eventos de saúde mascarados na agenda.
-3. Vacinas, com carteira e impressão.
-4. Remédios, doses e reforço; remédio "se precisar".
-5. Cartão de remédios no Hoje; criar tarefa a partir de um aviso de saúde.
+| # | Fatia | Spec | Pronta quando | Situação |
+|---|---|---|---|---|
+| F2.1 | **Perfil, profissionais e ficha de emergência**, com impressão em A4 e ficha sem login | `modulos/saude.md` | Critérios 1 a 10 da F2.1 passam; o Warley abre a ficha do Davi sem conexão | Pendente |
+| F2.2 | **Consultas e exames**, com eventos de saúde mascarados na agenda | `modulos/saude.md` | Critérios 1 a 9 da F2.2 passam | Pendente |
+| F2.3 | **Vacinas**: carteira, calendário nacional, aviso de atraso, impressão | `modulos/saude.md`, ADR 0042 | Critérios 1 a 8 da F2.3 passam e o Warley confere a tabela contra a Instrução Normativa em vigor | Pendente |
+| F2.4 | **Remédios, doses e reforço**; remédio "se precisar" | `modulos/saude.md`, `07-lembretes.md` | Critérios 1 a 10 da F2.4 passam; o alarme toca nos dois celulares em modo avião | Pendente |
+| F2.5 | **Hoje e tarefa a partir de um aviso** | `modulos/saude.md`, `modulos/hoje.md` | Critérios 1 a 5 da F2.5 passam | Pendente |
+| F2.6 | **Episódio de febre**: medições, alerta de medir a cada X minutos, gráfico com a hora dos remédios, histórico (ADR 0043) | `modulos/saude.md`, `07-lembretes.md` | Critérios 1 a 11 da F2.6 passam; o alarme de medir toca nos dois celulares em modo avião | Pendente |
+| F2.7 | **Peso e altura** de adultos e crianças, registro manual, gráfico e histórico (ADR 0043) | `modulos/saude.md` | Critérios 1 a 7 da F2.7 passam | Pendente |
+
+Uma fatia por vez, na ordem. A F2.6 só começa com a F2.4 pronta. A F2.1 pede, antes de codar, o desenho da ficha sem login com o banco cifrado (`modulos/saude.md`, "Pontos para o plano").
 
 ## F3 — Medições e alimentação
 
 Objetivo: o diário alimentar substitui o Foodvisor.
 
-Spec escrita quando a F2 estiver em uso, junto com `09-health-connect.md`. Já decidido: alimentação híbrida (ADR 0020), Android 14 ou mais novo. Antes de começar: conferir a licença da TBCA e testar o Health Connect num app instalado fora da Play Store.
+Peso e altura manuais já saem na F2.7 (ADR 0043); a F3 traz a leitura do Health Connect na mesma `measurement`, glicose, passos, sono e o diário. Spec escrita quando a F2 estiver em uso, junto com `09-health-connect.md`. Já decidido: alimentação híbrida (ADR 0020), Android 14 ou mais novo. Antes de começar: conferir a licença da TBCA e testar o Health Connect num app instalado fora da Play Store.
 
 ## F4 — Acesso das crianças
 
