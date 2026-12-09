@@ -68,6 +68,13 @@ export type HealthProfessional = components['schemas']['HealthProfessional'];
 export type HealthProfessionalCreate = components['schemas']['HealthProfessionalCreate'];
 export type HealthProfessionalFields = components['schemas']['HealthProfessionalFields'];
 export type HealthPersonAccess = components['schemas']['HealthPersonAccess'];
+export type Appointment = components['schemas']['Appointment'];
+export type AppointmentCreate = components['schemas']['AppointmentCreate'];
+export type AppointmentFields = components['schemas']['AppointmentFields'];
+export type Exam = components['schemas']['Exam'];
+export type ExamCreate = components['schemas']['ExamCreate'];
+export type ExamFields = components['schemas']['ExamFields'];
+export type ExamStatus = components['schemas']['ExamStatus'];
 export type EmergencyOpening = components['schemas']['EmergencyOpeningEntry'];
 
 export const IDLE_MS = 15 * 60_000;
@@ -130,7 +137,7 @@ export async function getHello(options: ClientOptions = {}): Promise<Hello> {
   return data;
 }
 
-type Result<T> = { data: T; error?: undefined } | { data?: undefined; error: ApiError };
+export type Result<T> = { data: T; error?: undefined } | { data?: undefined; error: ApiError };
 
 // Sem corpo de erro reconhecível (proxy fora do ar, por exemplo), é falha de conexão.
 function failure(error: unknown): { error: ApiError } {
@@ -446,8 +453,9 @@ export async function deleteDocument(id: string): Promise<ApiError | null> {
   return response.ok ? null : failure(error).error;
 }
 
-export async function listAttachments(): Promise<Result<Attachment[]>> {
-  const { data, error } = await client().GET('/attachments');
+/** Sem `ownerId`, só os de documentos; os de consulta e exame pedem o dono (e a trava da saúde). */
+export async function listAttachments(ownerId?: string): Promise<Result<Attachment[]>> {
+  const { data, error } = await client().GET('/attachments', { params: { query: ownerId ? { owner_id: ownerId } : {} } });
   return data ? { data } : failure(error);
 }
 
@@ -682,4 +690,63 @@ export async function deleteHealthProfessional(id: string): Promise<ApiError | n
     params: { path: { professional_id: id } },
   });
   return response.ok ? null : failure(error).error;
+}
+
+// --- Consultas e exames (F2.2) ---
+
+export async function listAppointments(personId: string): Promise<Result<Appointment[]>> {
+  const { data, error } = await client().GET('/people/{person_id}/appointments', {
+    params: { path: { person_id: personId } },
+  });
+  return data ? { data } : failure(error);
+}
+
+export async function createAppointment(body: AppointmentCreate): Promise<Result<Appointment>> {
+  const { data, error } = await client().POST('/appointments', { body });
+  return data ? { data } : failure(error);
+}
+
+export async function updateAppointment(id: string, body: AppointmentFields): Promise<Result<Appointment>> {
+  const { data, error } = await client().PATCH('/appointments/{appointment_id}', {
+    params: { path: { appointment_id: id } },
+    body,
+  });
+  return data ? { data } : failure(error);
+}
+
+export async function deleteAppointment(id: string): Promise<ApiError | null> {
+  const { response, error } = await client().DELETE('/appointments/{appointment_id}', {
+    params: { path: { appointment_id: id } },
+  });
+  return response.ok ? null : failure(error).error;
+}
+
+export async function listExams(personId: string): Promise<Result<Exam[]>> {
+  const { data, error } = await client().GET('/people/{person_id}/exams', {
+    params: { path: { person_id: personId } },
+  });
+  return data ? { data } : failure(error);
+}
+
+export async function createExam(body: ExamCreate): Promise<Result<Exam>> {
+  const { data, error } = await client().POST('/exams', { body });
+  return data ? { data } : failure(error);
+}
+
+export async function updateExam(id: string, body: ExamFields): Promise<Result<Exam>> {
+  const { data, error } = await client().PATCH('/exams/{exam_id}', { params: { path: { exam_id: id } }, body });
+  return data ? { data } : failure(error);
+}
+
+export async function deleteExam(id: string): Promise<ApiError | null> {
+  const { response, error } = await client().DELETE('/exams/{exam_id}', { params: { path: { exam_id: id } } });
+  return response.ok ? null : failure(error).error;
+}
+
+/** Quem abriu o resultado do exame. */
+export async function getExamAccessLog(examId: string): Promise<Result<AccessLogEntry[]>> {
+  const { data, error } = await client().GET('/exams/{exam_id}/access-log', {
+    params: { path: { exam_id: examId } },
+  });
+  return data ? { data } : failure(error);
 }

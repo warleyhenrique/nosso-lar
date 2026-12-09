@@ -24,6 +24,7 @@ import type {
   FamilyDocument,
   KeepOffline,
   Person,
+  Result,
   User,
 } from './api';
 import { ConfirmDialog, LarButton, LarCard, LarCheckbox, LarSelect, LarTextField, ListRow, Notice } from './components';
@@ -47,7 +48,7 @@ export const filesOf = (attachments: Attachment[], documentId: string): Attachme
     .sort((a, b) => a.position - b.position || a.id.localeCompare(b.id));
 
 /** Confere, reduz e manda os bytes. `message` quando o problema é do arquivo; `error` quando é da casa. */
-async function send(
+export async function send(
   file: File,
 ): Promise<{ blob_id: string; name: string } | { message: string } | { error: ApiError }> {
   const prepared = await prepareFile(file);
@@ -59,7 +60,7 @@ async function send(
   return { error: uploaded.error };
 }
 
-function FileButton({
+export function FileButton({
   label,
   multiple = false,
   disabled,
@@ -125,16 +126,19 @@ function PageCanvas({
   return <canvas ref={canvas} className={cx('h-auto max-w-none', ZOOM[zoom])} aria-label={`Página ${index + 1}`} />;
 }
 
-function FileViewer({
+export function FileViewer({
   attachment,
   previous,
   onClose,
   onExpired,
+  onLocked,
 }: {
   attachment: Attachment;
   previous: boolean;
   onClose: () => void;
   onExpired: () => void;
+  /** Arquivo de saúde com a trava vencida: quem chama pede a senha. */
+  onLocked?: () => void;
 }) {
   const [pages, setPages] = useState<Pages | null>(null);
   const [content, setContent] = useState<ArrayBuffer | null>(null);
@@ -143,6 +147,8 @@ function FileViewer({
   const [zoom, setZoom] = useState(0);
   const expired = useRef(onExpired);
   expired.current = onExpired;
+  const locked = useRef(onLocked);
+  locked.current = onLocked;
 
   useEffect(() => {
     let alive = true;
@@ -153,6 +159,7 @@ function FileViewer({
         const result = await readAttachment(attachment.id, previous);
         if (result.error) {
           if (result.error.error === 'unauthenticated' || result.error.error === 'session_expired') expired.current();
+          else if (result.error.error === 'health_locked' && locked.current) locked.current();
           else if (alive) setError(CANNOT_OPEN);
           return;
         }
@@ -229,7 +236,7 @@ function FileViewer({
 }
 
 /** A miniatura que a casa faz. Não conta como abertura. */
-function Thumb({ attachment }: { attachment: Attachment }) {
+export function Thumb({ attachment }: { attachment: Attachment }) {
   const [broken, setBroken] = useState(false);
   if (broken) return <span className="size-20 shrink-0 rounded-md bg-surface-container" aria-hidden="true" />;
   return (
@@ -507,11 +514,14 @@ export function AccessLog({
   users,
   people,
   onExpired,
+  load = getAccessLog,
 }: {
   documentId: string;
   users: User[];
   people: Person[];
   onExpired: () => void;
+  /** De onde vem o histórico: o do documento, ou o do exame. */
+  load?: (id: string) => Promise<Result<AccessLogEntry[]>>;
 }) {
   const [entries, setEntries] = useState<AccessLogEntry[] | null>(null);
   const [error, setError] = useState('');
@@ -520,7 +530,7 @@ export function AccessLog({
 
   useEffect(() => {
     let alive = true;
-    getAccessLog(documentId).then(
+    load(documentId).then(
       (result) => {
         if (!alive) return;
         if (!result.error) setEntries(result.data);
@@ -532,7 +542,7 @@ export function AccessLog({
     return () => {
       alive = false;
     };
-  }, [documentId]);
+  }, [documentId, load]);
 
   const who = (userId: string) => {
     const person = users.find((one) => one.id === userId)?.person_id;

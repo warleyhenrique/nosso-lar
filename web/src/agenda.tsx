@@ -34,6 +34,7 @@ import {
   listEventExceptions,
   listEvents,
   listGroups,
+  listHealthPeople,
   listPeople,
   listTags,
   listTaskCompletions,
@@ -48,6 +49,7 @@ import type {
   Event,
   EventException,
   Group,
+  HealthPersonAccess,
   Me,
   Person,
   Reminder,
@@ -75,6 +77,7 @@ import { Icon } from './icons';
 import { errorMessage, OFFLINE } from './messages';
 import { Avatar, shownName } from './people';
 import { addDays, baseDate } from './recurrence';
+import type { Instance } from './recurrence';
 import {
   eventLead,
   eventLeadOptions,
@@ -91,6 +94,8 @@ import type { WeekTask } from './task-rules';
 import { cx, FOCUS } from './ui/cx';
 import { personColor } from './ui/person';
 import { applyWarn, useWarn, WarnFields } from './warn-fields';
+import { healthEventKind, healthRecipients, visitOf } from './visit-rules';
+import type { VisitTarget } from './visit-rules';
 
 export const AGENDA_PATH = '/agenda';
 
@@ -109,6 +114,8 @@ type Data = {
   names: Map<string, string>;
   users: User[];
   reminders: Reminder[];
+  /** Quem a pessoa vê por inteiro na saúde: decide o evento de consulta ou exame (F2.2). */
+  access: HealthPersonAccess[];
 };
 /** O que está aberto ao lado. No evento, `date` é a data original da ocorrência. */
 type Chosen =
@@ -159,6 +166,7 @@ export function AgendaScreen({
   me,
   onExpired,
   onOpenTask = () => {},
+  onOpenVisit = () => {},
   openEvent,
   startNew = false,
 }: {
@@ -169,6 +177,8 @@ export function AgendaScreen({
   me?: Me;
   onExpired: () => void;
   onOpenTask?: (taskId: string) => void;
+  /** Evento de consulta ou exame, para quem vê a saúde: abre o registro em Saúde. */
+  onOpenVisit?: (target: VisitTarget) => void;
 }) {
   const [data, setData] = useState<Data | null>(null);
   const [error, setError] = useState('');
@@ -201,7 +211,7 @@ export function AgendaScreen({
   const load = useCallback(async () => {
     const mine = ++wanted.current;
     try {
-      const [events, exceptions, tags, people, groups, tasks, completions, users, reminders] = await Promise.all([
+      const [events, exceptions, tags, people, groups, tasks, completions, users, reminders, access] = await Promise.all([
         listEvents(),
         listEventExceptions(),
         listTags(),
@@ -211,6 +221,7 @@ export function AgendaScreen({
         listTaskCompletions(),
         listUsers(),
         listReminders(),
+        listHealthPeople(),
       ]);
       if (wanted.current !== mine) return;
       const problem =
@@ -241,6 +252,8 @@ export function AgendaScreen({
         names,
         users: users.data!,
         reminders: reminders.data!,
+        // Sem a lista (ou com a saúde travada), o evento de saúde fica mascarado: não piora a privacidade.
+        access: access.data ?? [],
       });
       setError('');
     } catch {
@@ -612,6 +625,8 @@ export function AgendaScreen({
 
   const detail = (event: Event) => {
     const shown = instance!;
+    const health = healthEventKind(event, data.access);
+    if (health) return healthDetail(event, shown, health);
     return (
       <LarCard as="article" padding="lg" className="flex flex-col gap-5" aria-label={`Evento: ${shown.title}`}>
         <h2 className="m-0 font-display text-headline-sm wrap-anywhere text-on-surface">{shown.title}</h2>
@@ -641,6 +656,51 @@ export function AgendaScreen({
             Apagar
           </LarButton>
         </div>
+      </LarCard>
+    );
+  };
+
+  /** Evento de consulta ou exame: só leitura. Quem vê a saúde abre o registro; o outro adulto, só o horário. */
+  const healthDetail = (event: Event, shown: Instance, kind: 'full' | 'masked') => {
+    const target = visitOf(event);
+    const subject = person.get(event.health_person_id ?? '');
+    return (
+      <LarCard as="article" padding="lg" className="flex flex-col gap-5" aria-label={`Evento: ${shown.title}`}>
+        <h2 className="m-0 font-display text-headline-sm wrap-anywhere text-on-surface">{shown.title}</h2>
+        <DescriptionList
+          items={[
+            { term: 'Quando', detail: whenText(shown, event, zone) },
+            ...(kind === 'full' && subject ? [{ term: 'De quem', detail: shownName(subject) }] : []),
+            ...(kind === 'full' && shown.location ? [{ term: 'Local', detail: shown.location }] : []),
+          ]}
+        />
+        {kind === 'masked' ? (
+          <p className="m-0 text-body-sm text-on-surface-variant">Compromisso de saúde de outra pessoa: só o horário aparece.</p>
+        ) : (
+          <>
+            <p className="m-0 text-body-sm text-on-surface-variant">
+              Este evento vem de {event.source_kind === 'exam' ? 'um exame' : 'uma consulta'} e muda por lá.
+            </p>
+            <div className="flex flex-wrap items-center gap-2">
+              {target && (
+                <LarButton variant="secondary" onClick={() => onOpenVisit(target)}>
+                  {target.kind === 'exam' ? 'Abrir exame' : 'Abrir consulta'}
+                </LarButton>
+              )}
+            </div>
+            {subject && me && (
+              <HealthWarn
+                key={`${event.id}:${own(event.id)?.id ?? ''}:${own(event.id)?.lead_minutes ?? ''}`}
+                own={own(event.id)}
+                allowed={healthRecipients(subject, data.users, people, new Date())}
+                people={people}
+                me={me.user_id}
+                saving={saving}
+                onSave={(warn) => void run([], () => warnChange(own(event.id), 'event', event.id, warn))}
+              />
+            )}
+          </>
+        )}
       </LarCard>
     );
   };
@@ -823,6 +883,50 @@ export function AgendaScreen({
 }
 
 /** "Só este", "Este e os próximos" ou "Todos". */
+/** "Avisar antes" do evento de saúde: só entre quem vê a saúde da pessoa (ADR 0019). */
+function HealthWarn({
+  own,
+  allowed,
+  people,
+  me,
+  saving,
+  onSave,
+}: {
+  own?: Reminder;
+  allowed: User[];
+  people: Person[];
+  me: string;
+  saving: boolean;
+  onSave: (warn: Warn) => void;
+}) {
+  const usual = allowed.some((user) => user.id === me) ? [me] : allowed.map((user) => user.id);
+  const warn = useWarn(own, usual, allowed);
+  const lead = warn.lead === null ? null : eventLead(warn.lead, false);
+  if (!allowed.some((user) => user.id === me)) return null;
+  return (
+    <div className="flex flex-col gap-3">
+      <WarnFields
+        label="Avisar antes"
+        options={eventLeadOptions(false)}
+        lead={lead}
+        onLead={warn.setLead}
+        recipients={warn.recipients}
+        onRecipients={warn.setRecipients}
+        users={allowed}
+        people={people}
+        me={me}
+      />
+      <LarButton
+        variant="secondary"
+        disabled={saving || !warn.touched}
+        onClick={() => onSave({ lead, recipients: warn.recipients, touched: warn.touched })}
+      >
+        Salvar aviso
+      </LarButton>
+    </div>
+  );
+}
+
 function ScopeDialog({ question, onClose }: { question: Question; onClose: () => void }) {
   const [scope, setScope] = useState<Scope>(question.options[0]!);
   return (

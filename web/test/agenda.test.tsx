@@ -151,3 +151,41 @@ describe('Agenda na web', () => {
     expect(screen.getByText('Nada marcado')).toBeTruthy();
   });
 });
+
+describe('Agenda: evento de consulta ou exame (F2.2)', () => {
+  const visit = (extra: Partial<Event>): Event => ({
+    id: 'v1',
+    title: 'Compromisso · Ana',
+    all_day: false,
+    starts_at: '2027-06-11T17:00:00.000Z',
+    ends_at: '2027-06-11T18:00:00.000Z',
+    timezone: 'America/Sao_Paulo',
+    health_person_id: 'p-ana',
+    ...extra,
+  });
+
+  it('critérios 1 e 6: o mascarado é só o horário, sem editar, apagar nem avisar', async () => {
+    events = [visit({})];
+    await open();
+    fireEvent.click(screen.getByRole('button', { name: /Compromisso · Ana, sexta, 11\/06/ }));
+    expect(screen.getByText(/só o horário aparece/)).toBeTruthy();
+    for (const name of ['Editar', 'Apagar', 'Abrir consulta', 'Abrir exame']) {
+      expect(screen.queryByRole('button', { name })).toBeNull();
+    }
+    expect(screen.queryByText('Avisar antes')).toBeNull();
+  });
+
+  it('critérios 2 e 3: o completo abre a consulta e não se edita pela agenda', async () => {
+    events = [visit({ title: 'Consulta · Dra. Marta', source_kind: 'appointment', source_id: 'a1', location: 'Clínica Bem-Estar' })];
+    const opened: unknown[] = [];
+    render(<AgendaScreen onExpired={() => {}} onOpenVisit={(target) => opened.push(target)} />);
+    await screen.findByRole('heading', { name: 'Agenda' });
+    fireEvent.click(screen.getByRole('button', { name: 'Semana' }));
+    fireEvent.click(screen.getByRole('button', { name: /Consulta · Dra. Marta, sexta, 11\/06/ }));
+    expect(screen.getByText('Clínica Bem-Estar')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Editar' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Apagar' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Abrir consulta' }));
+    expect(opened).toEqual([{ personId: 'p-ana', kind: 'appointment', id: 'a1' }]);
+  });
+});

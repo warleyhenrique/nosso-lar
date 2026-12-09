@@ -6,6 +6,7 @@ import { AGENDA_PATH, AgendaScreen } from './agenda';
 import { CommandPalette, LarButton, LarCard, LarCheckbox, LarTextField, Notice } from './components';
 import { DOCUMENTS_PATH, DocumentsScreen } from './documents';
 import { HEALTH_PATH, HealthScreen } from './health';
+import type { VisitTarget } from './visit-rules';
 import { PrintCard } from './health-print';
 import { LISTS_PATH, ListsScreen } from './lists';
 import { BrandMark } from './icons';
@@ -313,6 +314,13 @@ export function HomeScreen({
   if (printing) return <PrintList listId={printing} onExpired={onExpired} />;
   if (printingCard) return <PrintCard personId={printingCard} onExpired={onExpired} />;
 
+  const [visit, setVisit] = useState<VisitTarget | null>(null);
+  /** De um evento de consulta ou exame da agenda para o registro, em Saúde. */
+  const openVisitIn = (target: VisitTarget) => {
+    navigate(HEALTH_PATH);
+    setVisit(target);
+    setOpened((count) => count + 1);
+  };
   const openEventIn = (eventId?: string, date?: string) => {
     navigate(AGENDA_PATH);
     // Só com a data, a Agenda abre naquele dia.
@@ -407,7 +415,7 @@ export function HomeScreen({
           onOpenDocument={openDocumentIn}
         />
       ) : health ? (
-        <HealthScreen onExpired={onExpired} />
+        <HealthScreen key={opened} onExpired={onExpired} openVisit={visit ?? undefined} />
       ) : documents ? (
         <DocumentsScreen key={opened} me={me} onExpired={onExpired} openId={documentId} startNew={creating === 'document'} />
       ) : agenda ? (
@@ -418,6 +426,7 @@ export function HomeScreen({
           me={me}
           onExpired={onExpired}
           onOpenTask={openTaskIn}
+          onOpenVisit={openVisitIn}
         />
       ) : (
         <ListsScreen key={opened} onExpired={onExpired} openId={listId} startItem={creating === 'item'} />
