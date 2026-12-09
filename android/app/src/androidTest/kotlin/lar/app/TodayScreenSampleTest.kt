@@ -210,7 +210,8 @@ class TodayScreenSampleTest {
         val chosen = mutableListOf<String>()
         show(quiet, TodayActions(add = { chosen += it }))
         compose.onNodeWithText("Nada para hoje. Aproveite a manhã.").assertIsDisplayed()
-        compose.onNodeWithText("Nenhuma tarefa para hoje.").assertIsDisplayed()
+        compose.onNodeWithText("Nenhuma tarefa para hoje.").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Bom dia, Ana").performScrollTo()
         png("hoje-vazio.png")
         compose.onNodeWithText("Semana livre por enquanto.").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("Nova tarefa").performScrollTo().performClick()
@@ -245,7 +246,7 @@ class TodayScreenSampleTest {
     @Test
     fun aCriancaNaoTemBotaoDeCriar() {
         show(quiet.copy(role = "child"))
-        compose.onNodeWithText("Nenhuma tarefa para hoje.").assertIsDisplayed()
+        compose.onNodeWithText("Nenhuma tarefa para hoje.").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("Nova tarefa").assertDoesNotExist()
         compose.onNodeWithText("Novo evento").assertDoesNotExist()
     }

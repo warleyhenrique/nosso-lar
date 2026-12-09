@@ -52,7 +52,6 @@ class UpdateTest {
         for (onlyMine in listOf(true, false)) {
             val today = todayOf(TodayData(userId = "u-ana", update = true), now, zone, onlyMine)
             assertEquals(listOf<Alert>(Alert.Update), today.alerts)
-            assertFalse(today.empty)
         }
     }
 

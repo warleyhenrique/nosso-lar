@@ -107,7 +107,8 @@ export function todayOf(data: TodayData, now: Date, zone: string, onlyMine: bool
 
   const mine = currentTasks(data.tasks, data.completions).filter(myTask);
   const open = orderTasks(mine.filter((task) => !task.done_at));
-  const mineIds = new Set(mine.map((task) => task.id));
+  // Da lista crua: a série que acabou hoje some de `mine`, e a conclusão dela ainda conta.
+  const mineIds = new Set(data.tasks.filter(myTask).map((task) => task.id));
 
   const warned = new Set(
     data.reminders

@@ -178,6 +178,7 @@ describe('Hoje', () => {
   it('sem tarefa hoje, mostra a de amanhã, que dá para adiantar e desfazer', async () => {
     const sign: Task = { id: id(41), title: 'Assinar a agenda escolar', assignee_person_id: ana.id, due_date: '2027-06-11' };
     tasks = [sign];
+    localStorage.setItem('lar.today.scope', 'mine');
     open(anaMe);
     const next = await card('Próximas tarefas');
     expect(within(next).getByText('amanhã · Ana')).toBeTruthy();
@@ -220,6 +221,7 @@ describe('Hoje', () => {
   it('a criança não tem filtro nem "Adicionar"', async () => {
     open({ ...brunoMe, role: 'child' });
     await card('Tarefas de hoje');
+    expect(within(await card('Compras')).getByText('Nada para comprar.')).toBeTruthy();
     expect(screen.queryByRole('button', { name: /Adicionar|Novo|Nova|Item de compras/ })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Só eu' })).toBeNull();
   });

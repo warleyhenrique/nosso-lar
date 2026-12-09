@@ -168,6 +168,22 @@ describe('os próximos dias', () => {
     expect(today.nextTasks.map((task) => task.title)).toEqual(['Assinar a agenda escolar']);
   });
 
+  it('o lixo semanal marcado diz que está tudo feito e não vira tarefa a adiantar', () => {
+    const weekly: Task = { ...trash, recurrence: { freq: 'weekly', interval: 1 } };
+    const marked = (more: object) => ({
+      tasks: [{ ...weekly, ...more }],
+      completions: [
+        { id: id(80), task_id: trash.id, occurrence_date: '2027-06-10', skipped: false, done_at: '2027-06-10T13:00:00Z' },
+      ] as TodayData['completions'],
+    });
+    const today = todayOf(data(brunoUser.id, marked({})), NOW, ZONE, true);
+    expect(today.allDone).toBe(true);
+    expect(today.nextTasks).toEqual([]);
+    // A série que termina hoje também conta.
+    const ended = marked({ recurrence: { freq: 'weekly', interval: 1, until: '2027-06-10' } });
+    expect(todayOf(data(brunoUser.id, ended), NOW, ZONE, true).allDone).toBe(true);
+  });
+
   it('"Tudo feito por hoje" só com algo meu marcado hoje', () => {
     const done = { ...trash, done_at: '2027-06-10T13:00:00Z' };
     expect(todayOf(data(brunoUser.id, { tasks: [done] }), NOW, ZONE, true).allDone).toBe(true);

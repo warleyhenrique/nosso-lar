@@ -110,7 +110,7 @@ O uso do disco é o medido no último backup. No app, sem conexão, o cartão mo
 | Primeiro uso, sync ainda trazendo os dados | "Trazendo os dados da casa" com barra de progresso, sem nenhum cartão |
 | Arquivo de situação do backup ausente (admin) | No cartão Administração: "Não encontrei a situação do backup. Confira o serviço de backup no servidor." |
 | Filtro "Só eu" sem nada meu | Os mesmos cartões com as frases, com o filtro à vista |
-| Itens de uma lista não vieram (web) | O cartão Compras não diz "Nada para comprar." |
+| Itens de uma lista não vieram (web) | Compras mostra o que veio; sem nenhuma linha, o cartão some em vez de dizer "Nada para comprar.", e o aviso de erro fica no topo |
 
 ## Critérios de aceite
 

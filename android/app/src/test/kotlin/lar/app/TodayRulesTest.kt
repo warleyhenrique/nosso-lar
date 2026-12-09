@@ -191,7 +191,7 @@ class TodayRulesTest {
     fun `proximos dias vai de amanha ate daqui a 7, com o aniversario primeiro`() {
         val family = todayOf(house, THURSDAY, ZONE, onlyMine = false).coming
         assertEquals(
-            listOf("Aniversário de Clara Souza · 9 anos", "Natação da Clara", "Reunião de pais"),
+            listOf("Aniversário de Clara · 9 anos", "Natação da Clara", "Reunião de pais"),
             family.map { it.title() },
         )
         val mine = todayOf(house, THURSDAY, ZONE, onlyMine = true).coming

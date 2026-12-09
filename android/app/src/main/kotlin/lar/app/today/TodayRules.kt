@@ -13,6 +13,7 @@ import lar.app.agenda.Event
 import lar.app.agenda.agendaDays
 import lar.app.agenda.agendaEvent
 import lar.app.agenda.agendaException
+import lar.app.agenda.days
 import lar.app.agenda.weekdayName
 import lar.app.documents.documentName
 import lar.app.documents.expiresOn
@@ -179,7 +180,12 @@ fun todayOf(
 
     val mine = currentTasks(data.tasks, data.completions).filter(::myTask)
     val open = orderTasks(mine.filter { !it.done() })
-    val mineIds = mine.map { it.id }.toSet()
+    // Da lista crua: a série que acabou hoje some de `mine`, e a conclusão dela ainda conta.
+    val mineIds =
+        data.tasks
+            .filter(::myTask)
+            .map { it.id }
+            .toSet()
 
     val warned =
         data.reminders
