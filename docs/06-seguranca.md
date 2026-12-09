@@ -103,6 +103,7 @@ Regras do token:
 - Ligada por pessoa, só para crianças (ADR 0019). Desligada por padrão.
 - Fica num atalho na tela de PIN: "Ficha de emergência". Mostra só os campos da ficha (nome, tipo sanguíneo, alergias, condições, remédios em uso, contatos e plano de saúde).
 - Nunca mostra exames, documentos ou notas.
+- **Como abre sem PIN (ADR 0044):** o app guarda uma cópia só da ficha das crianças com a opção ligada, em arquivo à parte cifrado com AES-GCM e chave própria no Keystore. A tela de PIN lê só esse arquivo; o banco da saúde fica fechado. A cópia é apagada ao desligar a opção, no `revoke` da pessoa e ao sair da conta. Cada abertura é registrada (`access_log`, `kind = emergency_card`) e sobe no próximo sync.
 
 ## Web: sessão (ADR 0031)
 

@@ -1,7 +1,7 @@
 # Saúde
 
 - **Fase:** F2
-- **Decisões:** ADR 0019, 0021, 0028, 0031, 0041, 0042 (e 0007, 0017, 0040 no que valem)
+- **Decisões:** ADR 0019, 0021, 0028, 0031, 0041, 0042, 0044 (e 0007, 0017, 0040 no que valem)
 - **Modelo:** `health_profile`, `health_professional`, `appointment`, `exam`, `vaccination`, `medication`, `dose` (`../03-modelo-de-dados.md`)
 - **Permissões:** "Regra da saúde" de `../02-permissoes.md`. A função única é `podeVerSaude`; o que ela não libera não chega ao celular (`../05-sync.md`).
 - **Lembretes:** `../07-lembretes.md` (dose de remédio, reforço) e a validade/aviso de `../modulos/lembretes.md`
@@ -436,7 +436,7 @@ Vale para adultos e crianças. Reaproveita a `measurement` e o gráfico da febre
 
 ## Pontos para o plano de cada fatia
 
-- **F2.1:** como a ficha sem login abre sem PIN se o banco local é cifrado (SQLCipher, ADR 0028): é preciso uma cópia só da ficha das pessoas com a opção ligada, ou outro desenho. É decisão de segurança e vai para `../06-seguranca.md` e, se mudar o ADR 0031, para um ADR novo antes de codar.
+- **F2.1:** resolvido no ADR 0044 (cópia só da ficha, em arquivo cifrado à parte, apagada ao desligar, no `revoke` e ao sair).
 - **F2.2:** `access_log.kind = exam_file` entra no contrato e em `../03-modelo-de-dados.md`.
 - **F2.3:** o arquivo de dados do calendário e o jeito de conferi-lo contra a Instrução Normativa em vigor (fonte em ADR 0042); a F2.3 só é "Pronta" depois da conferência do Warley.
 - **F2.4:** `min_interval_hours` e o estado `missed` são novos em relação ao modelo-resumo.
