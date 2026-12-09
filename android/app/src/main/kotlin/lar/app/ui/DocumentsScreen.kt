@@ -38,6 +38,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import kotlinx.serialization.json.JsonElement
 import lar.app.HomeState
@@ -334,7 +335,11 @@ private fun ExpiringRows(
             val status = expiryOf(document, state.documentTypes, today)?.text
             ListRow(
                 title = documentName(document, state.documentTypes),
-                modifier = Modifier.fillMaxWidth().clickable { open(document.id) },
+                modifier =
+                    Modifier.fillMaxWidth().clickable(
+                        onClickLabel = "Abrir",
+                        role = Role.Button,
+                    ) { open(document.id) },
                 support = listOfNotNull(owner, status).joinToString(" · ").ifEmpty { null },
                 leading = {
                     LarIcon(
@@ -375,7 +380,7 @@ private fun Rows(
             val support = document.text("number")?.let(::shortNumber)
             ListRow(
                 documentName(document, state.documentTypes),
-                Modifier.fillMaxWidth().clickable { open(document.id) },
+                Modifier.fillMaxWidth().clickable(onClickLabel = "Abrir", role = Role.Button) { open(document.id) },
                 support = support,
                 leading = {
                     LarIcon(

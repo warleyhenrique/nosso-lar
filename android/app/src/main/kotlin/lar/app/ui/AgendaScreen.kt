@@ -45,6 +45,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
 import kotlinx.serialization.json.JsonElement
@@ -694,7 +695,7 @@ private fun WeekDay(
                 .clickable(role = Role.Button) {
                     go.select(day.date)
                     go.view(AgendaView.Day)
-                },
+                }.semantics { if (day.date == today) stateDescription = "hoje" },
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(

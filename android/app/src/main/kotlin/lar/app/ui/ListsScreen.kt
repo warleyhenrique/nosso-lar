@@ -55,10 +55,14 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.semantics.toggleableState
+import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
@@ -569,6 +573,34 @@ private fun ItemRow(
             state.people.find { it.id == person }?.let(::shownName)
         }
     val asked = requester?.let(::shownName)
+    // O que o toque longo e a alça de arrastar fazem, para quem usa o TalkBack.
+    val rowActions =
+        buildList {
+            fun action(
+                label: String,
+                run: () -> Unit,
+            ) = add(
+                CustomAccessibilityAction(label) {
+                    run()
+                    true
+                },
+            )
+            if (editable) {
+                action("Editar", edit)
+                action("Apagar") { actions.delete(LIST_ITEM, item.id) }
+            }
+            if (opened.shopping && !child) {
+                if (favorite == null) {
+                    action("Pôr em sempre compramos") { actions.addFavorite(item) }
+                } else {
+                    action("Tirar de sempre compramos") { actions.delete(LIST_FAVORITE, favorite.id) }
+                }
+            }
+            move?.let { go ->
+                action("Subir") { go(-1) }
+                action("Descer") { go(1) }
+            }
+        }
     // A linha arrastada passa por cima das outras, com fundo próprio.
     val lifted by remember { derivedStateOf { dragged != 0f } }
     val surface = MaterialTheme.colorScheme.surfaceBright
@@ -583,11 +615,21 @@ private fun ItemRow(
             ListRow(
                 title = item.text("text").orEmpty(),
                 modifier =
-                    Modifier.combinedClickable(onClick = toggle, onLongClick = { if (editable) menu = true }),
+                    Modifier
+                        .combinedClickable(
+                            role = Role.Checkbox,
+                            onLongClickLabel = "Mais opções",
+                            onClick = toggle,
+                            onLongClick = { if (editable) menu = true },
+                        ).semantics {
+                            toggleableState = ToggleableState(done)
+                            // Sem toque longo nem arrastar: o TalkBack acha o resto nas ações da linha.
+                            customActions = rowActions
+                        },
                 support = itemSupport(item.text("quantity"), by, asked),
                 done = done,
                 control = true,
-                leading = { LarCheckbox(done, { toggle() }, enabled = !child) },
+                leading = { LarCheckbox(done, null, enabled = !child) },
                 extra = { item.rejection?.let { Rejection(it) } },
             ) {
                 if (requester != null && asked != null) {

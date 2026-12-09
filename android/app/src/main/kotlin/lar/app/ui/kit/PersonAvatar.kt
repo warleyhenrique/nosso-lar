@@ -16,6 +16,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -34,6 +35,8 @@ fun PersonAvatar(
     val person = LarTheme.colors.person(color)
     Box(
         modifier
+            // A inicial é só enfeite: o nome da pessoa está sempre ao lado.
+            .clearAndSetSemantics {}
             .size(size)
             .border(size / 32, person.ring, CircleShape)
             .padding(size / 16)

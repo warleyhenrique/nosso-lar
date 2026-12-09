@@ -9,7 +9,8 @@ import androidx.compose.ui.Modifier
 @Composable
 fun LarCheckbox(
     checked: Boolean,
-    onCheckedChange: (Boolean) -> Unit,
+    /** `null` quando a linha inteira já é marcável: o TalkBack acha uma parada só. */
+    onCheckedChange: ((Boolean) -> Unit)?,
     enabled: Boolean = true,
     modifier: Modifier = Modifier,
 ) {

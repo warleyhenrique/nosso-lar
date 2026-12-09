@@ -400,7 +400,13 @@ private fun Section(
                     ).joinToString(" · ")
                 ListRow(
                     line.firing.title,
-                    Modifier.fillMaxWidth().clickable(enabled = line.reminder != null) { open(line) },
+                    Modifier.fillMaxWidth().clickable(
+                        enabled = line.reminder != null,
+                        onClickLabel = "Abrir",
+                        role = Role.Button,
+                    ) {
+                        open(line)
+                    },
                     support = support,
                     done = line.status != null,
                     leading = {
@@ -436,7 +442,7 @@ private fun Paused(
             reminders.forEach { reminder ->
                 ListRow(
                     title(state, reminder),
-                    Modifier.fillMaxWidth().clickable { open(reminder) },
+                    Modifier.fillMaxWidth().clickable(onClickLabel = "Abrir", role = Role.Button) { open(reminder) },
                     support = warnsText(reminder.recipients(), state.userId, state.users, state.people),
                 )
             }

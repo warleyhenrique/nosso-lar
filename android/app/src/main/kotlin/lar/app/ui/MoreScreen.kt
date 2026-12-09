@@ -90,7 +90,7 @@ private fun Entry(
 ) {
     ListRow(
         name,
-        Modifier.fillMaxWidth().clickable(onClick = open),
+        Modifier.fillMaxWidth().clickable(onClickLabel = "Abrir", role = Role.Button, onClick = open),
         leading = {
             LarIcon(symbol, null, Modifier.size(24.dp), MaterialTheme.colorScheme.primary)
         },
@@ -172,7 +172,7 @@ internal fun SettingsContent(
                     "Avisar aniversários",
                     Modifier.toggleable(state.birthdaysOn, role = Role.Checkbox, onValueChange = birthdays),
                     support = "1 dia antes, às 09:00, neste celular",
-                    trailing = { LarCheckbox(state.birthdaysOn, birthdays) },
+                    trailing = { LarCheckbox(state.birthdaysOn, null) },
                 )
             }
         }

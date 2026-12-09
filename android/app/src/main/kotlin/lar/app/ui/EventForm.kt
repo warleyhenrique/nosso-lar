@@ -123,7 +123,7 @@ internal fun EventForm(
             Modifier.toggleable(draft.allDay, role = Role.Checkbox) { draft = draft.copy(allDay = it) },
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            LarCheckbox(draft.allDay, { draft = draft.copy(allDay = it) })
+            LarCheckbox(draft.allDay, null)
             Text("Dia todo")
         }
         Moment("Começa", draft.startDate, draft.startTime.takeUnless { draft.allDay }, {

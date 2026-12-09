@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
@@ -433,7 +434,12 @@ private fun Check(
     checked: Boolean,
     onChange: (Boolean) -> Unit,
 ) {
-    ListRow(label, control = true, leading = { LarCheckbox(checked, onChange) })
+    ListRow(
+        label,
+        Modifier.toggleable(checked, role = Role.Checkbox, onValueChange = onChange),
+        control = true,
+        leading = { LarCheckbox(checked, null) },
+    )
 }
 
 @Composable
