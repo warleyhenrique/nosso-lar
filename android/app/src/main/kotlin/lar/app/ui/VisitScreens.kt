@@ -262,7 +262,7 @@ internal fun AppointmentPage(
                 state,
                 row.id,
                 actions.files,
-                { attachment, _ -> go("file:${person.id}:$attachment:appt:${row.id}") },
+                { attachment, previous -> go("file:${person.id}:$attachment:appt:${row.id}:$previous") },
                 "appointment",
             )
             LarButton("Apagar consulta", { deleting = true }, variant = LarButtonVariant.Danger)
@@ -380,7 +380,7 @@ internal fun ExamPage(
                 state,
                 row.id,
                 actions.files,
-                { attachment, _ -> go("file:${person.id}:$attachment:exam:${row.id}") },
+                { attachment, previous -> go("file:${person.id}:$attachment:exam:${row.id}:$previous") },
                 "exam",
             )
             if (status != EXAM_RESULT &&

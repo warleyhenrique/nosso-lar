@@ -197,7 +197,15 @@ internal fun HealthContent(
         LaunchedEffect(jumpTo) {
             val asked = jumpTo?.split(':')
             if (asked != null && asked.size == 3) {
-                page = "${if (asked[1] == "exam") "exam" else "appt"}:${asked[0]}:${asked[2]}"
+                val exam = asked[1] == "exam"
+                // O registro ainda não chegou do sync: abre a lista, não um formulário novo.
+                val known = (if (exam) state.exams else state.appointments).any { it.id == asked[2] }
+                page =
+                    if (known) {
+                        "${if (exam) "exam" else "appt"}:${asked[0]}:${asked[2]}"
+                    } else {
+                        "visits:${asked[0]}:${if (exam) "exams" else "appointments"}"
+                    }
                 jumped()
             }
         }
@@ -532,7 +540,7 @@ private fun OpenedFile(
     }
     FileViewer(
         file,
-        false,
+        parts.getOrNull(5) == "true",
         actions.files,
         !logged,
         { logged = true },
