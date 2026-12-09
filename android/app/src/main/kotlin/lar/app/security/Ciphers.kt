@@ -85,7 +85,12 @@ const val VAULT_ALIAS = "lar_vault"
 const val PIN_ALIAS = "lar_pin"
 const val FILES_ALIAS = "lar_files"
 
+/** A chave da cópia da ficha de emergência: à parte, para o arquivo não depender de mais nada. */
+const val EMERGENCY_ALIAS = "lar_emergency"
+
 fun deleteKeys() {
     val store = keystore()
-    listOf(VAULT_ALIAS, PIN_ALIAS, FILES_ALIAS).forEach { if (store.containsAlias(it)) store.deleteEntry(it) }
+    listOf(VAULT_ALIAS, PIN_ALIAS, FILES_ALIAS, EMERGENCY_ALIAS).forEach {
+        if (store.containsAlias(it)) store.deleteEntry(it)
+    }
 }

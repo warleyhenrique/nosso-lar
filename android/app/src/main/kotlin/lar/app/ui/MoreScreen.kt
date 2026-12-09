@@ -57,7 +57,7 @@ import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 
-/** O menu "Mais": Família, Documentos, Lembretes e Ajustes. A criança não vê Documentos. */
+/** O menu "Mais": Família, Documentos, Saúde, Lembretes e Ajustes. A criança não vê Documentos nem Saúde. */
 @Composable
 internal fun MoreContent(
     role: String? = null,
@@ -73,6 +73,8 @@ internal fun MoreContent(
             if (!isChild(role)) {
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                 Entry(R.drawable.ms_description, "Documentos") { open("documents") }
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                Entry(R.drawable.ms_favorite, "Saúde") { open("health") }
             }
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
             Entry(R.drawable.ms_notifications, "Lembretes") { open("reminders") }

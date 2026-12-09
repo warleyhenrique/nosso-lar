@@ -6,14 +6,20 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import lar.app.HomeState
 import lar.app.LarViewModel
 import lar.app.R
 import lar.app.flow.Screen
+import lar.app.health.EmergencyFiles
 import lar.app.ui.kit.ConfirmDialog
 import lar.app.ui.kit.HomeSkeleton
 import lar.app.ui.kit.LarButton
@@ -31,6 +37,19 @@ fun LarScreen(
 ) {
     // O que estava na tela (um formulário, um arquivo escolhido) volta depois do PIN.
     val kept = rememberSaveableStateHolder()
+    // A ficha de emergência aberta na tela de PIN: lê só o arquivo à parte, nunca o banco.
+    val context = LocalContext.current.applicationContext
+    var emergency by rememberSaveable { mutableStateOf(false) }
+    val hasEmergency by produceState(false, screen) {
+        value =
+            screen is Screen.Locked &&
+            withContext(Dispatchers.IO) { runCatching { EmergencyFiles.of(context).hasAny() }.getOrDefault(false) }
+    }
+    if (screen !is Screen.Locked && emergency) emergency = false
+    if (screen is Screen.Locked && emergency) {
+        EmergencyLockedScreen { emergency = false }
+        return
+    }
     // A Família tem a própria rolagem, para dar para puxar e atualizar.
     if (screen is Screen.Home) {
         if (home != null) {
@@ -54,6 +73,7 @@ fun LarScreen(
             askBiometric = askBiometric,
             leave = { model.leave() },
             reconnect = { model.flow.reconnect() },
+            openEmergency = { emergency = true },
         )
     val pairing =
         PairingActions(
@@ -74,7 +94,7 @@ fun LarScreen(
         is Screen.Password -> PasswordContent(screen, busy, pairing)
         is Screen.CreatePin -> CreatePinContent(screen, pairing)
         Screen.OfferBiometric -> OfferBiometricContent(canUseBiometric, pairing)
-        is Screen.Locked -> LockedContent(screen, canUseBiometric, entry)
+        is Screen.Locked -> LockedContent(screen, canUseBiometric, entry, hasEmergency)
         is Screen.Disconnected -> DisconnectedContent(screen, entry)
         is Screen.Home -> Unit
     }

@@ -1,0 +1,445 @@
+package lar.app.ui
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.delay
+import kotlinx.serialization.json.JsonElement
+import lar.app.HomeState
+import lar.app.LarViewModel
+import lar.app.R
+import lar.app.files.PHOTO
+import lar.app.health.HealthLock
+import lar.app.health.bloodText
+import lar.app.health.emergencyEntryOf
+import lar.app.health.hasNoOneInCharge
+import lar.app.health.professionalLine
+import lar.app.health.professionalsOf
+import lar.app.health.profileFields
+import lar.app.health.profileId
+import lar.app.health.seesHealth
+import lar.app.health.today
+import lar.app.lists.isChild
+import lar.app.people.shownName
+import lar.app.security.PinPolicy
+import lar.app.sync.HEALTH_PROFILE
+import lar.app.sync.LocalRow
+import lar.app.ui.kit.EmptyState
+import lar.app.ui.kit.LarButton
+import lar.app.ui.kit.LarButtonVariant
+import lar.app.ui.kit.LarCard
+import lar.app.ui.kit.LarDialog
+import lar.app.ui.kit.LarIconButton
+import lar.app.ui.kit.LarTextField
+import lar.app.ui.kit.ListRow
+import lar.app.ui.kit.Notice
+import lar.app.ui.kit.NoticeTone
+import lar.app.ui.kit.heading
+import lar.app.ui.theme.LarIcon
+import lar.app.ui.theme.LarTheme
+import java.time.LocalDate
+
+// Saúde, F2.1 (docs/modulos/saude.md). Sem tela no Stitch: derivada das de Documentos e do kit.
+
+/** Quem pede a digital para abrir a saúde. Nulo: o celular não tem, ou a pessoa não a usa. */
+class HealthBiometric(
+    val ask: (onSuccess: () -> Unit) -> Unit,
+)
+
+val LocalHealthBiometric = staticCompositionLocalOf<HealthBiometric?> { null }
+
+/** O que as telas de saúde pedem para fora; sem o modelo, dá para desenhá-las num teste. */
+internal class HealthActions(
+    val refresh: () -> Unit = {},
+    val dismissNotice: () -> Unit = {},
+    val save: (String?, Map<String, JsonElement>, String) -> Unit = { _, _, _ -> },
+    val delete: (String, String) -> Unit = { _, _ -> },
+    /** O PIN pedido de novo: devolve o que dizer, ou nulo se estava certo. */
+    val confirmPin: (String) -> String? = { null },
+    val useBiometric: Boolean = false,
+    val confirmBiometric: () -> Unit = {},
+)
+
+@Composable
+internal fun HealthScreen(
+    state: HomeState,
+    refreshing: Boolean,
+    model: LarViewModel,
+) {
+    val biometric = LocalHealthBiometric.current
+    val actions =
+        remember(model, biometric) {
+            HealthActions(
+                refresh = model::refresh,
+                dismissNotice = model::dismissNotice,
+                save = model::saveHealth,
+                delete = model::delete,
+                confirmPin = model.flow::confirmHealth,
+                useBiometric = biometric != null && model.flow.biometricEnabled(),
+                confirmBiometric = model.flow::confirmHealthByBiometric,
+            )
+        }
+    HealthContent(state, refreshing, today(), model.flow.healthLock, actions, biometric)
+}
+
+@Composable
+internal fun HealthContent(
+    state: HomeState,
+    refreshing: Boolean,
+    today: LocalDate,
+    lock: HealthLock,
+    actions: HealthActions,
+    biometric: HealthBiometric? = null,
+    /** Os testes de imagem desligam o relógio que confere a trava a cada 5 s. */
+    watch: Boolean = true,
+) {
+    // A criança não vê saúde (a dela vem na F4, só com os lembretes).
+    if (isChild(state.role)) {
+        EmptyState(R.drawable.ms_lock, "A saúde é só dos adultos.", "")
+        return
+    }
+    HealthGate(lock, actions, biometric, watch) {
+        // Onde a pessoa está: vazio é a lista; o resto é "tela:pessoa" ou "tela:pessoa:profissional".
+        var page by rememberSaveable { mutableStateOf("") }
+        val parts = page.split(':')
+        val person = state.people.find { it.id == parts.getOrNull(1) }
+        if (parts[0].isNotEmpty() && person == null) {
+            LaunchedEffect(page) { page = "" }
+            return@HealthGate
+        }
+        // Do perfil volta à lista; de qualquer tela de dentro, ao perfil (a ficha de quem não se vê, à lista).
+        val sees = person != null && seesHealth(state.role, state.userId, state.users, person)
+        BackHandler(enabled = page.isNotEmpty()) {
+            page = if (parts[0] == "profile" || !sees) "" else "profile:${person?.id}"
+        }
+        val go: (String) -> Unit = { page = it }
+        val professional = state.professionals.find { it.id == parts.getOrNull(2) }
+        when {
+            person == null -> HealthList(state, refreshing, actions, go)
+            parts[0] == "ficha" -> FichaPage(state, person, today, go)
+            parts[0] == "form" -> key(person.id) { CardForm(state, person, today, actions, go) }
+            parts[0] == "pro" ->
+                key(person.id, professional?.id) { ProfessionalForm(state, person, professional, actions, go) }
+            else -> ProfilePage(state, person, today, actions, go)
+        }
+    }
+}
+
+/** Pede o PIN ou a digital de novo depois de 15 minutos sem mexer na saúde, e renova a cada toque. */
+@Composable
+internal fun HealthGate(
+    lock: HealthLock,
+    actions: HealthActions,
+    biometric: HealthBiometric?,
+    watch: Boolean,
+    content: @Composable () -> Unit,
+) {
+    // Sem captura de tela nem prévia nos apps recentes enquanto a saúde está à vista.
+    GuardScreen()
+    var locked by remember { mutableStateOf(lock.isLocked()) }
+    if (watch) {
+        LaunchedEffect(lock) {
+            while (true) {
+                delay(WATCH_EVERY)
+                if (lock.isLocked()) locked = true
+            }
+        }
+    }
+    if (locked) {
+        HealthLocked(actions, biometric) { locked = lock.isLocked() }
+        return
+    }
+    Box(
+        Modifier.pointerInput(lock) {
+            // Qualquer toque, mesmo o que outro componente consome, conta como mexer na saúde.
+            awaitEachGesture {
+                awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                lock.touch()
+            }
+        },
+    ) { content() }
+}
+
+private const val WATCH_EVERY = 5_000L
+
+@Composable
+private fun HealthLocked(
+    actions: HealthActions,
+    biometric: HealthBiometric?,
+    opened: () -> Unit,
+) {
+    // O PIN não vai para o estado salvo do Android.
+    var pin by remember { mutableStateOf("") }
+    var error by remember { mutableStateOf("") }
+    Column(
+        Modifier
+            .safeDrawingPadding()
+            .imePadding()
+            .fillMaxSize()
+            .padding(LarTheme.spacing.md),
+        verticalArrangement = Arrangement.spacedBy(LarTheme.spacing.md, Alignment.CenterVertically),
+    ) {
+        EmptyState(R.drawable.ms_lock, "Confirme para abrir a saúde.", "Digite o PIN ou use a digital.")
+        LarTextField(
+            value = pin,
+            onValueChange = { typed ->
+                val digits = typed.filter { it in '0'..'9' }.take(PinPolicy.LENGTH)
+                if (digits.length == PinPolicy.LENGTH) {
+                    pin = ""
+                    error = actions.confirmPin(digits).orEmpty()
+                    if (error.isEmpty()) opened()
+                } else {
+                    pin = digits
+                }
+            },
+            label = "PIN",
+            modifier = Modifier.fillMaxWidth(),
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword, autoCorrectEnabled = false),
+            secret = true,
+            leadingIcon = R.drawable.ms_lock,
+            isError = error.isNotEmpty(),
+        )
+        if (error.isNotEmpty()) Notice(error, tone = NoticeTone.Error)
+        if (actions.useBiometric && biometric != null) {
+            LarButton(
+                "Usar a digital",
+                {
+                    biometric.ask {
+                        actions.confirmBiometric()
+                        opened()
+                    }
+                },
+                Modifier.fillMaxWidth(),
+                LarButtonVariant.Secondary,
+            )
+        }
+    }
+}
+
+/** Uma tela por cima da lista: o perfil, a ficha e os formulários. */
+@Composable
+internal fun HealthColumn(content: @Composable () -> Unit) {
+    Column(
+        Modifier
+            .safeDrawingPadding()
+            .imePadding()
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(LarTheme.spacing.md),
+        verticalArrangement = Arrangement.spacedBy(LarTheme.spacing.md),
+    ) { content() }
+}
+
+@Composable
+private fun HealthList(
+    state: HomeState,
+    refreshing: Boolean,
+    actions: HealthActions,
+    go: (String) -> Unit,
+) {
+    Refreshable(refreshing, actions.refresh) {
+        Column(
+            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(LarTheme.spacing.md),
+            verticalArrangement = Arrangement.spacedBy(LarTheme.spacing.md),
+        ) {
+            Text("Saúde", Modifier.heading(), style = MaterialTheme.typography.headlineLarge)
+            Banners(state, actions.dismissNotice)
+            if (state.people.isEmpty()) {
+                EmptyState(R.drawable.ms_favorite, "Ninguém cadastrado ainda.", "Cadastre as pessoas em Família.")
+            } else {
+                LarCard {
+                    state.people.sortedBy { shownName(it).lowercase() }.forEachIndexed { index, person ->
+                        if (index > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                        val sees = seesHealth(state.role, state.userId, state.users, person)
+                        val name = shownName(person)
+                        ListRow(
+                            name,
+                            Modifier.clickable(onClickLabel = "Abrir", role = Role.Button) {
+                                go(if (sees) "profile:${person.id}" else "ficha:${person.id}")
+                            },
+                            support = if (sees) null else "Ficha de emergência",
+                            leading = {
+                                Avatar(
+                                    person.text("color"),
+                                    name.take(1).uppercase(),
+                                    person.text(PHOTO),
+                                    40.dp,
+                                )
+                            },
+                            trailing = {
+                                LarIcon(
+                                    R.drawable.ms_chevron_right,
+                                    null,
+                                    Modifier.size(24.dp),
+                                    MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            },
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** A ficha de uma pessoa, aberta de dentro do app (adulto logado e com PIN). */
+@Composable
+private fun FichaPage(
+    state: HomeState,
+    person: LocalRow,
+    today: LocalDate,
+    go: (String) -> Unit,
+) {
+    val card = state.emergencyCards.find { it.text("person_id") == person.id }
+    val entry = emergencyEntryOf(person, card, state.people, state.documents, null)
+    val sees = seesHealth(state.role, state.userId, state.users, person)
+    HealthColumn {
+        LarIconButton(R.drawable.ms_arrow_back, "Voltar", { go(if (sees) "profile:${person.id}" else "") })
+        if (!sees && hasNoOneInCharge(person, state.people, state.users)) {
+            Notice("Ninguém responde pela saúde de ${shownName(person)}. Peça a um admin para definir em Família.")
+        }
+        EmergencyCardView(entry, photoImage(person.text(PHOTO)), person.text("color"), today, NO_PLAN_IN_APP)
+    }
+}
+
+@Composable
+private fun ProfilePage(
+    state: HomeState,
+    person: LocalRow,
+    today: LocalDate,
+    actions: HealthActions,
+    go: (String) -> Unit,
+) {
+    val name = shownName(person)
+    val card = state.emergencyCards.find { it.text("person_id") == person.id }
+    val profile = state.healthProfiles.find { it.text("person_id") == person.id }
+    val professionals = professionalsOf(person.id, state.professionals)
+    val diet = profile?.text("diet_restrictions")
+    val hasAnything = card != null || diet != null || professionals.isNotEmpty()
+    var editingDiet by rememberSaveable { mutableStateOf(false) }
+    HealthColumn {
+        LarIconButton(R.drawable.ms_arrow_back, "Voltar", { go("") })
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(LarTheme.spacing.md),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Avatar(person.text("color"), name.take(1).uppercase(), person.text(PHOTO), 48.dp)
+            Text(name, Modifier.heading(), style = MaterialTheme.typography.headlineLarge)
+        }
+        Banners(state, actions.dismissNotice)
+        if (!hasAnything) Notice("Nada guardado da saúde de $name ainda. Comece pelas alergias e pelo plano.")
+        Text("Ficha de emergência", style = MaterialTheme.typography.titleMedium)
+        LarCard {
+            ListRow(card?.text("blood_type")?.let(::bloodText) ?: "Não informado", support = "Tipo sanguíneo")
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            ListRow(card?.text("allergies") ?: NO_ALLERGY, support = "Alergias")
+            card?.rejection?.let { Box(Modifier.padding(LarTheme.spacing.md)) { Rejection(it) } }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(LarTheme.spacing.sm)) {
+            LarButton("Ver ficha", { go("ficha:${person.id}") }, variant = LarButtonVariant.Secondary)
+            LarButton("Editar ficha", { go("form:${person.id}") }, icon = R.drawable.ms_edit)
+        }
+        Text("Profissionais", style = MaterialTheme.typography.titleMedium)
+        if (professionals.isEmpty()) {
+            Muted("Nenhum profissional ligado a $name.")
+        } else {
+            LarCard {
+                professionals.forEachIndexed { index, professional ->
+                    if (index > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                    ListRow(
+                        professional.text("name").orEmpty(),
+                        Modifier.clickable(
+                            onClickLabel = "Abrir",
+                            role = Role.Button,
+                        ) { go("pro:${person.id}:${professional.id}") },
+                        support = professionalLine(professional).ifEmpty { null },
+                        extra = { professional.rejection?.let { Rejection(it) } },
+                    )
+                }
+            }
+        }
+        LarButton("Adicionar profissional", {
+            go("pro:${person.id}:")
+        }, variant = LarButtonVariant.Secondary, icon = R.drawable.ms_add)
+        Text("Restrições alimentares", style = MaterialTheme.typography.titleMedium)
+        LarCard {
+            ListRow(
+                diet ?: "Nada registrado.",
+                support = "Não aparece na ficha",
+                trailing = {
+                    LarIconButton(
+                        R.drawable.ms_edit,
+                        "Editar restrições alimentares",
+                        { editingDiet = true },
+                    )
+                },
+            )
+        }
+    }
+    if (editingDiet) DietDialog(person, profile, actions) { editingDiet = false }
+}
+
+@Composable
+private fun DietDialog(
+    person: LocalRow,
+    profile: LocalRow?,
+    actions: HealthActions,
+    close: () -> Unit,
+) {
+    val before = profile?.text("diet_restrictions").orEmpty()
+    var diet by rememberSaveable { mutableStateOf(before) }
+    LarDialog(
+        title = "Restrições alimentares",
+        onDismiss = close,
+        confirm = {
+            LarButton("Salvar", {
+                val fields = profileFields(person.id, before, diet)
+                if (fields.isNotEmpty()) actions.save(profileId(person.id), fields, HEALTH_PROFILE)
+                close()
+            })
+        },
+        dismiss = { LarButton("Cancelar", close, variant = LarButtonVariant.Ghost) },
+    ) {
+        LarTextField(
+            value = diet,
+            onValueChange = { diet = it.take(2000) },
+            label = "Restrições alimentares",
+            modifier = Modifier.fillMaxWidth(),
+            singleLine = false,
+            minLines = 3,
+        )
+    }
+}

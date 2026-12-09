@@ -125,7 +125,8 @@ class AppFlowTest {
     private val store = FakeStore()
     private val house = FakeHouse()
     private var now = 1_000_000L
-    private val flow = AppFlow(house, store, PinHasher { it.reversedArray() }) { now }
+    private var mono = 0L
+    private val flow = AppFlow(house, store, PinHasher { it.reversedArray() }, monotonic = { mono }) { now }
 
     private fun refused(code: String) = HouseException.Refused(code, null, RuntimeException())
 
@@ -212,6 +213,44 @@ class AppFlowTest {
             }
             flow.start()
             assertEquals(true, assertIs<Screen.Locked>(flow.screen.value).offerExit)
+        }
+
+    @Test
+    fun `a saude pede o PIN de novo depois de 15 minutos, e destravar o app conta como confirmacao`() =
+        runTest {
+            pair()
+            // Entrar no app confirma a saúde.
+            assertEquals(false, flow.healthLock.isLocked())
+            mono += 15 * 60_000L - 1
+            assertEquals(false, flow.healthLock.isLocked())
+            mono += 1
+            assertEquals(true, flow.healthLock.isLocked())
+
+            assertEquals("PIN errado.", flow.confirmHealth("000000"))
+            assertEquals(true, flow.healthLock.isLocked())
+            // Não muda de tela: segue no Home.
+            assertIs<Screen.Home>(flow.screen.value)
+            assertNull(flow.confirmHealth("123456"))
+            assertEquals(false, flow.healthLock.isLocked())
+
+            // Travar o app trava a saúde; destravar a confirma.
+            flow.lock()
+            assertEquals(true, flow.healthLock.isLocked())
+            flow.unlock("123456")
+            assertEquals(false, flow.healthLock.isLocked())
+        }
+
+    @Test
+    fun `os erros do PIN da saude contam e fazem esperar como no desbloqueio`() =
+        runTest {
+            pair()
+            repeat(4) { assertEquals("PIN errado.", flow.confirmHealth("000000")) }
+            assertEquals("Muitas tentativas. Tente de novo em 30 s.", flow.confirmHealth("000000"))
+            // Na espera, nem o PIN certo vale.
+            assertEquals("Muitas tentativas. Tente de novo em 30 s.", flow.confirmHealth("123456"))
+            now += 30_000
+            assertNull(flow.confirmHealth("123456"))
+            assertEquals(0, store.data?.pinFailures)
         }
 
     @Test
