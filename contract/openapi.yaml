@@ -41,6 +41,8 @@ tags:
     description: Arquivos pelo hash. Na F1.1c, só a foto de perfil (ADR 0037).
   - name: sync
     description: Troca de mudanças entre o celular e o servidor (docs/05-sync.md).
+  - name: search
+    description: Busca em tudo
   - name: server
     description: A situação do servidor, para o admin
   - name: app
@@ -2476,6 +2478,38 @@ paths:
           $ref: '#/components/responses/Error'
         '403':
           $ref: '#/components/responses/Error'
+  /search:
+    post:
+      tags: [search]
+      operationId: search
+      summary: Busca em tudo
+      description: >-
+        Acha, em todos os módulos, o que quem pede pode ver (docs/modulos/busca.md). Até 5 por
+        módulo, depois do filtro de permissão. É POST para o termo ir no corpo e nunca no log.
+      security:
+        - webSession: []
+        - deviceToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SearchQuery'
+      responses:
+        '200':
+          description: Os resultados, em ordem de relevância dentro de cada módulo.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/SearchResult'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
 components:
   securitySchemes:
     deviceToken:
@@ -2493,6 +2527,42 @@ components:
           schema:
             $ref: '#/components/schemas/Error'
   schemas:
+    SearchQuery:
+      type: object
+      additionalProperties: false
+      required: [q]
+      properties:
+        q:
+          type: string
+          minLength: 1
+          maxLength: 100
+          description: O termo. Depois de tirar os espaços das pontas, precisa de 2 caracteres ou mais.
+    SearchResult:
+      type: object
+      additionalProperties: false
+      required: [kind, id, title]
+      properties:
+        kind:
+          type: string
+          enum: [event, list, list_item, task, reminder, person, document]
+        id:
+          type: string
+          format: uuid
+        title:
+          type: string
+        detail:
+          type: string
+          description: '"em Mercado", "CNH · Ana", "Arquivada" ou o parentesco. Ausente quando não há.'
+        date:
+          type: string
+          format: date
+          description: Prazo da tarefa, data-base do evento, data do lembrete ou validade do documento.
+        list_id:
+          type: string
+          format: uuid
+          description: Só no item de lista.
+        recurrence:
+          $ref: '#/components/schemas/Recurrence'
     AppRelease:
       type: object
       additionalProperties: false

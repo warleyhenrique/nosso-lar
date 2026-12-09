@@ -157,6 +157,7 @@ A chave do Keystore não exige autenticação do usuário a cada uso, para que o
 - O app informa o endereço de push em `PUT /api/v1/devices/current/push`, com o token do celular, e o retira com `DELETE`.
 - A API só aceita `https://push.<LAR_DOMAIN>/up…`, sem usuário, porta estranha nem outro caminho. E **nunca faz pedido ao endereço recebido**: tira dele o tópico e publica no ntfy pela rede interna.
 - Endereço, tópico e token nunca vão para o log: quem os tem pode escutar o celular. O log leva só o id do celular e o status.
+- O termo da busca em tudo vai no corpo do `POST /search`, não na URL, e nunca é logado.
 
 ### No backup
 

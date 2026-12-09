@@ -77,3 +77,27 @@ describe('barra lateral', () => {
     expect(screen.getByText('Admin')).toBeTruthy();
   });
 });
+
+describe('botão Buscar', () => {
+  it('mostra a dica do atalho e abre a busca', () => {
+    const onSearch = vi.fn();
+    render(
+      <Shell me={me} items={items} onNavigate={() => {}} onLogout={() => {}} onSearch={onSearch}>
+        <p>conteúdo</p>
+      </Shell>,
+    );
+    const button = screen.getAllByRole('button', { name: /Buscar/ }).find((one) => /Ctrl K|⌘ K/.test(one.textContent!))!;
+    expect(button).toBeTruthy();
+    fireEvent.click(button);
+    expect(onSearch).toHaveBeenCalled();
+  });
+
+  it('sem onSearch, não há botão', () => {
+    render(
+      <Shell me={me} items={items} onNavigate={() => {}} onLogout={() => {}}>
+        <p>conteúdo</p>
+      </Shell>,
+    );
+    expect(screen.queryByRole('button', { name: /Buscar/ })).toBeNull();
+  });
+});

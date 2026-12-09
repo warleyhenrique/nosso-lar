@@ -56,6 +56,7 @@ export type AccessLogEntry = components['schemas']['AccessLogEntry'];
 export type EventCreate = components['schemas']['EventCreate'];
 export type EventFields = components['schemas']['EventFields'];
 export type EventException = components['schemas']['EventException'];
+export type SearchResult = components['schemas']['SearchResult'];
 export type EventExceptionFields = components['schemas']['EventExceptionFields'];
 
 export const IDLE_MS = 15 * 60_000;
@@ -585,4 +586,10 @@ export async function getAppRelease(): Promise<Result<AppRelease | null>> {
   const { data, error, response } = await client().GET('/app/release');
   if (data) return { data };
   return response.status === 404 ? { data: null } : failure(error);
+}
+
+/** Busca em tudo: o termo vai no corpo, para nunca entrar no log da casa. */
+export async function searchAll(q: string, signal?: AbortSignal): Promise<Result<SearchResult[]>> {
+  const { data, error } = await client().POST('/search', { body: { q }, signal });
+  return data ? { data } : failure(error);
 }

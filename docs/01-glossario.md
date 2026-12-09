@@ -37,6 +37,7 @@ Um termo, um significado. Se um termo mudar aqui, muda no código, nos testes, n
 |---|---|---|
 | **Documento** | `document` | Registro de um documento de uma pessoa: tipo, número, validade e, opcionalmente, arquivos. |
 | **Tipo de documento** | `document_type` | Categoria editável (RG, CPF, CNH, passaporte, certidão, carteirinha do plano). Define a antecedência padrão do aviso de validade. |
+| **Busca em tudo** | `search` | Janela da web, aberta com Ctrl K, que acha o que o usuário pode ver em todos os módulos. |
 | **Arquivo** | `blob` | Conteúdo binário (PDF, JPG, PNG) anexado a um documento, consulta, exame, vacina ou receita. Guardado em disco no servidor (na pasta `files`), identificado pelo hash. |
 | **Anexo** | `attachment` | Liga um Arquivo a um item, com nome e posição. O RG de frente e verso tem dois anexos. |
 | **Miniatura** | `thumb_sha256` | Imagem pequena de um anexo (a foto reduzida ou a primeira página do PDF). Abrir a miniatura não conta como abrir o arquivo. |

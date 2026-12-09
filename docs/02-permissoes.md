@@ -52,6 +52,7 @@ V = vê, C = cria, E = edita, A = apaga, — = nada.
 | Hoje | Sim, com cartões de administração | Sim | Sim, só com o que ela vê |
 | Ajustes do servidor: último backup, B2, HD, teste de restauração e disco; cartão Administração do Hoje (`GET /server/status`) | V | — | — |
 | Publicar versão nova do app (APK), só pela linha de comando do servidor | Sim | — | — |
+| Busca em tudo (`POST /search`, só na web): o que a pessoa vê, casando só nos campos que ela vê; o número do documento nunca casa | V | V | V (pelo celular; sem tela) |
 | Ver e baixar a versão do app (`GET /app/release`, `GET /app/latest.apk`) | Sim | Sim | Sim |
 
 Notas:

@@ -6,6 +6,7 @@ import { ROLES } from './access';
 import { Badge, IconButton, PersonAvatar } from './components';
 import { BrandMark, Icon } from './icons';
 import type { IconName } from './icons';
+import { shortcutLabel } from './search-rules';
 import { cx, FOCUS } from './ui/cx';
 
 export interface NavItem {
@@ -24,12 +25,15 @@ export function Shell({
   items,
   onNavigate,
   onLogout,
+  onSearch,
   children,
 }: {
   me: Me;
   items: NavItem[];
   onNavigate: (to: string) => void;
   onLogout: () => void;
+  /** Abre a Busca em tudo. Sem ele, a barra não mostra o botão. */
+  onSearch?: () => void;
   children: ReactNode;
 }) {
   const connected = useSyncExternalStore(onHouseAnswered, houseAnswered);
@@ -74,7 +78,8 @@ export function Shell({
           aria-controls="menu-principal"
           onClick={() => setDrawer(!drawer)}
         />
-        <span className="font-display text-title-md text-on-surface">Nosso Lar</span>
+        <span className="flex-1 font-display text-title-md text-on-surface">Nosso Lar</span>
+        {onSearch && <IconButton icon="search" label="Buscar" aria-keyshortcuts="Control+K Meta+K" onClick={onSearch} />}
       </header>
       {drawer && (
         <div className="fixed inset-0 z-20 bg-scrim/40 min-[900px]:hidden" aria-hidden="true" onClick={() => setDrawer(false)} />
@@ -93,6 +98,25 @@ export function Shell({
           <BrandMark />
           <span className="font-display text-title-md text-on-surface">Nosso Lar</span>
         </div>
+        {onSearch && (
+          <button
+            type="button"
+            aria-keyshortcuts="Control+K Meta+K"
+            onClick={() => {
+              setDrawer(false);
+              onSearch();
+            }}
+            className={cx(
+              ITEM,
+              FOCUS,
+              'w-full cursor-pointer border border-outline-variant bg-surface text-on-surface-variant hover:bg-surface-container',
+            )}
+          >
+            <Icon name="search" />
+            <span className="flex-1 text-left">Buscar</span>
+            <kbd className="rounded-sm bg-surface-container px-2 py-0.5 font-sans text-label-md">{shortcutLabel()}</kbd>
+          </button>
+        )}
         <ul className="m-0 flex flex-1 list-none flex-col gap-1 overflow-y-auto p-0">
           {items.map((item) => (
             <li key={item.label}>

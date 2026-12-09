@@ -118,4 +118,8 @@ Cada peça é um arquivo em `android/app/src/main/kotlin/lar/app/ui/kit/`, com o
 
 ## Só da web (fases futuras)
 
-Busca em tudo (`CommandPalette`, F1.8), área de envio (`DropZone`), visualizador de PDF (`PdfViewer`, F1.6), atalhos de teclado e o filtro de pessoas (`PersonFilter`, F1.7). Nascem quando a fatia do módulo chegar, feitos com as mesmas peças acima.
+Área de envio (`DropZone`), visualizador de PDF (`PdfViewer`, F1.6), atalhos de teclado e o filtro de pessoas (`PersonFilter`, F1.7). Nascem quando a fatia do módulo chegar, feitos com as mesmas peças acima.
+
+## Busca em tudo (`CommandPalette`)
+
+Janela modal (`<dialog>` com `showModal`), aberta com Ctrl K ou Cmd K e pelo botão "Buscar" da barra, que mostra a dica do atalho. Campo com ícone de lupa (`role="combobox"`, `aria-controls`, `aria-activedescendant`); resultados em `role="listbox"`, agrupados por módulo (`role="group"` com o nome do módulo), cada linha com ícone, título e detalhe, e 44 px de altura. A linha ativa leva o fundo `primary-container` e a barra `primary`. Setas sobem e descem, Enter abre (só na lista que já é do termo digitado), Esc fecha e o foco volta de onde veio. Um `role="status"` anuncia a contagem ou o vazio. Regras em `../modulos/busca.md`.

@@ -12,4 +12,5 @@ export { MarkButton } from './ui/mark';
 export { ListPickerItem, ListRow } from './ui/rows';
 export { Table, TableGroup, TableRow, Td, Th } from './ui/table';
 export { ConfirmDialog, EmptyState, Notice, Snackbar } from './ui/feedback';
+export { CommandPalette } from './ui/command-palette';
 export { PERSON_COLORS, personColor } from './ui/person';

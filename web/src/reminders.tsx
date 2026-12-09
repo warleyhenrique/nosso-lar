@@ -76,9 +76,12 @@ export function RemindersScreen({
   onOpenTask,
   onOpenDocument,
   startNew = false,
+  openId = '',
 }: {
   /** Vindo do "Adicionar" do Hoje: já abre o formulário. */
   startNew?: boolean;
+  /** Vindo da Busca em tudo: o lembrete a abrir. */
+  openId?: string;
   me: Me;
   onExpired: () => void;
   onOpenAgenda: (eventId: string, date: string) => void;
@@ -92,10 +95,23 @@ export function RemindersScreen({
   /** O lembrete aberto e a ocorrência tocada. */
   const [chosen, setChosen] = useState<{ id: string; key: string; date?: string } | null>(null);
   const [form, setForm] = useState<Reminder | 'new' | null>(startNew ? 'new' : null);
+  const wantedId = useRef(openId);
   const [removing, setRemoving] = useState<Reminder | null>(null);
   const [saving, setSaving] = useState(false);
   const panelBox = useRef<HTMLDivElement>(null);
   const wanted = useRef(0);
+
+  // Vindo da busca: mostra todos e abre a próxima ocorrência do lembrete (ou ele pausado).
+  useEffect(() => {
+    const id = wantedId.current;
+    if (!id || !data) return;
+    wantedId.current = '';
+    const all = listing(data, me.user_id, new Date(), myZone(), false);
+    const next = [...all.today, ...all.tomorrow, ...all.week, ...all.later].find((one) => one.reminder.id === id);
+    setScope('all');
+    if (next) setChosen({ id, key: next.key });
+    else if (data.reminders.some((one) => one.id === id)) setChosen({ id, key: '' });
+  }, [data, me.user_id]);
 
   const fail = useCallback(
     (problem: ApiError, message = errorMessage(problem)) => {
