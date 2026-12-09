@@ -138,6 +138,20 @@ class DocumentRulesTest {
         )
 
     @Test
+    fun `o aviso de documento dividido diz de quem e`() {
+        val shared = license.copy(values = license.values + ("person_ids" to texts("p-ana", "p-bruno")))
+        val both =
+            data.copy(
+                documents = listOf(shared),
+                people = data.people + localRow("p-bruno", "name" to text("Bruno Souza")),
+            )
+        val from = Instant.parse("2027-05-21T00:00:00Z")
+        val to = Instant.parse("2027-05-22T00:00:00Z")
+        val firings = plan(both, "u-ana", from, to, HOME, birthdays = false)
+        assertEquals(listOf("CNH de Ana e Bruno vence em 60 dias"), firings.map { it.title })
+    }
+
+    @Test
     fun `criterio 2 - avisa a Ana as 09h, 60 dias antes`() {
         val from = Instant.parse("2027-05-21T00:00:00Z")
         val to = Instant.parse("2027-05-22T00:00:00Z")
