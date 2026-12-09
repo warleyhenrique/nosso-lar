@@ -76,7 +76,7 @@ export function birthdaysOf(
 export type AgendaDay = { date: string; items: AgendaItem[]; birthdays: Birthday[] };
 
 /** Os dias (de quem olha) em que a ocorrência acontece. */
-function daysOf(instance: Instance, zone: string): [string, string] {
+export function daysOf(instance: Instance, zone: string): [string, string] {
   if (instance.allDay) return [instance.start, instance.end];
   const last = new Date(Math.max(Date.parse(instance.end) - 1, Date.parse(instance.start))).toISOString();
   return [wallOf(instance.start, zone).date, wallOf(last, zone).date];

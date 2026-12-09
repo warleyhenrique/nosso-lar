@@ -21,7 +21,7 @@ A primeira tela do app e da web: o dia de quem está usando e da casa, sem press
 
 ### Cartões
 
-O Hoje é uma coluna de cartões (`../design/componentes.md`). Cada cartão só aparece quando seu módulo existe na fase e quando tem algo para mostrar; cartão vazio não aparece.
+O Hoje é uma coluna de cartões (`../design/componentes.md`). Cada cartão só aparece quando seu módulo existe na fase. Avisos, Administração e Próximas tarefas só aparecem quando têm algo para mostrar; Agenda de hoje, Tarefas de hoje, Lembretes de hoje, Compras e Próximos dias aparecem sempre.
 
 | Ordem | Cartão | Conteúdo | Fase | Quem vê |
 |---|---|---|---|---|
@@ -29,18 +29,32 @@ O Hoje é uma coluna de cartões (`../design/componentes.md`). Cada cartão só 
 | 2 | Administração | Backup falhou, B2 acima de 10 GB, HD sem cópia há 7 dias, disco em 80%, teste de restauração atrasado (`../08-operacao.md`) | F1 | Só admin |
 | 3 | Agenda de hoje | Eventos de hoje da família, por hora, com os pontos das pessoas. Aniversários do dia no topo. No app, a marca "Agora" vem antes do próximo evento com horário | F1 | Todos |
 | 4 | Tarefas de hoje | Tarefas com prazo hoje, agrupadas por pessoa, com caixa de marcar | F1 | Todos |
-| 5 | Lembretes de hoje | O que ainda vai tocar hoje para mim, nos dois filtros | F1 | Todos |
-| 6 | Compras | Uma linha por lista de compras com itens para pegar ("Mercado: 4 itens"), com atalho | F1 | Todos |
-| 7 | Remédios de hoje | Doses de hoje de quem eu cuido, com "Tomei" | F2 | Avisados |
-| 8 | Alimentação | Calorias do dia contra a meta | F3 | O próprio |
+| 5 | Próximas tarefas | Só quando Tarefas de hoje não tem nenhuma aberta: as de prazo de amanhã até daqui a 7 dias, sem repetição, com caixa de marcar | F1 | Todos |
+| 6 | Lembretes de hoje | O que ainda vai tocar hoje para mim, nos dois filtros | F1 | Todos |
+| 7 | Compras | Uma linha por lista de compras com itens para pegar ("Mercado: 4 itens"), com atalho | F1 | Todos |
+| 8 | Próximos dias | Eventos e aniversários de amanhã até daqui a 7 dias, com a placa do dia | F1 | Todos |
+| 9 | Remédios de hoje | Doses de hoje de quem eu cuido, com "Tomei" | F2 | Avisados |
+| 10 | Alimentação | Calorias do dia contra a meta | F3 | O próprio |
 
 - Cada cartão mostra no máximo 3 linhas e "Ver tudo", que abre o módulo. Em Tarefas de hoje as 3 linhas são do cartão todo, ordenadas por quem faz, cada uma com o avatar. O cartão Administração mostra todos os seus avisos e não tem "Ver tudo".
+- Próximas tarefas deixa de fora as que repetem: marcar a de hoje faria surgir a de amanhã. Marcar uma dali adianta a tarefa, com o mesmo "Desfazer".
+- Em Próximos dias, o aniversário vem primeiro no dia. O que dura vários dias aparece uma vez ("até sáb, 12/06"), e o que já está na Agenda de hoje não se repete.
+- Cartão sempre à vista e sem linhas mostra uma frase e, menos para a criança, um botão de criar; não tem "Ver tudo".
+
+| Cartão sem linhas | Frase | Botão |
+|---|---|---|
+| Agenda de hoje | "Nada para hoje. Aproveite a tarde." (muda com a hora: manhã, tarde, noite) | "Novo evento" |
+| Tarefas de hoje | "Nenhuma tarefa para hoje." ou, com algo feito hoje e nada esperando, "Tudo feito por hoje." | "Nova tarefa" |
+| Lembretes de hoje | "Nenhum lembrete para hoje." | "Novo lembrete" |
+| Compras | "Nada para comprar." | "Item de compras" |
+| Próximos dias | "Semana livre por enquanto." | não tem |
+
 - A saudação no topo muda com a hora: "Bom dia, Ana" (das 05:00 às 11:59), "Boa tarde, Ana" (das 12:00 às 17:59) e "Boa noite, Ana" (das 18:00 às 04:59), com a data ("Quinta, 10 de junho"). O dia e a hora são os do fuso da casa.
 - Filtro "Só eu / Família" no topo (padrão Família). A escolha fica guardada no aparelho (no navegador, na web). "Só eu" mostra só o que é meu:
   - eventos em que sou participante, direto ou por grupo, e os da família toda (sem participantes, `agenda.md`); o aniversário, só se for o meu;
   - tarefas em que sou **quem faz**, direto ou por grupo;
   - lembretes em que sou avisado.
-  Ser responsável por uma criança não põe o que é dela no "Só eu". Compras não muda com o filtro.
+  Ser responsável por uma criança não põe o que é dela no "Só eu". Compras não muda com o filtro. Próximos dias e Próximas tarefas seguem as mesmas regras.
 
 ### Avisos: cada um os seus
 
@@ -69,7 +83,7 @@ O uso do disco é o medido no último backup. No app, sem conexão, o cartão mo
 ### Ações no Hoje
 
 - Marcar tarefa como feita (com "Desfazer" por 4 s). A marca é gravada na hora; "Desfazer" desmarca.
-- Tocar em qualquer linha abre o item. O aniversário abre a Agenda no dia, e o lembrete avulso, a tela Lembretes.
+- Tocar em qualquer linha abre o item. O aniversário abre a Agenda no dia, e o lembrete avulso, a tela Lembretes. "Ver tudo" de Próximos dias abre a Agenda.
 - (+) abre a folha "Adicionar" (`../design/componentes.md`): Evento, Tarefa, Lembrete, Item de compras e Documento. Cada opção abre o formulário novo do módulo.
 
 ### Hoje da criança (F4)
@@ -84,18 +98,19 @@ O uso do disco é o medido no último backup. No app, sem conexão, o cartão mo
 
 ## Web — Hoje
 
-- É a tela que abre em `/`. Duas colunas em telas largas: à esquerda Avisos, Agenda e Tarefas; à direita Lembretes, Compras e, para admin, Administração.
+- É a tela que abre em `/`. Duas colunas em telas largas: à esquerda Avisos, Agenda, Tarefas de hoje e Próximas tarefas; à direita Administração (admin), Lembretes, Compras e Próximos dias.
 - Mesmos cartões e regras.
 
 ## Estados vazios e de erro
 
 | Situação | O que aparece |
 |---|---|
-| Nenhum cartão com conteúdo | "Nada para hoje. Aproveite a tarde. O que entrar na agenda aparece aqui." + "Novo evento" (a frase muda com a hora: manhã, tarde, noite) |
+| Nada para hoje | Os cartões sempre à vista, cada um com a sua frase e o seu botão |
 | Sem conexão | Faixa neutra no topo, Hoje funciona com os dados locais |
-| Primeiro uso, sync ainda trazendo os dados | "Trazendo os dados da casa" com barra de progresso |
+| Primeiro uso, sync ainda trazendo os dados | "Trazendo os dados da casa" com barra de progresso, sem nenhum cartão |
 | Arquivo de situação do backup ausente (admin) | No cartão Administração: "Não encontrei a situação do backup. Confira o serviço de backup no servidor." |
-| Filtro "Só eu" sem nada meu | O mesmo "Nada para hoje", com o filtro à vista |
+| Filtro "Só eu" sem nada meu | Os mesmos cartões com as frases, com o filtro à vista |
+| Itens de uma lista não vieram (web) | Compras mostra o que veio; sem nenhuma linha, o cartão some em vez de dizer "Nada para comprar.", e o aviso de erro fica no topo |
 
 ## Critérios de aceite
 
@@ -107,6 +122,11 @@ O uso do disco é o medido no último backup. No app, sem conexão, o cartão mo
 6. **Dado** a F1 (sem saúde), **quando** qualquer adulto abre o Hoje, **então** não existe cartão de remédios nem de alimentação.
 7. **Dado** o filtro "Só eu" de Ana, **quando** abre o Hoje em 11/06/2027, **então** vê "Assinar a agenda escolar" e não vê o evento da natação da Clara.
 8. **Dado** um APK mais novo publicado no servidor, **quando** o celular de Ana sincroniza, **então** o cartão Avisos mostra "Tem uma versão nova do app" com "Atualizar". (ADR 0029.)
+9. **Dado** hoje quinta 10/06/2027 e nada de Ana para hoje, **quando** ela abre o Hoje em "Só eu", **então** vê Agenda de hoje, Tarefas de hoje, Lembretes de hoje e Compras (com a frase quando não houver linhas), "Assinar a agenda escolar" em Próximas tarefas ("amanhã") e Próximos dias.
+10. **Dado** o filtro "Família", **quando** há eventos amanhã e daqui a 8 dias, **então** Próximos dias mostra o de amanhã e não o de daqui a 8.
+11. **Dado** o aniversário de Clara em 21/07, **quando** Ana abre o Hoje em 15/07 em "Família", **então** ele é a primeira linha daquele dia em Próximos dias e abre a Agenda em 21/07; em "Só eu", não aparece.
+12. **Dado** Bruno em "Só eu", **quando** marca "Levar o lixo reciclável", **então** Tarefas de hoje diz "Tudo feito por hoje." e a próxima ocorrência não aparece em Próximas tarefas.
+13. **Dado** um usuário `child`, **quando** abre o Hoje sem nada para hoje, **então** vê as frases e nenhum botão de criar.
 
 ## Fora desta fase
 

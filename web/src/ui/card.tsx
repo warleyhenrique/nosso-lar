@@ -49,6 +49,20 @@ export function IconTile({
   );
 }
 
+/** A placa de um dia ("SEX 11"). `label` é o que o leitor de tela diz. */
+export function DayTile({ weekday, day, label }: { weekday: string; day: string; label: string }) {
+  return (
+    <span
+      role="img"
+      aria-label={label}
+      className="inline-flex size-11 shrink-0 flex-col items-center justify-center rounded-lg bg-surface-container-low"
+    >
+      <span className="text-label-sm text-on-surface-variant uppercase">{weekday}</span>
+      <span className="font-display text-title-md leading-none text-on-surface tabular-nums">{day}</span>
+    </span>
+  );
+}
+
 /** Pares termo e detalhe (Parentesco, Cor, Como entra). */
 export function DescriptionList({ items }: { items: { term: string; detail: ReactNode }[] }) {
   return (

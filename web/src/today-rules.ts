@@ -15,13 +15,14 @@ import type {
   TaskCompletion,
   User,
 } from './api';
-import { agendaDays } from './agenda-rules';
+import { agendaDays, dayTitle, daysOf } from './agenda-rules';
 import type { AgendaItem, Birthday } from './agenda-rules';
 import { documentName, expiring, expiringText } from './document-rules';
 import { shownName } from './people';
 import { listing } from './reminder-rules';
 import type { Line } from './reminder-rules';
-import { currentTasks, homeToday, orderTasks } from './task-rules';
+import { addDays } from './recurrence';
+import { allDoneToday, currentTasks, homeToday, orderTasks } from './task-rules';
 
 /** Quantas linhas um cartão mostra antes de "Ver tudo". */
 export const CARD_LINES = 3;
@@ -49,17 +50,29 @@ export type Alert = { kind: 'expiring'; documentId: string; text: string } | { k
 
 export type ShoppingLine = { listId: string; text: string };
 
+/** Quantos dias à frente "Próximos dias" e "Próximas tarefas" olham. */
+export const COMING_DAYS = 7;
+
+/** Uma linha de Próximos dias. `until` é o último dia do que dura mais de um. */
+export type Coming =
+  | { kind: 'birthday'; date: string; birthday: Birthday }
+  | { kind: 'event'; date: string; item: AgendaItem; until?: string };
+
 export type Today = {
   alerts: Alert[];
   birthdays: Birthday[];
   events: AgendaItem[];
   /** As de prazo hoje, ainda abertas, na ordem de quem faz. */
   tasks: Task[];
+  /** Nada esperando e algo feito hoje: o cartão sem linhas diz "Tudo feito por hoje.". */
+  allDone: boolean;
+  /** As que dá para adiantar: dos próximos dias, sem repetição. */
+  nextTasks: Task[];
   reminders: Line[];
   shopping: ShoppingLine[];
+  /** De amanhã até daqui a 7 dias. */
+  coming: Coming[];
 };
-
-export const nothing = (today: Today): boolean => Object.values(today).every((lines) => !lines.length);
 
 const FEMININE = ['cnh', 'carteirinha', 'carteira', 'certidão'];
 
@@ -92,9 +105,10 @@ export function todayOf(data: TodayData, now: Date, zone: string, onlyMine: bool
     (!!me && !!event.participant_ids?.includes(me)) ||
     !!event.group_ids?.some((id) => myGroups.has(id));
 
-  const open = orderTasks(
-    currentTasks(data.tasks, data.completions).filter((task) => !task.done_at && myTask(task)),
-  );
+  const mine = currentTasks(data.tasks, data.completions).filter(myTask);
+  const open = orderTasks(mine.filter((task) => !task.done_at));
+  // Da lista crua: a série que acabou hoje some de `mine`, e a conclusão dela ainda conta.
+  const mineIds = new Set(data.tasks.filter(myTask).map((task) => task.id));
 
   const warned = new Set(
     data.reminders
@@ -108,7 +122,21 @@ export function todayOf(data: TodayData, now: Date, zone: string, onlyMine: bool
     .filter((task) => task.due_date && task.due_date < today)
     .map((task) => ({ kind: 'late', task }));
 
-  const day = agendaDays(data.events, data.exceptions, today, today, zone, undefined, data.people)[0]!;
+  const last = addDays(today, COMING_DAYS);
+  const [day, ...next] = agendaDays(data.events, data.exceptions, today, last, zone, undefined, data.people);
+  const myBirthday = (one: Birthday) => !onlyMine || one.person.id === me;
+  // O que dura vários dias aparece uma vez, e o que já está em hoje não se repete aqui.
+  const seen = new Set(day!.items.map((one) => one.key));
+  const coming = next.flatMap(({ date, birthdays, items }): Coming[] => [
+    ...birthdays.filter(myBirthday).map((birthday): Coming => ({ kind: 'birthday', date, birthday })),
+    ...items
+      .filter((item) => !seen.has(item.key) && myEvent(item.event))
+      .map((item): Coming => {
+        seen.add(item.key);
+        const end = daysOf(item.instance, zone)[1];
+        return { kind: 'event', date, item, until: end > date ? end : undefined };
+      }),
+  ]);
 
   // Sem dono, por último.
   const owner = (task: Task): string => {
@@ -132,16 +160,27 @@ export function todayOf(data: TodayData, now: Date, zone: string, onlyMine: bool
 
   return {
     alerts: [...papers, ...late],
-    birthdays: day.birthdays.filter((one) => !onlyMine || one.person.id === me),
-    events: day.items.filter((one) => myEvent(one.event)),
+    birthdays: day!.birthdays.filter(myBirthday),
+    events: day!.items.filter((one) => myEvent(one.event)),
     // A ordenação é estável: dentro de cada um, vale a ordem pela hora.
     tasks: open
       .filter((task) => task.due_date === today)
       .sort((a, b) => owner(a).localeCompare(owner(b), 'pt-BR')),
+    allDone: allDoneToday(
+      mine,
+      now,
+      data.completions.filter((one) => mineIds.has(one.task_id)),
+    ),
+    // A que repete não se adianta: marcar a de hoje faria surgir a de amanhã.
+    nextTasks: open.filter((task) => !task.recurrence && !!task.due_date && task.due_date > today && task.due_date <= last),
     reminders,
     shopping,
+    coming,
   };
 }
+
+/** "sex, 11/06". */
+export const shortDay = (date: string): string => `${dayTitle(date).slice(0, 3)}, ${date.slice(8)}/${date.slice(5, 7)}`;
 
 const HOUR = new Intl.DateTimeFormat('en-GB', { timeZone: 'America/Sao_Paulo', hour: '2-digit', hourCycle: 'h23' });
 

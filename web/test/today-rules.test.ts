@@ -121,6 +121,85 @@ describe('o que o Hoje mostra', () => {
   });
 });
 
+describe('os próximos dias', () => {
+  const at = (n: number, title: string, day: string, more: object = {}) =>
+    ({
+      id: id(n),
+      title,
+      all_day: false,
+      starts_at: `${day}T20:00:00Z`,
+      ends_at: `${day}T21:00:00Z`,
+      timezone: ZONE,
+      ...more,
+    }) as TodayData['events'][number];
+  const allDay = (n: number, title: string, from: string, to: string) =>
+    ({ id: id(n), title, all_day: true, start_date: from, end_date: to, timezone: ZONE }) as TodayData['events'][number];
+  const titles = (coming: ReturnType<typeof todayOf>['coming']) =>
+    coming.map((line) => (line.kind === 'birthday' ? line.birthday.title : line.item.instance.title));
+
+  it('vai de amanhã até daqui a 7 dias, com o aniversário primeiro no dia', () => {
+    const events = [
+      at(70, 'Hoje', '2027-06-10'),
+      at(71, 'Daqui a 8', '2027-06-18'),
+      at(72, 'Daqui a 7', '2027-06-17'),
+      at(73, 'Natação', '2027-06-11', { participant_ids: [clara.id] }),
+    ];
+    const people = [ana, bruno, { ...clara, birth_date: '2018-06-11' }];
+    const all = todayOf(data(anaUser.id, { events, people }), NOW, ZONE, false);
+    expect(titles(all.coming)).toEqual(['Aniversário de Clara · 9 anos', 'Natação', 'Daqui a 7']);
+    const mine = todayOf(data(anaUser.id, { events, people }), NOW, ZONE, true);
+    expect(titles(mine.coming)).toEqual(['Daqui a 7']);
+  });
+
+  it('critério 11: o aniversário de Clara em 21/07, só em "Família"', () => {
+    const people = [ana, bruno, { ...clara, birth_date: '2017-07-21' }];
+    const july = new Date('2027-07-15T15:00:00Z');
+    const all = todayOf(data(anaUser.id, { people }), july, ZONE, false);
+    expect(titles(all.coming)).toEqual(['Aniversário de Clara · 10 anos']);
+    expect(all.coming[0]!.date).toBe('2027-07-21');
+    expect(todayOf(data(anaUser.id, { people }), july, ZONE, true).coming).toEqual([]);
+  });
+
+  it('o que dura vários dias aparece uma vez, e o que já está em hoje não repete', () => {
+    const events = [
+      allDay(74, 'Viagem', '2027-06-12', '2027-06-14'),
+      allDay(75, 'Obra', '2027-06-09', '2027-06-15'),
+    ];
+    const today = todayOf(data(anaUser.id, { events }), NOW, ZONE, false);
+    expect(today.coming).toMatchObject([{ date: '2027-06-12', until: '2027-06-14' }]);
+    expect(titles(today.coming)).toEqual(['Viagem']);
+  });
+
+  it('as próximas tarefas deixam de fora as que repetem e as de depois dos 7 dias', () => {
+    const far: Task = { ...sign, id: id(44), title: 'Renovar a CNH', due_date: '2027-07-15' };
+    const routine: Task = { ...sign, id: id(45), title: 'Dar comida', recurrence: { freq: 'daily', interval: 1 } };
+    const today = todayOf(data(anaUser.id, { tasks: [far, routine, sign] }), NOW, ZONE, true);
+    expect(today.nextTasks.map((task) => task.title)).toEqual(['Assinar a agenda escolar']);
+  });
+
+  it('o lixo semanal marcado diz que está tudo feito e não vira tarefa a adiantar', () => {
+    const weekly: Task = { ...trash, recurrence: { freq: 'weekly', interval: 1 } };
+    const marked = (more: object) => ({
+      tasks: [{ ...weekly, ...more }],
+      completions: [
+        { id: id(80), task_id: trash.id, occurrence_date: '2027-06-10', skipped: false, done_at: '2027-06-10T13:00:00Z' },
+      ] as TodayData['completions'],
+    });
+    const today = todayOf(data(brunoUser.id, marked({})), NOW, ZONE, true);
+    expect(today.allDone).toBe(true);
+    expect(today.nextTasks).toEqual([]);
+    // A série que termina hoje também conta.
+    const ended = marked({ recurrence: { freq: 'weekly', interval: 1, until: '2027-06-10' } });
+    expect(todayOf(data(brunoUser.id, ended), NOW, ZONE, true).allDone).toBe(true);
+  });
+
+  it('"Tudo feito por hoje" só com algo meu marcado hoje', () => {
+    const done = { ...trash, done_at: '2027-06-10T13:00:00Z' };
+    expect(todayOf(data(brunoUser.id, { tasks: [done] }), NOW, ZONE, true).allDone).toBe(true);
+    expect(todayOf(data(anaUser.id, { tasks: [done] }), NOW, ZONE, true).allDone).toBe(false);
+  });
+});
+
 describe('os textos', () => {
   it('a saudação, a data e o dia vazio seguem a hora da casa', () => {
     expect(greeting(new Date('2027-06-10T08:00:00Z'), 'Ana')).toBe('Bom dia, Ana');

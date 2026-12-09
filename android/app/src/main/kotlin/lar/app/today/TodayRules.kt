@@ -13,6 +13,8 @@ import lar.app.agenda.Event
 import lar.app.agenda.agendaDays
 import lar.app.agenda.agendaEvent
 import lar.app.agenda.agendaException
+import lar.app.agenda.days
+import lar.app.agenda.weekdayName
 import lar.app.documents.documentName
 import lar.app.documents.expiresOn
 import lar.app.documents.expiring
@@ -29,11 +31,13 @@ import lar.app.reminders.listing
 import lar.app.reminders.origin
 import lar.app.reminders.recipients
 import lar.app.sync.LocalRow
+import lar.app.tasks.allDoneToday
 import lar.app.tasks.currentTasks
 import lar.app.tasks.done
 import lar.app.tasks.dueDate
 import lar.app.tasks.homeNow
 import lar.app.tasks.orderTasks
+import lar.app.tasks.recurrence
 import java.time.Instant
 import java.time.LocalDate
 import java.time.OffsetDateTime
@@ -47,6 +51,9 @@ import java.util.Locale
 
 /** Quantas linhas um cartão mostra antes de "Ver tudo". */
 const val CARD_LINES = 3
+
+/** Quantos dias à frente "Próximos dias" e "Próximas tarefas" olham. */
+const val COMING_DAYS = 7L
 
 data class TodayData(
     val userId: String?,
@@ -86,24 +93,38 @@ data class ShoppingLine(
     val text: String,
 )
 
+/** Uma linha de Próximos dias. */
+sealed interface Coming {
+    val date: LocalDate
+
+    data class Party(
+        override val date: LocalDate,
+        val birthday: Birthday,
+    ) : Coming
+
+    /** `until` é o último dia do que dura mais de um. */
+    data class Meeting(
+        override val date: LocalDate,
+        val item: AgendaItem,
+        val until: LocalDate? = null,
+    ) : Coming
+}
+
 data class Today(
     val alerts: List<Alert>,
     val birthdays: List<Birthday>,
     val events: List<AgendaItem>,
     /** As de prazo hoje, ainda abertas, na ordem de quem faz. */
     val tasks: List<LocalRow>,
+    /** Nada esperando e algo feito hoje: o cartão sem linhas diz "Tudo feito por hoje.". */
+    val allDone: Boolean,
+    /** As que dá para adiantar: dos próximos dias, sem repetição. */
+    val nextTasks: List<LocalRow>,
     val reminders: List<ReminderLine>,
     val shopping: List<ShoppingLine>,
-) {
-    val empty: Boolean
-        get() =
-            alerts.isEmpty() &&
-                birthdays.isEmpty() &&
-                events.isEmpty() &&
-                tasks.isEmpty() &&
-                reminders.isEmpty() &&
-                shopping.isEmpty()
-}
+    /** De amanhã até daqui a 7 dias. */
+    val coming: List<Coming>,
+)
 
 private val FEMININE = setOf("cnh", "carteirinha", "carteira", "certidão")
 
@@ -157,7 +178,14 @@ fun todayOf(
             me in event.participantIds ||
             event.groupIds.any { it in myGroups }
 
-    val open = orderTasks(currentTasks(data.tasks, data.completions).filter { !it.done() && myTask(it) })
+    val mine = currentTasks(data.tasks, data.completions).filter(::myTask)
+    val open = orderTasks(mine.filter { !it.done() })
+    // Da lista crua: a série que acabou hoje some de `mine`, e a conclusão dela ainda conta.
+    val mineIds =
+        data.tasks
+            .filter(::myTask)
+            .map { it.id }
+            .toSet()
 
     val warned =
         data.reminders
@@ -172,7 +200,29 @@ fun todayOf(
 
     val events = data.events.mapNotNull { it.agendaEvent() }
     val exceptions = data.exceptions.mapNotNull { it.agendaException() }
-    val day = agendaDays(events, exceptions, today, today, zone, people = data.people).single()
+    val last = today.plusDays(COMING_DAYS)
+    val days = agendaDays(events, exceptions, today, last, zone, people = data.people)
+    val day = days.first()
+
+    fun myBirthday(one: Birthday) = !onlyMine || one.person.id == me
+
+    // O que dura vários dias aparece uma vez, e o que já está em hoje não se repete aqui.
+    val seen = day.items.map { it.event.id to it.instance.date }.toMutableSet()
+    val coming =
+        days.drop(1).flatMap { next ->
+            val parties = next.birthdays.filter(::myBirthday).map { Coming.Party(next.date, it) }
+            val meetings =
+                next.items
+                    .filter { myEvent(it.event) && seen.add(it.event.id to it.instance.date) }
+                    .map { item ->
+                        val end =
+                            item.instance.span
+                                .days(zone)
+                                .second
+                        Coming.Meeting(next.date, item, end.takeIf { it > next.date })
+                    }
+            parties + meetings
+        }
 
     val ownerOrder =
         compareBy<LocalRow> { task ->
@@ -222,14 +272,26 @@ fun todayOf(
     return Today(
         // A versão nova vem primeiro, para não sumir atrás do "Ver tudo".
         alerts = listOfNotNull(Alert.Update.takeIf { data.update }) + papers + late,
-        birthdays = day.birthdays.filter { !onlyMine || it.person.id == me },
+        birthdays = day.birthdays.filter(::myBirthday),
         events = day.items.filter { myEvent(it.event) },
         // `sortedWith` é estável: dentro de cada um, vale a ordem pela hora.
         tasks = open.filter { it.dueDate() == today }.sortedWith(ownerOrder),
+        allDone = allDoneToday(mine, now, data.completions.filter { it.text("task_id") in mineIds }),
+        // A que repete não se adianta: marcar a de hoje faria surgir a de amanhã.
+        nextTasks =
+            open.filter { task ->
+                task.recurrence() == null && task.dueDate()?.let { it > today && it <= last } == true
+            },
         reminders = reminders,
         shopping = shopping,
+        coming = coming,
     )
 }
+
+private val DAY_MONTH = DateTimeFormatter.ofPattern("dd/MM")
+
+/** "sex, 11/06". */
+fun shortDay(date: LocalDate): String = "${weekdayName(date).take(3)}, ${DAY_MONTH.format(date)}"
 
 fun greeting(
     now: Instant,
@@ -267,8 +329,6 @@ data class AdminAlert(
     val days: Int? = null,
     val pct: Int? = null,
 )
-
-private val DAY_MONTH = DateTimeFormatter.ofPattern("dd/MM")
 
 /** Nulo no aviso que este app ainda não conhece. */
 fun adminText(alert: AdminAlert): String? =

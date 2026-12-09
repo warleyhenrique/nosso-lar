@@ -37,6 +37,8 @@ let calls: Request[];
 let completions: object[];
 let broken: string;
 let links: TodayLinks;
+let events: object[];
+let people: Person[];
 
 beforeEach(() => {
   // As horas são as de quem olha: o computador da casa.
@@ -49,6 +51,8 @@ beforeEach(() => {
   broken = '';
   tasks = [trash];
   reminders = [laundry];
+  events = [];
+  people = [ana, bruno];
   links = { agenda: vi.fn(), tasks: vi.fn(), reminders: vi.fn(), lists: vi.fn(), documents: vi.fn(), add: vi.fn() };
   vi.stubGlobal('fetch', async (request: Request) => {
     calls.push(request.clone());
@@ -68,12 +72,13 @@ beforeEach(() => {
     }
     if (request.method === 'PATCH') {
       const body = (await request.json()) as { done_at: string | null };
-      tasks = [body.done_at ? { ...trash, done_at: body.done_at } : trash];
+      tasks = tasks.map((task) => (path.endsWith(task.id) ? { ...task, done_at: body.done_at ?? undefined } : task));
       return Response.json(tasks[0]);
     }
     if (path.endsWith('/server/status')) return Response.json({ alerts: [{ kind: 'backup_failed' }] });
     if (path.endsWith('/tasks')) return Response.json(tasks);
-    if (path.endsWith('/people')) return Response.json([ana, bruno]);
+    if (path.endsWith('/people')) return Response.json(people);
+    if (path.endsWith('/events')) return Response.json(events);
     if (path.endsWith('/users')) return Response.json([anaUser, brunoUser]);
     if (path.endsWith('/reminders')) return Response.json(reminders);
     return Response.json([]);
@@ -139,21 +144,71 @@ describe('Hoje', () => {
     expect(screen.queryByRole('region', { name: 'Administração' })).toBeNull();
   });
 
-  it('"Só eu" fica guardado, e sem nada meu o dia fica vazio', async () => {
+  it('"Só eu" fica guardado, e sem nada meu os cartões dizem que não há nada', async () => {
     open(anaMe);
     await card('Tarefas de hoje');
     fireEvent.click(screen.getByRole('button', { name: 'Só eu' }));
-    expect(screen.queryByRole('region', { name: 'Tarefas de hoje' })).toBeNull();
+    expect(within(await card('Tarefas de hoje')).getByText('Nenhuma tarefa para hoje.')).toBeTruthy();
     expect(localStorage.getItem('lar.today.scope')).toBe('mine');
   });
 
-  it('sem nada, convida a criar um evento', async () => {
+  it('sem nada, os cartões continuam, cada um com o seu botão', async () => {
     tasks = [];
     reminders = [];
     open(brunoMe);
-    expect(await screen.findByRole('heading', { name: 'Nada para hoje. Aproveite a tarde.' })).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'Novo evento' }));
-    expect(links.add).toHaveBeenCalledWith('event', undefined);
+    const agenda = await card('Agenda de hoje');
+    expect(within(agenda).getByText('Nada para hoje. Aproveite a tarde.')).toBeTruthy();
+    expect(within(agenda).queryByRole('button', { name: /Ver tudo/ })).toBeNull();
+    expect(within(await card('Tarefas de hoje')).getByText('Nenhuma tarefa para hoje.')).toBeTruthy();
+    expect(within(await card('Lembretes de hoje')).getByText('Nenhum lembrete para hoje.')).toBeTruthy();
+    expect(within(await card('Compras')).getByText('Nada para comprar.')).toBeTruthy();
+    expect(within(await card('Próximos dias')).getByText('Semana livre por enquanto.')).toBeTruthy();
+    expect(screen.queryByRole('region', { name: 'Próximas tarefas' })).toBeNull();
+    for (const [name, kind] of [
+      ['Novo evento', 'event'],
+      ['Nova tarefa', 'task'],
+      ['Novo lembrete', 'reminder'],
+      ['Item de compras', 'item'],
+    ]) {
+      fireEvent.click(screen.getByRole('button', { name }));
+      expect(links.add).toHaveBeenLastCalledWith(kind, undefined);
+    }
+  });
+
+  it('sem tarefa hoje, mostra a de amanhã, que dá para adiantar e desfazer', async () => {
+    const sign: Task = { id: id(41), title: 'Assinar a agenda escolar', assignee_person_id: ana.id, due_date: '2027-06-11' };
+    tasks = [sign];
+    localStorage.setItem('lar.today.scope', 'mine');
+    open(anaMe);
+    const next = await card('Próximas tarefas');
+    expect(within(next).getByText('amanhã · Ana')).toBeTruthy();
+    fireEvent.click(within(next).getByRole('checkbox', { name: 'Feita: Assinar a agenda escolar' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Desfazer' }));
+    await vi.waitFor(() => expect(patches()).toHaveLength(2));
+    expect(await patches()[1]!.json()).toEqual({ done_at: null });
+    expect(within(await card('Próximas tarefas')).getByText('Assinar a agenda escolar')).toBeTruthy();
+  });
+
+  it('o aniversário dos próximos dias abre a Agenda naquele dia', async () => {
+    // Critério 11, com a Clara da família de exemplo.
+    vi.setSystemTime(new Date('2027-07-15T15:00:00Z'));
+    people = [ana, bruno, { ...person(3, 'Clara'), birth_date: '2017-07-21' }];
+    open(anaMe);
+    const coming = await card('Próximos dias');
+    expect(within(coming).getByRole('img', { name: 'qua, 21/07' })).toBeTruthy();
+    fireEvent.click(within(coming).getByRole('button', { name: 'Aniversário de Clara · 10 anos' }));
+    expect(links.agenda).toHaveBeenCalledWith(undefined, '2027-07-21');
+  });
+
+  it('se os itens das listas não vierem, Compras não diz que não há nada', async () => {
+    broken = '/items';
+    vi.stubGlobal('fetch', ((real) => async (request: Request) =>
+      new URL(request.url).pathname.endsWith('/lists')
+        ? Response.json([{ id: id(60), name: 'Mercado', kind: 'shopping', archived: false, position: 1 }])
+        : real(request))(fetch));
+    open(brunoMe);
+    await card('Tarefas de hoje');
+    expect(screen.queryByRole('region', { name: 'Compras' })).toBeNull();
   });
 
   it('as linhas e o "Adicionar" levam aos módulos', async () => {
@@ -168,7 +223,8 @@ describe('Hoje', () => {
   it('a criança não tem filtro nem "Adicionar"', async () => {
     open({ ...brunoMe, role: 'child' });
     await card('Tarefas de hoje');
-    expect(screen.queryByRole('button', { name: 'Adicionar' })).toBeNull();
+    expect(within(await card('Compras')).getByText('Nada para comprar.')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /Adicionar|Novo|Nova|Item de compras/ })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Só eu' })).toBeNull();
   });
 });
