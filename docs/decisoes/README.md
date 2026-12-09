@@ -59,3 +59,4 @@ Cada arquivo registra uma decisão: contexto, decisão e consequências. Os ADRs
 | [0040](0040-manter-offline-por-pessoa.md) | Manter offline por pessoa, ligado no app ou na web (substitui a 0006) | Warley |
 | [0041](0041-profissionais-de-saude-por-perfil.md) | Profissionais de saúde pertencem ao perfil de quem os consulta | Warley |
 | [0042](0042-calendario-vacinal-embutido.md) | Calendário nacional de vacinação embutido, só até os 19 anos | Warley |
+| [0043](0043-episodio-de-febre-e-medicoes-na-f2.md) | Episódio de febre e medições manuais entram na F2 | Warley |

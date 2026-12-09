@@ -101,7 +101,9 @@ Um termo, um significado. Se um termo mudar aqui, muda no código, nos testes, n
 
 | Termo | No código | Significado |
 |---|---|---|
-| **Medição** | `measurement` | Um valor medido de uma pessoa num instante: peso, altura, pressão, glicose, passos, sono, calorias gastas. Só se acrescenta. |
+| **Medição** | `measurement` | Um valor medido de uma pessoa num instante: temperatura, peso e altura (desde a F2) e, na F3, pressão, glicose, passos, sono, calorias gastas. Só se acrescenta. |
+| **Episódio de febre** | `fever_episode` | Período aberto por alguém para acompanhar a febre de uma pessoa: medições de temperatura, alarme de medir a cada X minutos e gráfico com a hora dos remédios. Fica no histórico depois de encerrado (ADR 0043). |
+| **Intervalo de medição** | `interval_minutes` | Minutos entre uma medição de febre e o alarme da próxima. |
 | **Origem** | `source` | De onde veio uma medição: digitada ou Health Connect (com o app de origem). |
 | **Fonte preferida** | `preferred_source` | Para cada tipo de medição, o app de origem que vale quando há mais de um, para não somar duas vezes. |
 | **Health Connect** | `health_connect` | O hub de dados de saúde do Android. O app lê dele e grava nele. |

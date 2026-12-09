@@ -6,7 +6,7 @@
 - **Permissões:** "Regra da saúde" de `../02-permissoes.md`. A função única é `podeVerSaude`; o que ela não libera não chega ao celular (`../05-sync.md`).
 - **Lembretes:** `../07-lembretes.md` (dose de remédio, reforço) e a validade/aviso de `../modulos/lembretes.md`
 - **Telas:** sem tela do Stitch: derivadas das outras e do kit (`../design/telas.md`)
-- **Em cinco partes:** F2.1 a F2.5 (abaixo). Uma por vez, na ordem.
+- **Em sete partes:** F2.1 a F2.7 (abaixo). Uma por vez, na ordem. A febre (F2.6) vem depois dos remédios (F2.4) porque usa as doses.
 
 ## Objetivo
 
@@ -304,6 +304,123 @@ Cartão no Hoje e botão no aviso; sem tela nova.
 4. **Dado** um aviso de saúde da Ana, **quando** ela cria a tarefa, **então** o título é neutro e não traz o nome do remédio ou exame.
 5. **Dado** Bruno sem nenhuma pessoa com saúde para ver, **então** o cartão de remédios não aparece.
 
+## F2.6 — Episódio de febre
+
+Depende da F2.4: o gráfico marca a hora de cada remédio dado. ADR 0043.
+
+### Episódio
+
+- Um **episódio de febre** (`fever_episode`) é aberto por quem vê a saúde da pessoa (criança ou adulto) e fica aberto até alguém tocar "Encerrar episódio". Só há um aberto por pessoa.
+- Ao abrir: pessoa, primeira medição (obrigatória, para o episódio já nascer com um ponto), intervalo entre medições (padrão 60 min; 15 a 240) e uma nota opcional ("começou depois da escola").
+- Encerrar guarda a hora (`ended_at`). Episódio encerrado continua na lista e no gráfico, como histórico. Reabrir só pela "Nova febre" (um episódio novo).
+- O app **sugere** encerrar depois de 3 medições seguidas abaixo de 37,8 °C. Não encerra sozinho (ADR 0043).
+
+### Medição de temperatura
+
+- É uma `measurement` do tipo `temperature_c` ligada ao episódio (`episode_id`): valor em °C com uma casa (30,0 a 45,0), hora (padrão: agora; dá para mudar), local (axilar, boca, ouvido, testa ou reto; opcional) e quem registrou. Só se acrescenta; erro de digitação se corrige apagando e registrando de novo.
+- 37,8 °C é a linha de febre dos gráficos (constante do app, não configurável). O app marca o que está em/acima dela; não diz gravidade nem o que fazer.
+
+### Remédio no episódio
+
+- As doses `taken` de qualquer remédio da pessoa entre `started_at` e agora aparecem sozinhas no gráfico como marcas verticais com a hora e o nome ("Paracetamol 15:02 · Ana"). Não há ligação à mão.
+- Atalho no episódio: "Dei remédio" abre os remédios da pessoa (inclusive "se precisar") e registra a dose pela regra de F2.4, com o aviso do intervalo mínimo.
+
+### Alerta de medir
+
+- Depois de cada medição, o app agenda o próximo alarme para `última medição + intervalo`, em todos os celulares dos avisados (os mesmos das doses: responsáveis da criança; só o próprio, no adulto). É alarme local, funciona em modo avião e com o celular travado (ADR 0008, `../07-lembretes.md`).
+- Quando um avisado registra uma medição, os outros celulares cancelam o alarme atual e reagendam o próximo a partir dela.
+- Se ninguém registra, o alarme repete a cada 10 minutos até alguém registrar, adiar ou encerrar o episódio. "Adiar 10 min" é só neste celular.
+- Texto do alarme: "Medir a temperatura de Davi" (criança, completo para os responsáveis) ou "Lembrete · Ana" na tela de bloqueio do adulto (`../06-seguranca.md`). "Registrar" pede o PIN; o valor não é gravado sem PIN.
+- Alterar o intervalo reagenda o próximo alarme.
+- Sem rede, cada celular agenda a partir da última medição que conhece; pode tocar a mais, o que é aceitável ("melhor tocar a mais"), com o aviso "Sem conexão: talvez alguém já tenha medido."
+
+### Gráfico e tendência
+
+- Eixo do tempo, desde o início do episódio; eixo da temperatura em °C; linha de 37,8 °C; pontos ligados das medições; marcas verticais das doses de remédio.
+- **Tendência** (texto, sem diagnóstico): compara as últimas três medições. Diferença de pelo menos 0,3 °C entre a primeira e a última: "subindo" ou "caindo" com o número ("caindo, −0,6 °C em 2 h"); menos que isso: "estável". Com menos de 3 medições: "poucas medições para ver a tendência".
+- Cada medição tocada mostra hora, valor, local e quem registrou.
+
+### Histórico
+
+- "Febres" no perfil de saúde: lista dos episódios (mais novo primeiro) com início, duração, temperatura mais alta e quantidade de doses. Tocar abre o gráfico daquele episódio, que fica para sempre (até apagar a pessoa ou o episódio).
+- Apagar um episódio apaga as medições dele; as doses de remédio ficam.
+
+### Hoje
+
+Episódio aberto aparece no Hoje das pessoas que o usuário vê: "Febre de Davi · última medição 38,4 °C às 14:00 · próxima 15:00", com "Registrar".
+
+### Telas
+
+- **App — Febre** dentro do perfil: cartão do episódio aberto (último valor, tendência, próximo alarme), gráfico, "Registrar temperatura", "Dei remédio", "Encerrar"; abaixo, "Febres anteriores".
+- **Web — Febre**: o mesmo, com o gráfico maior e a tabela de medições.
+
+### Estados vazios e de erro
+
+| Situação | O que aparece |
+|---|---|
+| Nenhum episódio | "Nenhuma febre registrada de Davi." + "Nova febre" |
+| Já existe episódio aberto | "Davi já tem uma febre aberta desde 08:30." + "Abrir" |
+| Valor fora de 30 a 45 | "Confira o valor: use entre 30,0 e 45,0 °C." |
+| Hora no futuro | "A hora precisa ser agora ou antes." |
+| Sugestão de encerrar | "Três medições seguidas abaixo de 37,8 °C. Encerrar o episódio?" |
+| Sem rede | "Sem conexão: talvez alguém já tenha medido. Confira antes." |
+
+### Critérios de aceite
+
+1. **Dado** Ana abre um episódio de Davi com 38,6 °C às 14:00 e intervalo de 60 min, **então** os celulares de Ana e Bruno tocam às 15:00, em modo avião e travados.
+2. **Dado** Bruno registra 38,1 °C às 15:04, **então** o celular da Ana cancela o alarme de 15:00 e agenda o próximo para 16:04.
+3. **Dado** ninguém registra, **então** o alarme repete às 15:10, 15:20 e assim até alguém registrar ou encerrar.
+4. **Dado** Ana registra paracetamol às 14:20 pela F2.4, **então** o gráfico mostra uma marca às 14:20 com o nome do remédio e quem deu, sem nada ligado à mão.
+5. **Dado** medições de 38,9 (14:00), 38,4 (15:00) e 37,9 (16:00), **então** a tendência diz "caindo, −1,0 °C em 2 h".
+6. **Dado** três medições abaixo de 37,8 em sequência, **então** o app sugere encerrar e não encerra sozinho; os alarmes continuam até o encerramento.
+7. **Dado** Ana encerra, **então** os alarmes de todos os celulares cessam e o episódio aparece em "Febres anteriores" com o gráfico.
+8. **Dado** Bruno (não responsável de Helena), **quando** pede os episódios de Helena, **então** recebe `404`.
+9. **Dado** Ana com febre, **então** só ela é avisada e Bruno não vê o episódio; a tela de bloqueio mostra "Lembrete · Ana".
+10. **Dado** o episódio da Ana, **quando** o alarme toca com o celular travado, **então** "Registrar" pede o PIN e nada é gravado sem ele.
+11. **Dado** duas medições registradas na mesma hora por celulares diferentes, **então** as duas ficam e o gráfico mostra as duas.
+
+## F2.7 — Peso e altura
+
+Vale para adultos e crianças. Reaproveita a `measurement` e o gráfico da febre. Ainda sem Health Connect, que vem na F3 (ADR 0020).
+
+### Registro
+
+- Peso (kg, até três casas, de 0,5 a 400) e altura (cm, uma casa, de 20 a 250), com data e hora (padrão: agora). Cada registro é uma `measurement` do tipo `weight_kg` ou `height_cm`, `source = manual`. Só se acrescenta; erro se corrige apagando e registrando de novo.
+- Peso e altura podem ser registrados juntos ("Medi hoje") ou separados.
+- Por quem vê a saúde da pessoa (`../02-permissoes.md`): o adulto, só o próprio; o responsável, o da criança.
+
+### Gráfico e histórico
+
+- Para cada pessoa: gráfico de peso e gráfico de altura no tempo, com seletor de período (3 meses, 1 ano, tudo) e a variação ("+0,4 kg em 30 dias").
+- Lista de registros (mais novo primeiro) com valor, data e quem registrou; apagar pede confirmação.
+- Em criança, o gráfico é só o dela. Sem curvas de referência da OMS, sem percentis e sem dizer se está "abaixo" ou "acima": o app registra, não interpreta. (Futuro: ADR novo.)
+- Adulto: peso, sem IMC e sem meta (por ora).
+- Não há lembrete de se pesar (por ora).
+
+### Telas
+
+- **App — Peso e altura** dentro do perfil: cartão com o último valor e a variação, gráfico, "Registrar", "Histórico".
+- **Web — Peso e altura**: gráfico maior, tabela.
+
+### Estados vazios e de erro
+
+| Situação | O que aparece |
+|---|---|
+| Nenhum registro | "Nenhum peso de Clara ainda." + "Registrar" |
+| Só um registro | "Com mais um registro aparece a linha." |
+| Valor fora da faixa | "Confira o valor: peso de 0,5 a 400 kg." |
+| Hora no futuro | "A hora precisa ser agora ou antes." |
+
+### Critérios de aceite
+
+1. **Dado** Ana registra 24,3 kg e 1,28 m (128,0 cm) de Clara em 10/06/2027, **então** os dois aparecem no histórico, no gráfico e no celular do Bruno depois do sync.
+2. **Dado** três pesos de Clara em datas diferentes, **então** o gráfico os liga em ordem de data, e a variação é calculada entre o primeiro e o último do período.
+3. **Dado** Ana registra o próprio peso, **então** Bruno recebe `404` ao pedir as medições dela e o peso não chega ao celular dele.
+4. **Dado** Bruno é responsável de Clara, **então** ele vê e registra o peso dela.
+5. **Dado** um registro apagado por engano, **então** some do gráfico e do histórico dos dois celulares.
+6. **Dado** 0,3 kg (fora da faixa), **então** o app recusa com a frase do estado de erro.
+7. **Dado** dois celulares registram o peso na mesma hora, **então** os dois ficam.
+
 ## Fora desta fase
 
 - Valores de exames e gráficos (ADR 0021).
@@ -311,8 +428,11 @@ Cartão no Hoje e botão no aviso; sem tela nova.
 - "Marcar retorno" na consulta.
 - Vacinas de adulto e idoso no calendário e vacinas só da rede particular (ADR 0042).
 - Compartilhar saúde entre adultos (ADR 0019).
-- Medições, peso, pressão e diário alimentar (F3).
-- Orientação médica: o app lembra e guarda, não aconselha dose nem esquema.
+- Pressão, glicose, passos, sono, leitura do Health Connect e diário alimentar (F3).
+- Curvas de crescimento da OMS e percentis; IMC e meta de peso; lembrete de se pesar.
+- Termômetro ligado ao celular (Bluetooth); o valor é digitado.
+- Imprimir o episódio de febre e o gráfico de peso para levar ao médico.
+- Orientação médica: o app lembra e guarda, não aconselha dose, esquema, nem diz se uma febre ou um peso é grave.
 
 ## Pontos para o plano de cada fatia
 
@@ -320,3 +440,5 @@ Cartão no Hoje e botão no aviso; sem tela nova.
 - **F2.2:** `access_log.kind = exam_file` entra no contrato e em `../03-modelo-de-dados.md`.
 - **F2.3:** o arquivo de dados do calendário e o jeito de conferi-lo contra a Instrução Normativa em vigor (fonte em ADR 0042); a F2.3 só é "Pronta" depois da conferência do Warley.
 - **F2.4:** `min_interval_hours` e o estado `missed` são novos em relação ao modelo-resumo.
+- **F2.6:** se "Registrar" na notificação pode aceitar o valor digitado ali mesmo (resposta direta do Android) sem abrir o app, mantendo o PIN para o detalhe; e como o alarme repetido a cada 10 minutos convive com o modo "Não perturbe". O gráfico é um componente comum com o da F2.7.
+- **F2.7:** gravação do peso com três casas (bebê) e o encaixe com a F3 quando o Health Connect trouxer o mesmo tipo de medição (`source` e `hc_record_id` já existem).

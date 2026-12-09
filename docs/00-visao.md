@@ -48,7 +48,7 @@ Detalhes em `02-permissoes.md` e ADRs 0001, 0007 e 0017.
 | Tarefas | Tarefas com responsável, prazo, etiqueta e repetição simples | 1 |
 | Lembretes | Avisos locais no celular de cada avisado, ligados ou não a outro item | 1 |
 | Hoje | Tela inicial: o dia de cada um, montada com cartões dos módulos que existem | 1 |
-| Saúde | Perfil de saúde, ficha de emergência, consultas, exames (PDF), vacinas, remédios e doses | 2 |
+| Saúde | Perfil de saúde, ficha de emergência, consultas, exames (PDF), vacinas, remédios e doses, episódios de febre, peso e altura | 2 |
 | Medições e alimentação | Medições do Health Connect e diário alimentar próprio | 3 |
 | Acesso das crianças | Login de criança no app, com o que a criança vê | 4 |
 
