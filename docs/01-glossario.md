@@ -43,6 +43,7 @@ Um termo, um significado. Se um termo mudar aqui, muda no código, nos testes, n
 | **Versão anterior** | `previous_blob_id` | O arquivo que um anexo tinha antes da última troca. Só um por anexo. |
 | **Manter offline** | `keep_offline` | Marca, por arquivo e por pessoa, guardada na casa: os celulares dessa pessoa mantêm o arquivo baixado mesmo sem ser aberto (ADR 0040). |
 | **Limite de espaço** | `file_cache_limit` | Quanto os arquivos podem ocupar num celular. É de cada celular. |
+| **Aparência** | `appearance` | Claro, Escuro ou igual ao celular ou computador. É de cada celular e de cada navegador: não sincroniza e não vai para a casa. |
 | **Validade** | `expires_on` | Data em que um documento, receita ou vacina vence. |
 | **Aviso de validade** | `expiry_notice` | Lembrete criado sozinho N dias antes da validade (ADR 0010). |
 | **Evento** | `event` | Item da agenda com data, e hora ou dia todo. |

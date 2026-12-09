@@ -127,9 +127,11 @@ class DocumentsScreenSampleTest {
     @get:Rule
     val compose = createComposeRule()
 
+    private var dark = false
+
     private fun show(content: @Composable () -> Unit) {
         compose.setContent {
-            LarTheme {
+            LarTheme(dark) {
                 Surface(Modifier.fillMaxSize()) {
                     Column {
                         Box(Modifier.weight(1f)) { content() }
@@ -206,5 +208,14 @@ class DocumentsScreenSampleTest {
         documents(family.copy(role = "child"))
         compose.onNodeWithText("Documentos são só dos adultos.").assertIsDisplayed()
         compose.onNodeWithText("12.345.678-9").assertDoesNotExist()
+    }
+
+    @Test
+    fun documentoNoEscuro() {
+        dark = true
+        documents(family)
+        png("documentos-escuro.png")
+        compose.onNodeWithText("RG").performScrollTo().performClick()
+        png("documento-escuro.png")
     }
 }

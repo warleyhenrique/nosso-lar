@@ -16,7 +16,7 @@ import lar.app.ui.theme.LarTheme
 /** A barra de baixo do app. */
 @Composable
 fun BottomBar(content: @Composable RowScope.() -> Unit) {
-    NavigationBar(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest, content = content)
+    NavigationBar(containerColor = MaterialTheme.colorScheme.surfaceBright, content = content)
 }
 
 /** `soon`: o módulo ainda não tem tela (ADR 0039) e o item não responde. */
@@ -43,7 +43,7 @@ fun RowScope.NavItem(
         },
         colors =
             NavigationBarItemDefaults.colors(
-                selectedIconColor = scheme.primary,
+                selectedIconColor = LarTheme.colors.onPastelButter,
                 selectedTextColor = scheme.primary,
                 indicatorColor = LarTheme.colors.pastelButter,
                 unselectedIconColor = scheme.onSurfaceVariant,

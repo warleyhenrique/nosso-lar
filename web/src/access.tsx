@@ -205,7 +205,7 @@ export function AccessActions({
         <Notice
           kind="info"
           action={
-            <LarButton variant="ghost" onClick={() => setPassword('')}>
+            <LarButton variant="plain" onClick={() => setPassword('')}>
               Já anotei
             </LarButton>
           }

@@ -1,6 +1,7 @@
 package lar.app.ui.theme
 
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.ColorScheme
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import kotlin.test.Test
@@ -21,9 +22,7 @@ class TokensTest {
         assertTrue(found, "tokens.md não traz `$role` com $value")
     }
 
-    @Test
-    fun `cores do Material 3 batem com as tabelas`() {
-        val s = lightScheme
+    private fun materialRoles(s: ColorScheme) =
         mapOf(
             "primary" to s.primary,
             "on-primary" to s.onPrimary,
@@ -60,12 +59,9 @@ class TokensTest {
             "surface-container" to s.surfaceContainer,
             "surface-container-high" to s.surfaceContainerHigh,
             "surface-container-highest" to s.surfaceContainerHighest,
-        ).forEach { (role, color) -> assertDocumented(role, color) }
-    }
+        )
 
-    @Test
-    fun `estados, pasteis e cores das pessoas batem com as tabelas`() {
-        val c = larColors
+    private fun larRoles(c: LarColors) =
         mapOf(
             "accent" to c.accent,
             "success" to c.success,
@@ -91,7 +87,27 @@ class TokensTest {
             "member-sage" to c.memberSage,
             "member-plum" to c.memberPlum,
             "member-apricot" to c.memberApricot,
-        ).forEach { (role, color) -> assertDocumented(role, color) }
+        )
+
+    @Test
+    fun `cores do Material 3 batem com as tabelas`() {
+        materialRoles(lightScheme).forEach { (role, color) -> assertDocumented(role, color) }
+    }
+
+    @Test
+    fun `estados, pasteis e cores das pessoas batem com as tabelas`() {
+        larRoles(larColors).forEach { (role, color) -> assertDocumented(role, color) }
+    }
+
+    @Test
+    fun `cores escuras batem com a coluna Escuro`() {
+        val documented = TokensFile.darkColors()
+        materialRoles(darkScheme).forEach { (role, color) -> assertEquals(documented[role], hex(color), role) }
+        // Pastéis e pessoas não têm coluna Escuro: são os mesmos do claro.
+        val light = larRoles(larColors)
+        larRoles(larDarkColors).forEach { (role, color) ->
+            assertEquals(documented[role] ?: hex(light.getValue(role)), hex(color), role)
+        }
     }
 
     @Test

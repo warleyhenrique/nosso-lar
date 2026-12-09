@@ -129,12 +129,14 @@ class AgendaScreenSampleTest {
     @get:Rule
     val compose = createComposeRule()
 
+    private var dark = false
+
     private fun show(
         state: HomeState,
         now: Instant = NOW,
     ) {
         compose.setContent {
-            LarTheme {
+            LarTheme(dark) {
                 Surface(Modifier.fillMaxSize()) {
                     Column {
                         Box(Modifier.weight(1f)) {
@@ -260,5 +262,12 @@ class AgendaScreenSampleTest {
         show(family.copy(events = emptyList()))
         compose.onNodeWithText("Comece pelo que se repete: aulas, consultas, reuniões.").assertIsDisplayed()
         png("agenda-vazia.png")
+    }
+
+    @Test
+    fun agendaNoEscuro() {
+        dark = true
+        show(family)
+        png("agenda-semana-escuro.png")
     }
 }

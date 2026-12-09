@@ -36,5 +36,5 @@ Se o pacote do Stitch e `tokens.md` discordarem, vale `tokens.md`.
 - **App:** `MaterialTheme` com os papéis de `tokens.md` e as mesmas fontes e ícones, empacotados.
 - **Nada carregado de fora.** Tailwind, fontes e ícones entram no build e são servidos pela própria API (CSP de `../06-seguranca.md`).
 - **As telas são referência, não pixel a pixel.** Os textos seguem o glossário e `telas.md`, e os nomes dos testes e do seed vêm da família de exemplo (`../familia-de-exemplo.md`).
-- **Modo escuro:** os tokens existem; a interface liga o escuro na F1.8.
+- **Modo escuro:** ligado pela Aparência de Ajustes (`../modulos/ajustes.md`); os valores estão em `tokens.md`.
 - **Textos da interface em pt-BR**, no tom de `telas.md`. Código em inglês (`../../CLAUDE.md`).

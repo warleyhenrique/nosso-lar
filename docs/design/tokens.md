@@ -13,19 +13,23 @@ Nomes: o da esquerda é o papel do Material 3 (o mesmo no Stitch). Na web é a v
 | Papel | Claro | Escuro | Uso |
 |---|---|---|---|
 | `background`, `surface` | `#FBF8F3` | `#181411` | Fundo da página |
-| `surface-bright`, `surface-container-lowest` | `#FFFDF9` | `#38302A` / `#120F0C` | Cartões, campos, diálogos |
+| `surface-bright` | `#FFFDF9` | `#38302A` | Cartões, campos, diálogos, barra de baixo |
+| `surface-container-lowest` | `#FFFDF9` | `#120F0C` | Não usado nas telas: no escuro é mais fundo que a página. Peça elevada usa `surface-bright` |
 | `surface-container-low` | `#F5F0E6` | `#1F1A16` | Barra lateral, faixas |
 | `surface-container` | `#EFE8DC` | `#26201B` | Passar o mouse, linha escolhida suave |
 | `surface-container-high` | `#E8DFD1` | `#302923` | Botão neutro apertado |
-| `surface-container-highest`, `outline-variant` | `#E2D8C8` | `#3B332C` / `#473D35` | Linhas de separação, bordas de cartão (com 60% de opacidade) |
+| `surface-container-highest` | `#E2D8C8` | `#3B332C` | Fundo neutro mais forte |
+| `outline-variant` | `#E2D8C8` | `#473D35` | Linhas de separação, bordas de cartão (com 60% de opacidade) |
 | `surface-variant` | `#EFE8DC` | `#473D35` | Fundos de ícone, chips neutros |
 | `surface-dim` | `#EDE5D8` | `#14100E` | Fundo atrás de diálogo |
 | `on-background`, `on-surface` | `#2A241D` | `#EFE8DC` | Texto principal |
 | `on-surface-variant` | `#6A5F52` | `#C9BEB0` | Texto secundário e rótulos |
 | `outline` | `#8C7F70` | `#968A7C` | **Borda de campo e caixa de marcar** (3:1), ícone sem texto |
-| `inverse-surface` / `inverse-on-surface` | `#2A241D` / `#FBF8F3` | `#EFE8DC` / `#2A241D` | Avisos curtos (snackbar), dica |
+| `inverse-surface` | `#2A241D` | `#EFE8DC` | Avisos curtos (snackbar), dica |
+| `inverse-on-surface` | `#FBF8F3` | `#2A241D` | Texto sobre `inverse-surface` |
 | `inverse-primary` | `#E6B89C` | `#6B4226` | Ação dentro do snackbar |
-| `scrim` | `#000000` a 40% | igual | Atrás de diálogo |
+| `shadow` | `#2A241D` | `#000000` | Cor das sombras |
+| `scrim` | `#000000` | `#000000` | Atrás de diálogo, a 40% |
 
 ### Marca e ação
 
@@ -35,21 +39,34 @@ Nomes: o da esquerda é o papel do Material 3 (o mesmo no Stitch). Na web é a v
 | `on-primary` | `#FFFDF9` | `#3D210E` | Texto sobre `primary` |
 | `primary-container` | `#845433` | `#54331C` | Passar o mouse no botão principal, placa da marca |
 | `on-primary-container` | `#FFFDF9` | `#FBE8DA` | Texto sobre `primary-container` |
-| `secondary` / `on-secondary` | `#8A5410` / `#FFFDF9` | `#F2C57C` / `#422700` | Destaque quente, texto de aviso de atenção |
-| `secondary-container` / `on-secondary-container` | `#FBEBCB` / `#5E3706` | `#5E3905` / `#FBEBCB` | Botão secundário, chip de destaque |
-| `tertiary` / `on-tertiary` | `#4E6A45` / `#FFFDF9` | `#B4CFA9` / `#1E3317` | Realce verde calmo |
-| `tertiary-container` / `on-tertiary-container` | `#E2EDD6` / `#22381C` | `#324B29` / `#E2EDD6` | Chip verde |
+| `secondary` | `#8A5410` | `#F2C57C` | Destaque quente, texto de aviso de atenção |
+| `on-secondary` | `#FFFDF9` | `#422700` | Texto sobre `secondary` |
+| `secondary-container` | `#FBEBCB` | `#5E3905` | Botão secundário, chip de destaque |
+| `on-secondary-container` | `#5E3706` | `#FBEBCB` | Texto sobre `secondary-container` |
+| `tertiary` | `#4E6A45` | `#B4CFA9` | Realce verde calmo |
+| `on-tertiary` | `#FFFDF9` | `#1E3317` | Texto sobre `tertiary` |
+| `tertiary-container` | `#E2EDD6` | `#324B29` | Chip verde |
+| `on-tertiary-container` | `#22381C` | `#E2EDD6` | Texto sobre `tertiary-container` |
 | `accent` | `#E9A23B` | `#E9A23B` | A luz âmbar: "Tomei", ponto de atenção, brilho da marca. Nunca texto nem ícone sozinho sobre fundo claro (2,1:1) |
 
 ### Estados
 
 Só para dizer o que aconteceu. Nunca decoram.
 
-| Papel | Cor | Container | Texto no container | Uso |
-|---|---|---|---|---|
-| `success` | `#2E6F4E` (`on-success` `#FFFDF9`) | `success-container` `#E2EDD6` | `on-success-container` `#22381C` | Ativo, conectado, feito |
-| `warning` | `#8A5410` (`on-warning` `#FFFDF9`) | `warning-container` `#FBEBCB` | `on-warning-container` `#5E3706` | A vencer, atenção |
-| `error` | `#B42318` (`on-error` `#FFFDF9`) | `error-container` `#FDE8E6` | `on-error-container` `#7A160E` | Erro, apagar. No escuro: `error` `#FFB4AB`, `error-container` `#93000A` |
+| Papel | Claro | Escuro | Uso |
+|---|---|---|---|
+| `success` | `#2E6F4E` | `#B4CFA9` | Ativo, conectado, feito |
+| `on-success` | `#FFFDF9` | `#1E3317` | Texto sobre `success` |
+| `success-container` | `#E2EDD6` | `#324B29` | Fundo de aviso de sucesso |
+| `on-success-container` | `#22381C` | `#E2EDD6` | Texto no container |
+| `warning` | `#8A5410` | `#F2C57C` | A vencer, atenção |
+| `on-warning` | `#FFFDF9` | `#422700` | Texto sobre `warning` |
+| `warning-container` | `#FBEBCB` | `#5E3905` | Fundo de aviso de atenção |
+| `on-warning-container` | `#5E3706` | `#FBEBCB` | Texto no container |
+| `error` | `#B42318` | `#FFB4AB` | Erro, apagar |
+| `on-error` | `#FFFDF9` | `#690005` | Texto sobre `error` |
+| `error-container` | `#FDE8E6` | `#93000A` | Fundo de aviso de erro |
+| `on-error-container` | `#7A160E` | `#FFDAD6` | Texto no container |
 
 Estado nunca vai só em cor: sempre junto de ícone ou texto ("Ativo" com ponto, "Sem conexão com a casa").
 
@@ -83,7 +100,7 @@ O anel é **decorativo**: quem identifica a pessoa é a inicial (ou o nome) sobr
 
 ### Modo escuro
 
-Os valores escuros estão nas tabelas acima. **A interface só liga o escuro na F1.8.** Hoje o pacote define só os papéis de base, marca, `error` e pastéis; os valores escuros de `success`, `warning`, `accent` e `on-error*` ficam **indefinidos até a F1.8**, quando também entra o teste de contraste do escuro. Um teste de `web/test` confere desde já o contraste do claro. A página de impressão é sempre preta sobre branco.
+Liga pela **Aparência** de Ajustes (`../modulos/ajustes.md`), na web e no app: Claro, Escuro ou igual ao aparelho. Os valores escuros estão nas tabelas acima; `success` e `warning`, que o pacote não trazia, usam os de `tertiary` e `secondary` escuros. Pastéis e cores das pessoas são iguais nos dois modos. O favicon e o ícone do app não mudam. A página de impressão é sempre preta sobre branco.
 
 ## Letras
 
@@ -127,7 +144,7 @@ Grade de 4 px. Valores do pacote: `gutter-xs` 4, `gutter-sm` 8, `gutter-md` 16, 
 
 ## Sombras e bordas
 
-- Cartão: borda de 1 px `outline-variant` a 60% e sombra `shadow-sm` (`0 1px 2px` a 5%). Diálogo e menu: uma sombra mais funda, sempre quente e suave (`0 8px 24px` a 12% de `shadow` `#2A241D`).
+- Cartão: borda de 1 px `outline-variant` a 60% e sombra `shadow-sm` (`0 1px 2px` a 5%). Diálogo e menu: uma sombra mais funda, sempre quente e suave (`0 8px 24px` a 12% de `shadow`).
 - Nunca sombra pesada, brilho ou borda escura em cartão. A borda de **campo** é a única forte: `outline`, 1,5 px.
 
 ## Movimento
@@ -138,7 +155,7 @@ Grade de 4 px. Valores do pacote: `gutter-xs` 4, `gutter-sm` 8, `gutter-md` 16, 
 ## Acessibilidade
 
 - **Alvo de toque ou clique de 44 px** (o ícone sozinho também). Só o botão de texto dentro de uma linha pode ter 36 px. No app, 48 px.
-- Contraste: texto 4,5:1; bordas, ícones e foco 3:1. Os textos escuros sobre pastel (pessoas e etiquetas) passam de 8:1, e a borda `outline` sobre `surface-bright` dá cerca de 3,8:1. O anel de pessoa e o `accent` são decorativos e não carregam informação sozinhos. Um teste em `web/test` confere os pares do claro.
+- Contraste: texto 4,5:1; bordas, ícones e foco 3:1. Os textos escuros sobre pastel (pessoas e etiquetas) passam de 8:1, e a borda `outline` sobre `surface-bright` dá cerca de 3,8:1. O anel de pessoa e o `accent` são decorativos e não carregam informação sozinhos. Testes na web e no app conferem os pares dos dois modos.
 - Foco do teclado sempre visível: `ring-2 ring-primary ring-offset-2`. Mesmo com contraste forçado do Windows, o contorno aparece.
 - A estrela de favorito cheia usa `secondary` (6:1 sobre o cartão), não `accent`.
 - Informação nunca só por cor. Ícone sempre com rótulo ou dica (`aria-label` na web).
@@ -184,11 +201,11 @@ Na web, o glifo é desenhado por `::before` com o nome em `data-icon`, e o `<spa
 
 Código em `android/app/src/main/kotlin/lar/app/ui/theme/`. Os testes JVM leem as tabelas deste arquivo e comparam com o código, então uma cor, letra ou canto muda aqui e no tema juntos.
 
-- **Cores:** `lightColorScheme` do Material 3 com todos os papéis das tabelas. Os que não têm token seguem este mapa: `surfaceTint` = `surface` (os papéis `*Fixed*` não são usados); `surfaceContainer*` como nas tabelas. O que o Material não conhece (pastéis, `member-*`, `success`, `warning`, `accent`) vive em `LarTheme.colors`, e `LarTheme.colors.person(token)` devolve fundo, inicial e anel da pessoa (`person.1` a `person.5`; token desconhecido cai em `person.1`).
+- **Cores:** `lightColorScheme` e `darkColorScheme` do Material 3 com todos os papéis das tabelas; `LarTheme(dark)` escolhe, e por padrão segue a configuração do app. Os que não têm token seguem este mapa: `surfaceTint` = `surface` (os papéis `*Fixed*` não são usados); `surfaceContainer*` como nas tabelas. O que o Material não conhece (pastéis, `member-*`, `success`, `warning`, `accent`) vive em `LarTheme.colors`, e `LarTheme.colors.person(token)` devolve fundo, inicial e anel da pessoa (`person.1` a `person.5`; token desconhecido cai em `person.1`).
 - **Letras:** `Typography` com Nunito 700/800, Figtree 400/600/700 e Source Code Pro 400, em `sp`. Mapa: `displayLarge` = `display-lg` (32/38 no celular), `displayMedium` e `displaySmall` = `display-lg` também, `headlineLarge` = `headline-lg` (26/32), `headlineMedium` = `headline-md`, `headlineSmall` = `headline-sm`, `titleLarge` = `headline-sm`, `titleMedium` = `title-md`, `titleSmall` = `label-lg`, `body*` e `label*` pelo mesmo nome; `mono-sm` em `LarTheme.mono`.
 - **Cantos:** `extraSmall` = `small` = 8, `medium` = 12, `large` = 16, `extraLarge` = 20; `full` em `CircleShape`.
 - **Espaços:** `LarTheme.spacing` (4, 8, 16, 24, 32, 40) em dp.
-- **Sem modo escuro** até a F1.8.
+- **Escuro:** a escolha da Aparência vai para o Android (`UiModeManager.setApplicationNightMode`), então a tela de abertura (`values-night`), o tema e os ícones das barras do sistema seguem juntos.
 
 ## Grade da web
 

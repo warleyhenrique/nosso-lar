@@ -105,13 +105,15 @@ class TodayScreenSampleTest {
     @get:Rule
     val compose = createComposeRule()
 
+    private var dark = false
+
     private fun show(
         state: HomeState,
         actions: TodayActions = TodayActions(),
         health: AlarmHealth = AlarmHealth(),
     ) {
         compose.setContent {
-            LarTheme {
+            LarTheme(dark) {
                 Surface(Modifier.fillMaxSize()) {
                     Column {
                         Box(Modifier.weight(1f)) { TodayContent(state, false, NOW, ZONE, actions, health) }
@@ -207,5 +209,12 @@ class TodayScreenSampleTest {
         )
         compose.onNodeWithText("Nada para hoje. Aproveite a manhã.").assertIsDisplayed()
         png("hoje-vazio.png")
+    }
+
+    @Test
+    fun hojeNoEscuro() {
+        dark = true
+        show(family)
+        png("hoje-escuro.png")
     }
 }

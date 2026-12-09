@@ -1,6 +1,7 @@
 // Catálogo das peças da base, só no `vite dev` (/__catalogo). Serve para conferir cada uma contra o Stitch.
 import type { ReactNode } from 'react';
 import { useState } from 'react';
+import { chooseAppearance, readAppearance } from '../appearance';
 import {
   Badge,
   ChipButton,
@@ -48,6 +49,7 @@ export function Catalog() {
   const [color, setColor] = useState('person.2');
   const [seg, setSeg] = useState('a');
   const [row, setRow] = useState('ana');
+  const [appearance, setAppearance] = useState(readAppearance);
   const [dialog, setDialog] = useState(false);
   const [snack, setSnack] = useState(true);
   return (
@@ -57,6 +59,19 @@ export function Catalog() {
         description="As peças da base, uma de cada jeito."
         back={{ label: 'Voltar para Família', onClick: () => {} }}
         actions={<LarButton icon="add">Adicionar pessoa</LarButton>}
+      />
+      <Segmented
+        label="Aparência"
+        options={[
+          { value: 'light', label: 'Claro' },
+          { value: 'dark', label: 'Escuro' },
+          { value: 'system', label: 'Igual ao computador' },
+        ]}
+        value={appearance}
+        onChange={(choice) => {
+          chooseAppearance(choice);
+          setAppearance(choice);
+        }}
       />
       <Block title="Botões">
         <div className="flex flex-wrap items-center gap-3">

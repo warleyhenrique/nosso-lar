@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -207,12 +208,15 @@ fun MainScreen(
                                     )
                                 "settings" -> {
                                     val host by produceState<String?>(null) { value = model.host() }
+                                    val appearance by model.appearance.collectAsState()
                                     SettingsContent(
                                         state,
                                         rememberAlarmHealth(),
                                         model::fileLimit,
                                         host = host,
                                         update = { Updater.start(context) },
+                                        appearance = appearance,
+                                        chooseAppearance = model::chooseAppearance,
                                         birthdays = model::birthdayWarnings,
                                     )
                                 }

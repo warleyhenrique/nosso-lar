@@ -15,6 +15,16 @@ internal object TokensFile {
         return text.substring(start, end)
     }
 
+    /** Papel e valor da coluna Escuro, de toda tabela com as colunas Claro e Escuro em hexadecimal. */
+    fun darkColors(): Map<String, String> =
+        lines
+            .filter { it.startsWith("|") }
+            .map { row -> row.trim('|').split("|").map { it.trim() } }
+            .filter { it.size > 2 && it[1].startsWith("`#") && it[2].startsWith("`#") }
+            .flatMap { cells ->
+                Regex("`([a-z-]+)`").findAll(cells[0]).map { it.groupValues[1] to cells[2].trim('`').uppercase() }
+            }.toMap()
+
     /** Linhas de tabela de uma seção, já separadas em colunas sem as barras. */
     fun rows(title: String): List<List<String>> =
         section(title)

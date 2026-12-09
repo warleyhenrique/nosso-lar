@@ -8,7 +8,7 @@ const css = readFileSync(new URL('../src/styles/theme.css', import.meta.url), 'u
 function vars(block: string): Record<string, string> {
   return Object.fromEntries([...block.matchAll(/--([a-z-]+):\s*(#[0-9a-f]{6});/g)].map((m) => [m[1]!, m[2]!]));
 }
-const light = vars(css.slice(css.indexOf(':root {'), css.indexOf(":root[data-theme='dark']")));
+const light = vars(css.slice(css.indexOf(':root {'), css.indexOf('@media screen')));
 const dark = vars(css.slice(css.indexOf(":root[data-theme='dark']"), css.indexOf('/* Apaga')));
 const fixed = Object.fromEntries(
   [...css.matchAll(/--color-([a-z-]+):\s*(#[0-9a-f]{6});/g)].map((m) => [m[1]!, m[2]!]),
@@ -39,6 +39,20 @@ const TEXT_PAIRS: [string, string][] = [
   ['on-error-container', 'error-container'],
   ['inverse-on-surface', 'inverse-surface'],
   ['primary', 'surface-bright'],
+  ['on-surface', 'surface-container-low'],
+  ['on-surface-variant', 'surface-container'],
+  ['error', 'surface-bright'],
+  ['on-error', 'error'],
+  ['on-success', 'success'],
+  ['on-success-container', 'success-container'],
+  ['on-warning', 'warning'],
+  ['on-warning-container', 'warning-container'],
+  ['inverse-primary', 'inverse-surface'],
+  ['on-surface-variant', 'surface-container-low'],
+  ['primary', 'surface'],
+  ['primary', 'surface-container'],
+  ['primary', 'surface-container-low'],
+  ['on-surface', 'surface-container-high'],
 ];
 
 describe('contraste do tema', () => {
@@ -55,6 +69,8 @@ describe('contraste do tema', () => {
     it(`a borda de campo e o ícone sem texto no modo ${name}: pelo menos 3:1`, () => {
       expect(contrast(set['outline']!, set['surface-bright']!)).toBeGreaterThanOrEqual(3);
       expect(contrast(set['outline']!, set['surface']!)).toBeGreaterThanOrEqual(3);
+      for (const color of ['primary', 'secondary', 'success', 'warning', 'error'])
+        expect(contrast(set[color]!, set['surface-bright']!), color).toBeGreaterThanOrEqual(3);
     });
   }
 
@@ -63,12 +79,36 @@ describe('contraste do tema', () => {
       expect(contrast(fixed[`on-pastel-${tone}`]!, fixed[`pastel-${tone}`]!), tone).toBeGreaterThanOrEqual(4.5);
     }
   });
+});
 
-  it('estados no claro: texto sobre o container, 4,5:1', () => {
-    expect(contrast(fixed['on-success-container']!, fixed['success-container']!)).toBeGreaterThanOrEqual(4.5);
-    expect(contrast(fixed['on-warning-container']!, fixed['warning-container']!)).toBeGreaterThanOrEqual(4.5);
-    expect(contrast(fixed['on-success']!, fixed['success']!)).toBeGreaterThanOrEqual(4.5);
-    expect(contrast(fixed['on-warning']!, fixed['warning']!)).toBeGreaterThanOrEqual(4.5);
+describe('os dois modos', () => {
+  const tokens = readFileSync(new URL('../../docs/design/tokens.md', import.meta.url), 'utf8');
+
+  it('as cores de theme.css são as das colunas Claro e Escuro de tokens.md', () => {
+    const rows = tokens.split(/\r?\n/).flatMap((line) => {
+      const cells = line.split('|').slice(1, -1);
+      const [names, lightHex, darkHex] = [cells[0], cells[1], cells[2]].map((cell) =>
+        [...(cell ?? '').matchAll(/`([^`]+)`/g)].map((m) => m[1]!),
+      );
+      if (!lightHex?.[0]?.startsWith('#') || !darkHex?.[0]?.startsWith('#')) return [];
+      return names!.map((name) => ({ name, light: lightHex[0]!.toLowerCase(), dark: darkHex[0]!.toLowerCase() }));
+    });
+    expect(rows.length).toBeGreaterThan(35);
+    for (const row of rows) {
+      if (row.name === 'accent' || row.name === 'scrim') {
+        expect(fixed[row.name], row.name).toBe(row.light);
+        expect(row.dark, row.name).toBe(row.light);
+        continue;
+      }
+      expect(light[row.name], `${row.name} claro`).toBe(row.light);
+      expect(dark[row.name], `${row.name} escuro`).toBe(row.dark);
+    }
+    expect(Object.keys(dark).sort()).toEqual(Object.keys(light).sort());
+  });
+
+  it('o escuro vale só na tela (o papel sai claro) e escurece os controles do navegador', () => {
+    expect(css).toMatch(/@media screen \{\s*:root\[data-theme='dark'\] \{\s*color-scheme: dark;/);
+    expect(css.split(":root[data-theme='dark']").length).toBe(2);
   });
 });
 

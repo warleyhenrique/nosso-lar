@@ -68,6 +68,8 @@ import lar.app.reminders.dismiss
 import lar.app.reminders.markDone
 import lar.app.security.KeystorePinHasher
 import lar.app.security.LockTimer
+import lar.app.settings.Appearance
+import lar.app.settings.AppearanceStore
 import lar.app.settings.publishedText
 import lar.app.sync.DELETE
 import lar.app.sync.DOCUMENT
@@ -335,6 +337,15 @@ class LarViewModel(
                 // O banco fecha quando o celular sai da casa.
                 database?.let { watchHome(it).catch { } } ?: flowOf(null)
             }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    private val appearances = AppearanceStore(application)
+    private val chosenAppearance = MutableStateFlow(appearances.read())
+    val appearance = chosenAppearance.asStateFlow()
+
+    fun chooseAppearance(choice: Appearance) {
+        chosenAppearance.value = choice
+        appearances.choose(choice)
+    }
 
     private val house = HttpHouse(appVersion)
 

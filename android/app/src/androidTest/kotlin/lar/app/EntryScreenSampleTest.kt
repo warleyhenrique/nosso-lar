@@ -38,6 +38,8 @@ class EntryScreenSampleTest {
     @get:Rule
     val compose = createComposeRule()
 
+    private var dark = false
+
     private val unlocked = mutableListOf<String>()
     private var leaves = 0
     private var reconnects = 0
@@ -45,7 +47,7 @@ class EntryScreenSampleTest {
         EntryActions(unlock = { unlocked += it }, askBiometric = {}, leave = { leaves++ }, reconnect = { reconnects++ })
 
     private fun show(content: @Composable () -> Unit) {
-        compose.setContent { LarTheme { content() } }
+        compose.setContent { LarTheme(dark) { content() } }
     }
 
     private fun locked(
@@ -120,5 +122,12 @@ class EntryScreenSampleTest {
         png("desconectado.png")
         compose.onNodeWithText("Conectar de novo").performClick()
         compose.runOnIdle { assertEquals(1, reconnects) }
+    }
+
+    @Test
+    fun pinNoEscuro() {
+        dark = true
+        locked(Screen.Locked(biometric = false))
+        png("entrar-pin-escuro.png")
     }
 }

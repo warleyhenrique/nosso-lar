@@ -11,8 +11,11 @@
   strategy: class;
 }
 
-/* Valores que trocam no modo escuro. O escuro só é ligado na F1.8; as variáveis já existem. */
+/* Valores que trocam no modo escuro. Quem põe o data-theme é public/appearance.js (Aparência, em Ajustes).
+   O escuro vale só na tela: o papel impresso usa sempre o claro. */
 :root {
+  color-scheme: light;
+  --shadow: #2a241d;
   --background: #fbf8f3;
   --surface: #fbf8f3;
   --surface-dim: #ede5d8;
@@ -47,43 +50,63 @@
   --on-error: #fffdf9;
   --error-container: #fde8e6;
   --on-error-container: #7a160e;
+  --success: #2e6f4e;
+  --on-success: #fffdf9;
+  --success-container: #e2edd6;
+  --on-success-container: #22381c;
+  --warning: #8a5410;
+  --on-warning: #fffdf9;
+  --warning-container: #fbebcb;
+  --on-warning-container: #5e3706;
 }
 
-:root[data-theme='dark'] {
-  --background: #181411;
-  --surface: #181411;
-  --surface-dim: #14100e;
-  --surface-bright: #38302a;
-  --surface-container-lowest: #120f0c;
-  --surface-container-low: #1f1a16;
-  --surface-container: #26201b;
-  --surface-container-high: #302923;
-  --surface-container-highest: #3b332c;
-  --surface-variant: #473d35;
-  --on-background: #efe8dc;
-  --on-surface: #efe8dc;
-  --on-surface-variant: #c9beb0;
-  --outline: #968a7c;
-  --outline-variant: #473d35;
-  --inverse-surface: #efe8dc;
-  --inverse-on-surface: #2a241d;
-  --inverse-primary: #6b4226;
-  --primary: #e6b89c;
-  --on-primary: #3d210e;
-  --primary-container: #54331c;
-  --on-primary-container: #fbe8da;
-  --secondary: #f2c57c;
-  --on-secondary: #422700;
-  --secondary-container: #5e3905;
-  --on-secondary-container: #fbebcb;
-  --tertiary: #b4cfa9;
-  --on-tertiary: #1e3317;
-  --tertiary-container: #324b29;
-  --on-tertiary-container: #e2edd6;
-  --error: #ffb4ab;
-  --on-error: #690005;
-  --error-container: #93000a;
-  --on-error-container: #ffdad6;
+@media screen {
+  :root[data-theme='dark'] {
+    color-scheme: dark;
+    --shadow: #000000;
+    --background: #181411;
+    --surface: #181411;
+    --surface-dim: #14100e;
+    --surface-bright: #38302a;
+    --surface-container-lowest: #120f0c;
+    --surface-container-low: #1f1a16;
+    --surface-container: #26201b;
+    --surface-container-high: #302923;
+    --surface-container-highest: #3b332c;
+    --surface-variant: #473d35;
+    --on-background: #efe8dc;
+    --on-surface: #efe8dc;
+    --on-surface-variant: #c9beb0;
+    --outline: #968a7c;
+    --outline-variant: #473d35;
+    --inverse-surface: #efe8dc;
+    --inverse-on-surface: #2a241d;
+    --inverse-primary: #6b4226;
+    --primary: #e6b89c;
+    --on-primary: #3d210e;
+    --primary-container: #54331c;
+    --on-primary-container: #fbe8da;
+    --secondary: #f2c57c;
+    --on-secondary: #422700;
+    --secondary-container: #5e3905;
+    --on-secondary-container: #fbebcb;
+    --tertiary: #b4cfa9;
+    --on-tertiary: #1e3317;
+    --tertiary-container: #324b29;
+    --on-tertiary-container: #e2edd6;
+    --error: #ffb4ab;
+    --on-error: #690005;
+    --error-container: #93000a;
+    --on-error-container: #ffdad6;
+    --success: #b4cfa9;
+    --on-success: #1e3317;
+    --success-container: #324b29;
+    --on-success-container: #e2edd6;
+    --warning: #f2c57c;
+    --on-warning: #422700;
+    --warning-container: #5e3905;
+    --on-warning-container: #fbebcb;
+  }
 }
 
 /* Apaga o que não é do sistema. */
@@ -131,19 +154,19 @@
   --color-on-error: var(--on-error);
   --color-error-container: var(--error-container);
   --color-on-error-container: var(--on-error-container);
+  --color-success: var(--success);
+  --color-on-success: var(--on-success);
+  --color-success-container: var(--success-container);
+  --color-on-success-container: var(--on-success-container);
+  --color-warning: var(--warning);
+  --color-on-warning: var(--on-warning);
+  --color-warning-container: var(--warning-container);
+  --color-on-warning-container: var(--on-warning-container);
 }
 
 @theme {
   /* Iguais nos dois modos. */
   --color-accent: #e9a23b;
-  --color-success: #2e6f4e;
-  --color-on-success: #fffdf9;
-  --color-success-container: #e2edd6;
-  --color-on-success-container: #22381c;
-  --color-warning: #8a5410;
-  --color-on-warning: #fffdf9;
-  --color-warning-container: #fbebcb;
-  --color-on-warning-container: #5e3706;
   --color-member-pine: #6b4226;
   --color-member-apricot: #d98a4e;
   --color-member-sage: #4b6d43;
@@ -222,8 +245,8 @@
   --radius-xl: 20px;
   --radius-full: 9999px;
 
-  --shadow-sm: 0 1px 2px 0 rgb(42 36 29 / 0.05);
-  --shadow-dialog: 0 8px 24px 0 rgb(42 36 29 / 0.12);
+  --shadow-sm: 0 1px 2px 0 color-mix(in srgb, var(--shadow) 5%, transparent);
+  --shadow-dialog: 0 8px 24px 0 color-mix(in srgb, var(--shadow) 12%, transparent);
 
   --ease-state-change: ease-out;
   --ease-surface-enter: cubic-bezier(0.2, 0, 0, 1);

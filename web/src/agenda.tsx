@@ -713,7 +713,7 @@ export function AgendaScreen({
         <Notice
           kind="attention"
           action={
-            <LarButton variant="ghost" onClick={() => setNotice('')}>
+            <LarButton variant="plain" onClick={() => setNotice('')}>
               Entendi
             </LarButton>
           }
@@ -758,7 +758,7 @@ export function AgendaScreen({
           kind="info"
           action={
             <LarButton
-              variant="ghost"
+              variant="plain"
               onClick={() => {
                 setPersonId('');
                 setTagId('');

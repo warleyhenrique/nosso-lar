@@ -36,7 +36,7 @@ fun ListTab(
         onClick = onClick,
         modifier = modifier.semantics { role = Role.Tab },
         shape = CircleShape,
-        color = if (selected) scheme.primary else scheme.surfaceContainerLowest,
+        color = if (selected) scheme.primary else scheme.surfaceBright,
         contentColor = if (selected) scheme.onPrimary else scheme.onSurface,
         border = if (selected) null else BorderStroke(1.dp, scheme.outlineVariant),
     ) {

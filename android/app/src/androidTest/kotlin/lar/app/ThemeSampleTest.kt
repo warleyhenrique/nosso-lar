@@ -58,9 +58,17 @@ class ThemeSampleTest {
     }
 
     @Test
-    fun amostraDoTemaSaiEmPng() {
+    fun amostraDoTemaSaiEmPng() = sample(dark = false, file = "tema.png")
+
+    @Test
+    fun amostraDoTemaEscuroSaiEmPng() = sample(dark = true, file = "tema-escuro.png")
+
+    private fun sample(
+        dark: Boolean,
+        file: String,
+    ) {
         compose.setContent {
-            LarTheme {
+            LarTheme(dark) {
                 Column(
                     Modifier.background(MaterialTheme.colorScheme.background).padding(24.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -104,7 +112,7 @@ class ThemeSampleTest {
         val bitmap = compose.onRoot().captureToImage().asAndroidBitmap()
         // O AGP recolhe os arquivos de saída dos testes e o CI publica o PNG.
         val storage = PlatformTestStorageRegistry.getInstance()
-        val size = storage.openOutputFile("tema.png").use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        val size = storage.openOutputFile(file).use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
         assertTrue(size)
     }
 }
