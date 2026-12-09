@@ -116,6 +116,8 @@ internal class DocumentActions(
     /** Documento novo, com o id já escolhido, e os arquivos dele. */
     val create: (String, Map<String, JsonElement>, List<PickedFile>) -> Unit = { _, _, _ -> },
     val attach: (String, List<PickedFile>) -> Unit = { _, _ -> },
+    /** Arquivo de consulta ou exame: o tipo do dono, o id dele e os arquivos. */
+    val attachOwned: (String, String, List<PickedFile>) -> Unit = { _, _, _ -> },
     val replace: (String, PickedFile) -> Unit = { _, _ -> },
     val keepOffline: (String, Boolean) -> Unit = { _, _ -> },
     val thumb: suspend (LocalRow, Boolean) -> ImageBitmap? = { _, _ -> null },
@@ -148,6 +150,7 @@ internal fun DocumentsScreen(
                 pick = model::pickFile,
                 create = model::createDocument,
                 attach = model::attachFiles,
+                attachOwned = model::attachFilesTo,
                 replace = model::replaceFile,
                 keepOffline = model::keepOffline,
                 thumb = { row, previous -> FileOps.thumb(app, row, previous)?.asImageBitmap() },

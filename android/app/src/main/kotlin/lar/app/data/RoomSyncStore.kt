@@ -14,12 +14,14 @@ import kotlinx.serialization.json.long
 import kotlinx.serialization.json.longOrNull
 import lar.app.files.PHOTO
 import lar.app.reminders.ReminderData
+import lar.app.sync.APPOINTMENT
 import lar.app.sync.ATTACHMENT
 import lar.app.sync.DOCUMENT
 import lar.app.sync.DOCUMENT_TYPE
 import lar.app.sync.EMERGENCY_CARD
 import lar.app.sync.EVENT
 import lar.app.sync.EVENT_EXCEPTION
+import lar.app.sync.EXAM
 import lar.app.sync.GROUP
 import lar.app.sync.HEALTH_PROFESSIONAL
 import lar.app.sync.HEALTH_PROFILE
@@ -324,6 +326,62 @@ fun HealthProfessionalEntity.toLocal(): LocalRow {
     return LocalRow(id, values, versionsOf(versions), parse(confirmed), isNew, rejection, HEALTH_PROFESSIONAL)
 }
 
+fun AppointmentEntity.toLocal(): LocalRow {
+    val values = mutableMapOf<String, JsonElement>()
+    values.putText("person_id", personId)
+    values.putText("professional_id", professionalId)
+    values.putText("starts_at", startsAt)
+    values.putText("reason", reason)
+    values.putText("notes", notes)
+    values.putText("follow_up_of_id", followUpOfId)
+    return LocalRow(id, values, versionsOf(versions), parse(confirmed), isNew, rejection, APPOINTMENT)
+}
+
+fun ExamEntity.toLocal(): LocalRow {
+    val values = mutableMapOf<String, JsonElement>()
+    values.putText("person_id", personId)
+    values.putText("name", name)
+    values.putText("status", status)
+    values.putText("requested_by_professional_id", requestedByProfessionalId)
+    values.putText("appointment_id", appointmentId)
+    values.putText("scheduled_at", scheduledAt)
+    values.putText("requested_on", requestedOn)
+    values.putText("lab", lab)
+    return LocalRow(id, values, versionsOf(versions), parse(confirmed), isNew, rejection, EXAM)
+}
+
+private fun LocalRow.toAppointment() =
+    AppointmentEntity(
+        id = id,
+        personId = text("person_id").orEmpty(),
+        professionalId = text("professional_id"),
+        startsAt = text("starts_at"),
+        reason = text("reason"),
+        notes = text("notes"),
+        followUpOfId = text("follow_up_of_id"),
+        versions = versionsJson(versions),
+        confirmed = JsonObject(confirmed).toString(),
+        isNew = isNew,
+        rejection = rejection,
+    )
+
+private fun LocalRow.toExam() =
+    ExamEntity(
+        id = id,
+        personId = text("person_id").orEmpty(),
+        name = text("name").orEmpty(),
+        status = text("status"),
+        requestedByProfessionalId = text("requested_by_professional_id"),
+        appointmentId = text("appointment_id"),
+        scheduledAt = text("scheduled_at"),
+        requestedOn = text("requested_on"),
+        lab = text("lab"),
+        versions = versionsJson(versions),
+        confirmed = JsonObject(confirmed).toString(),
+        isNew = isNew,
+        rejection = rejection,
+    )
+
 private fun LocalRow.toCard() =
     EmergencyCardEntity(
         id = id,
@@ -405,6 +463,9 @@ fun EventEntity.toLocal(): LocalRow {
     values.putList("group_ids", groupIds)
     values.putList("tag_ids", tagIds)
     recurrence?.let { values["recurrence"] = parse(it) }
+    values.putText("health_person_id", healthPersonId)
+    values.putText("source_kind", sourceKind)
+    values.putText("source_id", sourceId)
     return LocalRow(id, values, versionsOf(versions), parse(confirmed), isNew, rejection, EVENT)
 }
 
@@ -538,6 +599,14 @@ fun LarDatabase.keepRole(role: String) =
                 dao.removeFor(it.id)
                 health.deleteProfessional(it.id)
             }
+            health.appointments().forEach {
+                dao.removeFor(it.id)
+                health.deleteAppointment(it.id)
+            }
+            health.exams().forEach {
+                dao.removeFor(it.id)
+                health.deleteExam(it.id)
+            }
         } else if (before == "child") {
             dao.clear(MetaKeys.CURSOR)
         }
@@ -578,6 +647,9 @@ private fun LocalRow.toEventEntity() =
         groupIds = listJson("group_ids"),
         tagIds = listJson("tag_ids"),
         recurrence = (values["recurrence"] as? JsonObject)?.toString(),
+        healthPersonId = text("health_person_id"),
+        sourceKind = text("source_kind"),
+        sourceId = text("source_id"),
         versions = versionsJson(versions),
         confirmed = JsonObject(confirmed).toString(),
         isNew = isNew,
@@ -748,6 +820,14 @@ class RoomSyncStore(
     private val files = database.attachments()
     private val health = database.health()
 
+    /** Os arquivos de uma consulta ou exame vão junto; os locais saem na limpeza dos arquivos. */
+    private fun dropAttachmentsOf(ownerId: String) {
+        files.attachmentsOf(ownerId).forEach {
+            dao.removeFor(it.id)
+            dropAttachment(it.id)
+        }
+    }
+
     /** O anexo leva a marca de manter offline: não chega aviso dela à parte. */
     private fun dropAttachment(id: String) {
         files.marksOf(id).forEach {
@@ -784,6 +864,8 @@ class RoomSyncStore(
             EMERGENCY_CARD -> health.card(id)?.toLocal()
             HEALTH_PROFILE -> health.profile(id)?.toLocal()
             HEALTH_PROFESSIONAL -> health.professional(id)?.toLocal()
+            APPOINTMENT -> health.appointment(id)?.toLocal()
+            EXAM -> health.exam(id)?.toLocal()
             else -> error("entidade desconhecida: $entity")
         }
 
@@ -809,6 +891,8 @@ class RoomSyncStore(
             EMERGENCY_CARD -> health.save(row.toCard())
             HEALTH_PROFILE -> health.save(row.toProfile())
             HEALTH_PROFESSIONAL -> health.save(row.toProfessional())
+            APPOINTMENT -> health.save(row.toAppointment())
+            EXAM -> health.save(row.toExam())
             else -> error("entidade desconhecida: ${row.entity}")
         }
 
@@ -865,6 +949,14 @@ class RoomSyncStore(
             EMERGENCY_CARD -> health.deleteCard(id)
             HEALTH_PROFILE -> health.deleteProfile(id)
             HEALTH_PROFESSIONAL -> health.deleteProfessional(id)
+            APPOINTMENT -> {
+                dropAttachmentsOf(id)
+                health.deleteAppointment(id)
+            }
+            EXAM -> {
+                dropAttachmentsOf(id)
+                health.deleteExam(id)
+            }
             else -> error("entidade desconhecida: $entity")
         }
     }

@@ -48,6 +48,10 @@ data class Event(
     val groupIds: List<String> = emptyList(),
     val tagIds: List<String> = emptyList(),
     val recurrence: Recurrence? = null,
+    /** Evento de consulta ou exame (F2.2): de quem é, e de onde vem. Só a casa grava. */
+    val healthPersonId: String? = null,
+    val sourceKind: String? = null,
+    val sourceId: String? = null,
     /** A casa recusou a última mudança. */
     val rejection: String? = null,
 ) {
@@ -97,6 +101,9 @@ fun LocalRow.agendaEvent(): Event? {
             groupIds = ids("group_ids"),
             tagIds = ids("tag_ids"),
             recurrence = parseRecurrence(values["recurrence"]),
+            healthPersonId = text("health_person_id"),
+            sourceKind = text("source_kind"),
+            sourceId = text("source_id"),
             rejection = rejection,
         )
     val complete =

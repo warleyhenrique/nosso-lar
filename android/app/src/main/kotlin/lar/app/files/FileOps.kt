@@ -83,6 +83,7 @@ object FileOps {
         documentId: String,
         files: List<PickedFile>,
         notify: (String) -> Unit,
+        ownerKind: String = "document",
     ) {
         val store = Attachments.store(context)
         files.forEach { file ->
@@ -96,7 +97,7 @@ object FileOps {
                 engine.write(
                     null,
                     mapOf(
-                        "owner_kind" to JsonPrimitive("document"),
+                        "owner_kind" to JsonPrimitive(ownerKind),
                         "owner_id" to JsonPrimitive(documentId),
                         "blob_id" to JsonPrimitive(file.sha256),
                         "name" to JsonPrimitive(file.name),

@@ -57,6 +57,40 @@ data class HealthProfessionalEntity(
     val rejection: String?,
 )
 
+/** Uma consulta de uma pessoa. O evento da agenda (se futura) nasce na casa. */
+@Entity(tableName = "appointment", indices = [Index(value = ["person_id"])])
+data class AppointmentEntity(
+    @PrimaryKey val id: String,
+    @ColumnInfo(name = "person_id") val personId: String,
+    @ColumnInfo(name = "professional_id") val professionalId: String?,
+    @ColumnInfo(name = "starts_at") val startsAt: String?,
+    val reason: String?,
+    val notes: String?,
+    @ColumnInfo(name = "follow_up_of_id") val followUpOfId: String?,
+    val versions: String,
+    val confirmed: String,
+    @ColumnInfo(name = "is_new") val isNew: Boolean,
+    val rejection: String?,
+)
+
+/** Um exame de uma pessoa: pedido, agendado, feito ou com o resultado recebido. */
+@Entity(tableName = "exam", indices = [Index(value = ["person_id"])])
+data class ExamEntity(
+    @PrimaryKey val id: String,
+    @ColumnInfo(name = "person_id") val personId: String,
+    val name: String,
+    val status: String?,
+    @ColumnInfo(name = "requested_by_professional_id") val requestedByProfessionalId: String?,
+    @ColumnInfo(name = "appointment_id") val appointmentId: String?,
+    @ColumnInfo(name = "scheduled_at") val scheduledAt: String?,
+    @ColumnInfo(name = "requested_on") val requestedOn: String?,
+    val lab: String?,
+    val versions: String,
+    val confirmed: String,
+    @ColumnInfo(name = "is_new") val isNew: Boolean,
+    val rejection: String?,
+)
+
 @Dao
 interface HealthDao {
     @Query("SELECT * FROM emergency_card WHERE id = :id")
@@ -103,10 +137,47 @@ interface HealthDao {
 
     @Query("SELECT * FROM health_professional ORDER BY name COLLATE NOCASE, id")
     fun watchProfessionals(): Flow<List<HealthProfessionalEntity>>
+
+    @Query("SELECT * FROM appointment WHERE id = :id")
+    fun appointment(id: String): AppointmentEntity?
+
+    @Upsert
+    fun save(appointment: AppointmentEntity)
+
+    @Query("DELETE FROM appointment WHERE id = :id")
+    fun deleteAppointment(id: String)
+
+    @Query("SELECT * FROM appointment")
+    fun appointments(): List<AppointmentEntity>
+
+    @Query("SELECT * FROM appointment ORDER BY id")
+    fun watchAppointments(): Flow<List<AppointmentEntity>>
+
+    @Query("SELECT * FROM exam WHERE id = :id")
+    fun exam(id: String): ExamEntity?
+
+    @Upsert
+    fun save(exam: ExamEntity)
+
+    @Query("DELETE FROM exam WHERE id = :id")
+    fun deleteExam(id: String)
+
+    @Query("SELECT * FROM exam")
+    fun exams(): List<ExamEntity>
+
+    @Query("SELECT * FROM exam ORDER BY id")
+    fun watchExams(): Flow<List<ExamEntity>>
 }
 
 /** O app anterior pulou a saúde, mas avançou o cursor: pede a casa toda de novo. */
 class HealthMigration : AutoMigrationSpec {
+    override fun onPostMigrate(db: SupportSQLiteDatabase) {
+        db.execSQL("DELETE FROM local_meta WHERE `key` = ?", arrayOf<Any>(MetaKeys.CURSOR))
+    }
+}
+
+/** As consultas e os exames chegam da casa toda de novo, com o evento de saúde e os campos novos dele. */
+class VisitsMigration : AutoMigrationSpec {
     override fun onPostMigrate(db: SupportSQLiteDatabase) {
         db.execSQL("DELETE FROM local_meta WHERE `key` = ?", arrayOf<Any>(MetaKeys.CURSOR))
     }

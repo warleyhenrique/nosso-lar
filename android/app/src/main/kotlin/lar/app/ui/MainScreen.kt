@@ -73,6 +73,8 @@ fun MainScreen(
     }
     // O documento que um aviso de validade pediu.
     var document by rememberSaveable { mutableStateOf<String?>(null) }
+    // A consulta ou o exame que um evento de saúde da Agenda pediu: "pessoa:tipo:id".
+    var visit by rememberSaveable { mutableStateOf<String?>(null) }
 
     fun showDocument(id: String) {
         document = id
@@ -166,6 +168,11 @@ fun MainScreen(
                                 jumpEvent = agendaEventKey,
                                 startNew = create == ADD_EVENT,
                                 started = { create = null },
+                                openVisit = {
+                                    visit = "${it.personId}:${it.kind}:${it.id}"
+                                    more = "health"
+                                    tab = "more"
+                                },
                             )
                         "lists" -> ListsScreen(state, refreshing, model)
                         "tasks" ->
@@ -206,7 +213,11 @@ fun MainScreen(
                                         startNew = create == ADD_DOCUMENT,
                                         started = { create = null },
                                     )
-                                "health" -> HealthScreen(state, refreshing, model)
+                                "health" ->
+                                    HealthScreen(state, refreshing, model, jumpTo = visit, jumped = {
+                                        visit =
+                                            null
+                                    })
                                 "settings" -> {
                                     val host by produceState<String?>(null) { value = model.host() }
                                     val appearance by model.appearance.collectAsState()
