@@ -60,7 +60,7 @@ private val PEOPLE_V = listOf(ANA_V, BRUNO_V, DAVI_V)
 
 class VisitRulesTest {
     @Test
-    fun `consultas: proximas da mais perto, historico da mais nova`() {
+    fun `consultas - proximas da mais perto, historico da mais nova`() {
         val rows =
             listOf(
                 visitRow("a1", "person_id" to text("p-ana"), "starts_at" to text("2027-07-01T12:00:00Z")),
@@ -154,7 +154,7 @@ class VisitRulesTest {
     }
 
     @Test
-    fun `evento de saude: quem abre, quem so le e quem ve mascarado`() {
+    fun `evento de saude - quem abre, quem so le e quem ve mascarado`() {
         val ordinary = visitRow("ev0", "title" to text("Natação"))
         val mine =
             visitRow(
@@ -176,7 +176,7 @@ class VisitRulesTest {
     }
 
     @Test
-    fun `tela de bloqueio: adulto so com o nome, crianca e comum tem o titulo completo`() {
+    fun `tela de bloqueio - adulto so com o nome, crianca com o titulo completo`() {
         val adult = visitRow("ev1", "health_person_id" to text("p-ana"))
         val child = visitRow("ev2", "health_person_id" to text("p-davi"))
 
