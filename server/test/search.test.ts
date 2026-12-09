@@ -196,7 +196,7 @@ describe('o que cada um acha', () => {
     await create('/documents', { person_ids: [anaId, bruno], type_id: TYPES.rg, title: 'Certidão de casamento' });
     const hits = await search('casamento');
     expect(hits).toHaveLength(1);
-    expect(hits[0].detail).toMatch(/^RG · .+ e .+/);
+    expect(hits[0]!.detail).toMatch(/^RG · .+ e .+/);
     expect(await search('casamento bruno')).toHaveLength(1);
   });
 

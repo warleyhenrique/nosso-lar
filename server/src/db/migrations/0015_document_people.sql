@@ -1,5 +1,6 @@
 -- F1.6c: documento de uma ou mais pessoas (docs/modulos/documentos.md). `person_id` fica, sem uso,
--- até uma fatia própria tirá-lo: a migração só acrescenta.
+-- até uma fatia própria tirá-lo. Voltar à versão anterior do servidor depois desta migração não é seguro
+-- (os documentos novos não gravam `person_id`): só restaurando o backup.
 alter table document add column person_ids uuid[] not null default '{}';
 update document set person_ids = array[person_id] where person_id is not null and deleted_at is null;
 

@@ -209,8 +209,8 @@ export async function searchRoutes(app: FastifyInstance, { db, contract }: Optio
           `d.id, coalesce(d.title, dt.name) as title, dt.name as type_name, p.shown,
            to_char(d.expires_on, 'YYYY-MM-DD') as date`,
           `document d join document_type dt on dt.id = d.type_id
-           cross join lateral (select string_agg(pe.name, ' ') as names,
-               array_agg(pe.name order by u.ord) as shown
+           cross join lateral (select coalesce(string_agg(pe.name, ' '), '') as names,
+               coalesce(array_agg(pe.name order by u.ord), '{}') as shown
              from unnest(d.person_ids) with ordinality u(pid, ord) join person pe on pe.id = u.pid) p`,
           'd.deleted_at is null',
         );

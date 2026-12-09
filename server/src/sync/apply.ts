@@ -1827,8 +1827,13 @@ async function applyOne(
   // Mudar o documento de pessoa refaz os avisados da validade. Olhar antes de gravar.
   const movedDocument =
     entity === 'document' && row && Array.isArray(values.person_ids)
-      ? (await client.query('select 1 from document where id = $1 and person_ids <> $2::uuid[]', [entityId, values.person_ids]))
-          .rowCount === 1
+      ? (
+          await client.query(
+            `select 1 from document where id = $1
+             and (person_ids[1] <> ($2::uuid[])[1] or not person_ids @> $2::uuid[] or not person_ids <@ $2::uuid[])`,
+            [entityId, values.person_ids],
+          )
+        ).rowCount === 1
       : false;
 
   const seq = await record(client, writer, entity, entityId, 'upsert', changed, now);

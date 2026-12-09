@@ -355,6 +355,26 @@ describe('de mais de uma pessoa (F1.6c)', () => {
     expect(ana.rows.get(shared.id)?.values).toMatchObject({ person_ids: [people.ana], person_id: people.ana });
   });
 
+  it('a criança não vê o documento dividido que tem a pessoa dela, nem o histórico', async () => {
+    const child = await childPhone();
+    const shared = await cnh(people.ana, { person_ids: [people.ana, child.personId] });
+    expect((await call('GET', `/documents/${shared.id}/access-log`, undefined, child.auth)).statusCode).toBe(404);
+    expect((await call('GET', `/documents/${shared.id}`, undefined, child.auth)).statusCode).toBe(404);
+    await child.client.sync();
+    expect(child.client.rows.has(shared.id)).toBe(false);
+  });
+
+  it('reordenar só as pessoas que não são a primeira não refaz os avisados', async () => {
+    const paulo = await addPerson(database.db, { name: 'Paulo Souza' });
+    const document = await cnh(people.ana, { person_ids: [people.ana, people.bruno, paulo] });
+    const [reminder] = await reminders();
+    await call('PATCH', `/reminders/${reminder.id}`, { recipient_user_ids: [house.ana] });
+    await call('PATCH', `/documents/${document.id}`, { person_ids: [people.ana, paulo, people.bruno] });
+    expect((await reminders())[0].recipient_user_ids).toEqual([house.ana]);
+    await call('PATCH', `/documents/${document.id}`, { person_ids: [people.bruno, people.ana, paulo] });
+    expect((await reminders())[0].subject_person_id).toBe(people.bruno);
+  });
+
   it('o app 250 cria e muda com person_id: vira lista, e a resposta traz person_id', async () => {
     const id = bruno.create({ person_id: people.bruno, type_id: TYPES.rg }, 'document');
     expect(await reasons(bruno)).toEqual([undefined]);
