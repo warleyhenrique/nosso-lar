@@ -780,13 +780,7 @@ private fun TaskForm(
             verticalArrangement = Arrangement.spacedBy(LarTheme.spacing.md),
         ) {
             Text(
-                if (task ==
-                    null
-                ) {
-                    "Nova tarefa"
-                } else {
-                    "Editar tarefa"
-                },
+                "Nova tarefa".takeIf { task == null } ?: "Editar tarefa",
                 Modifier.heading(),
                 style = MaterialTheme.typography.headlineLarge,
             )
