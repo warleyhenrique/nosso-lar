@@ -15,9 +15,14 @@ import {
 } from '../permissions/documents.js';
 import { EVENT_FIELDS, EXCEPTION_FIELDS } from '../permissions/events.js';
 import {
+  APPOINTMENT_FIELDS,
   canSeeEmergencyCard,
   canSeeHealth,
+  canSeeHealthEvent,
   EMERGENCY_CARD_FIELDS,
+  EXAM_FIELDS,
+  MASKED_EVENT_FIELDS,
+  maskedTitle,
   HEALTH_PROFESSIONAL_FIELDS,
   HEALTH_PROFILE_FIELDS,
 } from '../permissions/health.js';
@@ -106,6 +111,8 @@ export async function syncRoutes(app: FastifyInstance, { db, now, contract }: Op
         health_professional: request.compileValidationSchema(
           requestSchema(contract, '/health-professionals/{professional_id}', 'patch'),
         ),
+        appointment: request.compileValidationSchema(requestSchema(contract, '/appointments/{appointment_id}', 'patch')),
+        exam: request.compileValidationSchema(requestSchema(contract, '/exams/{exam_id}', 'patch')),
       };
 
       // Quem vê cada mudança aceita, para o push.
@@ -213,7 +220,8 @@ export async function syncRoutes(app: FastifyInstance, { db, now, contract }: Op
         tag: TAG_FIELDS as readonly string[],
         task: TASK_FIELDS as readonly string[],
         task_completion: COMPLETION_FIELDS as readonly string[],
-        event: EVENT_FIELDS as readonly string[],
+        // Os três últimos são só de leitura: quem os grava é a casa.
+        event: [...EVENT_FIELDS, 'health_person_id', 'source_kind', 'source_id'] as readonly string[],
         event_exception: EXCEPTION_FIELDS as readonly string[],
         reminder: REMINDER_FIELDS as readonly string[],
         reminder_ack: ACK_FIELDS as readonly string[],
@@ -224,6 +232,8 @@ export async function syncRoutes(app: FastifyInstance, { db, now, contract }: Op
         emergency_card: EMERGENCY_CARD_FIELDS as readonly string[],
         health_profile: HEALTH_PROFILE_FIELDS as readonly string[],
         health_professional: HEALTH_PROFESSIONAL_FIELDS as readonly string[],
+        appointment: APPOINTMENT_FIELDS as readonly string[],
+        exam: EXAM_FIELDS as readonly string[],
       };
 
       // Um a mais só para saber se há outra página.
@@ -248,16 +258,27 @@ export async function syncRoutes(app: FastifyInstance, { db, now, contract }: Op
 
       const mine = me.role === 'child' ? await mineOf(db, me.user_id) : null;
       // Quem vê a saúde de quem: carregado uma vez por página, só se ela traz perfil ou profissional.
-      const healthEntity = (name: string) => name === 'health_profile' || name === 'health_professional';
-      const people = new Map<string, HealthPerson>();
-      if (me.role !== 'child' && entries.some((entry) => healthEntity(entry.entity))) {
-        const rows = await db.query<HealthPerson>('select id, guardian_user_ids from person');
+      const healthEntity = (name: string) =>
+        name === 'health_profile' || name === 'health_professional' || name === 'appointment' || name === 'exam';
+      const people = new Map<string, HealthPerson & { name: string; nickname: string | null }>();
+      const healthRow = (entry: { entity: string; entity_id: string }) => {
+        const row = byId.get(`${entry.entity}:${entry.entity_id}`) as
+          | (SyncRow & { health_person_id?: string | null; health_owner_person_id?: string | null })
+          | undefined;
+        return Boolean(row?.health_person_id || row?.health_owner_person_id);
+      };
+      if (entries.some((entry) => healthEntity(entry.entity) || healthRow(entry))) {
+        const rows = await db.query<HealthPerson & { name: string; nickname: string | null }>(
+          'select id, guardian_user_ids, name, nickname from person',
+        );
         for (const person of rows.rows) people.set(person.id, person);
       }
       const seesHealthOf = (personId: string) => {
         const person = people.get(personId);
-        return Boolean(person) && canSeeHealth(me, person!);
+        return Boolean(person) && me.role !== 'child' && canSeeHealth(me, person!);
       };
+      const revoked = (base: { seq: number; entity: string; entity_id: string }) =>
+        [{ ...base, op: 'revoke', fields: {}, versions: {} }] as Incoming[];
       const changes = entries.flatMap((entry): Incoming[] => {
         const row = byId.get(`${entry.entity}:${entry.entity_id}`)!;
         const base = { seq: Number(entry.seq), entity: entry.entity, entity_id: row.id };
@@ -275,7 +296,9 @@ export async function syncRoutes(app: FastifyInstance, { db, now, contract }: Op
           entry.entity === 'reminder_ack' ||
           healthEntity(entry.entity) ||
           entry.entity === 'emergency_card';
-        if (entry.op === 'grant' && !mine && !reminding) return [];
+        // `grant` de evento e de anexo é só da saúde: refaz o que cada celular vê.
+        const regranting = entry.entity === 'event' || entry.entity === 'attachment';
+        if (entry.op === 'grant' && !mine && !reminding && !regranting) return [];
         let entryFields = entry.fields;
         // A ficha vai a todos os adultos, nunca à criança. Perfil e profissional, só a quem vê a
         // saúde da pessoa (a marca de exclusão não leva conteúdo e vai a todo adulto).
@@ -289,22 +312,54 @@ export async function syncRoutes(app: FastifyInstance, { db, now, contract }: Op
         let healthPeopleSeen: string[] | null = null;
         if (healthEntity(entry.entity)) {
           if (me.role === 'child') {
-            return entry.op === 'grant' ? [{ ...base, op: 'revoke', fields: {}, versions: {} }] : [];
+            return entry.op === 'grant' ? revoked(base) : [];
           }
           if (!row.deleted_at) {
             const ofRow = row as SyncRow & { person_id?: string; person_ids?: string[] };
-            const owners = entry.entity === 'health_profile' ? [ofRow.person_id!] : ofRow.person_ids!;
+            const owners = entry.entity === 'health_professional' ? ofRow.person_ids! : [ofRow.person_id!];
             healthPeopleSeen = owners.filter(seesHealthOf);
             const moved =
               entry.op === 'grant' || (entry.entity === 'health_professional' && entry.fields.includes('person_ids'));
-            if (!healthPeopleSeen.length) {
-              return moved ? [{ ...base, op: 'revoke', fields: {}, versions: {} }] : [];
-            }
+            if (!healthPeopleSeen.length) return moved ? revoked(base) : [];
             // O que passa a ser visto chega inteiro.
             if (moved) {
-              const all = (entry.entity === 'health_profile' ? HEALTH_PROFILE_FIELDS : HEALTH_PROFESSIONAL_FIELDS) as readonly string[];
+              const all = (
+                entry.entity === 'health_profile'
+                  ? HEALTH_PROFILE_FIELDS
+                  : entry.entity === 'appointment'
+                    ? APPOINTMENT_FIELDS
+                    : entry.entity === 'exam'
+                      ? EXAM_FIELDS
+                      : HEALTH_PROFESSIONAL_FIELDS
+              ) as readonly string[];
               entryFields = all.filter((field) => row.versions[field] !== undefined);
             }
+          }
+        }
+        // O anexo de uma consulta ou exame segue a saúde da pessoa; a marca de exclusão vai aos adultos.
+        const healthFile = (row as SyncRow & { health_owner_person_id?: string | null }).health_owner_person_id;
+        if (entry.entity === 'attachment' && healthFile && !row.deleted_at) {
+          if (!seesHealthOf(healthFile)) return entry.op === 'grant' ? revoked(base) : [];
+          if (entry.op === 'grant') entryFields = ATTACHMENT_FIELDS.filter((field) => row.versions[field] !== undefined);
+        }
+        // Evento de saúde: quem não vê a saúde da pessoa recebe só quando e de quem (docs/05-sync.md).
+        let maskedFor: (HealthPerson & { name: string; nickname: string | null }) | null = null;
+        const ofHealth = (row as SyncRow & { health_person_id?: string | null }).health_person_id;
+        if (entry.entity === 'event' && ofHealth && !row.deleted_at) {
+          const person = people.get(ofHealth);
+          if (person && !canSeeHealthEvent(me, person)) {
+            maskedFor = person;
+            const regranted = entry.op === 'grant';
+            if (!regranted && !entry.fields.some((field) => (MASKED_EVENT_FIELDS as readonly string[]).includes(field))) {
+              return [];
+            }
+            entryFields = regranted
+              ? [...EVENT_FIELDS, 'health_person_id', 'source_kind', 'source_id']
+              : entry.fields.filter((field) => (MASKED_EVENT_FIELDS as readonly string[]).includes(field));
+          } else if (entry.op === 'grant') {
+            entryFields = [...EVENT_FIELDS, 'health_person_id', 'source_kind', 'source_id'].filter(
+              (field) => row.versions[field] !== undefined,
+            );
           }
         }
         // Lembrete é de quem criou e dos avisados, adulto ou não. Quem deixa de ver o apaga.
@@ -341,13 +396,25 @@ export async function syncRoutes(app: FastifyInstance, { db, now, contract }: Op
           const deletedAt = row.deleted_at.toISOString();
           return [{ ...base, op: 'delete', fields: {}, versions: {}, deleted_at: deletedAt }];
         }
-        const seen = (field: string) => visible[entry.entity].includes(field);
+        const maskedHidden = (field: string) =>
+          maskedFor !== null && !(MASKED_EVENT_FIELDS as readonly string[]).includes(field);
+        const seen = (field: string) => visible[entry.entity].includes(field) && !maskedHidden(field);
         // De usuário, o campo escondido vai como `null`: quem deixou de ser admin apaga a cópia.
-        const names = entry.entity === 'user' ? entryFields : entryFields.filter(seen);
+        // O evento mascarado leva o que esconde como vazio, para o celular apagar o que já tinha.
+        const names = entry.entity === 'user' || maskedFor ? entryFields : entryFields.filter(seen);
         if (!names.length) return [];
         const source = row as unknown as Record<string, unknown>;
         const fields = Object.fromEntries(names.map((field) => [field, seen(field) ? source[field] : null]));
-        const versions = Object.fromEntries(names.map((field) => [field, row.versions[field]!]));
+        const versions = Object.fromEntries(names.map((field) => [field, row.versions[field] ?? 0]));
+        if (maskedFor) {
+          fields.title = maskedTitle(maskedFor);
+          for (const field of ['tag_ids', 'group_ids']) if (field in fields) fields[field] = [];
+        }
+        // Mudar o que se vê (completo, mascarado, o nome da pessoa) tem de vencer a versão que o celular
+        // já tem: a do `grant` serve de versão de tudo o que vai.
+        if ((maskedFor || ofHealth) && entry.entity === 'event' && entry.op === 'grant') {
+          for (const field of names) versions[field] = Math.max(versions[field]!, Number(entry.seq));
+        }
         // O profissional chega só com as pessoas que este celular vê (ADR 0041).
         if (healthPeopleSeen && entry.entity === 'health_professional' && 'person_ids' in fields) {
           fields.person_ids = healthPeopleSeen;

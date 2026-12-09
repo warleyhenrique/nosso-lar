@@ -1,6 +1,7 @@
 import type { Me } from '../auth/session.js';
 import type { Db } from '../db/pool.js';
 import { canSeeDocuments } from './documents.js';
+import { canSeeHealth } from './health.js';
 import { visiblePersonFields } from './people.js';
 
 type Actor = Pick<Me, 'role'>;
@@ -25,25 +26,53 @@ export interface AttachmentFile {
   sha256: string;
   mime: string;
   thumb_sha256: string | null;
-  document_id: string;
+  owner_kind: 'document' | 'appointment' | 'exam';
+  owner_id: string;
+  /** Só de arquivo de documento. */
+  document_id: string | null;
   person_ids: string[];
 }
 
-/** O arquivo de um anexo (o atual ou a versão anterior), se quem pede vê o documento. */
+/**
+ * O arquivo de um anexo (o atual ou a versão anterior), se quem pede vê o dono: o documento, ou a
+ * saúde da pessoa da consulta ou do exame.
+ */
 export async function visibleAttachment(
   db: Db,
-  actor: Actor,
+  actor: Pick<Me, 'role' | 'user_id' | 'person_id'>,
   id: string,
   version: 'current' | 'previous',
 ): Promise<AttachmentFile | null> {
-  if (!canSeeDocuments(actor)) return null;
   const column = version === 'previous' ? 'a.previous_blob_id' : 'a.blob_id';
-  const { rows } = await db.query<AttachmentFile>(
-    `select b.sha256, b.mime, b.thumb_sha256, d.id as document_id, d.person_ids from attachment a
-     join document d on d.id = a.owner_id and d.deleted_at is null
+  const owner = await db.query<{ owner_kind: AttachmentFile['owner_kind']; owner_id: string }>(
+    'select owner_kind, owner_id from attachment where id = $1 and deleted_at is null',
+    [id],
+  );
+  const kind = owner.rows[0]?.owner_kind;
+  if (!kind) return null;
+  if (kind === 'document') {
+    if (!canSeeDocuments(actor)) return null;
+    const { rows } = await db.query<AttachmentFile>(
+      `select b.sha256, b.mime, b.thumb_sha256, a.owner_kind, a.owner_id, d.id as document_id, d.person_ids
+       from attachment a
+       join document d on d.id = a.owner_id and d.deleted_at is null
+       join blob b on b.sha256 = ${column}
+       where a.id = $1 and a.deleted_at is null`,
+      [id],
+    );
+    return rows[0] ?? null;
+  }
+  const { rows } = await db.query<AttachmentFile & { guardian_user_ids: string[] }>(
+    `select b.sha256, b.mime, b.thumb_sha256, a.owner_kind, a.owner_id, null::uuid as document_id,
+       array[p.id] as person_ids, p.guardian_user_ids
+     from attachment a
+     join ${kind} v on v.id = a.owner_id and v.deleted_at is null
+     join person p on p.id = v.person_id and p.deleted_at is null
      join blob b on b.sha256 = ${column}
      where a.id = $1 and a.deleted_at is null`,
     [id],
   );
-  return rows[0] ?? null;
+  const row = rows[0];
+  if (!row || !canSeeHealth(actor, { id: row.person_ids[0]!, guardian_user_ids: row.guardian_user_ids })) return null;
+  return { ...row, guardian_user_ids: undefined } as AttachmentFile;
 }

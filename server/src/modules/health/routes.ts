@@ -434,6 +434,13 @@ export async function healthRoutes(app: FastifyInstance, { db, now, contract }: 
     { schema: { params: professionalParams }, attachValidation: true, preHandler: guard('session') },
     async (request, reply) => {
       if (request.validationError || !(await known(request, request.params.id))) return notFound(reply);
+      // Em uso por uma consulta ou exame: não se apaga; o cliente mostra quais (ADR 0041).
+      const used = await db.query<{ id: string }>(
+        `select id from appointment where professional_id = $1 and deleted_at is null
+         union select id from exam where requested_by_professional_id = $1 and deleted_at is null`,
+        [request.params.id.toLowerCase()],
+      );
+      if (used.rowCount) return reply.code(409).send({ error: 'in_use' });
       const result = await write(request, {
         entity: 'health_professional',
         entityId: request.params.id.toLowerCase(),

@@ -116,8 +116,8 @@ Um por pessoa, criado quando alguém abre a saúde dela pela primeira vez.
 
 ### Consulta
 
-- Campos: pessoa, profissional (opcional), data e hora, motivo, anotações, anexos (PDF, foto: pedido, relatório).
-- Quando futura, cria o evento da agenda com a etiqueta "saúde" e `health_person_id` preenchido. O título do evento é "Consulta · [profissional ou motivo]"; o motivo e as anotações ficam só na consulta, nunca no evento.
+- Campos: pessoa, profissional (opcional), data e hora, motivo, anotações, anexos (PDF, foto: pedido, relatório). O anexo da consulta segue a regra da saúde da pessoa, mas só o resultado de exame entra no "Quem abriu".
+- Quando futura, cria o evento da agenda com a etiqueta "saúde" e `health_person_id` preenchido. O título do evento é "Consulta · [nome do profissional]" (só "Consulta", sem profissional); o motivo e as anotações ficam só na consulta, nunca no evento. O evento dura 60 minutos, usa o local do profissional e não se edita na agenda: tocar nele abre a consulta.
 - Mascaramento (`../02-permissoes.md`): o outro adulto vê só "Compromisso · [nome]", com hora e duração.
 - Mudar a data da consulta muda o evento; apagar a consulta apaga o evento e o lembrete dele.
 - Passada, vira histórico da pessoa, em ordem da mais nova para a mais velha.
@@ -437,7 +437,7 @@ Vale para adultos e crianças. Reaproveita a `measurement` e o gráfico da febre
 ## Pontos para o plano de cada fatia
 
 - **F2.1:** resolvido no ADR 0044 (cópia só da ficha, em arquivo cifrado à parte, apagada ao desligar, no `revoke` e ao sair).
-- **F2.2:** `access_log.kind = exam_file` entra no contrato e em `../03-modelo-de-dados.md`.
+- **F2.2:** resolvido: `access_log.kind = exam_file` no contrato e no modelo. Decisões menores tomadas no plano: o evento só nasce se a consulta é futura (mantém-se depois, mesmo no passado); o exame sai do evento ao deixar "Agendado" para qualquer outro estado; a criança com login vê os eventos de saúde de outros mascarados; quem não vê a saúde da pessoa não pode pôr "avisar" no compromisso; os eventos "saúde" que já existiam antes da F2.2 ficam como estão (não viram consultas). O profissional em uso por uma consulta ou exame responde `409 in_use`.
 - **F2.3:** o arquivo de dados do calendário e o jeito de conferi-lo contra a Instrução Normativa em vigor (fonte em ADR 0042); a F2.3 só é "Pronta" depois da conferência do Warley.
 - **F2.4:** `min_interval_hours` e o estado `missed` são novos em relação ao modelo-resumo.
 - **F2.6:** se "Registrar" na notificação pode aceitar o valor digitado ali mesmo (resposta direta do Android) sem abrir o app, mantendo o PIN para o detalhe; e como o alarme repetido a cada 10 minutos convive com o modo "Não perturbe". O gráfico é um componente comum com o da F2.7.
