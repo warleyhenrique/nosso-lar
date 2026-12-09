@@ -73,6 +73,7 @@ class AppFlow(
     private val state = MutableStateFlow<Screen>(Screen.Loading)
     val screen: StateFlow<Screen> = state.asStateFlow()
 
+    @Volatile
     private var data: VaultData? = null
 
     fun start() {
@@ -85,6 +86,20 @@ class AppFlow(
                 saved.pinHash == null -> Screen.CreatePin()
                 else -> locked(saved)
             }
+    }
+
+    /**
+     * Abre o banco enquanto a pessoa ainda digita o PIN, para a tela cheia aparecer na hora.
+     * O PIN protege a interface; o disco já é protegido pelo Keystore (docs/06-seguranca.md),
+     * e o sync em segundo plano abre o mesmo banco sem PIN. Chamar fora da thread principal.
+     */
+    fun warmUp(): Boolean {
+        val saved = data ?: return false
+        if (saved.pinHash == null || state.value !is Screen.Locked) return false
+        store.openDatabase(saved)
+        // Saiu da casa enquanto o banco abria: o que acabou de abrir é lixo de um cofre apagado.
+        if (data == null) store.wipe()
+        return data != null
     }
 
     suspend fun connect(address: String) {

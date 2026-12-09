@@ -140,6 +140,29 @@ class AppFlowTest {
     }
 
     @Test
+    fun `travado abre o banco antes do PIN, e sem cofre nao abre`() =
+        runTest {
+            flow.start()
+            assertEquals(false, flow.warmUp())
+            assertEquals(false, store.opened)
+
+            pair()
+            store.opened = false
+            flow.lock()
+            assertIs<Screen.Locked>(flow.screen.value)
+
+            assertEquals(true, flow.warmUp())
+            assertEquals(true, store.opened)
+
+            // Com o PIN certo depois do aquecimento, chega ao Home com o banco aberto.
+            flow.unlock("123456")
+            assertIs<Screen.Home>(flow.screen.value)
+            assertEquals(true, store.opened)
+            // Já no Home, não há o que aquecer.
+            assertEquals(false, flow.warmUp())
+        }
+
+    @Test
     fun `pareia, cria o PIN e abre o banco`() =
         runTest {
             pair()

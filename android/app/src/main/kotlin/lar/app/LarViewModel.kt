@@ -329,9 +329,19 @@ class LarViewModel(
 
     private val atHome = flow.screen.map { it is Screen.Home }.distinctUntilChanged()
 
+    /** O banco já foi aberto em segundo plano com o app travado. */
+    private val warmed = MutableStateFlow(false)
+
+    // Travado com o banco pronto também lê: quando o PIN passa, o Home já está montado.
+    // A tela só desenha o Home fora do travado; isto não expõe nada na interface.
+    private val reading =
+        combine(flow.screen, warmed) { screen, ready ->
+            screen is Screen.Home || (screen is Screen.Locked && ready)
+        }.distinctUntilChanged()
+
     @OptIn(ExperimentalCoroutinesApi::class)
     val home =
-        atHome
+        reading
             .flatMapLatest { open ->
                 val database = if (open) store.current() else null
                 // O banco fecha quando o celular sai da casa.
@@ -613,6 +623,10 @@ class LarViewModel(
         // Uma cópia compartilhada antes de o app ser morto não fica para trás.
         FileOps.dropShared(application, everything = true)
         flow.start()
+        // Abrir o banco cifrado é o que demorava na tela em branco depois do PIN.
+        viewModelScope.launch {
+            warmed.value = withContext(Dispatchers.IO) { runCatching { flow.warmUp() }.getOrDefault(false) }
+        }
         ProcessLifecycleOwner.get().lifecycle.addObserver(this)
         viewModelScope.launch {
             atHome.collect { open ->
@@ -630,7 +644,12 @@ class LarViewModel(
             }
         }
         viewModelScope.launch {
-            flow.screen.collect { if (it is Screen.Disconnected) SyncScheduler.cancel(getApplication()) }
+            flow.screen.collect {
+                if (it is Screen.Disconnected) SyncScheduler.cancel(getApplication())
+                // Chegar ao Home já passou por `enter()`, que abre o banco.
+                if (it is Screen.Home) warmed.value = true
+                if (it is Screen.Connect || it is Screen.Disconnected) warmed.value = false
+            }
         }
     }
 
