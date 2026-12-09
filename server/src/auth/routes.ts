@@ -70,6 +70,23 @@ export async function authRoutes(app: FastifyInstance, { db, now, hashParams, co
     },
   );
 
+  // Abrir a saúde na web pede a senha de novo (docs/06-seguranca.md). Mesmo contador de erros do login.
+  app.post<{ Body: components['schemas']['HealthUnlockRequest'] }>(
+    '/session/health-unlock',
+    {
+      schema: { body: requestSchema(contract, '/session/health-unlock', 'post') },
+      preHandler: app.requireSession(),
+    },
+    async (request, reply) => {
+      const { user_id: userId } = request.session!.me;
+      const result = await checkPassword(db, now(), { userId }, request.body.password, dummyHash);
+      if ('wait' in result) return tooMany(reply, result.wait);
+      if (!result.user) return reply.code(401).send({ error: 'invalid_credentials' });
+      await db.query('update web_session set health_unlocked_at = $2 where id = $1', [request.session!.id, now()]);
+      return reply.code(204).send();
+    },
+  );
+
   app.get(
     '/session',
     {

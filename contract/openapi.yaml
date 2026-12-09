@@ -37,6 +37,8 @@ tags:
     description: Quem entra no sistema.
   - name: attachments
     description: Os arquivos dos documentos, manter offline e histórico de acesso.
+  - name: health
+    description: Saúde (F2), ficha de emergência, perfil e profissionais.
   - name: blobs
     description: Arquivos pelo hash. Na F1.1c, só a foto de perfil (ADR 0037).
   - name: sync
@@ -2340,6 +2342,358 @@ paths:
           $ref: '#/components/responses/Error'
         '403':
           $ref: '#/components/responses/Error'
+  /health/people:
+    get:
+      tags: [health]
+      operationId: listHealthPeople
+      summary: As pessoas na tela de Saúde
+      description: >-
+        Uma por pessoa viva. `full`: o usuário vê a saúde dela; `card`: só a ficha. Para a criança com
+        login, lista vazia. Na web, `403 health_locked` até a senha ser confirmada.
+      security:
+        - webSession: []
+        - deviceToken: []
+      responses:
+        '200':
+          description: As pessoas.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/HealthPersonAccess'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+  /people/{person_id}/emergency-card:
+    get:
+      tags: [health]
+      operationId: getEmergencyCard
+      summary: A ficha de emergência de uma pessoa
+      description: A pessoa sem ficha devolve a ficha vazia. Qualquer adulto vê a ficha de todos; a criança, 404.
+      security:
+        - webSession: []
+        - deviceToken: []
+      parameters:
+        - name: person_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: A ficha.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EmergencyCard'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+    patch:
+      tags: [health]
+      operationId: updateEmergencyCard
+      summary: Mudar a ficha de emergência
+      description: Só quem vê a saúde da pessoa. Cria a ficha se não existir.
+      security:
+        - webSession: []
+      parameters:
+        - name: person_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EmergencyCardFields'
+      responses:
+        '200':
+          description: Gravada. Só os campos enviados mudam.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EmergencyCard'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+  /people/{person_id}/emergency-card/openings:
+    get:
+      tags: [health]
+      operationId: getEmergencyCardOpenings
+      summary: Quem abriu a ficha sem login
+      description: Do mais novo para o mais antigo, até 200. Só quem vê a saúde da pessoa; para os outros, 404.
+      security:
+        - webSession: []
+        - deviceToken: []
+      parameters:
+        - name: person_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: As aberturas.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/EmergencyOpeningEntry'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+  /emergency-card/openings:
+    post:
+      tags: [health]
+      operationId: sendEmergencyOpenings
+      summary: Mandar as aberturas da ficha sem login feitas no celular
+      security:
+        - deviceToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EmergencyOpeningUpload'
+      responses:
+        '200':
+          description: Uma resposta para cada abertura.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AccessLogResult'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+  /people/{person_id}/health-profile:
+    get:
+      tags: [health]
+      operationId: getHealthProfile
+      summary: O perfil de saúde de uma pessoa
+      description: Só quem vê a saúde da pessoa; para os outros, 404. A pessoa sem perfil devolve o perfil vazio.
+      security:
+        - webSession: []
+        - deviceToken: []
+      parameters:
+        - name: person_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: O perfil.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthProfile'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+    patch:
+      tags: [health]
+      operationId: updateHealthProfile
+      summary: Mudar o perfil de saúde
+      description: Cria o perfil se não existir.
+      security:
+        - webSession: []
+      parameters:
+        - name: person_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/HealthProfileFields'
+      responses:
+        '200':
+          description: Gravado. Só os campos enviados mudam.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthProfile'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+  /health-professionals:
+    get:
+      tags: [health]
+      operationId: listHealthProfessionals
+      summary: Profissionais de saúde
+      description: >-
+        Com `person_id`, os ligados a ela (404 se o usuário não vê a saúde dela). Sem `person_id`, todos
+        os que o usuário vê ("Procurar quem já está cadastrado"). `person_ids` sai só com as pessoas
+        cuja saúde o usuário vê.
+      security:
+        - webSession: []
+        - deviceToken: []
+      parameters:
+        - name: person_id
+          in: query
+          required: false
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Os profissionais.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/HealthProfessional'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+    post:
+      tags: [health]
+      operationId: createHealthProfessional
+      summary: Criar um profissional pela web
+      security:
+        - webSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/HealthProfessionalCreate'
+      responses:
+        '201':
+          description: Criado.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthProfessional'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+  /health-professionals/{professional_id}:
+    patch:
+      tags: [health]
+      operationId: updateHealthProfessional
+      summary: Mudar um profissional
+      security:
+        - webSession: []
+      parameters:
+        - name: professional_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/HealthProfessionalFields'
+      responses:
+        '200':
+          description: Gravado. Só os campos enviados mudam.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthProfessional'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+    delete:
+      tags: [health]
+      operationId: deleteHealthProfessional
+      summary: Apagar um profissional
+      description: Ligado a pessoas que o usuário não vê, só as desliga das que ele vê.
+      security:
+        - webSession: []
+      parameters:
+        - name: professional_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '204':
+          description: Apagado, ou desligado das pessoas que o usuário vê.
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+  /session/health-unlock:
+    post:
+      tags: [session]
+      operationId: unlockHealth
+      summary: Confirmar a senha para abrir a saúde na web
+      security:
+        - webSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/HealthUnlockRequest'
+      responses:
+        '204':
+          description: A saúde fica aberta enquanto houver uso, até 15 minutos parada.
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/Error'
   /sync/push:
     post:
       tags: [sync]
@@ -4473,9 +4827,284 @@ components:
         at:
           type: string
           format: date-time
+    EmergencyContact:
+      oneOf:
+        - type: object
+          additionalProperties: false
+          required: [person_id]
+          properties:
+            person_id:
+              type: string
+              format: uuid
+        - type: object
+          additionalProperties: false
+          required: [name, phone]
+          properties:
+            name:
+              type: string
+              minLength: 1
+              maxLength: 120
+              pattern: '^\S(.*\S)?$'
+            phone:
+              type: string
+              minLength: 1
+              maxLength: 40
+              pattern: '^\S(.*\S)?$'
+    BloodType:
+      type: string
+      enum: ['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-', unknown]
+    EmergencyCard:
+      type: object
+      additionalProperties: false
+      required: [person_id, emergency_contacts, without_login]
+      properties:
+        id:
+          type: string
+          format: uuid
+        person_id:
+          type: string
+          format: uuid
+        blood_type:
+          $ref: '#/components/schemas/BloodType'
+        allergies:
+          type: string
+          maxLength: 2000
+        conditions:
+          type: string
+          maxLength: 2000
+        insurance_document_id:
+          type: string
+          format: uuid
+        insurance_name:
+          type: string
+          description: Só leitura. O título do documento do plano, ou "Plano de saúde".
+        insurance_number:
+          type: string
+          description: Só leitura. O número do documento do plano.
+        emergency_contacts:
+          type: array
+          maxItems: 5
+          items:
+            $ref: '#/components/schemas/EmergencyContact'
+        without_login:
+          type: boolean
+        updated_at:
+          type: string
+          format: date-time
+          description: Só leitura. Falta, se a ficha nunca foi gravada.
+    EmergencyCardFields:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      description: Ausente não muda; `null` apaga o valor. `without_login` só liga para criança.
+      properties:
+        person_id:
+          type: string
+          format: uuid
+        blood_type:
+          type: string
+          nullable: true
+          enum: ['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-', unknown]
+        allergies:
+          type: string
+          nullable: true
+          maxLength: 2000
+        conditions:
+          type: string
+          nullable: true
+          maxLength: 2000
+        insurance_document_id:
+          type: string
+          format: uuid
+          nullable: true
+        emergency_contacts:
+          type: array
+          maxItems: 5
+          items:
+            $ref: '#/components/schemas/EmergencyContact'
+        without_login:
+          type: boolean
+    HealthProfile:
+      type: object
+      additionalProperties: false
+      required: [person_id]
+      properties:
+        id:
+          type: string
+          format: uuid
+        person_id:
+          type: string
+          format: uuid
+        diet_restrictions:
+          type: string
+          maxLength: 2000
+    HealthProfileFields:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      properties:
+        person_id:
+          type: string
+          format: uuid
+        diet_restrictions:
+          type: string
+          nullable: true
+          maxLength: 2000
+    HealthProfessional:
+      type: object
+      additionalProperties: false
+      required: [id, name, person_ids]
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+          minLength: 1
+          maxLength: 120
+          pattern: '^\S(.*\S)?$'
+        specialty:
+          type: string
+          maxLength: 80
+        phone:
+          type: string
+          maxLength: 40
+        location:
+          type: string
+          maxLength: 200
+        person_ids:
+          type: array
+          description: As pessoas ligadas, só as que o usuário vê.
+          maxItems: 200
+          uniqueItems: true
+          items:
+            type: string
+            format: uuid
+    HealthProfessionalCreate:
+      type: object
+      additionalProperties: false
+      required: [name, person_ids]
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 120
+          pattern: '^\S(.*\S)?$'
+        specialty:
+          type: string
+          minLength: 1
+          maxLength: 80
+        phone:
+          type: string
+          minLength: 1
+          maxLength: 40
+        location:
+          type: string
+          minLength: 1
+          maxLength: 200
+        person_ids:
+          type: array
+          minItems: 1
+          maxItems: 200
+          uniqueItems: true
+          items:
+            type: string
+            format: uuid
+    HealthProfessionalFields:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      description: Ausente não muda; `null` apaga o valor. `name` e `person_ids` não se apagam.
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 120
+          pattern: '^\S(.*\S)?$'
+        specialty:
+          type: string
+          nullable: true
+          maxLength: 80
+        phone:
+          type: string
+          nullable: true
+          maxLength: 40
+        location:
+          type: string
+          nullable: true
+          maxLength: 200
+        person_ids:
+          type: array
+          minItems: 1
+          maxItems: 200
+          uniqueItems: true
+          items:
+            type: string
+            format: uuid
+    HealthPersonAccess:
+      type: object
+      additionalProperties: false
+      required: [person_id, access, needs_guardian]
+      properties:
+        person_id:
+          type: string
+          format: uuid
+        access:
+          type: string
+          enum: [full, card]
+        needs_guardian:
+          type: boolean
+          description: Ninguém responde pela saúde dela (adulto sem login e sem responsável).
+    EmergencyOpeningEntry:
+      type: object
+      additionalProperties: false
+      required: [user_id, at]
+      properties:
+        user_id:
+          type: string
+          format: uuid
+          description: O usuário pareado com o celular, não quem estava com ele na mão.
+        device_name:
+          type: string
+        at:
+          type: string
+          format: date-time
+    EmergencyOpeningUpload:
+      type: object
+      additionalProperties: false
+      required: [entries]
+      properties:
+        entries:
+          type: array
+          minItems: 1
+          maxItems: 200
+          items:
+            type: object
+            additionalProperties: false
+            required: [id, person_id, at]
+            properties:
+              id:
+                type: string
+                format: uuid
+              person_id:
+                type: string
+                format: uuid
+              at:
+                type: string
+                format: date-time
+                description: A hora do celular.
+    HealthUnlockRequest:
+      type: object
+      additionalProperties: false
+      required: [password]
+      properties:
+        password:
+          type: string
+          minLength: 1
+          maxLength: 200
     SyncEntity:
       type: string
-      enum: [person, group, user, list, list_item, list_favorite, tag, task, task_completion, event, event_exception, reminder, reminder_ack, document_type, document, attachment, keep_offline]
+      enum: [person, group, user, list, list_item, list_favorite, tag, task, task_completion, event, event_exception, reminder, reminder_ack, document_type, document, attachment, keep_offline, emergency_card, health_profile, health_professional]
     SyncPushRequest:
       type: object
       additionalProperties: false

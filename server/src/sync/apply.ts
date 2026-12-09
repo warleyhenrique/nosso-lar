@@ -13,6 +13,16 @@ import {
   OTHER_DOCUMENT_TYPE,
 } from '../permissions/documents.js';
 import { canWriteEvent, EVENT_FIELDS, EXCEPTION_FIELDS } from '../permissions/events.js';
+import {
+  canSeeHealth,
+  EMERGENCY_CARD_FIELDS,
+  healthId,
+  HEALTH_PROFESSIONAL_FIELDS,
+  HEALTH_PROFILE_FIELDS,
+  isChildAge,
+  MAX_EMERGENCY_CONTACTS,
+} from '../permissions/health.js';
+import type { HealthPerson } from '../permissions/health.js';
 import { canWriteGroup, GROUP_FIELDS } from '../permissions/groups.js';
 import {
   canDeleteItem,
@@ -69,7 +79,10 @@ export interface Recurrence {
   count?: number | null;
 }
 
-type Value = string | number | boolean | string[] | Recurrence | null;
+/** Contato de emergência: uma pessoa da família ou um nome e telefone digitados. */
+export type EmergencyContact = { person_id: string } | { name: string; phone: string };
+
+type Value = string | number | boolean | string[] | Recurrence | EmergencyContact[] | null;
 type Values = Record<string, Value | undefined>;
 
 /** O que se grava por sync ou pela web. Usuário não está aqui: só muda por rota própria. */
@@ -89,7 +102,10 @@ export type EntityName =
   | 'document_type'
   | 'document'
   | 'attachment'
-  | 'keep_offline';
+  | 'keep_offline'
+  | 'emergency_card'
+  | 'health_profile'
+  | 'health_professional';
 
 /**
  * Quem pode ver o que mudou, para o push. Uma lista são os adultos mais esses usuários criança;
@@ -180,7 +196,320 @@ async function allMatch(client: pg.PoolClient, sql: string, ids: string[], ...re
   return rowCount === ids.length;
 }
 
+
+// ---------------------------------------------------------------------------------------------
+// Saúde (F2.1): ficha de emergência, perfil e profissionais (docs/modulos/saude.md, ADR 0019/0044).
+
+/** As pessoas vivas, com os responsáveis: a entrada de `canSeeHealth`. */
+async function healthPeople(client: pg.PoolClient): Promise<HealthPerson[]> {
+  const { rows } = await client.query<HealthPerson>(
+    'select id, guardian_user_ids from person where deleted_at is null',
+  );
+  return rows;
+}
+
+/** Quem grava, como `canSeeHealth` pede. O CLI (sem usuário) age como admin e vê tudo. */
+async function healthActor(client: pg.PoolClient, writer: Writer) {
+  if (!writer.userId) return null;
+  const { rows } = await client.query<{ person_id: string }>('select person_id from "user" where id = $1', [
+    writer.userId,
+  ]);
+  return { role: writer.role, user_id: writer.userId, person_id: rows[0]?.person_id ?? '' };
+}
+
+/** Os ids de pessoa cuja saúde o escritor vê, entre `ids` (ou entre todas, sem `ids`). */
+async function seenPeople(client: pg.PoolClient, writer: Writer, ids?: string[]): Promise<Set<string>> {
+  const people = (await healthPeople(client)).filter((person) => !ids || ids.includes(person.id));
+  const actor = await healthActor(client, writer);
+  if (!actor) return new Set(people.map((person) => person.id));
+  return new Set(people.filter((person) => canSeeHealth(actor, person)).map((person) => person.id));
+}
+
+/** Os usuários adultos que veem a saúde de alguma das pessoas: o dono e os responsáveis. */
+async function healthAudience(client: pg.PoolClient, personIds: string[]): Promise<string[]> {
+  if (!personIds.length) return [];
+  const { rows } = await client.query<{ id: string }>(
+    `select u.id from "user" u where u.active and u.role in ('admin', 'member')
+       and (u.person_id = any($1::uuid[])
+         or u.id in (select unnest(guardian_user_ids) from person where id = any($1::uuid[])))
+     order by u.id`,
+    [personIds],
+  );
+  return rows.map((row) => row.id);
+}
+
+async function storedPeople(client: pg.PoolClient, table: string, entityId: string): Promise<string[]> {
+  const { rows } = await client.query<{ person_ids?: string[]; person_id?: string }>(
+    `select ${table === 'health_professional' ? 'person_ids' : 'person_id'} from ${table} where id = $1`,
+    [entityId],
+  );
+  const row = rows[0];
+  if (!row) return [];
+  return row.person_ids ?? (row.person_id ? [row.person_id] : []);
+}
+
+const LIMIT_CONTACT_TEXT = 120;
+const LIMIT_PHONE = 40;
+
+/** Os contatos como a casa guarda: até 5, cada um com uma pessoa viva ou com nome e telefone. */
+async function validContacts(client: pg.PoolClient, contacts: EmergencyContact[], selfId: string): Promise<boolean> {
+  if (contacts.length > MAX_EMERGENCY_CONTACTS) return false;
+  const people: string[] = [];
+  for (const contact of contacts) {
+    if ('person_id' in contact) {
+      if (contact.person_id.toLowerCase() === selfId.toLowerCase()) return false;
+      people.push(contact.person_id);
+    } else if (
+      !contact.name.trim() ||
+      contact.name.length > LIMIT_CONTACT_TEXT ||
+      !contact.phone.trim() ||
+      contact.phone.length > LIMIT_PHONE
+    ) {
+      return false;
+    }
+  }
+  if (!people.length) return true;
+  return allMatch(client, 'select 1 from person where id = any($1::uuid[]) and deleted_at is null', people);
+}
+
+/** A ficha e o perfil de uma pessoa: o `id` é o da pessoa, a pessoa existe e não muda. */
+async function checkHealthRow(
+  client: pg.PoolClient,
+  kind: 'emergency_card' | 'health_profile',
+  entityId: string,
+  values: Values,
+): Promise<{ personId: string } | null> {
+  const stored = (await storedPeople(client, kind, entityId))[0];
+  const sent = typeof values.person_id === 'string' ? values.person_id.toLowerCase() : undefined;
+  const personId = stored ?? sent;
+  if (!personId) return null;
+  if (sent && stored && sent !== stored) return null;
+  if (healthId(kind, personId) !== entityId.toLowerCase()) return null;
+  const alive = await client.query('select 1 from person where id = $1 and deleted_at is null', [personId]);
+  return alive.rowCount ? { personId } : null;
+}
+
+/** O responsável mudou: cada celular refaz o que vê da saúde da pessoa (`grant`, docs/05-sync.md). */
+async function grantHealth(client: pg.PoolClient, writer: Writer, personId: string, now: Date): Promise<void> {
+  const profile = await client.query<{ id: string }>(
+    'select id from health_profile where person_id = $1 and deleted_at is null',
+    [personId],
+  );
+  for (const { id } of profile.rows) await record(client, writer, 'health_profile', id, 'grant', [], now);
+  const professionals = await client.query<{ id: string }>(
+    'select id from health_professional where $1::uuid = any(person_ids) and deleted_at is null order by id',
+    [personId],
+  );
+  for (const { id } of professionals.rows) await record(client, writer, 'health_professional', id, 'grant', [], now);
+}
+
+/** A pessoa foi apagada: some a ficha, o perfil e a ligação dos profissionais, e saiu dos contatos. */
+async function forgetHealth(client: pg.PoolClient, writer: Writer, personId: string, now: Date): Promise<void> {
+  const own = await client.query<{ id: string; kind: 'emergency_card' | 'health_profile' }>(
+    `select id, 'emergency_card' as kind from emergency_card where person_id = $1 and deleted_at is null
+     union all select id, 'health_profile' from health_profile where person_id = $1 and deleted_at is null`,
+    [personId],
+  );
+  for (const { id, kind } of own.rows) await erase(client, writer, kind, id, now);
+  const professionals = await client.query<{ id: string; alone: boolean }>(
+    `select id, cardinality(person_ids) = 1 as alone from health_professional
+     where $1::uuid = any(person_ids) and deleted_at is null order by id`,
+    [personId],
+  );
+  for (const { id, alone } of professionals.rows) {
+    if (alone) await erase(client, writer, 'health_professional', id, now);
+    else await removeFrom(client, writer, 'health_professional', 'person_ids', id, personId, now);
+  }
+  const cards = await client.query<{ id: string }>(
+    `select id from emergency_card where deleted_at is null
+     and emergency_contacts @> jsonb_build_array(jsonb_build_object('person_id', $1::text)) order by id`,
+    [personId],
+  );
+  for (const { id } of cards.rows) {
+    const seq = await record(client, writer, 'emergency_card', id, 'upsert', ['emergency_contacts'], now);
+    await client.query(
+      `update emergency_card set emergency_contacts = (
+         select coalesce(jsonb_agg(c), '[]'::jsonb) from jsonb_array_elements(emergency_contacts) c
+         where c->>'person_id' is distinct from $2),
+         versions = versions || jsonb_build_object('emergency_contacts', $3::bigint), updated_at = $4
+       where id = $1`,
+      [id, personId, seq, now],
+    );
+  }
+}
+
+/** O documento do plano foi apagado: a ficha deixa de apontar para ele. */
+async function forgetInsurance(client: pg.PoolClient, writer: Writer, documentId: string, now: Date): Promise<void> {
+  const { rows } = await client.query<{ id: string }>(
+    'select id from emergency_card where insurance_document_id = $1 and deleted_at is null order by id',
+    [documentId],
+  );
+  for (const { id } of rows) {
+    const seq = await record(client, writer, 'emergency_card', id, 'upsert', ['insurance_document_id'], now);
+    await client.query(
+      `update emergency_card set insurance_document_id = null,
+         versions = versions || jsonb_build_object('insurance_document_id', $2::bigint), updated_at = $3
+       where id = $1`,
+      [id, seq, now],
+    );
+  }
+}
+
+/** Quem escreve a ficha e o perfil: vê a saúde da pessoa (a da linha, ou a enviada ao criar). */
+async function authorizeHealthRow(
+  client: pg.PoolClient,
+  writer: Writer,
+  kind: 'emergency_card' | 'health_profile',
+  entityId: string,
+  change: Authorization,
+): Promise<boolean> {
+  const stored = (await storedPeople(client, kind, entityId))[0];
+  const sent = change.values.person_id;
+  const personId = stored ?? (typeof sent === 'string' ? sent.toLowerCase() : undefined);
+  if (!personId) return true; // sem pessoa, o `check` recusa
+  return (await seenPeople(client, writer, [personId])).has(personId);
+}
+
+const HEALTH_TEXT = { allergies: 2000, conditions: 2000, diet_restrictions: 2000 } as const;
+const textsFit = (values: Values) =>
+  Object.entries(HEALTH_TEXT).every(([field, max]) => {
+    const value = values[field];
+    return value === undefined || value === null || (typeof value === 'string' && value.length <= max);
+  });
+
+const healthSpecs: Pick<Record<EntityName, Spec>, 'emergency_card' | 'health_profile' | 'health_professional'> = {
+  emergency_card: {
+    table: 'emergency_card',
+    fields: EMERGENCY_CARD_FIELDS,
+    canWrite: (writer) => writer.role !== 'child',
+    canDelete: (writer) => writer.role !== 'child',
+    authorize: (client, writer, entityId, change) => authorizeHealthRow(client, writer, 'emergency_card', entityId, change),
+    required: ['person_id', 'emergency_contacts', 'without_login'],
+    creation: ['person_id'],
+    defaults: async () => {},
+    // Uma pessoa apagada enquanto a mudança esperava sai dos contatos, e o resto vale.
+    prune: async (client, values) => {
+      const contacts = values.emergency_contacts as EmergencyContact[] | undefined;
+      if (!contacts) return [];
+      const ids = contacts.flatMap((contact) => ('person_id' in contact ? [contact.person_id] : []));
+      if (!ids.length) return [];
+      const { rows } = await client.query<{ id: string }>(
+        'select id from person where id = any($1::uuid[]) and deleted_at is not null',
+        [ids],
+      );
+      if (!rows.length) return [];
+      const gone = new Set(rows.map((row) => row.id));
+      values.emergency_contacts = contacts.filter(
+        (contact) => !('person_id' in contact) || !gone.has(contact.person_id.toLowerCase()),
+      );
+      return ['emergency_contacts'];
+    },
+    check: async (client, entityId, values, now) => {
+      const found = await checkHealthRow(client, 'emergency_card', entityId, values);
+      if (!found) return false;
+      if (!textsFit(values)) return false;
+      if (typeof values.insurance_document_id === 'string') {
+        const document = await client.query(
+          `select 1 from document d join document_type t on t.id = d.type_id
+           where d.id = $1 and d.deleted_at is null and t.name = 'Carteirinha do plano de saúde'`,
+          [values.insurance_document_id],
+        );
+        if (!document.rowCount) return false;
+      }
+      if (values.emergency_contacts !== undefined) {
+        if (!Array.isArray(values.emergency_contacts)) return false;
+        if (!(await validContacts(client, values.emergency_contacts as EmergencyContact[], found.personId))) return false;
+      }
+      // Só criança, com data de nascimento, e sem usuário adulto (docs/02-permissoes.md).
+      if (values.without_login === true) {
+        const { rows } = await client.query<{ birth_date: string | null; adult: boolean }>(
+          `select birth_date::text as birth_date,
+             exists (select 1 from "user" u where u.person_id = person.id and u.role in ('admin', 'member')) as adult
+           from person where id = $1`,
+          [found.personId],
+        );
+        if (!rows[0] || rows[0].adult || !isChildAge(rows[0].birth_date, now)) return false;
+      }
+      return true;
+    },
+    canBeDeleted: async () => true,
+    blank: `person_id = null, blood_type = null, allergies = null, conditions = null, insurance_document_id = null,
+      emergency_contacts = '[]', without_login = false`,
+    afterDelete: async () => {},
+  },
+  health_profile: {
+    table: 'health_profile',
+    fields: HEALTH_PROFILE_FIELDS,
+    canWrite: (writer) => writer.role !== 'child',
+    canDelete: (writer) => writer.role !== 'child',
+    authorize: (client, writer, entityId, change) => authorizeHealthRow(client, writer, 'health_profile', entityId, change),
+    required: ['person_id'],
+    creation: ['person_id'],
+    defaults: async () => {},
+    prune: async () => [],
+    check: async (client, entityId, values) =>
+      Boolean(await checkHealthRow(client, 'health_profile', entityId, values)) && textsFit(values),
+    canBeDeleted: async () => true,
+    blank: 'person_id = null, diet_restrictions = null',
+    afterDelete: async () => {},
+  },
+  health_professional: {
+    table: 'health_professional',
+    fields: HEALTH_PROFESSIONAL_FIELDS,
+    canWrite: (writer) => writer.role !== 'child',
+    canDelete: (writer) => writer.role !== 'child',
+    // Precisa ver a saúde de ao menos uma pessoa ligada, e só mexe nas ligações que vê (ADR 0041).
+    authorize: async (client, writer, entityId, change) => {
+      const stored = await storedPeople(client, 'health_professional', entityId);
+      const sent = (change.values.person_ids as string[] | undefined)?.map((id) => id.toLowerCase());
+      const seen = await seenPeople(client, writer);
+      if (change.op === 'delete') return stored.some((id) => seen.has(id));
+      if (!change.exists) return Boolean(sent?.length) && sent!.every((id) => seen.has(id));
+      if (!stored.some((id) => seen.has(id))) return false;
+      if (!sent) return true;
+      const moved = [...sent.filter((id) => !stored.includes(id)), ...stored.filter((id) => !sent.includes(id))];
+      // Uma ligação que ele não vê não é dele: fica como está (o `prune` a devolve).
+      const hidden = stored.filter((id) => !seen.has(id));
+      return moved.filter((id) => !hidden.includes(id)).every((id) => seen.has(id));
+    },
+    required: ['name', 'person_ids'],
+    creation: ['name', 'person_ids'],
+    defaults: async () => {},
+    // As ligações que quem grava não vê voltam para a lista; uma pessoa apagada sai dela.
+    prune: async (client, values, writer, _now, entityId) => {
+      const sent = values.person_ids as string[] | undefined;
+      if (!sent) return [];
+      const stored = await storedPeople(client, 'health_professional', entityId);
+      const seen = await seenPeople(client, writer);
+      const hidden = stored.filter((id) => !seen.has(id));
+      const { rows } = await client.query<{ id: string }>(
+        'select id from person where id = any($1::uuid[]) and deleted_at is not null',
+        [sent],
+      );
+      const gone = new Set(rows.map((row) => row.id));
+      const next = [...new Set([...sent.map((id) => id.toLowerCase()).filter((id) => !gone.has(id)), ...hidden])];
+      const same = next.length === sent.length && next.every((id) => sent.map((x) => x.toLowerCase()).includes(id));
+      values.person_ids = next;
+      return same ? [] : ['person_ids'];
+    },
+    check: async (client, entityId, values) => {
+      for (const [field, max] of [['name', 120], ['specialty', 80], ['phone', LIMIT_PHONE], ['location', 200]] as const) {
+        const value = values[field];
+        if (typeof value === 'string' && (value.length > max || (field === 'name' && !value.trim()))) return false;
+      }
+      const people = values.person_ids as string[] | undefined;
+      if (!people) return true;
+      if (!people.length) return false;
+      return allMatch(client, 'select 1 from person where id = any($1::uuid[]) and deleted_at is null', people);
+    },
+    canBeDeleted: async () => true,
+    blank: `name = null, specialty = null, phone = null, location = null, person_ids = '{}'`,
+    afterDelete: async () => {},
+  },
+};
+
 const SPECS: Record<EntityName, Spec> = {
+  ...healthSpecs,
   person: {
     table: 'person',
     fields: PERSON_FIELDS,
@@ -228,6 +557,7 @@ const SPECS: Record<EntityName, Spec> = {
       notes = null, guardian_user_ids = '{}', photo_sha256 = null`,
     // A pessoa sai dos grupos, e cada grupo mudado chega aos celulares.
     afterDelete: async (client, writer, entityId, now) => {
+      await forgetHealth(client, writer, entityId, now);
       const { rows } = await client.query<{ id: string }>(
         'select id from "group" where $1::uuid = any(member_person_ids) and deleted_at is null order by id',
         [entityId],
@@ -1118,6 +1448,7 @@ const SPECS: Record<EntityName, Spec> = {
       );
       for (const { id } of rows) await erase(client, writer, 'attachment', id, now);
       await eraseRemindersOf(client, writer, entityId, now);
+      await forgetInsurance(client, writer, entityId, now);
     },
   },
   attachment: {
@@ -1473,7 +1804,7 @@ type ListField = 'tag_ids' | 'group_ids' | 'participant_ids' | 'recipient_user_i
 async function removeFrom(
   client: pg.PoolClient,
   writer: Writer,
-  entity: 'task' | 'event' | 'reminder' | 'document',
+  entity: 'task' | 'event' | 'reminder' | 'document' | 'health_professional',
   field: ListField,
   rowId: string,
   gone: string,
@@ -1610,6 +1941,11 @@ async function audienceOf(client: pg.PoolClient, entity: EntityName, entityId: s
   }
   if (['person', 'group', 'tag', 'event', 'event_exception'].includes(entity)) return 'all';
   if (entity === 'document' || entity === 'document_type' || entity === 'attachment') return 'adults';
+  // A ficha é de todos os adultos. O perfil e os profissionais, só de quem vê a saúde da pessoa.
+  if (entity === 'emergency_card') return 'adults';
+  if (entity === 'health_profile' || entity === 'health_professional') {
+    return { only: await healthAudience(client, await storedPeople(client, entity, entityId)) };
+  }
   if (entity === 'keep_offline') {
     const { rows } = await client.query<{ user_id: string }>('select user_id from keep_offline where id = $1', [
       entityId,
@@ -1756,7 +2092,8 @@ async function applyOne(
        union all select 1 from event_exception where id = $1 union all select 1 from reminder where id = $1
        union all select 1 from reminder_ack where id = $1 union all select 1 from document_type where id = $1
        union all select 1 from document where id = $1 union all select 1 from attachment where id = $1
-       union all select 1 from keep_offline where id = $1`,
+       union all select 1 from keep_offline where id = $1 union all select 1 from emergency_card where id = $1
+       union all select 1 from health_profile where id = $1 union all select 1 from health_professional where id = $1`,
       [entityId],
     );
     if (taken.rowCount) return rejected('invalid');
@@ -1767,6 +2104,15 @@ async function applyOne(
     return rejected('forbidden');
   }
 
+  // Apagar um profissional ligado a quem quem apaga não vê só o desliga das pessoas que ele vê.
+  if (op === 'delete' && entity === 'health_professional' && row) {
+    const stored = await storedPeople(client, entity, entityId);
+    const seen = await seenPeople(client, writer);
+    const hidden = stored.filter((id) => !seen.has(id));
+    if (hidden.length) {
+      return applyOne(client, author, { entity, entityId, op: 'upsert', fields: { person_ids: hidden }, baseVersions }, now);
+    }
+  }
   if (op === 'delete') {
     if (!row || !(await spec.canBeDeleted(client, entityId, now))) return rejected('invalid');
     const audience = await audienceOf(client, entity, entityId);
@@ -1823,7 +2169,12 @@ async function applyOne(
 
   // Quem via antes também é avisado, para o celular dele perder a tarefa.
   const sawBefore = entity === 'task' && row ? await childrenOf(client, entityId) : [];
-  const toldBefore = entity === 'reminder' && row ? (await reminderOf(client, entityId))!.recipient_user_ids : [];
+  const toldBefore =
+    entity === 'reminder' && row
+      ? (await reminderOf(client, entityId))!.recipient_user_ids
+      : entity === 'health_professional' && row
+        ? await healthAudience(client, await storedPeople(client, entity, entityId))
+        : [];
   // Mudar o documento de pessoa refaz os avisados da validade. Olhar antes de gravar.
   const movedDocument =
     entity === 'document' && row && Array.isArray(values.person_ids)
@@ -1841,7 +2192,10 @@ async function applyOne(
 
   const derived = spec.derived?.(values) ?? {};
   const columns = [...changed, ...Object.keys(derived)];
-  const params = [...changed.map((field) => values[field]), ...Object.values(derived)];
+  // O `pg` manda uma lista como lista do Postgres; `jsonb` quer o texto JSON.
+  const asParam = (field: string) =>
+    field === 'emergency_contacts' ? JSON.stringify(values[field]) : values[field];
+  const params = [...changed.map(asParam), ...Object.values(derived)];
   if (row) {
     const sets = columns.map((column, i) => `${column} = $${i + 4}`).join(', ');
     await client.query(
@@ -1871,6 +2225,9 @@ async function applyOne(
   }
   if (entity === 'reminder' && row && values.recipient_user_ids !== undefined) {
     await grantAcks(client, writer, entityId, now);
+  }
+  if (entity === 'person' && row && values.guardian_user_ids !== undefined) {
+    await grantHealth(client, writer, entityId, now);
   }
   if (entity === 'document') await syncExpiryReminder(client, writer, entityId, movedDocument, now);
   if (photo && values.photo_sha256 !== undefined) released.add(photo);

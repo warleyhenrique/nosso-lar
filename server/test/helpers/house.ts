@@ -13,7 +13,7 @@ export const NOW = Date.parse('2027-06-10T09:00:00-03:00');
 /** Casa de teste: banco limpo, relógio parado em "hoje", Ana (admin) e Bruno (member). */
 export async function openHouse(db: Db, options: Partial<AppOptions> = {}) {
   await db.query(
-    `truncate access_log, keep_offline, attachment, document, document_type, reminder_ack, reminder, event_exception, event, task_completion, task, tag, list, list_item, list_favorite, "group", person, "user", web_session, login_throttle, device, device_token, change_log,
+    `truncate access_log, emergency_card, health_profile, health_professional, keep_offline, attachment, document, document_type, reminder_ack, reminder, event_exception, event, task_completion, task, tag, list, list_item, list_favorite, "group", person, "user", web_session, login_throttle, device, device_token, change_log,
      applied_change, blob, app_release restart identity cascade`,
   );
   const clock = { now: NOW };

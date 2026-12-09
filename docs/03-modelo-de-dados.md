@@ -315,7 +315,7 @@ Lembretes `expiry` são criados pela API quando um documento ganha validade, um 
 | `schema_migration` | Quais migrações já rodaram |
 | `device_token` | Hash do token de cada celular |
 | `app_release` | APK publicado: `version_code`, `version_name`, `sha256`, `size_bytes`, `cert_sha256`, `published_at` (ADR 0029). No disco (`files/app/`) fica só o arquivo da versão mais nova |
-| `access_log` | Histórico de acesso, só acréscimo: `id`, `user_id`, `device_id` (nulo na web), `kind` (`document_file`; exames na F2), `item_id` (o anexo), `owner_id` e `person_ids` (documento e pessoas na hora do acesso; `person_id`, de antes da F1.6c, fica sem uso), `version` (`current` \| `previous`), `action` (`opened` \| `downloaded`), `at`, `received_at`. Por 2 anos (`06-seguranca.md`) |
+| `access_log` | Histórico de acesso, só acréscimo: `id`, `user_id`, `device_id` (nulo na web), `kind` (`document_file`, `emergency_card` e, na F2.2, `exam_file`; na ficha, `item_id` e `owner_id` são a pessoa e `version` é nulo), `item_id` (o anexo), `owner_id` e `person_ids` (documento e pessoas na hora do acesso; `person_id`, de antes da F1.6c, fica sem uso), `version` (`current` \| `previous`), `action` (`opened` \| `downloaded`), `at`, `received_at`. Por 2 anos (`06-seguranca.md`) |
 
 ## Só no celular
 
@@ -334,8 +334,9 @@ Lembretes `expiry` são criados pela API quando um documento ganha validade, um 
 
 | Entidade | Campos principais |
 |---|---|
-| `health_profile` | `person_id` (único), `blood_type`, `allergies`, `conditions`, `diet_restrictions`, `insurance_document_id`, `emergency_contact_ids`, `professional_ids`, `emergency_card_without_login` |
-| `health_professional` | `name`, `specialty`, `phone`, `location`, `person_ids` (pessoas a cujo perfil está ligado; ADR 0041) |
+| `emergency_card` | `person_id` (único), `blood_type` (`A+` a `O-` ou `unknown`), `allergies`, `conditions`, `insurance_document_id`, `emergency_contacts` (até 5; cada item é `{person_id}` ou `{name, phone}`), `without_login`. Vai a todos os adultos, nunca a criança, e não recebe `revoke` por troca de responsável (ADR 0019, 0044). O `id` é UUIDv5 de `emergency_card:<person_id>`, para dois responsáveis que a criam sem rede caiam no mesmo registro (exceção à convenção v7) |
+| `health_profile` | `person_id` (único), `diet_restrictions`; nas próximas fatias recebe o resto. Só vai a quem vê a saúde da pessoa e recebe `revoke`. O `id` é UUIDv5 de `health_profile:<person_id>` |
+| `health_professional` | `name`, `specialty`, `phone`, `location`, `person_ids` (pessoas a cujo perfil está ligado; ADR 0041). A API e o sync mostram só as pessoas cuja saúde quem pede vê; ao gravar, a casa mantém as ligações que quem grava não vê |
 | `appointment` | `person_id`, `professional_id`, `starts_at`, `reason`, `notes`, `follow_up_of_id`, `event_id` |
 | `exam` | `person_id`, `name`, `status` (`requested`, `scheduled`, `done`, `result_received`), `requested_by_professional_id`, `appointment_id`, `scheduled_at`, `lab`, `event_id`. Resultado como attachment |
 | `vaccination` | `person_id`, `vaccine`, `dose_label`, `applied_on` (nulo = dose esperada), `due_on` (data esperada, do calendário), `calendar_key` (nulo = dose avulsa; ADR 0042), `place`, `lot`, `next_due_on` |
