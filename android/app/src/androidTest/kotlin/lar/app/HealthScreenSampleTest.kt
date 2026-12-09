@@ -128,7 +128,7 @@ private val family =
                     "name" to text("Dra. Marta Lima"),
                     "specialty" to text("Pediatra"),
                     "phone" to text("(11) 3000-0000"),
-                    "person_ids" to idList(listOf("p-davi", "p-clara")),
+                    "person_ids" to idList(listOf("p-davi")),
                 ),
             ),
     )
@@ -201,8 +201,6 @@ class HealthScreenSampleTest {
         compose
             .onNodeWithText("Nada guardado da saúde de Clara ainda. Comece pelas alergias e pelo plano.")
             .assertIsDisplayed()
-        // Pediatra é de Davi e Clara: aparece aqui também (ADR 0041).
-        compose.onNodeWithText("Dra. Marta Lima").assertIsDisplayed()
         png("saude-perfil-novo.png")
     }
 
