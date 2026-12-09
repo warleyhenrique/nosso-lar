@@ -107,6 +107,7 @@ import lar.app.ui.kit.ListRow
 import lar.app.ui.kit.ListTab
 import lar.app.ui.kit.Notice
 import lar.app.ui.kit.NoticeTone
+import lar.app.ui.kit.ghostEdge
 import lar.app.ui.theme.LarIcon
 import lar.app.ui.theme.LarTheme
 import kotlin.math.roundToInt
@@ -471,6 +472,7 @@ private fun Items(
                         LarButton(
                             "Limpar pegos",
                             { actions.clearChecked(checked.map { it.id }) },
+                            Modifier.ghostEdge(atEnd = true),
                             variant = LarButtonVariant.Ghost,
                             size = LarButtonSize.Sm,
                         )
@@ -569,6 +571,7 @@ private fun ItemRow(
                     Modifier.combinedClickable(onClick = toggle, onLongClick = { if (editable) menu = true }),
                 support = itemSupport(item.text("quantity"), by, asked),
                 done = done,
+                control = true,
                 leading = { LarCheckbox(done, { toggle() }, enabled = !child) },
                 extra = { item.rejection?.let { Rejection(it) } },
             ) {

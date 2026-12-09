@@ -406,7 +406,7 @@ private fun Section(
                         LarIcon(
                             originIcon(line.firing.origin),
                             null,
-                            Modifier.padding(LarTheme.spacing.sm).size(24.dp),
+                            Modifier.size(24.dp),
                             MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     },

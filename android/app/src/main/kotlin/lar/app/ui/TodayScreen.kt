@@ -69,6 +69,7 @@ import lar.app.ui.kit.LarIconButton
 import lar.app.ui.kit.LarIconTone
 import lar.app.ui.kit.LarSnackbar
 import lar.app.ui.kit.ListRow
+import lar.app.ui.kit.ghostEdge
 import lar.app.ui.theme.LarIcon
 import lar.app.ui.theme.LarTheme
 import lar.app.update.UpdateStatus
@@ -266,7 +267,7 @@ private fun TodayCard(
     if (lines.isEmpty() && empty == null) return
     LarCard {
         Row(
-            Modifier.fillMaxWidth().padding(start = LarTheme.spacing.md, end = LarTheme.spacing.sm),
+            Modifier.fillMaxWidth().padding(horizontal = LarTheme.spacing.md),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
@@ -278,7 +279,7 @@ private fun TodayCard(
                 LarButton(
                     "Ver tudo",
                     all,
-                    Modifier.semantics { contentDescription = "Ver tudo de $title" },
+                    Modifier.ghostEdge(atEnd = true).semantics { contentDescription = "Ver tudo de $title" },
                     variant = LarButtonVariant.Ghost,
                     size = LarButtonSize.Sm,
                 )
@@ -299,6 +300,7 @@ private fun TodayCard(
                     LarButton(
                         empty.action,
                         empty.onClick,
+                        Modifier.ghostEdge(),
                         variant = LarButtonVariant.Ghost,
                         size = LarButtonSize.Sm,
                         icon = R.drawable.ms_add,
@@ -334,6 +336,7 @@ private fun AlertsCard(
                                 LarButton(
                                     "Atualizar",
                                     actions.update,
+                                    Modifier.ghostEdge(atEnd = true),
                                     variant = LarButtonVariant.Ghost,
                                     size = LarButtonSize.Sm,
                                     enabled = updating != UpdateStatus.Downloading,
@@ -350,6 +353,7 @@ private fun AlertsCard(
                                 LarButton(
                                     "Ver",
                                     { actions.openDocument(alert.documentId) },
+                                    Modifier.ghostEdge(atEnd = true),
                                     variant = LarButtonVariant.Ghost,
                                     size = LarButtonSize.Sm,
                                 )
@@ -391,7 +395,6 @@ private fun AdminCard(
             @Composable {
                 ListRow(
                     title = text,
-                    modifier = Modifier.padding(horizontal = LarTheme.spacing.md),
                     support = age,
                     leading = { LarIcon(R.drawable.ms_dns, null) },
                 )
@@ -541,6 +544,7 @@ private fun TaskLine(
         title = title,
         modifier = Modifier.clickable(role = Role.Button) { actions.openTask(task.id) },
         support = support.filterNotNull().joinToString(" · ").ifEmpty { null },
+        control = true,
         leading = {
             LarCheckbox(
                 false,
@@ -569,7 +573,6 @@ private fun ComingCard(
                         shortDay(line.date).take(3),
                         line.date.dayOfMonth.toString(),
                         shortDay(line.date),
-                        Modifier.padding(start = LarTheme.spacing.sm),
                     )
                 }
                 when (line) {
@@ -647,10 +650,7 @@ private fun ShoppingCard(
             @Composable {
                 ListRow(
                     title = line.text,
-                    modifier =
-                        Modifier
-                            .clickable(role = Role.Button) { actions.openList(line.listId) }
-                            .padding(horizontal = LarTheme.spacing.md),
+                    modifier = Modifier.clickable(role = Role.Button) { actions.openList(line.listId) },
                     leading = { LarIcon(R.drawable.ms_shopping_cart, null) },
                     trailing = { LarIcon(R.drawable.ms_chevron_right, null) },
                 )

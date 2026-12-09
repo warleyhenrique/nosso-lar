@@ -514,6 +514,7 @@ private fun CompletionRow(
         modifier = Modifier.clickable(role = Role.Button) { open(task.id) },
         support = listOfNotNull(date, by).joinToString(" · "),
         done = true,
+        control = true,
         leading = {
             LarCheckbox(
                 true,
@@ -569,6 +570,7 @@ private fun TaskRow(
         modifier = Modifier.clickable(role = Role.Button) { open(task.id) },
         support = support,
         done = done,
+        control = true,
         leading = {
             LarCheckbox(
                 done,

@@ -9,6 +9,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
 import lar.app.ui.theme.LarIcon
@@ -29,14 +30,21 @@ fun AddSheet(
     close: () -> Unit,
 ) {
     ModalBottomSheet(onDismissRequest = close, containerColor = MaterialTheme.colorScheme.surfaceBright) {
-        Column(Modifier.padding(horizontal = LarTheme.spacing.md).padding(bottom = LarTheme.spacing.lg)) {
-            Text("Adicionar", style = MaterialTheme.typography.titleMedium)
-            options.forEach { option ->
-                ListRow(
-                    title = option.label,
-                    modifier = Modifier.clickable(role = Role.Button) { choose(option.key) },
-                    leading = { LarIcon(option.symbol, null) },
-                )
+        Column(Modifier.padding(bottom = LarTheme.spacing.lg)) {
+            Text(
+                "Adicionar",
+                Modifier.padding(horizontal = LarTheme.spacing.md),
+                style = MaterialTheme.typography.titleMedium,
+            )
+            // Os ícones alinham com o título, e o toque vai de ponta a ponta.
+            CompositionLocalProvider(LocalCardInset provides LarTheme.spacing.md) {
+                options.forEach { option ->
+                    ListRow(
+                        title = option.label,
+                        modifier = Modifier.clickable(role = Role.Button) { choose(option.key) },
+                        leading = { LarIcon(option.symbol, null) },
+                    )
+                }
             }
         }
     }

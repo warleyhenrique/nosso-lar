@@ -4,6 +4,7 @@ import androidx.annotation.DrawableRes
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
@@ -21,6 +22,11 @@ import lar.app.ui.theme.LarTheme
 enum class LarButtonVariant { Primary, Secondary, Ghost, Danger }
 
 enum class LarButtonSize { Md, Sm }
+
+private val ButtonPadding = LarTheme.spacing.md
+
+/** Ghost na beira do conteúdo: o rótulo cai na linha do texto, e só o fundo do toque avança na margem. */
+fun Modifier.ghostEdge(atEnd: Boolean = false): Modifier = offset(x = if (atEnd) ButtonPadding else -ButtonPadding)
 
 /** docs/design/componentes.md, Botão: pílula; `Sm` só dentro de linha. */
 @Composable
@@ -60,7 +66,7 @@ fun LarButton(
                     },
                 disabledContentColor = content.copy(alpha = 0.5f),
             ),
-        contentPadding = PaddingValues(horizontal = LarTheme.spacing.md),
+        contentPadding = PaddingValues(horizontal = ButtonPadding),
     ) {
         if (icon != null) {
             LarIcon(icon, null, Modifier.size(20.dp))

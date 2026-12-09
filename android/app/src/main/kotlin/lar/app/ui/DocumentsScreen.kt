@@ -78,6 +78,7 @@ import lar.app.ui.kit.LarFilterChip
 import lar.app.ui.kit.LarIconButton
 import lar.app.ui.kit.LarTextField
 import lar.app.ui.kit.ListRow
+import lar.app.ui.kit.ghostEdge
 import lar.app.ui.theme.LarIcon
 import lar.app.ui.theme.LarTheme
 import java.time.LocalDate
@@ -338,7 +339,7 @@ private fun ExpiringRows(
                     LarIcon(
                         R.drawable.ms_warning,
                         null,
-                        Modifier.padding(LarTheme.spacing.sm).size(24.dp),
+                        Modifier.size(24.dp),
                         MaterialTheme.colorScheme.secondary,
                     )
                 },
@@ -379,7 +380,7 @@ private fun Rows(
                     LarIcon(
                         R.drawable.ms_description,
                         null,
-                        Modifier.padding(LarTheme.spacing.sm).size(24.dp),
+                        Modifier.size(24.dp),
                         MaterialTheme.colorScheme.primary,
                     )
                 },
@@ -466,19 +467,17 @@ private fun DocumentDetail(
         ExpiryChip(state, document, today)
         document.rejection?.let { Rejection(it) }
         FilesSection(state, document.id, actions, view)
-        // Sem ícone à esquerda, o texto da linha encostaria na borda do cartão.
-        val inset = Modifier.padding(start = LarTheme.spacing.sm)
         LarCard {
-            document.text("title")?.let { ListRow(typeName(document, state.documentTypes), inset, support = "Tipo") }
+            document.text("title")?.let { ListRow(typeName(document, state.documentTypes), support = "Tipo") }
             document.text("number")?.let { number ->
                 ListRow(
                     number,
-                    inset,
                     support = "Número",
                     trailing = {
                         LarButton(
                             "Copiar",
                             { context.copyNumber(number) },
+                            Modifier.ghostEdge(atEnd = true),
                             variant = LarButtonVariant.Ghost,
                             size = LarButtonSize.Sm,
                             icon = R.drawable.ms_content_copy,
@@ -486,13 +485,13 @@ private fun DocumentDetail(
                     },
                 )
             }
-            dateText(document.text("issued_on"))?.let { ListRow(it, inset, support = "Emissão") }
+            dateText(document.text("issued_on"))?.let { ListRow(it, support = "Emissão") }
             document.expiresOn()?.let {
                 val days = noticeOf(document, state.documentTypes)
                 val unit = if (days == 1) "dia" else "dias"
-                ListRow(fullDate(it), inset, support = "Validade · avisa $days $unit antes")
+                ListRow(fullDate(it), support = "Validade · avisa $days $unit antes")
             }
-            document.text("notes")?.let { ListRow(it, inset, support = "Notas") }
+            document.text("notes")?.let { ListRow(it, support = "Notas") }
         }
         LarButton("Editar", edit, icon = R.drawable.ms_edit)
         if (renewing) {

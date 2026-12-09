@@ -716,9 +716,7 @@ private fun Items(
             ListRow(
                 title = birthday.title,
                 modifier =
-                    Modifier
-                        .clickable(role = Role.Button) { go.openBirthday(birthday) }
-                        .padding(start = LarTheme.spacing.sm),
+                    Modifier.clickable(role = Role.Button) { go.openBirthday(birthday) },
                 support = "Dia todo",
                 leading = { Dots(state, emptyList(), listOf(birthday)) },
                 trailing = {
@@ -736,12 +734,7 @@ private fun Items(
             val time = item.time?.let(::clock) ?: "Dia todo"
             ListRow(
                 title = item.instance.title,
-                modifier =
-                    Modifier
-                        .clickable(
-                            role = Role.Button,
-                        ) { go.open(item) }
-                        .padding(start = LarTheme.spacing.sm),
+                modifier = Modifier.clickable(role = Role.Button) { go.open(item) },
                 support = (listOf(time) + tags).joinToString(" · "),
                 leading = { Dots(state, listOf(item)) },
                 extra = { item.event.rejection?.let { Rejection(it) } },
