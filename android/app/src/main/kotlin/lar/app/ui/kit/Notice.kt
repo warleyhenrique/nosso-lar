@@ -10,6 +10,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import lar.app.R
 import lar.app.ui.theme.LarIcon
 import lar.app.ui.theme.LarTheme
@@ -38,8 +41,15 @@ fun Notice(
             NoticeTone.Offline -> R.drawable.ms_cloud_off
             NoticeTone.Attention, NoticeTone.Error -> R.drawable.ms_warning
         }
+    // O TalkBack fala o aviso quando ele aparece: o erro na hora, os outros sem interromper.
+    val live =
+        when (tone) {
+            NoticeTone.Error -> LiveRegionMode.Assertive
+            NoticeTone.Offline, NoticeTone.Attention -> LiveRegionMode.Polite
+            NoticeTone.Info -> null
+        }
     Surface(
-        modifier = modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth().semantics { if (live != null) liveRegion = live },
         shape = MaterialTheme.shapes.large,
         color = container,
         contentColor = content,

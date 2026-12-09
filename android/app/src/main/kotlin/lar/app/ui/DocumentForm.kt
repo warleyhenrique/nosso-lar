@@ -52,6 +52,7 @@ import lar.app.ui.kit.LarFilterChip
 import lar.app.ui.kit.LarTextField
 import lar.app.ui.kit.ListRow
 import lar.app.ui.kit.Notice
+import lar.app.ui.kit.heading
 import lar.app.ui.theme.LarTheme
 import java.time.LocalDate
 
@@ -98,6 +99,7 @@ internal fun DocumentForm(
     DocumentColumn {
         Text(
             if (row == null) "Novo documento" else "Editar documento",
+            modifier = Modifier.heading(),
             style = MaterialTheme.typography.headlineLarge,
         )
         Text("De quem", style = MaterialTheme.typography.labelLarge)

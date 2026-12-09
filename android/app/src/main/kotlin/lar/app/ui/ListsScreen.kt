@@ -110,6 +110,7 @@ import lar.app.ui.kit.LocalCardInset
 import lar.app.ui.kit.Notice
 import lar.app.ui.kit.NoticeTone
 import lar.app.ui.kit.ghostEdge
+import lar.app.ui.kit.heading
 import lar.app.ui.theme.LarIcon
 import lar.app.ui.theme.LarTheme
 import kotlin.math.roundToInt
@@ -307,7 +308,7 @@ private fun Header(
 ) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
-            Text(title, style = MaterialTheme.typography.headlineLarge)
+            Text(title, Modifier.heading(), style = MaterialTheme.typography.headlineLarge)
             if (summary != null) {
                 Text(
                     summary,

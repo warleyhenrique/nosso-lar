@@ -61,6 +61,7 @@ import lar.app.ui.kit.LarDialog
 import lar.app.ui.kit.LarFilterChip
 import lar.app.ui.kit.LarTextField
 import lar.app.ui.kit.Notice
+import lar.app.ui.kit.heading
 import lar.app.ui.theme.LarIcon
 import lar.app.ui.theme.LarTheme
 import java.time.Instant
@@ -110,7 +111,7 @@ internal fun EventForm(
             .padding(LarTheme.spacing.md),
         verticalArrangement = Arrangement.spacedBy(LarTheme.spacing.md),
     ) {
-        Text(title, style = MaterialTheme.typography.headlineLarge)
+        Text(title, Modifier.heading(), style = MaterialTheme.typography.headlineLarge)
         LarTextField(
             value = draft.title,
             onValueChange = { draft = draft.copy(title = it.take(120)) },

@@ -48,6 +48,7 @@ import lar.app.ui.kit.ListRow
 import lar.app.ui.kit.Notice
 import lar.app.ui.kit.NoticeTone
 import lar.app.ui.kit.ghostEdge
+import lar.app.ui.kit.heading
 import lar.app.ui.theme.LarIcon
 import lar.app.ui.theme.LarTheme
 import lar.app.update.UpdateStatus
@@ -66,7 +67,7 @@ internal fun MoreContent(
         Modifier.safeDrawingPadding().fillMaxSize().padding(LarTheme.spacing.md),
         verticalArrangement = Arrangement.spacedBy(LarTheme.spacing.md),
     ) {
-        Text("Mais", style = MaterialTheme.typography.headlineLarge)
+        Text("Mais", Modifier.heading(), style = MaterialTheme.typography.headlineLarge)
         LarCard {
             Entry(R.drawable.ms_group, "Família") { open("family") }
             if (!isChild(role)) {
@@ -152,7 +153,7 @@ internal fun SettingsContent(
             .padding(LarTheme.spacing.md),
         verticalArrangement = Arrangement.spacedBy(LarTheme.spacing.md),
     ) {
-        Text("Ajustes", style = MaterialTheme.typography.headlineLarge)
+        Text("Ajustes", Modifier.heading(), style = MaterialTheme.typography.headlineLarge)
         ThisPhone(state, update)
         if (state.role == "admin") HomeServer(state, host, now)
         Text("Lembretes", style = MaterialTheme.typography.titleMedium)

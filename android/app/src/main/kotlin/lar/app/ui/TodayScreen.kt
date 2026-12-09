@@ -70,6 +70,7 @@ import lar.app.ui.kit.LarIconTone
 import lar.app.ui.kit.LarSnackbar
 import lar.app.ui.kit.ListRow
 import lar.app.ui.kit.ghostEdge
+import lar.app.ui.kit.heading
 import lar.app.ui.theme.LarIcon
 import lar.app.ui.theme.LarTheme
 import lar.app.update.UpdateStatus
@@ -186,7 +187,7 @@ internal fun TodayContent(
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
-                        Text(greeting(now, name), style = MaterialTheme.typography.headlineLarge)
+                        Text(greeting(now, name), Modifier.heading(), style = MaterialTheme.typography.headlineLarge)
                         Text(
                             longDate(now),
                             style = MaterialTheme.typography.bodySmall,

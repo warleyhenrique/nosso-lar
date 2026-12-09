@@ -79,6 +79,7 @@ import lar.app.ui.kit.LarIconButton
 import lar.app.ui.kit.LarTextField
 import lar.app.ui.kit.ListRow
 import lar.app.ui.kit.ghostEdge
+import lar.app.ui.kit.heading
 import lar.app.ui.theme.LarIcon
 import lar.app.ui.theme.LarTheme
 import java.time.LocalDate
@@ -243,7 +244,7 @@ internal fun DocumentsContent(
             Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(LarTheme.spacing.md),
             verticalArrangement = Arrangement.spacedBy(LarTheme.spacing.md),
         ) {
-            Text("Documentos", style = MaterialTheme.typography.headlineLarge)
+            Text("Documentos", Modifier.heading(), style = MaterialTheme.typography.headlineLarge)
             Banners(state, actions.dismissNotice)
             Row(horizontalArrangement = Arrangement.spacedBy(LarTheme.spacing.sm)) {
                 LarButton("Novo documento", { editing = "" }, icon = R.drawable.ms_add)
@@ -462,7 +463,7 @@ private fun DocumentDetail(
     val owner = state.people.find { it.id == document.text("person_id") }
     DocumentColumn {
         LarIconButton(R.drawable.ms_arrow_back, "Voltar", back)
-        Text(name, style = MaterialTheme.typography.headlineLarge)
+        Text(name, Modifier.heading(), style = MaterialTheme.typography.headlineLarge)
         owner?.let { Owner(it) }
         ExpiryChip(state, document, today)
         document.rejection?.let { Rejection(it) }
