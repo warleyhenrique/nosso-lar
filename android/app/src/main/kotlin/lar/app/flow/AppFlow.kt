@@ -87,6 +87,18 @@ class AppFlow(
             }
     }
 
+    /**
+     * Abre o banco enquanto a pessoa ainda digita o PIN, para a tela cheia aparecer na hora.
+     * O PIN protege a interface; o disco já é protegido pelo Keystore (docs/06-seguranca.md),
+     * e o sync em segundo plano abre o mesmo banco sem PIN. Chamar fora da thread principal.
+     */
+    fun warmUp(): Boolean {
+        val saved = data ?: return false
+        if (saved.pinHash == null || state.value !is Screen.Locked) return false
+        store.openDatabase(saved)
+        return true
+    }
+
     suspend fun connect(address: String) {
         val host = normalizeHost(address)
         if (host.isEmpty()) {

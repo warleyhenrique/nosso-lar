@@ -15,6 +15,7 @@ import lar.app.LarViewModel
 import lar.app.R
 import lar.app.flow.Screen
 import lar.app.ui.kit.ConfirmDialog
+import lar.app.ui.kit.HomeSkeleton
 import lar.app.ui.kit.LarButton
 import lar.app.ui.kit.LarButtonVariant
 
@@ -34,6 +35,9 @@ fun LarScreen(
     if (screen is Screen.Home) {
         if (home != null) {
             kept.SaveableStateProvider("home") { MainScreen(home, refreshing, model) { LeaveButton(model) } }
+        } else {
+            // O banco ainda está abrindo: mostra a forma da tela, nunca um branco.
+            HomeSkeleton()
         }
         return
     }

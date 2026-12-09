@@ -140,6 +140,22 @@ class AppFlowTest {
     }
 
     @Test
+    fun `travado, abre o banco antes do PIN; sem cofre ou sem PIN, nao abre`() =
+        runTest {
+            flow.start()
+            assertEquals(false, flow.warmUp())
+            assertEquals(false, store.opened)
+
+            pair()
+            store.opened = false
+            flow.lock()
+            assertIs<Screen.Locked>(flow.screen.value)
+
+            assertEquals(true, flow.warmUp())
+            assertEquals(true, store.opened)
+        }
+
+    @Test
     fun `pareia, cria o PIN e abre o banco`() =
         runTest {
             pair()
