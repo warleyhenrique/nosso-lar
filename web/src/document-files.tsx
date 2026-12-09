@@ -515,6 +515,7 @@ export function AccessLog({
   people,
   onExpired,
   load = getAccessLog,
+  onLocked,
 }: {
   documentId: string;
   users: User[];
@@ -522,11 +523,15 @@ export function AccessLog({
   onExpired: () => void;
   /** De onde vem o histórico: o do documento, ou o do exame. */
   load?: (id: string) => Promise<Result<AccessLogEntry[]>>;
+  /** A trava da saúde venceu: quem chama pede a senha de novo. */
+  onLocked?: () => void;
 }) {
   const [entries, setEntries] = useState<AccessLogEntry[] | null>(null);
   const [error, setError] = useState('');
   const expired = useRef(onExpired);
   expired.current = onExpired;
+  const locked = useRef(onLocked);
+  locked.current = onLocked;
 
   useEffect(() => {
     let alive = true;
@@ -535,6 +540,7 @@ export function AccessLog({
         if (!alive) return;
         if (!result.error) setEntries(result.data);
         else if (result.error.error === 'unauthenticated' || result.error.error === 'session_expired') expired.current();
+        else if (result.error.error === 'health_locked' && locked.current) locked.current();
         else setError(errorMessage(result.error));
       },
       () => alive && setError(OFFLINE),

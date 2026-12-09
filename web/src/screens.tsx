@@ -221,6 +221,8 @@ export function HomeScreen({
   const [personId, setPersonId] = useState('');
   /** Sobe a cada escolha da busca: a tela de destino recomeça já no item. */
   const [opened, setOpened] = useState(0);
+  /** A consulta ou o exame que a Agenda pediu para abrir em Saúde. */
+  const [visit, setVisit] = useState<VisitTarget | null>(null);
   useEffect(() => {
     const back = () => {
       setReminderId('');
@@ -268,6 +270,10 @@ export function HomeScreen({
   const reminders = path === REMINDERS_PATH;
   const documents = path === DOCUMENTS_PATH;
   const health = path === HEALTH_PATH;
+  // Saído de Saúde, o pedido da Agenda se gasta: a próxima ida pelo menu abre a tela limpa.
+  useEffect(() => {
+    if (!health) setVisit(null);
+  }, [health]);
   const today = path === TODAY_PATH;
   const settings = path === SETTINGS_PATH;
   const title = today
@@ -314,7 +320,6 @@ export function HomeScreen({
   if (printing) return <PrintList listId={printing} onExpired={onExpired} />;
   if (printingCard) return <PrintCard personId={printingCard} onExpired={onExpired} />;
 
-  const [visit, setVisit] = useState<VisitTarget | null>(null);
   /** De um evento de consulta ou exame da agenda para o registro, em Saúde. */
   const openVisitIn = (target: VisitTarget) => {
     navigate(HEALTH_PATH);

@@ -478,7 +478,7 @@ function ExamForm({
             onExpired={onExpired}
             askResult={item.status !== 'result_received' ? () => run(async () => (await updateExam(item.id, { status: 'result_received' })).error ?? null) : undefined}
           />
-          <AccessLog documentId={item.id} users={users} people={people} onExpired={onExpired} load={getExamAccessLog} />
+          <AccessLog documentId={item.id} users={users} people={people} onExpired={onExpired} load={getExamAccessLog} onLocked={() => fail({ error: 'health_locked' } as ApiError)} />
         </>
       ) : (
         <p className="m-0 text-body-sm text-on-surface-variant">Salve o exame para anexar o resultado.</p>
