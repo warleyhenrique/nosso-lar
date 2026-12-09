@@ -200,6 +200,17 @@ class TodayRulesTest {
     }
 
     @Test
+    fun `criterio 11, o aniversario de Clara em 21 de julho`() {
+        val clara = row("p-clara", "name" to "Clara Souza", "birth_date" to "2017-07-21")
+        val data = house.copy(people = listOf(clara), events = emptyList())
+        val july = Instant.parse("2027-07-15T12:00:00Z")
+        val family = todayOf(data, july, ZONE, onlyMine = false).coming
+        assertEquals(listOf("Aniversário de Clara · 10 anos"), family.map { it.title() })
+        assertEquals(LocalDate.parse("2027-07-21"), family.single().date)
+        assertEquals(emptyList(), todayOf(data, july, ZONE, onlyMine = true).coming)
+    }
+
+    @Test
     fun `o de varios dias aparece uma vez, e o que ja esta em hoje nao repete`() {
         fun days(
             id: String,

@@ -190,12 +190,14 @@ describe('Hoje', () => {
   });
 
   it('o aniversário dos próximos dias abre a Agenda naquele dia', async () => {
-    people = [ana, { ...bruno, birth_date: '1990-06-15' }];
+    // Critério 11, com a Clara da família de exemplo.
+    vi.setSystemTime(new Date('2027-07-15T15:00:00Z'));
+    people = [ana, bruno, { ...person(3, 'Clara'), birth_date: '2017-07-21' }];
     open(anaMe);
     const coming = await card('Próximos dias');
-    expect(within(coming).getByRole('img', { name: 'ter, 15/06' })).toBeTruthy();
-    fireEvent.click(within(coming).getByRole('button', { name: 'Aniversário de Bruno · 37 anos' }));
-    expect(links.agenda).toHaveBeenCalledWith(undefined, '2027-06-15');
+    expect(within(coming).getByRole('img', { name: 'qua, 21/07' })).toBeTruthy();
+    fireEvent.click(within(coming).getByRole('button', { name: 'Aniversário de Clara · 10 anos' }));
+    expect(links.agenda).toHaveBeenCalledWith(undefined, '2027-07-21');
   });
 
   it('se os itens das listas não vierem, Compras não diz que não há nada', async () => {

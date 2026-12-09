@@ -151,6 +151,15 @@ describe('os próximos dias', () => {
     expect(titles(mine.coming)).toEqual(['Daqui a 7']);
   });
 
+  it('critério 11: o aniversário de Clara em 21/07, só em "Família"', () => {
+    const people = [ana, bruno, { ...clara, birth_date: '2017-07-21' }];
+    const july = new Date('2027-07-15T15:00:00Z');
+    const all = todayOf(data(anaUser.id, { people }), july, ZONE, false);
+    expect(titles(all.coming)).toEqual(['Aniversário de Clara · 10 anos']);
+    expect(all.coming[0]!.date).toBe('2027-07-21');
+    expect(todayOf(data(anaUser.id, { people }), july, ZONE, true).coming).toEqual([]);
+  });
+
   it('o que dura vários dias aparece uma vez, e o que já está em hoje não repete', () => {
     const events = [
       allDay(74, 'Viagem', '2027-06-12', '2027-06-14'),
