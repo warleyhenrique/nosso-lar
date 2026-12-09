@@ -31,6 +31,7 @@ import lar.app.ui.kit.ListRow
 import lar.app.ui.kit.Notice
 import lar.app.ui.kit.NoticeTone
 import lar.app.ui.kit.PersonAvatar
+import lar.app.ui.kit.heading
 import lar.app.ui.theme.LarIcon
 
 /** O que as telas de pareamento pedem para fora; sem o modelo, dá para desenhá-las no teste. */
@@ -165,7 +166,7 @@ private fun Heading(
     title: String,
     support: String? = null,
 ) {
-    Text(title, style = MaterialTheme.typography.headlineMedium)
+    Text(title, Modifier.heading(), style = MaterialTheme.typography.headlineMedium)
     if (support != null) {
         Text(
             support,

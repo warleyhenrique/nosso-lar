@@ -35,6 +35,7 @@ import lar.app.ui.kit.LarButtonVariant
 import lar.app.ui.kit.LarFilterChip
 import lar.app.ui.kit.LarTextField
 import lar.app.ui.kit.Notice
+import lar.app.ui.kit.heading
 import lar.app.ui.theme.LarTheme
 import java.time.Instant
 import java.time.LocalDate
@@ -76,6 +77,7 @@ internal fun ReminderForm(
     ) {
         Text(
             if (before == null) "Novo lembrete" else "Editar lembrete",
+            modifier = Modifier.heading(),
             style = MaterialTheme.typography.headlineLarge,
         )
         LarTextField(

@@ -60,6 +60,7 @@ import lar.app.ui.kit.LarIconButton
 import lar.app.ui.kit.ListRow
 import lar.app.ui.kit.Notice
 import lar.app.ui.kit.NoticeTone
+import lar.app.ui.kit.heading
 import lar.app.ui.theme.LarIcon
 import lar.app.ui.theme.LarTheme
 import java.time.Instant
@@ -270,7 +271,7 @@ private fun PeopleList(
             verticalArrangement = Arrangement.spacedBy(LarTheme.spacing.md),
         ) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text("Família", Modifier.weight(1f), style = MaterialTheme.typography.headlineLarge)
+                Text("Família", Modifier.weight(1f).heading(), style = MaterialTheme.typography.headlineLarge)
                 LarIconButton(R.drawable.ms_add, "Nova pessoa", { open(Place.EditPerson(null)) })
             }
             if (state.failed && state.pending > 0) Notice(waiting(state.pending), tone = NoticeTone.Offline)

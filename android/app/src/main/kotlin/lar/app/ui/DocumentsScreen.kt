@@ -38,6 +38,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import kotlinx.serialization.json.JsonElement
 import lar.app.HomeState
@@ -79,6 +80,7 @@ import lar.app.ui.kit.LarIconButton
 import lar.app.ui.kit.LarTextField
 import lar.app.ui.kit.ListRow
 import lar.app.ui.kit.ghostEdge
+import lar.app.ui.kit.heading
 import lar.app.ui.theme.LarIcon
 import lar.app.ui.theme.LarTheme
 import java.time.LocalDate
@@ -243,7 +245,7 @@ internal fun DocumentsContent(
             Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(LarTheme.spacing.md),
             verticalArrangement = Arrangement.spacedBy(LarTheme.spacing.md),
         ) {
-            Text("Documentos", style = MaterialTheme.typography.headlineLarge)
+            Text("Documentos", Modifier.heading(), style = MaterialTheme.typography.headlineLarge)
             Banners(state, actions.dismissNotice)
             Row(horizontalArrangement = Arrangement.spacedBy(LarTheme.spacing.sm)) {
                 LarButton("Novo documento", { editing = "" }, icon = R.drawable.ms_add)
@@ -333,7 +335,11 @@ private fun ExpiringRows(
             val status = expiryOf(document, state.documentTypes, today)?.text
             ListRow(
                 title = documentName(document, state.documentTypes),
-                modifier = Modifier.fillMaxWidth().clickable { open(document.id) },
+                modifier =
+                    Modifier.fillMaxWidth().clickable(
+                        onClickLabel = "Abrir",
+                        role = Role.Button,
+                    ) { open(document.id) },
                 support = listOfNotNull(owner, status).joinToString(" · ").ifEmpty { null },
                 leading = {
                     LarIcon(
@@ -374,7 +380,7 @@ private fun Rows(
             val support = document.text("number")?.let(::shortNumber)
             ListRow(
                 documentName(document, state.documentTypes),
-                Modifier.fillMaxWidth().clickable { open(document.id) },
+                Modifier.fillMaxWidth().clickable(onClickLabel = "Abrir", role = Role.Button) { open(document.id) },
                 support = support,
                 leading = {
                     LarIcon(
@@ -462,7 +468,7 @@ private fun DocumentDetail(
     val owner = state.people.find { it.id == document.text("person_id") }
     DocumentColumn {
         LarIconButton(R.drawable.ms_arrow_back, "Voltar", back)
-        Text(name, style = MaterialTheme.typography.headlineLarge)
+        Text(name, Modifier.heading(), style = MaterialTheme.typography.headlineLarge)
         owner?.let { Owner(it) }
         ExpiryChip(state, document, today)
         document.rejection?.let { Rejection(it) }

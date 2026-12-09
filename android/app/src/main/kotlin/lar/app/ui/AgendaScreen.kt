@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
@@ -44,6 +45,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
 import kotlinx.serialization.json.JsonElement
@@ -102,6 +104,7 @@ import lar.app.ui.kit.LarFilterChip
 import lar.app.ui.kit.LarIconButton
 import lar.app.ui.kit.LarIconTone
 import lar.app.ui.kit.ListRow
+import lar.app.ui.kit.heading
 import lar.app.ui.theme.LarTheme
 import java.time.Instant
 import java.time.LocalDate
@@ -425,7 +428,7 @@ private fun ScopeDialog(
         },
         dismiss = { LarButton("Cancelar", close, variant = LarButtonVariant.Ghost) },
     ) {
-        Column {
+        Column(Modifier.selectableGroup()) {
             question.options.forEach { option ->
                 Row(
                     Modifier
@@ -477,7 +480,7 @@ private fun Home(
             verticalArrangement = Arrangement.spacedBy(LarTheme.spacing.md),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("Agenda", Modifier.weight(1f), style = MaterialTheme.typography.headlineLarge)
+                Text("Agenda", Modifier.weight(1f).heading(), style = MaterialTheme.typography.headlineLarge)
                 LarIconButton(R.drawable.ms_add, "Novo evento", go.create, tone = LarIconTone.Primary)
             }
             Banners(state, actions.dismissNotice)
@@ -692,7 +695,7 @@ private fun WeekDay(
                 .clickable(role = Role.Button) {
                     go.select(day.date)
                     go.view(AgendaView.Day)
-                },
+                }.semantics { if (day.date == today) stateDescription = "hoje" },
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(

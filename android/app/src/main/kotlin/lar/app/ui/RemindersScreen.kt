@@ -80,6 +80,7 @@ import lar.app.ui.kit.LarFilterChip
 import lar.app.ui.kit.ListRow
 import lar.app.ui.kit.Notice
 import lar.app.ui.kit.NoticeTone
+import lar.app.ui.kit.heading
 import lar.app.ui.theme.LarIcon
 import lar.app.ui.theme.LarTheme
 import java.time.Duration
@@ -282,7 +283,7 @@ internal fun RemindersContent(
             Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(LarTheme.spacing.md),
             verticalArrangement = Arrangement.spacedBy(LarTheme.spacing.md),
         ) {
-            Text("Lembretes", style = MaterialTheme.typography.headlineLarge)
+            Text("Lembretes", Modifier.heading(), style = MaterialTheme.typography.headlineLarge)
             Banners(state, actions.dismissNotice)
             AlarmWarnings(health)
             ChipRow {
@@ -399,7 +400,13 @@ private fun Section(
                     ).joinToString(" · ")
                 ListRow(
                     line.firing.title,
-                    Modifier.fillMaxWidth().clickable(enabled = line.reminder != null) { open(line) },
+                    Modifier.fillMaxWidth().clickable(
+                        enabled = line.reminder != null,
+                        onClickLabel = "Abrir",
+                        role = Role.Button,
+                    ) {
+                        open(line)
+                    },
                     support = support,
                     done = line.status != null,
                     leading = {
@@ -435,7 +442,7 @@ private fun Paused(
             reminders.forEach { reminder ->
                 ListRow(
                     title(state, reminder),
-                    Modifier.fillMaxWidth().clickable { open(reminder) },
+                    Modifier.fillMaxWidth().clickable(onClickLabel = "Abrir", role = Role.Button) { open(reminder) },
                     support = warnsText(reminder.recipients(), state.userId, state.users, state.people),
                 )
             }

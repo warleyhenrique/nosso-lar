@@ -108,6 +108,7 @@ import lar.app.ui.kit.LarTextField
 import lar.app.ui.kit.ListRow
 import lar.app.ui.kit.Notice
 import lar.app.ui.kit.NoticeTone
+import lar.app.ui.kit.heading
 import lar.app.ui.theme.LarIcon
 import lar.app.ui.theme.LarTheme
 import java.time.Instant
@@ -290,7 +291,7 @@ private fun TaskList(
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text("Tarefas", style = MaterialTheme.typography.headlineLarge)
+                    Text("Tarefas", Modifier.heading(), style = MaterialTheme.typography.headlineLarge)
                     if (state.tasks.isNotEmpty()) {
                         Text(
                             openSummary(current.count { !it.done() }),
@@ -778,7 +779,11 @@ private fun TaskForm(
                 .padding(LarTheme.spacing.md),
             verticalArrangement = Arrangement.spacedBy(LarTheme.spacing.md),
         ) {
-            Text(if (task == null) "Nova tarefa" else "Editar tarefa", style = MaterialTheme.typography.headlineLarge)
+            Text(
+                "Nova tarefa".takeIf { task == null } ?: "Editar tarefa",
+                Modifier.heading(),
+                style = MaterialTheme.typography.headlineLarge,
+            )
             LarTextField(
                 value = title,
                 onValueChange = { title = it.take(120) },

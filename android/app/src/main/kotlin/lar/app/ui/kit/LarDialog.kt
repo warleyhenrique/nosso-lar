@@ -48,7 +48,7 @@ fun LarDialog(
         onDismissRequest = onDismiss,
         confirmButton = buttons,
         dismissButton = if (delete == null) dismiss else null,
-        title = { Text(title, style = MaterialTheme.typography.headlineSmall) },
+        title = { Text(title, Modifier.heading(), style = MaterialTheme.typography.headlineSmall) },
         text = content,
         shape = MaterialTheme.shapes.extraLarge,
         containerColor = MaterialTheme.colorScheme.surfaceBright,

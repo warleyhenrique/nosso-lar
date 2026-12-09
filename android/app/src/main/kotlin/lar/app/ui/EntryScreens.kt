@@ -21,6 +21,7 @@ import lar.app.ui.kit.LarButtonVariant
 import lar.app.ui.kit.LarTextField
 import lar.app.ui.kit.Notice
 import lar.app.ui.kit.NoticeTone
+import lar.app.ui.kit.heading
 
 /** O que as telas de entrada pedem para fora; sem o modelo, dá para desenhá-las no teste. */
 internal class EntryActions(
@@ -43,7 +44,7 @@ internal fun LockedContent(
     if (biometric) LaunchedEffect(Unit) { actions.askBiometric() }
 
     EntryFrame {
-        Text("Desbloquear", style = MaterialTheme.typography.headlineMedium)
+        Text("Desbloquear", Modifier.heading(), style = MaterialTheme.typography.headlineMedium)
         LarTextField(
             value = pin,
             onValueChange = { typed ->
@@ -89,7 +90,7 @@ internal fun DisconnectedContent(
     actions: EntryActions,
 ) {
     EntryFrame {
-        Text(screen.message, style = MaterialTheme.typography.headlineMedium)
+        Text(screen.message, Modifier.heading(), style = MaterialTheme.typography.headlineMedium)
         LarButton("Conectar de novo", actions.reconnect, Modifier.fillMaxWidth())
     }
 }

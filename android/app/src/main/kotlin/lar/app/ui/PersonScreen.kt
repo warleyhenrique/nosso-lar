@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
@@ -65,6 +66,7 @@ import lar.app.ui.kit.LarTextField
 import lar.app.ui.kit.ListRow
 import lar.app.ui.kit.Notice
 import lar.app.ui.kit.NoticeTone
+import lar.app.ui.kit.heading
 import lar.app.ui.theme.LarTheme
 import java.time.LocalDate
 
@@ -105,7 +107,7 @@ fun PersonScreen(
             val name = shownName(person)
             Avatar(person.text("color"), name.take(1).uppercase(), person.text(PHOTO), 96.dp)
             Column {
-                Text(person.text("name").orEmpty(), style = MaterialTheme.typography.headlineMedium)
+                Text(person.text("name").orEmpty(), Modifier.heading(), style = MaterialTheme.typography.headlineMedium)
                 val about = details(person, today)
                 if (about.isNotEmpty()) {
                     Text(
@@ -301,6 +303,7 @@ fun GroupEditor(
     ScreenColumn {
         Text(
             if (group == null) "Novo grupo" else "Editar grupo",
+            modifier = Modifier.heading(),
             style = MaterialTheme.typography.headlineMedium,
         )
         group?.rejection?.let { Notice(rejectionText(it), tone = NoticeTone.Error) }
@@ -347,6 +350,7 @@ fun PersonEditor(
     ScreenColumn {
         Text(
             if (person == null) "Nova pessoa" else "Editar pessoa",
+            modifier = Modifier.heading(),
             style = MaterialTheme.typography.headlineMedium,
         )
         Input("Nome", form.name, 120) { form = form.copy(name = it) }
@@ -430,7 +434,12 @@ private fun Check(
     checked: Boolean,
     onChange: (Boolean) -> Unit,
 ) {
-    ListRow(label, control = true, leading = { LarCheckbox(checked, onChange) })
+    ListRow(
+        label,
+        Modifier.toggleable(checked, role = Role.Checkbox, onValueChange = onChange),
+        control = true,
+        leading = { LarCheckbox(checked, null) },
+    )
 }
 
 @Composable
