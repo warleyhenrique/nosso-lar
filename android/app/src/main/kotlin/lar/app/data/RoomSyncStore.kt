@@ -17,9 +17,12 @@ import lar.app.reminders.ReminderData
 import lar.app.sync.ATTACHMENT
 import lar.app.sync.DOCUMENT
 import lar.app.sync.DOCUMENT_TYPE
+import lar.app.sync.EMERGENCY_CARD
 import lar.app.sync.EVENT
 import lar.app.sync.EVENT_EXCEPTION
 import lar.app.sync.GROUP
+import lar.app.sync.HEALTH_PROFESSIONAL
+import lar.app.sync.HEALTH_PROFILE
 import lar.app.sync.KEEP_OFFLINE
 import lar.app.sync.LIST
 import lar.app.sync.LIST_FAVORITE
@@ -292,6 +295,76 @@ private fun LocalRow.toDocument() =
         rejection = rejection,
     )
 
+fun EmergencyCardEntity.toLocal(): LocalRow {
+    val values = mutableMapOf<String, JsonElement>()
+    values.putText("person_id", personId)
+    values.putText("blood_type", bloodType)
+    values.putText("allergies", allergies)
+    values.putText("conditions", conditions)
+    values.putText("insurance_document_id", insuranceDocumentId)
+    values.putList("emergency_contacts", emergencyContacts)
+    values["without_login"] = JsonPrimitive(withoutLogin)
+    return LocalRow(id, values, versionsOf(versions), parse(confirmed), isNew, rejection, EMERGENCY_CARD)
+}
+
+fun HealthProfileEntity.toLocal(): LocalRow {
+    val values = mutableMapOf<String, JsonElement>()
+    values.putText("person_id", personId)
+    values.putText("diet_restrictions", dietRestrictions)
+    return LocalRow(id, values, versionsOf(versions), parse(confirmed), isNew, rejection, HEALTH_PROFILE)
+}
+
+fun HealthProfessionalEntity.toLocal(): LocalRow {
+    val values = mutableMapOf<String, JsonElement>()
+    values.putText("name", name)
+    values.putText("specialty", specialty)
+    values.putText("phone", phone)
+    values.putText("location", location)
+    values.putList("person_ids", personIds)
+    return LocalRow(id, values, versionsOf(versions), parse(confirmed), isNew, rejection, HEALTH_PROFESSIONAL)
+}
+
+private fun LocalRow.toCard() =
+    EmergencyCardEntity(
+        id = id,
+        personId = text("person_id").orEmpty(),
+        bloodType = text("blood_type"),
+        allergies = text("allergies"),
+        conditions = text("conditions"),
+        insuranceDocumentId = text("insurance_document_id"),
+        emergencyContacts = listJson("emergency_contacts"),
+        withoutLogin = flag("without_login", false),
+        versions = versionsJson(versions),
+        confirmed = JsonObject(confirmed).toString(),
+        isNew = isNew,
+        rejection = rejection,
+    )
+
+private fun LocalRow.toProfile() =
+    HealthProfileEntity(
+        id = id,
+        personId = text("person_id").orEmpty(),
+        dietRestrictions = text("diet_restrictions"),
+        versions = versionsJson(versions),
+        confirmed = JsonObject(confirmed).toString(),
+        isNew = isNew,
+        rejection = rejection,
+    )
+
+private fun LocalRow.toProfessional() =
+    HealthProfessionalEntity(
+        id = id,
+        name = text("name").orEmpty(),
+        specialty = text("specialty"),
+        phone = text("phone"),
+        location = text("location"),
+        personIds = listJson("person_ids"),
+        versions = versionsJson(versions),
+        confirmed = JsonObject(confirmed).toString(),
+        isNew = isNew,
+        rejection = rejection,
+    )
+
 fun TaskEntity.toLocal(): LocalRow {
     val values = mutableMapOf<String, JsonElement>()
     values.putText("title", title)
@@ -451,6 +524,19 @@ fun LarDatabase.keepRole(role: String) =
             dao.documentTypes().forEach {
                 dao.removeFor(it.id)
                 dao.deleteDocumentType(it.id)
+            }
+            val health = health()
+            health.cards().forEach {
+                dao.removeFor(it.id)
+                health.deleteCard(it.id)
+            }
+            health.profiles().forEach {
+                dao.removeFor(it.id)
+                health.deleteProfile(it.id)
+            }
+            health.professionals().forEach {
+                dao.removeFor(it.id)
+                health.deleteProfessional(it.id)
             }
         } else if (before == "child") {
             dao.clear(MetaKeys.CURSOR)
@@ -660,6 +746,7 @@ class RoomSyncStore(
 ) : SyncStore {
     private val dao = database.sync()
     private val files = database.attachments()
+    private val health = database.health()
 
     /** O anexo leva a marca de manter offline: não chega aviso dela à parte. */
     private fun dropAttachment(id: String) {
@@ -694,6 +781,9 @@ class RoomSyncStore(
             DOCUMENT -> dao.document(id)?.toLocal()
             ATTACHMENT -> files.attachment(id)?.toLocal()
             KEEP_OFFLINE -> files.mark(id)?.toLocal()
+            EMERGENCY_CARD -> health.card(id)?.toLocal()
+            HEALTH_PROFILE -> health.profile(id)?.toLocal()
+            HEALTH_PROFESSIONAL -> health.professional(id)?.toLocal()
             else -> error("entidade desconhecida: $entity")
         }
 
@@ -716,6 +806,9 @@ class RoomSyncStore(
             DOCUMENT -> dao.save(row.toDocument())
             ATTACHMENT -> files.save(row.toAttachment())
             KEEP_OFFLINE -> files.save(row.toMark())
+            EMERGENCY_CARD -> health.save(row.toCard())
+            HEALTH_PROFILE -> health.save(row.toProfile())
+            HEALTH_PROFESSIONAL -> health.save(row.toProfessional())
             else -> error("entidade desconhecida: ${row.entity}")
         }
 
@@ -769,6 +862,9 @@ class RoomSyncStore(
             }
             ATTACHMENT -> dropAttachment(id)
             KEEP_OFFLINE -> files.deleteMark(id)
+            EMERGENCY_CARD -> health.deleteCard(id)
+            HEALTH_PROFILE -> health.deleteProfile(id)
+            HEALTH_PROFESSIONAL -> health.deleteProfessional(id)
             else -> error("entidade desconhecida: $entity")
         }
     }

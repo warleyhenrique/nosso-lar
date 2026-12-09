@@ -5,6 +5,8 @@ import type { Me, SearchResult } from './api';
 import { AGENDA_PATH, AgendaScreen } from './agenda';
 import { CommandPalette, LarButton, LarCard, LarCheckbox, LarTextField, Notice } from './components';
 import { DOCUMENTS_PATH, DocumentsScreen } from './documents';
+import { HEALTH_PATH, HealthScreen } from './health';
+import { PrintCard } from './health-print';
 import { LISTS_PATH, ListsScreen } from './lists';
 import { BrandMark } from './icons';
 import { PrintList } from './list-print';
@@ -177,12 +179,13 @@ const DEVICES_PATH = '/familia/celulares';
 const todayKey = () => wallOf(new Date().toISOString(), Intl.DateTimeFormat().resolvedOptions().timeZone).date;
 
 const PRINT_PATH = /^\/listas\/([0-9a-fA-F-]+)\/imprimir$/;
+const PRINT_CARD_PATH = /^\/saude\/([0-9a-fA-F-]+)\/ficha\/imprimir$/;
 
 // Um endereço desconhecido vai para o Hoje.
 // Feito na leitura do endereço, e não num efeito, para não desfazer um clique que chegue antes dele.
 function currentPath(): string {
   const path = window.location.pathname;
-  if (path === TODAY_PATH || path === AGENDA_PATH || path === LISTS_PATH || path === TASKS_PATH || path === DEVICES_PATH || path === REMINDERS_PATH || path === DOCUMENTS_PATH || path === SETTINGS_PATH || PRINT_PATH.test(path)) return path;
+  if (path === TODAY_PATH || path === AGENDA_PATH || path === LISTS_PATH || path === TASKS_PATH || path === DEVICES_PATH || path === REMINDERS_PATH || path === DOCUMENTS_PATH || path === HEALTH_PATH || path === SETTINGS_PATH || PRINT_PATH.test(path) || PRINT_CARD_PATH.test(path)) return path;
   window.history.replaceState(null, '', TODAY_PATH);
   return TODAY_PATH;
 }
@@ -236,7 +239,7 @@ export function HomeScreen({
   useEffect(() => {
     const press = (event: KeyboardEvent) => {
       if (!(event.ctrlKey || event.metaKey) || event.altKey || event.shiftKey || (event.key.toLowerCase() !== 'k' && event.code !== 'KeyK')) return;
-      if (PRINT_PATH.test(window.location.pathname)) return;
+      if (PRINT_PATH.test(window.location.pathname) || PRINT_CARD_PATH.test(window.location.pathname)) return;
       event.preventDefault();
       if (!document.querySelector('dialog[open]')) setSearching(true);
     };
@@ -257,11 +260,13 @@ export function HomeScreen({
   }
 
   const printing = PRINT_PATH.exec(path)?.[1];
+  const printingCard = PRINT_CARD_PATH.exec(path)?.[1];
   const family = path === DEVICES_PATH;
   const tasks = path === TASKS_PATH;
   const agenda = path === AGENDA_PATH;
   const reminders = path === REMINDERS_PATH;
   const documents = path === DOCUMENTS_PATH;
+  const health = path === HEALTH_PATH;
   const today = path === TODAY_PATH;
   const settings = path === SETTINGS_PATH;
   const title = today
@@ -278,32 +283,35 @@ export function HomeScreen({
           ? 'Lembretes'
           : documents
             ? 'Documentos'
-            : 'Listas';
+            : health
+              ? 'Saúde'
+              : 'Listas';
 
   // Trocou de página: o foco vai ao título, e o leitor de tela anuncia onde está.
   const previous = useRef(title);
   useEffect(() => {
     if (previous.current === title) return;
     previous.current = title;
-    if (printing) return;
+    if (printing || printingCard) return;
     // Uma tela que já abriu um campo (atalho "adicionar", busca) fica com o foco nele.
     const main = document.querySelector<HTMLElement>('main');
     if (main && main.contains(document.activeElement) && document.activeElement !== main) return;
     main?.querySelector<HTMLElement>('h1')?.focus();
-  }, [title, printing]);
+  }, [title, printing, printingCard]);
 
   // A aba do navegador diz onde se está.
   useLayoutEffect(() => {
     // No papel o título pode sair no cabeçalho: fica só o nome da casa.
-    if (printing) return;
+    if (printing || printingCard) return;
     document.title = `${title} · Nosso Lar`;
     return () => {
       document.title = 'Nosso Lar';
     };
-  }, [title, printing]);
+  }, [title, printing, printingCard]);
 
   // Sem o menu: só o que vai para o papel.
   if (printing) return <PrintList listId={printing} onExpired={onExpired} />;
+  if (printingCard) return <PrintCard personId={printingCard} onExpired={onExpired} />;
 
   const openEventIn = (eventId?: string, date?: string) => {
     navigate(AGENDA_PATH);
@@ -370,7 +378,7 @@ export function HomeScreen({
         { to: REMINDERS_PATH, label: 'Lembretes', icon: 'reminder', current: reminders },
         { to: DEVICES_PATH, label: 'Família', icon: 'family', current: family },
         { to: DOCUMENTS_PATH, label: 'Documentos', icon: 'document', current: documents },
-        { label: 'Saúde', icon: 'health' },
+        { to: HEALTH_PATH, label: 'Saúde', icon: 'health', current: health },
         { to: SETTINGS_PATH, label: 'Ajustes', icon: 'settings', current: settings },
       ]}
       onNavigate={navigate}
@@ -398,6 +406,8 @@ export function HomeScreen({
           onOpenTask={openTaskIn}
           onOpenDocument={openDocumentIn}
         />
+      ) : health ? (
+        <HealthScreen onExpired={onExpired} />
       ) : documents ? (
         <DocumentsScreen key={opened} me={me} onExpired={onExpired} openId={documentId} startNew={creating === 'document'} />
       ) : agenda ? (

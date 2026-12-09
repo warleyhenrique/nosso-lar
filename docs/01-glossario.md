@@ -82,8 +82,8 @@ Um termo, um significado. Se um termo mudar aqui, muda no código, nos testes, n
 
 | Termo | No código | Significado |
 |---|---|---|
-| **Perfil de saúde** | `health_profile` | Os dados de saúde de uma pessoa: tipo sanguíneo, alergias, condições, restrições alimentares, plano, contatos de emergência. Um por pessoa. |
-| **Ficha de emergência** | `emergency_card` | Resumo de uma tela do perfil de saúde, sempre offline, que qualquer adulto abre. Nunca mostra exames. |
+| **Perfil de saúde** | `health_profile` | Os dados privados de saúde de uma pessoa (restrições alimentares e, nas próximas fatias, o resto). Um por pessoa. Os campos da ficha ficam na ficha de emergência. |
+| **Ficha de emergência** | `emergency_card` | Tipo sanguíneo, alergias, condições, plano de saúde e contatos de emergência de uma pessoa, sempre no celular de qualquer adulto. Nunca mostra exames. A "ficha sem login" é a opção, só para criança, de abrir na tela de PIN (ADR 0044). |
 | **Profissional de saúde** | `health_professional` | Médico, dentista ou outro profissional: nome, especialidade, telefone, local. Ligado a uma ou mais pessoas e visto só por quem vê a saúde delas (ADR 0041). |
 | **Consulta** | `appointment` | Ida a um profissional: data, motivo, anotações e anexos. A futura aparece na agenda. |
 | **Retorno** | `follow_up` | Consulta futura marcada a partir de outra. |

@@ -3,8 +3,11 @@ package lar.app.network
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.long
 import lar.api.client.AppApi
@@ -35,6 +38,7 @@ import lar.app.files.AccessEntry
 import lar.app.files.AttachmentTransport
 import lar.app.files.BlobTransport
 import lar.app.files.Opening
+import lar.app.health.EmergencyOpening
 import lar.app.push.PushAddress
 import lar.app.push.PushTransport
 import lar.app.settings.BackupSummary
@@ -42,9 +46,12 @@ import lar.app.sync.ATTACHMENT
 import lar.app.sync.DELETE
 import lar.app.sync.DOCUMENT
 import lar.app.sync.DOCUMENT_TYPE
+import lar.app.sync.EMERGENCY_CARD
 import lar.app.sync.EVENT
 import lar.app.sync.EVENT_EXCEPTION
 import lar.app.sync.GROUP
+import lar.app.sync.HEALTH_PROFESSIONAL
+import lar.app.sync.HEALTH_PROFILE
 import lar.app.sync.Incoming
 import lar.app.sync.KEEP_OFFLINE
 import lar.app.sync.LIST
@@ -141,6 +148,9 @@ private val ENTITIES =
         DOCUMENT,
         ATTACHMENT,
         KEEP_OFFLINE,
+        EMERGENCY_CARD,
+        HEALTH_PROFILE,
+        HEALTH_PROFESSIONAL,
     )
 private val OPS = setOf(UPSERT, DELETE, "revoke")
 
@@ -432,6 +442,49 @@ class HttpHouse(
                         at = it.at.toInstant(),
                     )
                 }
+        }
+
+    /**
+     * As aberturas da ficha sem login (ADR 0044). Devolve os ids que a casa respondeu, aceitos ou
+     * recusados: uma recusada não passa depois, então sai da fila do mesmo jeito.
+     */
+    suspend fun sendEmergencyOpenings(
+        host: String,
+        token: String,
+        openings: List<EmergencyOpening>,
+    ): List<String> =
+        call {
+            val entries =
+                JsonArray(
+                    openings.map {
+                        JsonObject(
+                            mapOf(
+                                "id" to JsonPrimitive(it.id),
+                                "person_id" to JsonPrimitive(it.personId),
+                                "at" to JsonPrimitive(it.at),
+                            ),
+                        )
+                    },
+                )
+            val body =
+                JsonObject(
+                    mapOf("entries" to entries),
+                ).toString().toRequestBody("application/json".toMediaType())
+            val request =
+                Request
+                    .Builder()
+                    .url("${baseUrl(host)}/emergency-card/openings")
+                    .post(body)
+                    .build()
+            client(token).newCall(request).execute().use { response ->
+                val text = response.body.string()
+                if (!response.isSuccessful) throw refusedBody(text)
+                Json
+                    .parseToJsonElement(text)
+                    .jsonObject["results"]!!
+                    .jsonArray
+                    .map { it.jsonObject["id"]!!.jsonPrimitive.content }
+            }
         }
 
     /** O sync de um celular pareado. */

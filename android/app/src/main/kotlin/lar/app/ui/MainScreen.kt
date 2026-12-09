@@ -206,6 +206,7 @@ fun MainScreen(
                                         startNew = create == ADD_DOCUMENT,
                                         started = { create = null },
                                     )
+                                "health" -> HealthScreen(state, refreshing, model)
                                 "settings" -> {
                                     val host by produceState<String?>(null) { value = model.host() }
                                     val appearance by model.appearance.collectAsState()

@@ -101,8 +101,9 @@ Regras do token:
 ### Ficha de emergência sem login
 
 - Ligada por pessoa, só para crianças (ADR 0019). Desligada por padrão.
-- Fica num atalho na tela de PIN: "Ficha de emergência". Mostra só os campos da ficha (nome, tipo sanguíneo, alergias, condições, remédios em uso, contatos e plano de saúde).
+- Fica num atalho na tela de PIN: "Ficha de emergência". Mostra só os campos da ficha (nome, foto, idade, tipo sanguíneo, alergias, condições, remédios em uso, contatos e plano de saúde).
 - Nunca mostra exames, documentos ou notas.
+- **Como abre sem PIN (ADR 0044):** o app guarda uma cópia só da ficha das crianças com a opção ligada, em arquivo à parte cifrado com AES-GCM e chave própria no Keystore. A tela de PIN lê só esse arquivo e nunca toca o banco da saúde (o app pode abrir o banco enquanto o PIN é digitado; a garantia é do código da tela). A cópia é apagada ao desligar a opção, no `revoke` da pessoa e ao sair da conta. Cada abertura é registrada (`access_log`, `kind = emergency_card`) e sobe no próximo sync.
 
 ## Web: sessão (ADR 0031)
 
@@ -111,7 +112,7 @@ Regras do token:
 - "Lembrar por 30 dias" é uma caixa na tela de entrada, desmarcada por padrão. A sessão lembrada não fecha por ficar parada; fecha 30 dias depois de aberta.
 - Com `must_change_password`, a API só aceita ver a própria sessão, sair e trocar a senha (`403 password_change_required` no resto). Essa primeira troca não pede a senha atual; as outras pedem.
 - Trocar a senha encerra as outras sessões web da pessoa.
-- Saúde pede a senha de novo: abrir a área de saúde exige senha se a última confirmação (`health_unlocked_at`) tem mais de 15 min.
+- Saúde pede a senha de novo: abrir a área de saúde exige senha se a última confirmação (`health_unlocked_at`) tem mais de 15 min. Cada chamada de saúde que passa renova o prazo (15 min sem mexer na saúde).
 - Proteção contra CSRF: `SameSite=Strict` mais cabeçalho `X-Requested-With: lar` em toda chamada que muda dados.
 - Cabeçalhos: `Content-Security-Policy` sem scripts de fora, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`.
 - Sair encerra a sessão no servidor, não só no navegador.

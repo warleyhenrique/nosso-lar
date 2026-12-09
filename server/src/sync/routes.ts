@@ -14,6 +14,14 @@ import {
   KEEP_OFFLINE_FIELDS,
 } from '../permissions/documents.js';
 import { EVENT_FIELDS, EXCEPTION_FIELDS } from '../permissions/events.js';
+import {
+  canSeeEmergencyCard,
+  canSeeHealth,
+  EMERGENCY_CARD_FIELDS,
+  HEALTH_PROFESSIONAL_FIELDS,
+  HEALTH_PROFILE_FIELDS,
+} from '../permissions/health.js';
+import type { HealthPerson } from '../permissions/health.js';
 import { GROUP_FIELDS } from '../permissions/groups.js';
 import { canSeeList, FAVORITE_FIELDS, ITEM_FIELDS, LIST_FIELDS } from '../permissions/lists.js';
 import type { ListKind } from '../permissions/lists.js';
@@ -89,6 +97,15 @@ export async function syncRoutes(app: FastifyInstance, { db, now, contract }: Op
         document: request.compileValidationSchema(requestSchema(contract, '/documents/{document_id}', 'patch')),
         attachment: request.compileValidationSchema(requestSchema(contract, '/attachments/{attachment_id}', 'patch')),
         keep_offline: request.compileValidationSchema(requestSchema(contract, '/keep-offline', 'post')),
+        emergency_card: request.compileValidationSchema(
+          requestSchema(contract, '/people/{person_id}/emergency-card', 'patch'),
+        ),
+        health_profile: request.compileValidationSchema(
+          requestSchema(contract, '/people/{person_id}/health-profile', 'patch'),
+        ),
+        health_professional: request.compileValidationSchema(
+          requestSchema(contract, '/health-professionals/{professional_id}', 'patch'),
+        ),
       };
 
       // Quem vê cada mudança aceita, para o push.
@@ -204,6 +221,9 @@ export async function syncRoutes(app: FastifyInstance, { db, now, contract }: Op
         document: DOCUMENT_FIELDS as readonly string[],
         attachment: ATTACHMENT_FIELDS as readonly string[],
         keep_offline: KEEP_OFFLINE_FIELDS as readonly string[],
+        emergency_card: EMERGENCY_CARD_FIELDS as readonly string[],
+        health_profile: HEALTH_PROFILE_FIELDS as readonly string[],
+        health_professional: HEALTH_PROFESSIONAL_FIELDS as readonly string[],
       };
 
       // Um a mais só para saber se há outra página.
@@ -227,6 +247,17 @@ export async function syncRoutes(app: FastifyInstance, { db, now, contract }: Op
       }
 
       const mine = me.role === 'child' ? await mineOf(db, me.user_id) : null;
+      // Quem vê a saúde de quem: carregado uma vez por página, só se ela traz perfil ou profissional.
+      const healthEntity = (name: string) => name === 'health_profile' || name === 'health_professional';
+      const people = new Map<string, HealthPerson>();
+      if (me.role !== 'child' && entries.some((entry) => healthEntity(entry.entity))) {
+        const rows = await db.query<HealthPerson>('select id, guardian_user_ids from person');
+        for (const person of rows.rows) people.set(person.id, person);
+      }
+      const seesHealthOf = (personId: string) => {
+        const person = people.get(personId);
+        return Boolean(person) && canSeeHealth(me, person!);
+      };
       const changes = entries.flatMap((entry): Incoming[] => {
         const row = byId.get(`${entry.entity}:${entry.entity_id}`)!;
         const base = { seq: Number(entry.seq), entity: entry.entity, entity_id: row.id };
@@ -239,9 +270,43 @@ export async function syncRoutes(app: FastifyInstance, { db, now, contract }: Op
         // A marca de manter offline é só de quem a fez, inclusive a exclusão (ADR 0040).
         if (entry.entity === 'keep_offline' && (row as SyncRow & { user_id: string }).user_id !== me.user_id) return [];
         // Fora os lembretes, `grant` só existe para o celular de criança.
-        const reminding = entry.entity === 'reminder' || entry.entity === 'reminder_ack';
+        const reminding =
+          entry.entity === 'reminder' ||
+          entry.entity === 'reminder_ack' ||
+          healthEntity(entry.entity) ||
+          entry.entity === 'emergency_card';
         if (entry.op === 'grant' && !mine && !reminding) return [];
         let entryFields = entry.fields;
+        // A ficha vai a todos os adultos, nunca à criança. Perfil e profissional, só a quem vê a
+        // saúde da pessoa (a marca de exclusão não leva conteúdo e vai a todo adulto).
+        if (entry.entity === 'emergency_card' && !canSeeEmergencyCard(me)) {
+          // Quem virou criança apaga o que tinha; o resto da criança não recebe nada.
+          return entry.op === 'grant' ? [{ ...base, op: 'revoke', fields: {}, versions: {} }] : [];
+        }
+        if (entry.entity === 'emergency_card' && entry.op === 'grant' && !row.deleted_at) {
+          entryFields = EMERGENCY_CARD_FIELDS.filter((field) => row.versions[field] !== undefined);
+        }
+        let healthPeopleSeen: string[] | null = null;
+        if (healthEntity(entry.entity)) {
+          if (me.role === 'child') {
+            return entry.op === 'grant' ? [{ ...base, op: 'revoke', fields: {}, versions: {} }] : [];
+          }
+          if (!row.deleted_at) {
+            const ofRow = row as SyncRow & { person_id?: string; person_ids?: string[] };
+            const owners = entry.entity === 'health_profile' ? [ofRow.person_id!] : ofRow.person_ids!;
+            healthPeopleSeen = owners.filter(seesHealthOf);
+            const moved =
+              entry.op === 'grant' || (entry.entity === 'health_professional' && entry.fields.includes('person_ids'));
+            if (!healthPeopleSeen.length) {
+              return moved ? [{ ...base, op: 'revoke', fields: {}, versions: {} }] : [];
+            }
+            // O que passa a ser visto chega inteiro.
+            if (moved) {
+              const all = (entry.entity === 'health_profile' ? HEALTH_PROFILE_FIELDS : HEALTH_PROFESSIONAL_FIELDS) as readonly string[];
+              entryFields = all.filter((field) => row.versions[field] !== undefined);
+            }
+          }
+        }
         // Lembrete é de quem criou e dos avisados, adulto ou não. Quem deixa de ver o apaga.
         if (entry.entity === 'reminder' && !row.deleted_at) {
           const moved = entry.op === 'grant' || entry.fields.includes('recipient_user_ids');
@@ -283,6 +348,10 @@ export async function syncRoutes(app: FastifyInstance, { db, now, contract }: Op
         const source = row as unknown as Record<string, unknown>;
         const fields = Object.fromEntries(names.map((field) => [field, seen(field) ? source[field] : null]));
         const versions = Object.fromEntries(names.map((field) => [field, row.versions[field]!]));
+        // O profissional chega só com as pessoas que este celular vê (ADR 0041).
+        if (healthPeopleSeen && entry.entity === 'health_professional' && 'person_ids' in fields) {
+          fields.person_ids = healthPeopleSeen;
+        }
         // Compatibilidade com o app até a versão 250, que só entende `person_id` (a primeira pessoa).
         if (entry.entity === 'document' && Array.isArray(fields.person_ids)) {
           fields[LEGACY_DOCUMENT_PERSON_FIELD] = fields.person_ids[0] ?? null;

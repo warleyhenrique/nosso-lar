@@ -50,6 +50,7 @@ import lar.app.files.Photos
 import lar.app.files.sha256
 import lar.app.flow.AppFlow
 import lar.app.flow.Screen
+import lar.app.health.rebuildEmergencyCopy
 import lar.app.lists.PendingClear
 import lar.app.lists.checked
 import lar.app.lists.favoriteFields
@@ -73,6 +74,7 @@ import lar.app.settings.AppearanceStore
 import lar.app.settings.publishedText
 import lar.app.sync.DELETE
 import lar.app.sync.DOCUMENT
+import lar.app.sync.EMERGENCY_CARD
 import lar.app.sync.KEEP_OFFLINE
 import lar.app.sync.LIST_FAVORITE
 import lar.app.sync.LIST_ITEM
@@ -132,6 +134,11 @@ data class HomeState(
     val attachments: List<LocalRow> = emptyList(),
     /** As marcas de "manter offline" de quem usa este celular. */
     val keepOffline: List<LocalRow> = emptyList(),
+    /** As fichas de emergência: a de todos, para qualquer adulto. */
+    val emergencyCards: List<LocalRow> = emptyList(),
+    /** Os perfis de saúde e os profissionais que este celular vê. */
+    val healthProfiles: List<LocalRow> = emptyList(),
+    val professionals: List<LocalRow> = emptyList(),
     /** Os arquivos que estão neste celular, pelo hash. */
     val localFiles: Map<String, LocalFile> = emptyMap(),
     val fileLimit: Long = DEFAULT_LIMIT,
@@ -296,14 +303,34 @@ private fun watchHome(database: LarDatabase): Flow<HomeState> {
                 meta.find { it.key == MetaKeys.FILE_LIMIT }?.value?.toLongOrNull() ?: DEFAULT_LIMIT,
             )
         }
+    val care =
+        combine(
+            database.health().watchCards(),
+            database.health().watchProfiles(),
+            database.health().watchProfessionals(),
+            dao.watchDeleting(),
+        ) { cards, profiles, professionals, deleting ->
+            // Apagar a pessoa apaga a saúde dela: já some junto.
+            fun gone(person: String?) = person in deleting
+            Triple(
+                cards.map { it.toLocal() }.filterNot { it.id in deleting || gone(it.text("person_id")) },
+                profiles.map { it.toLocal() }.filterNot { it.id in deleting || gone(it.text("person_id")) },
+                professionals.map { it.toLocal() }.filterNot { it.id in deleting },
+            )
+        }
+    val kept = combine(papers, care) { a, b -> a to b }
     return combine(
         home,
         agenda,
         warnings,
-        papers,
+        kept,
         files,
-    ) { state, (events, exceptions), (reminders, acks), (documents, types), stored ->
+    ) { state, (events, exceptions), (reminders, acks), (sheets, health), stored ->
+        val (documents, types) = sheets
         state.copy(
+            emergencyCards = health.first,
+            healthProfiles = health.second,
+            professionals = health.third,
             attachments = stored.attachments,
             keepOffline = stored.marks,
             localFiles = stored.local,
@@ -702,6 +729,22 @@ class LarViewModel(
         entity: String,
         id: String,
     ) = change { it.delete(entity, id) }
+
+    /**
+     * Grava a saúde no celular. A ficha refaz a cópia sem login na hora: ligar ou desligar a opção
+     * vale antes do próximo sync (ADR 0044).
+     */
+    fun saveHealth(
+        id: String?,
+        fields: Map<String, JsonElement>,
+        entity: String,
+    ) {
+        val database = store.current() ?: return
+        change {
+            it.write(id, fields, entity)
+            if (entity == EMERGENCY_CARD) rebuildEmergencyCopy(getApplication(), database)
+        }
+    }
 
     /** A imagem vai para o disco antes da mudança entrar na fila. Nulo tira a foto. */
     fun setPhoto(

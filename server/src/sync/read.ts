@@ -102,7 +102,15 @@ export const ATTACHMENT_COLUMNS = `id, owner_kind, owner_id, blob_id, name, posi
 /** `user_id` decide quem recebe, inclusive a marca de exclusão. */
 export const KEEP_OFFLINE_COLUMNS = 'id, attachment_id, user_id, versions, deleted_at';
 
+export const EMERGENCY_CARD_COLUMNS = `id, person_id, blood_type, allergies, conditions, insurance_document_id,
+  emergency_contacts, without_login, versions, deleted_at`;
+export const HEALTH_PROFILE_COLUMNS = 'id, person_id, diet_restrictions, versions, deleted_at';
+export const HEALTH_PROFESSIONAL_COLUMNS = 'id, name, specialty, phone, location, person_ids, versions, deleted_at';
+
 export const SYNC_SELECT = {
+  emergency_card: `select ${EMERGENCY_CARD_COLUMNS} from emergency_card`,
+  health_profile: `select ${HEALTH_PROFILE_COLUMNS} from health_profile`,
+  health_professional: `select ${HEALTH_PROFESSIONAL_COLUMNS} from health_professional`,
   attachment: `select ${ATTACHMENT_COLUMNS} from attachment`,
   keep_offline: `select ${KEEP_OFFLINE_COLUMNS} from keep_offline`,
   document_type: `select ${DOCUMENT_TYPE_COLUMNS} from document_type`,

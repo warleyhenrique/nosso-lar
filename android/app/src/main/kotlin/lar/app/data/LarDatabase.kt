@@ -570,6 +570,9 @@ interface SyncDao {
     fun deleteUser(id: String)
 
     @Query("SELECT * FROM app_user ORDER BY id")
+    fun users(): List<UserEntity>
+
+    @Query("SELECT * FROM app_user ORDER BY id")
     fun watchUsers(): Flow<List<UserEntity>>
 
     @Query("SELECT entity_id FROM pending_change WHERE op = 'delete'")
@@ -705,8 +708,11 @@ class DocumentsMigration : AutoMigrationSpec {
         KeepOfflineEntity::class,
         LocalFile::class,
         AccessOutbox::class,
+        EmergencyCardEntity::class,
+        HealthProfileEntity::class,
+        HealthProfessionalEntity::class,
     ],
-    version = 11,
+    version = 12,
     autoMigrations = [
         AutoMigration(from = 1, to = 2),
         AutoMigration(from = 2, to = 3),
@@ -718,12 +724,15 @@ class DocumentsMigration : AutoMigrationSpec {
         AutoMigration(from = 8, to = 9, spec = RemindersMigration::class),
         AutoMigration(from = 9, to = 10, spec = DocumentsMigration::class),
         AutoMigration(from = 10, to = 11, spec = AttachmentsMigration::class),
+        AutoMigration(from = 11, to = 12, spec = HealthMigration::class),
     ],
 )
 abstract class LarDatabase : RoomDatabase() {
     abstract fun sync(): SyncDao
 
     abstract fun attachments(): AttachmentDao
+
+    abstract fun health(): HealthDao
 
     companion object {
         const val NAME = "lar.db"

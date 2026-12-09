@@ -97,7 +97,7 @@ import java.time.LocalDate
 val LocalScreenGuard = staticCompositionLocalOf<(Boolean) -> Unit> { {} }
 
 @Composable
-private fun GuardScreen() {
+internal fun GuardScreen() {
     val guard = LocalScreenGuard.current
     DisposableEffect(guard) {
         guard(true)

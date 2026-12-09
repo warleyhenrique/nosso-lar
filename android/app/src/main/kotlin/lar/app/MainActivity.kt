@@ -18,7 +18,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import lar.app.flow.Screen
 import lar.app.reminders.EXTRA_OPEN_DOCUMENT
 import lar.app.reminders.EXTRA_OPEN_REMINDERS
+import lar.app.ui.HealthBiometric
 import lar.app.ui.LarScreen
+import lar.app.ui.LocalHealthBiometric
 import lar.app.ui.LocalScreenGuard
 import lar.app.ui.theme.LarTheme
 
@@ -39,7 +41,12 @@ class MainActivity : FragmentActivity() {
             val refreshing by model.refreshing.collectAsStateWithLifecycle()
             BackHandler(enabled = screen is Screen.Who || screen is Screen.Password) { model.flow.back() }
             LarTheme {
-                CompositionLocalProvider(LocalScreenGuard provides ::guardScreen) {
+                // A digital que abre a saúde de novo: só confirma a saúde, não destrava o app.
+                val health = if (canUseBiometric) HealthBiometric(::askHealthBiometric) else null
+                CompositionLocalProvider(
+                    LocalScreenGuard provides ::guardScreen,
+                    LocalHealthBiometric provides health,
+                ) {
                     LarScreen(screen, busy, model, canUseBiometric, ::askBiometric, home, refreshing)
                 }
             }
@@ -63,6 +70,26 @@ class MainActivity : FragmentActivity() {
         } else {
             window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
         }
+    }
+
+    /** A digital pedida de novo para abrir a saúde: cancelar deixa a tela do PIN. */
+    private fun askHealthBiometric(onSuccess: () -> Unit) {
+        val prompt =
+            BiometricPrompt(
+                this,
+                ContextCompat.getMainExecutor(this),
+                object : BiometricPrompt.AuthenticationCallback() {
+                    override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) = onSuccess()
+                },
+            )
+        prompt.authenticate(
+            BiometricPrompt.PromptInfo
+                .Builder()
+                .setTitle("Abrir a saúde")
+                .setNegativeButtonText("Usar o PIN")
+                .setAllowedAuthenticators(BIOMETRIC_STRONG)
+                .build(),
+        )
     }
 
     /** A digital só destrava a tela; cancelar volta para o PIN. */

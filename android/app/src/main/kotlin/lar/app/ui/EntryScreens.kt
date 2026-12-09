@@ -29,6 +29,8 @@ internal class EntryActions(
     val askBiometric: () -> Unit,
     val leave: () -> Unit,
     val reconnect: () -> Unit,
+    /** Abre a ficha de emergência das crianças com a opção ligada, sem PIN (ADR 0044). */
+    val openEmergency: () -> Unit = {},
 )
 
 @Composable
@@ -36,6 +38,8 @@ internal fun LockedContent(
     screen: Screen.Locked,
     canUseBiometric: Boolean,
     actions: EntryActions,
+    /** Há alguém na cópia da ficha: o atalho só aparece então. */
+    emergency: Boolean = false,
 ) {
     // O PIN não vai para o estado salvo do Android.
     var pin by remember { mutableStateOf("") }
@@ -72,6 +76,15 @@ internal fun LockedContent(
                 "Muitos erros. Você pode sair deste celular e conectar de novo com sua senha.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        if (emergency) {
+            LarButton(
+                "Ficha de emergência",
+                actions.openEmergency,
+                Modifier.fillMaxWidth(),
+                LarButtonVariant.Secondary,
+                icon = R.drawable.ms_medication,
             )
         }
         LarButton(

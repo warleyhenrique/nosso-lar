@@ -30,6 +30,9 @@ const val DOCUMENT_TYPE = "document_type"
 const val DOCUMENT = "document"
 const val ATTACHMENT = "attachment"
 const val KEEP_OFFLINE = "keep_offline"
+const val EMERGENCY_CARD = "emergency_card"
+const val HEALTH_PROFILE = "health_profile"
+const val HEALTH_PROFESSIONAL = "health_professional"
 
 /** Sem este campo ainda não há o que mostrar. */
 private fun mainField(entity: String) =
@@ -41,6 +44,7 @@ private fun mainField(entity: String) =
         REMINDER -> "origin"
         REMINDER_ACK -> "occurrence_at"
         DOCUMENT -> "person_ids"
+        EMERGENCY_CARD, HEALTH_PROFILE -> "person_id"
         ATTACHMENT -> "blob_id"
         KEEP_OFFLINE -> "attachment_id"
         else -> "name"
@@ -70,6 +74,9 @@ private fun refusedNew(
         // O nome aqui seria o id da pessoa.
         DOCUMENT -> "Um documento não entrou na casa."
         ATTACHMENT -> "Um arquivo não entrou na casa."
+        EMERGENCY_CARD -> "A ficha de emergência não entrou na casa."
+        HEALTH_PROFILE -> "O perfil de saúde não entrou na casa."
+        HEALTH_PROFESSIONAL -> "O profissional “$name” não entrou na casa."
         // Outro aparelho da mesma pessoa já tinha marcado: a marca dele chega pelo pull.
         KEEP_OFFLINE -> null
         // Quem saiu dos avisados não marca mais: não há o que dizer.

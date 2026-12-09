@@ -74,7 +74,7 @@ Spec escrita em `modulos/saude.md` (09/12/2026). Decidido: dono e responsáveis 
 
 | # | Fatia | Spec | Pronta quando | Situação |
 |---|---|---|---|---|
-| F2.1 | **Perfil, profissionais e ficha de emergência**, com impressão em A4 e ficha sem login | `modulos/saude.md` | Critérios 1 a 10 da F2.1 passam; o Warley abre a ficha do Davi sem conexão | Pendente |
+| F2.1 | **Perfil, profissionais e ficha de emergência**, com impressão em A4 e ficha sem login | `modulos/saude.md` | Critérios 1 a 10 da F2.1 passam; o Warley abre a ficha do Davi sem conexão | Aguardando teste |
 | F2.2 | **Consultas e exames**, com eventos de saúde mascarados na agenda | `modulos/saude.md` | Critérios 1 a 9 da F2.2 passam | Pendente |
 | F2.3 | **Vacinas**: carteira, calendário nacional, aviso de atraso, impressão | `modulos/saude.md`, ADR 0042 | Critérios 1 a 8 da F2.3 passam e o Warley confere a tabela contra a Instrução Normativa em vigor | Pendente |
 | F2.4 | **Remédios, doses e reforço**; remédio "se precisar" | `modulos/saude.md`, `07-lembretes.md` | Critérios 1 a 10 da F2.4 passam; o alarme toca nos dois celulares em modo avião | Pendente |

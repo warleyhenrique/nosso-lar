@@ -5,6 +5,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import lar.api.model.HelloUser
 import lar.app.data.LocalStore
+import lar.app.health.HealthLock
 import lar.app.network.House
 import lar.app.network.HouseException
 import lar.app.network.normalizeHost
@@ -68,8 +69,13 @@ class AppFlow(
     private val house: House,
     private val store: LocalStore,
     private val pinHasher: PinHasher,
+    /** Relógio que não volta nem muda com a hora do celular: a trava da saúde mede o tempo parado. */
+    monotonic: () -> Long = { System.nanoTime() / 1_000_000 },
+    // Por último, para os testes passarem o relógio como lambda final.
     private val clock: () -> Long = System::currentTimeMillis,
 ) {
+    /** A saúde pede o PIN ou a digital de novo depois de 15 minutos parada. */
+    val healthLock = HealthLock(monotonic)
     private val state = MutableStateFlow<Screen>(Screen.Loading)
     val screen: StateFlow<Screen> = state.asStateFlow()
 
@@ -204,6 +210,32 @@ class AppFlow(
         state.value = locked(next, if (wait > 0) waitMessage(wait) else "PIN errado.")
     }
 
+    /**
+     * O PIN pedido de novo para abrir a saúde: não muda de tela, mas conta os erros e a espera como
+     * o desbloqueio. Devolve o que dizer, ou nulo se o PIN estava certo.
+     */
+    fun confirmHealth(pin: String): String? {
+        val saved = data ?: return "Algo deu errado. Tente de novo."
+        val now = clock()
+        if (saved.pinWaitUntil > now) return waitMessage(saved.pinWaitUntil - now)
+        val salt = Base64.getDecoder().decode(saved.pinSalt)
+        val expected = Base64.getDecoder().decode(saved.pinHash)
+        if (MessageDigest.isEqual(pinHasher.hash(salt + pin.encodeToByteArray()), expected)) {
+            keep(saved.copy(pinFailures = 0, pinWaitUntil = 0))
+            healthLock.confirm()
+            return null
+        }
+        val failures = saved.pinFailures + 1
+        val wait = PinPolicy.waitMillis(failures)
+        keep(saved.copy(pinFailures = failures, pinWaitUntil = if (wait > 0) now + wait else 0))
+        return if (wait > 0) waitMessage(wait) else "PIN errado."
+    }
+
+    /** A digital reconhecida para abrir a saúde. */
+    fun confirmHealthByBiometric() = healthLock.confirm()
+
+    fun biometricEnabled(): Boolean = data?.biometric == true
+
     /** PIN certo ou digital reconhecida. */
     fun unlocked() {
         val saved = data ?: return
@@ -213,6 +245,7 @@ class AppFlow(
 
     fun lock() {
         val saved = data ?: return
+        healthLock.lock()
         if (saved.pinHash != null && state.value !is Screen.Disconnected) state.value = locked(saved)
     }
 
@@ -261,6 +294,8 @@ class AppFlow(
     private fun enter() {
         val saved = data ?: return
         store.openDatabase(saved)
+        // Destravar o app conta como confirmar a saúde.
+        healthLock.confirm()
         state.value = Screen.Home(saved.userName, saved.homeName)
     }
 
@@ -276,6 +311,7 @@ class AppFlow(
     }
 
     private fun forget() {
+        healthLock.lock()
         store.wipe()
         data = null
     }

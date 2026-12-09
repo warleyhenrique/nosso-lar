@@ -26,6 +26,8 @@ import lar.app.files.PhotoSync
 import lar.app.files.Photos
 import lar.app.files.referencedPhotos
 import lar.app.files.sendOpenings
+import lar.app.health.EmergencyFiles
+import lar.app.health.rebuildEmergencyCopy
 import lar.app.network.HouseException
 import lar.app.network.HttpHouse
 import lar.app.push.RoomPushMeta
@@ -87,6 +89,7 @@ object Syncer {
                         FileWorker.cancel(context)
                         Attachments.clear(context)
                         FileOps.dropShared(context, everything = true)
+                        EmergencyFiles.of(context).deleteAll()
                     }
                     dao.put(LocalMeta(MetaKeys.USER_ID, me.userId.toString()))
                     if (me.role.value == "admin") {
@@ -114,6 +117,7 @@ object Syncer {
                     Log.w("NossoLar", "endereço de push não enviado: ${error.javaClass.simpleName}")
                 }
                 settleFiles(context, database, attachments)
+                settleEmergency(context, database, house, vault.host, vault.token)
                 dao.put(LocalMeta(MetaKeys.LAST_OK, System.currentTimeMillis().toString()))
                 dao.clear(MetaKeys.FAILED)
                 // O que chegou pode ter encerrado, mudado ou criado um alarme.
@@ -133,6 +137,8 @@ object Syncer {
                     SyncScheduler.cancel(context)
                     SyncOutcome.Revoked
                 } else {
+                    // O que já chegou pode ter desligado a ficha ou revogado alguém: a cópia acompanha.
+                    runCatching { rebuildEmergencyCopy(context, database) }
                     dao.put(LocalMeta(MetaKeys.FAILED, "1"))
                     SyncOutcome.Failed
                 }
@@ -191,4 +197,32 @@ object Syncer {
         if (Attachments.hasWork(database)) FileWorker.enqueue(context)
         Attachments.changed()
     }
+
+    /** A ficha sem login: sobem as aberturas anotadas e a cópia é refeita com o que chegou. */
+    private suspend fun settleEmergency(
+        context: Context,
+        database: LarDatabase,
+        house: HttpHouse,
+        host: String,
+        token: String,
+    ) {
+        val copy = EmergencyFiles.of(context)
+        try {
+            copy.openings().chunked(EMERGENCY_BATCH).forEach { batch ->
+                copy.removeOpenings(house.sendEmergencyOpenings(host, token, batch).toSet())
+            }
+        } catch (error: Exception) {
+            if (error is CancellationException) throw error
+            // Os dados já foram; as aberturas vão no próximo sync.
+            Log.w("NossoLar", "aberturas da ficha não enviadas: ${error.javaClass.simpleName}")
+        }
+        try {
+            rebuildEmergencyCopy(context, database)
+        } catch (error: Exception) {
+            // Sem refazer, a cópia antiga fica; o próximo sync tenta de novo.
+            Log.e("NossoLar", "cópia da ficha não refeita: ${error.javaClass.name}")
+        }
+    }
 }
+
+private const val EMERGENCY_BATCH = 200
