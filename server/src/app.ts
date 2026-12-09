@@ -25,6 +25,7 @@ import { helloRoutes } from './modules/hello/routes.js';
 import { listRoutes } from './modules/lists/routes.js';
 import { peopleRoutes } from './modules/people/routes.js';
 import { eventRoutes } from './modules/events/routes.js';
+import { searchRoutes } from './modules/search/routes.js';
 import { reminderRoutes } from './modules/reminders/routes.js';
 import { serverStatusRoutes } from './modules/server-status/routes.js';
 import { taskRoutes } from './modules/tasks/routes.js';
@@ -121,6 +122,7 @@ export async function buildApp({
   await app.register(reminderRoutes, { prefix: '/api/v1', db, now, contract });
   await app.register(documentRoutes, { prefix: '/api/v1', db, now, contract });
   await app.register(attachmentRoutes, { prefix: '/api/v1', db, now, contract, thumbnail });
+  await app.register(searchRoutes, { prefix: '/api/v1', db, now, contract });
   await app.register(userRoutes, { prefix: '/api/v1', db, now, hashParams, contract });
   await app.register(syncRoutes, { prefix: '/api/v1', db, now, contract });
   await app.register(serverStatusRoutes, { prefix: '/api/v1', now, contract, statusDir });
