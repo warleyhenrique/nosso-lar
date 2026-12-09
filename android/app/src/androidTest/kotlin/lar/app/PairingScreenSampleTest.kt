@@ -49,6 +49,8 @@ class PairingScreenSampleTest {
     @get:Rule
     val compose = createComposeRule()
 
+    private var dark = false
+
     private val ana = person(1, "Ana", "A", "person.1", Role.admin)
     private val bruno = person(2, "Bruno", "B", "person.2", Role.member)
     private val who = Screen.Who("lar.exemplo.com", "Casa Souza", listOf(ana, bruno))
@@ -79,7 +81,7 @@ class PairingScreenSampleTest {
     )
 
     private fun show(content: @Composable () -> Unit) {
-        compose.setContent { LarTheme { content() } }
+        compose.setContent { LarTheme(dark) { content() } }
     }
 
     private fun png(name: String) {
@@ -247,5 +249,12 @@ class PairingScreenSampleTest {
         show { OfferBiometricContent(false, actions) }
         compose.onNodeWithText("Usar a digital").assertDoesNotExist()
         called("biometric false")
+    }
+
+    @Test
+    fun enderecoNoEscuro() {
+        dark = true
+        show { ConnectContent(Screen.Connect(), false, actions) }
+        png("parear-endereco-escuro.png")
     }
 }

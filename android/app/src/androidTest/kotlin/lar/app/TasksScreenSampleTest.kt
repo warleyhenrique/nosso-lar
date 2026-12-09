@@ -123,9 +123,11 @@ class TasksScreenSampleTest {
     @get:Rule
     val compose = createComposeRule()
 
+    private var dark = false
+
     private fun show(state: HomeState) {
         compose.setContent {
-            LarTheme {
+            LarTheme(dark) {
                 Surface(Modifier.fillMaxSize()) {
                     Column {
                         Box(Modifier.weight(1f)) {
@@ -252,5 +254,12 @@ class TasksScreenSampleTest {
         show(family.copy(tasks = emptyList()))
         compose.onNodeWithText("Comece pelo que se repete: lixo, contas, mochila.").assertIsDisplayed()
         png("tarefas-vazia.png")
+    }
+
+    @Test
+    fun tarefasNoEscuro() {
+        dark = true
+        show(family)
+        png("tarefas-escuro.png")
     }
 }

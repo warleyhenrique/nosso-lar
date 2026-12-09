@@ -114,9 +114,11 @@ class ListsScreenSampleTest {
     @get:Rule
     val compose = createComposeRule()
 
+    private var dark = false
+
     private fun show(state: HomeState) {
         compose.setContent {
-            LarTheme {
+            LarTheme(dark) {
                 Surface(Modifier.fillMaxSize()) {
                     Column {
                         Box(Modifier.weight(1f)) {
@@ -176,5 +178,12 @@ class ListsScreenSampleTest {
         compose.onAllNodesWithContentDescription("Arrastar para mudar a ordem").assertCountEquals(0)
         compose.onNodeWithContentDescription("Adicionar").assertExists()
         png("listas-crianca.png")
+    }
+
+    @Test
+    fun listasNoEscuro() {
+        dark = true
+        show(family)
+        png("listas-escuro.png")
     }
 }

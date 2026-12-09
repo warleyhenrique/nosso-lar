@@ -172,9 +172,11 @@ class FamilyScreenSampleTest {
     @get:Rule
     val compose = createComposeRule()
 
+    private var dark = false
+
     private fun show(state: HomeState) {
         compose.setContent {
-            LarTheme {
+            LarTheme(dark) {
                 Surface(Modifier.fillMaxSize()) {
                     Column {
                         Box(Modifier.weight(1f)) {
@@ -293,5 +295,14 @@ class FamilyScreenSampleTest {
         show(family.copy(failed = true, pending = 2))
         compose.onNodeWithText("Sem conexão com a casa. 2 mudanças esperando a VPN.").assertIsDisplayed()
         png("familia-sem-conexao.png")
+    }
+
+    @Test
+    fun familiaNoEscuro() {
+        dark = true
+        show(family)
+        png("familia-escuro.png")
+        compose.onNodeWithText("mãe · 38 anos").performClick()
+        png("pessoa-ana-escuro.png")
     }
 }

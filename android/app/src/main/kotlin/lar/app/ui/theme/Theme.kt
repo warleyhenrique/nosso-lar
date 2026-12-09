@@ -1,5 +1,6 @@
 package lar.app.ui.theme
 
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -21,11 +22,15 @@ object LarTheme {
     val mono: TextStyle = monoSm
 }
 
+/** `dark` segue a configuração do app, que a Aparência de Ajustes muda (docs/modulos/ajustes.md). */
 @Composable
-fun LarTheme(content: @Composable () -> Unit) {
-    CompositionLocalProvider(LocalLarColors provides larColors) {
+fun LarTheme(
+    dark: Boolean = isSystemInDarkTheme(),
+    content: @Composable () -> Unit,
+) {
+    CompositionLocalProvider(LocalLarColors provides if (dark) larDarkColors else larColors) {
         MaterialTheme(
-            colorScheme = lightScheme,
+            colorScheme = if (dark) darkScheme else lightScheme,
             typography = larTypography,
             shapes = larShapes,
             content = content,

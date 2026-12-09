@@ -9,6 +9,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -24,6 +25,7 @@ import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import lar.app.settings.Appearance
 import lar.app.settings.BackupSummary
 import lar.app.settings.packBackup
 import lar.app.sync.LocalRow
@@ -41,6 +43,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import java.time.Instant
 import java.time.ZoneId
+import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 /** Quinta, 10/06/2027, 12:00 na casa. */
@@ -115,9 +118,11 @@ class RemindersScreenSampleTest {
     @get:Rule
     val compose = createComposeRule()
 
+    private var dark = false
+
     private fun show(content: @Composable () -> Unit) {
         compose.setContent {
-            LarTheme {
+            LarTheme(dark) {
                 Surface(Modifier.fillMaxSize()) {
                     Column {
                         Box(Modifier.weight(1f)) { content() }
@@ -246,5 +251,25 @@ class RemindersScreenSampleTest {
         compose.onNodeWithText("Servidor da casa").assertDoesNotExist()
         compose.onNodeWithText("0.14.0 (57)").assertDoesNotExist()
         png("ajustes-membro.png")
+    }
+
+    // Critérios 10 e 16 de docs/modulos/ajustes.md: o membro também escolhe.
+    @Test
+    fun aparenciaNoEscuro() {
+        dark = true
+        val chosen = mutableListOf<Appearance>()
+        show {
+            SettingsContent(
+                family.copy(role = "member"),
+                AlarmHealth(),
+                appearance = Appearance.Dark,
+                chooseAppearance = { chosen += it },
+            ) {}
+        }
+        png("ajustes-escuro.png")
+        compose.onNodeWithText("Igual ao celular").performScrollTo().performClick()
+        compose.onNodeWithText("Escuro").assertIsSelected()
+        png("ajustes-aparencia-escuro.png")
+        assertEquals(listOf(Appearance.System), chosen)
     }
 }

@@ -30,6 +30,7 @@ import lar.app.files.keptOverLimit
 import lar.app.files.pinnedFiles
 import lar.app.files.sizeText
 import lar.app.lists.isChild
+import lar.app.settings.Appearance
 import lar.app.settings.backupLines
 import lar.app.settings.diskText
 import lar.app.settings.unpackBackup
@@ -128,7 +129,7 @@ private fun FileSpace(
     }
 }
 
-/** Ajustes (docs/modulos/ajustes.md): este celular, o servidor para o admin, lembretes e arquivos. */
+/** Ajustes (docs/modulos/ajustes.md): este celular, o servidor para o admin, lembretes, arquivos e Aparência. */
 @Composable
 internal fun SettingsContent(
     state: HomeState,
@@ -137,6 +138,8 @@ internal fun SettingsContent(
     host: String? = null,
     now: Instant = Instant.now(),
     update: () -> Unit = {},
+    appearance: Appearance = Appearance.System,
+    chooseAppearance: (Appearance) -> Unit = {},
     birthdays: (Boolean) -> Unit,
 ) {
     val context = LocalContext.current
@@ -180,6 +183,20 @@ internal fun SettingsContent(
             icon = R.drawable.ms_settings,
         )
         if (!isChild(state.role)) FileSpace(state, fileLimit)
+        AppearanceChoice(appearance, chooseAppearance)
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun AppearanceChoice(
+    chosen: Appearance,
+    choose: (Appearance) -> Unit,
+) {
+    Text("Aparência", style = MaterialTheme.typography.titleMedium)
+    Muted("Vale só para este celular.")
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(LarTheme.spacing.sm)) {
+        Appearance.entries.forEach { LarFilterChip(it.label, chosen == it, { choose(it) }) }
     }
 }
 
