@@ -94,7 +94,7 @@ Um por pessoa, criado quando alguém abre a saúde dela pela primeira vez.
 | Situação | O que aparece |
 |---|---|
 | Perfil novo | "Nada guardado da saúde de Davi ainda. Comece pelas alergias e pelo plano." |
-| Pessoa sem responsável | "Ninguém responde pela saúde de Helena. Peça à Ana para definir em Família." |
+| Pessoa sem responsável | "Ninguém responde pela saúde de Helena. Peça a um admin para definir em Família." |
 | Ficha sem alergias | "Nenhuma alergia registrada." (não "sem alergias": o dado pode só não ter sido preenchido) |
 | Saúde travada na web | "Confirme sua senha para abrir a saúde." |
 | Plano sem documento | "Sem plano ligado. Guarde a carteirinha em Documentos e escolha aqui." |

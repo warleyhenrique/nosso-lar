@@ -66,6 +66,7 @@ import {
 import type { CardDraft } from './health-rules';
 import { errorMessage, OFFLINE } from './messages';
 import { shownName } from './people';
+import { cx, FOCUS } from './ui/cx';
 
 export const HEALTH_PATH = '/saude';
 export const healthPrintPath = (personId: string) => `/saude/${personId}/ficha/imprimir`;
@@ -202,7 +203,7 @@ export function HealthScreen({ onExpired }: { onExpired: () => void }) {
                     type="button"
                     aria-current={chosen === person.id ? 'true' : undefined}
                     onClick={() => setChosen(person.id)}
-                    className="w-full cursor-pointer rounded-lg text-left hover:bg-surface-container aria-[current=true]:bg-secondary-container"
+                    className={cx('w-full cursor-pointer rounded-lg text-left hover:bg-surface-container aria-[current=true]:bg-secondary-container', FOCUS)}
                   >
                     <ListRow
                       start={
@@ -403,7 +404,7 @@ function PersonHealth({
                 )}
                 <a
                   href={healthPrintPath(person.id)}
-                  className="inline-flex min-h-11 items-center rounded-full px-5 text-label-lg text-primary hover:bg-surface-container"
+                  className={cx('inline-flex min-h-11 items-center rounded-full px-5 text-label-lg text-primary hover:bg-surface-container', FOCUS)}
                   target="_blank"
                   rel="noreferrer"
                 >
@@ -460,10 +461,10 @@ function PersonHealth({
                       support={[item.specialty, item.phone, item.location].filter(Boolean).join(' · ') || undefined}
                       end={
                         <span className="flex gap-1">
-                          <LarButton size="sm" variant="ghost" onClick={() => setProfessional(item)}>
+                          <LarButton size="sm" variant="ghost" aria-label={`Editar ${item.name}`} onClick={() => setProfessional(item)}>
                             Editar
                           </LarButton>
-                          <LarButton size="sm" variant="ghost" onClick={() => setRemoving(item)}>
+                          <LarButton size="sm" variant="ghost" aria-label={`Apagar ${item.name}`} onClick={() => setRemoving(item)}>
                             Apagar
                           </LarButton>
                         </span>
@@ -540,8 +541,8 @@ function PersonHealth({
             await run(() => deleteHealthProfessional(target.id));
           }}
         >
-          {removing.person_ids.length > 1 && removing.person_ids.some((id) => id !== person.id)
-            ? `${removing.name} deixa de ser ligado a ${name}.`
+          {removing.person_ids.length > 1
+            ? `${removing.name} sai da lista de profissionais de todas as pessoas ligadas que você vê.`
             : `${removing.name} sai da lista de profissionais.`}
         </ConfirmDialog>
       )}
@@ -611,7 +612,7 @@ function CardForm({
         {draft.contacts.map((row, i) => (
           <div key={i} className="grid gap-2 sm:grid-cols-[1fr_1fr_1fr_auto] sm:items-end">
             <LarSelect
-              label="Quem"
+              label={`Quem (contato ${i + 1})`}
               value={row.kind === 'person' ? row.personId : '_typed'}
               onChange={(event) => {
                 const value = event.target.value;
@@ -634,13 +635,13 @@ function CardForm({
             {row.kind === 'typed' ? (
               <>
                 <LarTextField
-                  label="Nome"
+                  label={`Nome (contato ${i + 1})`}
                   maxLength={120}
                   value={row.name}
                   onChange={(event) => set({ contacts: draft.contacts.map((c, j) => (j === i ? { ...c, name: event.target.value } : c)) })}
                 />
                 <LarTextField
-                  label="Telefone"
+                  label={`Telefone (contato ${i + 1})`}
                   type="tel"
                   maxLength={40}
                   value={row.phone}
