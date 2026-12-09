@@ -59,6 +59,7 @@ import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.toggleableState
@@ -575,7 +576,7 @@ private fun ItemRow(
     val asked = requester?.let(::shownName)
     // O que o toque longo e a alça de arrastar fazem, para quem usa o TalkBack.
     val rowActions =
-        buildList {
+        buildList<CustomAccessibilityAction> {
             fun action(
                 label: String,
                 run: () -> Unit,
@@ -618,11 +619,12 @@ private fun ItemRow(
                     Modifier
                         .combinedClickable(
                             role = Role.Checkbox,
-                            onLongClickLabel = "Mais opções",
+                            onLongClickLabel = if (editable) "Mais opções" else null,
                             onClick = toggle,
-                            onLongClick = { if (editable) menu = true },
+                            onLongClick = if (editable) ({ menu = true }) else null,
                         ).semantics {
                             toggleableState = ToggleableState(done)
+                            if (child) disabled()
                             // Sem toque longo nem arrastar: o TalkBack acha o resto nas ações da linha.
                             customActions = rowActions
                         },
