@@ -140,7 +140,7 @@ class AppFlowTest {
     }
 
     @Test
-    fun `travado, abre o banco antes do PIN; sem cofre ou sem PIN, nao abre`() =
+    fun `travado abre o banco antes do PIN, e sem cofre nao abre`() =
         runTest {
             flow.start()
             assertEquals(false, flow.warmUp())
