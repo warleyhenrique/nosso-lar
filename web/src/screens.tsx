@@ -1,9 +1,9 @@
 import type { FormEvent, ReactNode } from 'react';
 import { useEffect, useLayoutEffect, useState } from 'react';
 import { changePassword, login } from './api';
-import type { Me } from './api';
+import type { Me, SearchResult } from './api';
 import { AGENDA_PATH, AgendaScreen } from './agenda';
-import { LarButton, LarCard, LarCheckbox, LarTextField, Notice } from './components';
+import { CommandPalette, LarButton, LarCard, LarCheckbox, LarTextField, Notice } from './components';
 import { DOCUMENTS_PATH, DocumentsScreen } from './documents';
 import { LISTS_PATH, ListsScreen } from './lists';
 import { BrandMark } from './icons';
@@ -12,6 +12,8 @@ import { errorMessage, MISMATCH, OFFLINE } from './messages';
 import { PeopleSection } from './people';
 import { REMINDERS_PATH, RemindersScreen } from './reminders';
 import { SETTINGS_PATH, SettingsScreen } from './settings';
+import { targetOf } from './search-rules';
+import { wallOf } from './recurrence';
 import { Shell } from './shell';
 import { TASKS_PATH, TasksScreen } from './tasks';
 import { TodayScreen } from './today';
@@ -171,6 +173,9 @@ export function ChangePasswordScreen({
 
 const TODAY_PATH = '/';
 const DEVICES_PATH = '/familia/celulares';
+/** Hoje, no fuso deste navegador. */
+const todayKey = () => wallOf(new Date().toISOString(), Intl.DateTimeFormat().resolvedOptions().timeZone).date;
+
 const PRINT_PATH = /^\/listas\/([0-9a-fA-F-]+)\/imprimir$/;
 
 // Um endereço desconhecido vai para o Hoje.
@@ -235,8 +240,8 @@ export function HomeScreen({
       event.preventDefault();
       if (!document.querySelector('dialog[open]')) setSearching(true);
     };
-    window.addEventListener('keydown', press);
-    return () => window.removeEventListener('keydown', press);
+    document.addEventListener('keydown', press);
+    return () => document.removeEventListener('keydown', press);
   }, []);
 
   function navigate(to: string) {

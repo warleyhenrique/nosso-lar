@@ -111,7 +111,10 @@ export function PeopleSection({
   me,
   onExpired,
   onSelfChanged = () => {},
+  openId = '',
 }: {
+  /** Vindo da Busca em tudo: a pessoa a abrir. */
+  openId?: string;
   me: Me;
   onExpired: () => void;
   onSelfChanged?: () => void;
@@ -119,7 +122,7 @@ export function PeopleSection({
   const [data, setData] = useState<Data | null>(null);
   const [error, setError] = useState('');
   const [editing, setEditing] = useState<Person | 'new' | null>(null);
-  const [chosenId, setSelectedId] = useState('');
+  const [chosenId, setSelectedId] = useState(openId);
   const [groupId, setGroupId] = useState('');
   /** Por que "Apagar" não segue; aparece junto do botão, que fica longe do alto da página. */
   const [refusal, setRefusal] = useState('');

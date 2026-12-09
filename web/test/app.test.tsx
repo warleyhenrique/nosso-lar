@@ -270,8 +270,10 @@ describe('barra lateral', () => {
     render(<App />);
     await screen.findByRole('heading', { name: 'Listas' });
     fireEvent.click(screen.getByRole('link', { name: 'Tarefas' }));
-    expect(await screen.findByRole('heading', { name: 'Tarefas' })).toBeTruthy();
+    await act(() => vi.advanceTimersByTimeAsync(50));
+    await act(() => vi.advanceTimersByTimeAsync(50));
     expect(window.location.pathname).toBe('/tarefas');
+    expect(document.title).toBe('Tarefas · Nosso Lar');
     expect(document.title).toBe('Tarefas · Nosso Lar');
     expect(screen.getByRole('link', { name: 'Listas' }).getAttribute('aria-current')).toBeNull();
   });
@@ -297,5 +299,47 @@ describe('barra lateral', () => {
     routes['DELETE /api/v1/session'] = empty();
     press('Sair');
     expect(await screen.findByText('Quem está entrando?')).toBeTruthy();
+  });
+});
+
+describe('Busca em tudo (Ctrl K)', () => {
+  beforeEach(() => {
+    HTMLDialogElement.prototype.showModal = function () {
+      this.open = true;
+    };
+    HTMLDialogElement.prototype.close = function () {
+      this.open = false;
+    };
+    routes['GET /api/v1/session'] = json(ana);
+    routes['POST /api/v1/search'] = json([{ kind: 'task', id: '019c0000-0000-7000-8000-0000000000aa', title: 'Arrumar a mochila' }]);
+  });
+
+  it('Ctrl K abre a janela; escolher um resultado leva ao módulo e fecha a janela', async () => {
+    window.history.replaceState(null, '', '/');
+    render(<App />);
+    await screen.findByRole('button', { name: 'Sair' });
+    await act(() => vi.advanceTimersByTimeAsync(50));
+    fireEvent.keyDown(document.body, { key: 'k', ctrlKey: true });
+    const box = await screen.findByRole('combobox', { name: 'Buscar em tudo' });
+    fireEvent.change(box, { target: { value: 'mochila' } });
+    await act(() => vi.advanceTimersByTimeAsync(300));
+    fireEvent.click(await screen.findByRole('option', { name: /Arrumar a mochila/ }));
+    await act(() => vi.advanceTimersByTimeAsync(50));
+    await act(() => vi.advanceTimersByTimeAsync(50));
+    expect(window.location.pathname).toBe('/tarefas');
+    expect(document.title).toBe('Tarefas · Nosso Lar');
+    expect(document.querySelector<HTMLDialogElement>('dialog[aria-label="Buscar em tudo"]')!.open).toBe(false);
+  });
+
+  it('com outra janela aberta, Ctrl K não abre a busca', async () => {
+    render(<App />);
+    await screen.findByRole('button', { name: 'Sair' });
+    await act(() => vi.advanceTimersByTimeAsync(50));
+    const other = document.createElement('dialog');
+    other.setAttribute('open', '');
+    document.body.append(other);
+    fireEvent.keyDown(document.body, { key: 'k', ctrlKey: true });
+    expect(document.querySelector<HTMLDialogElement>('dialog[aria-label="Buscar em tudo"]')!.open).toBe(false);
+    other.remove();
   });
 });

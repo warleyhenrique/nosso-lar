@@ -59,7 +59,7 @@ Objetivo: a família usa agenda, listas e tarefas no lugar do que usa hoje.
 | F1.8a | **Atualização do app pelo servidor** (ADR 0029 e 0035). `publish-apk`, download pelo app e o aviso de versão nova no Hoje | `08-operacao.md` | Uma versão nova do app chega aos dois celulares pelo aviso "Tem uma versão nova do app"; o critério 8 de `modulos/hoje.md` passa | Pronta em 2026-12-08 |
 | F1.8b | **Ajustes.** Tela na web e no app: situação do servidor e do backup (admin) e versão do app | `modulos/ajustes.md` | A Ana vê o backup, o disco e a versão publicada na web e no app; o Bruno não vê o que é do servidor | Aguardando teste |
 | F1.8c | **Modo escuro** na web e no app, com "Aparência" em Ajustes | `design/tokens.md` | O contraste do escuro passa nos testes e o Warley confere no celular e na web | Aguardando teste |
-| F1.8d | **Busca em tudo (Ctrl K)** na web | `modulos/busca.md` | Ctrl K acha o que o usuário pode ver, e só isso | Em andamento |
+| F1.8d | **Busca em tudo (Ctrl K)** na web | `modulos/busca.md` | Ctrl K acha o que o usuário pode ver, e só isso | Aguardando teste |
 | F1.8e | **Revisão de textos e acessibilidade** | `01-glossario.md`, `design/` | Revisão registrada no PR e uma volta do Warley com o TalkBack | Pendente |
 | F1.8f | **Alinhamento dos cartões** no app: o conteúdo a 16 dp das bordas em todos os cartões e o "Apagar" das janelas na linha dos botões, à esquerda | `design/componentes.md` | Nos PNGs do CI e no celular, nada colado na borda e o texto na mesma coluna | Aguardando teste |
 
