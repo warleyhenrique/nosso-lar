@@ -145,6 +145,11 @@ internal fun HealthContent(
         BackHandler(enabled = page.isNotEmpty()) {
             page = if (parts[0] == "profile" || !sees) "" else "profile:${person?.id}"
         }
+        // Perdeu o direito de ver o perfil com ele aberto: fica só a ficha de emergência.
+        if (parts[0].isNotEmpty() && !sees && parts[0] != "ficha") {
+            LaunchedEffect(page) { page = "ficha:${person?.id}" }
+            return@HealthGate
+        }
         val go: (String) -> Unit = { page = it }
         val professional = state.professionals.find { it.id == parts.getOrNull(2) }
         when {
@@ -193,7 +198,7 @@ internal fun HealthGate(
     ) { content() }
 }
 
-private const val WATCH_EVERY = 5_000L
+private const val WATCH_EVERY = 1_000L
 
 @Composable
 private fun HealthLocked(

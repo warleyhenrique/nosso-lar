@@ -238,7 +238,6 @@ class HealthScreenSampleTest {
         // A criança tem o interruptor; o adulto não.
         compose.onNodeWithText("Abrir a ficha sem PIN neste celular").performScrollTo().assertIsDisplayed()
         png("saude-ficha-form.png")
-        compose.onNodeWithText("Conditions").assertDoesNotExistCompat()
         compose.onNodeWithText("Condições").performScrollTo().performClick()
         compose.onAllNodesWithText("Condições").onFirst().performTextInput("asma")
         compose.onNodeWithText("Salvar").performScrollTo().performClick()

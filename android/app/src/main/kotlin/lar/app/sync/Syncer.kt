@@ -137,6 +137,8 @@ object Syncer {
                     SyncScheduler.cancel(context)
                     SyncOutcome.Revoked
                 } else {
+                    // O que já chegou pode ter desligado a ficha ou revogado alguém: a cópia acompanha.
+                    runCatching { rebuildEmergencyCopy(context, database) }
                     dao.put(LocalMeta(MetaKeys.FAILED, "1"))
                     SyncOutcome.Failed
                 }
@@ -209,7 +211,8 @@ object Syncer {
             copy.openings().chunked(EMERGENCY_BATCH).forEach { batch ->
                 copy.removeOpenings(house.sendEmergencyOpenings(host, token, batch).toSet())
             }
-        } catch (error: HouseException) {
+        } catch (error: Exception) {
+            if (error is CancellationException) throw error
             // Os dados já foram; as aberturas vão no próximo sync.
             Log.w("NossoLar", "aberturas da ficha não enviadas: ${error.javaClass.simpleName}")
         }

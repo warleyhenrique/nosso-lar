@@ -16,6 +16,12 @@ fun rebuildEmergencyCopy(
     context: Context,
     database: LarDatabase,
     today: LocalDate = today(),
+) = synchronized(EmergencyCopy.LOCK) { rebuildLocked(context, database, today) }
+
+private fun rebuildLocked(
+    context: Context,
+    database: LarDatabase,
+    today: LocalDate,
 ) {
     val copy = EmergencyFiles.of(context)
     val dao = database.sync()

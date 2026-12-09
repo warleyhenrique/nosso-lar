@@ -173,7 +173,15 @@ internal fun EmergencyLockedContent(
     var chosen by rememberSaveable { mutableStateOf<String?>(entries.singleOrNull()?.personId) }
     val entry = entries.find { it.personId == chosen }
     // Cada vez que uma ficha aparece, a abertura fica anotada.
-    LaunchedEffect(entry?.personId) { entry?.let(opened) }
+    // Girar a tela refaz o efeito; quem já foi anotado nesta abertura não é anotado de novo.
+    var logged by rememberSaveable { mutableStateOf<String?>(null) }
+    LaunchedEffect(entry?.personId) {
+        val id = entry?.personId
+        if (entry != null && id != logged) {
+            logged = id
+            opened(entry)
+        }
+    }
     BackHandler { if (entry != null && entries.size > 1) chosen = null else back() }
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         Column(

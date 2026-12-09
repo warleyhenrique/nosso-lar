@@ -173,7 +173,8 @@ class EmergencyCopy(
             File(outbox.path + ".new").delete()
         }
 
-    private companion object {
+    companion object {
+        /** Uma só trava para a cópia e a fila: refazer a cópia também a toma (leitura do banco inclusa). */
         val LOCK = Any()
     }
 }
