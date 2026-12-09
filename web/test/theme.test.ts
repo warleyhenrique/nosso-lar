@@ -48,6 +48,11 @@ const TEXT_PAIRS: [string, string][] = [
   ['on-warning', 'warning'],
   ['on-warning-container', 'warning-container'],
   ['inverse-primary', 'inverse-surface'],
+  ['on-surface-variant', 'surface-container-low'],
+  ['primary', 'surface'],
+  ['primary', 'surface-container'],
+  ['primary', 'surface-container-low'],
+  ['on-surface', 'surface-container-high'],
 ];
 
 describe('contraste do tema', () => {

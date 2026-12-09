@@ -137,6 +137,12 @@ const APPEARANCES: { value: Appearance; label: string }[] = [
 /** Não depende da casa: aparece mesmo sem resposta. */
 function AppearanceCard() {
   const [appearance, setAppearance] = useState(readAppearance);
+  // Escolhida noutra aba: a marca acompanha o tema, que public/appearance.js já trocou.
+  useEffect(() => {
+    const refresh = () => setAppearance(readAppearance());
+    window.addEventListener('storage', refresh);
+    return () => window.removeEventListener('storage', refresh);
+  }, []);
   return (
     <LarCard>
       <div className="flex flex-col items-start gap-3">

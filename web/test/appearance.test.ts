@@ -30,6 +30,11 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllGlobals());
 
 describe('Aparência', () => {
+  it('a página carrega o script no head, antes do app', () => {
+    const html = readFileSync(resolve(process.cwd(), 'index.html'), 'utf8');
+    expect(html.slice(0, html.indexOf('</head>'))).toContain('<script src="/appearance.js"></script>');
+  });
+
   it('sem escolha, é igual ao computador e acompanha quando ele troca', () => {
     openPage();
     expect(readAppearance()).toBe('system');
