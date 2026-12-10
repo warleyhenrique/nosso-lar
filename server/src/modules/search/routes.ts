@@ -110,12 +110,18 @@ export async function searchRoutes(app: FastifyInstance, { db, contract }: Optio
       const out: Result[] = [];
 
       if (kinds.includes('event')) {
+        // Evento de saúde: quem não vê a saúde da pessoa busca e recebe só "Compromisso · [nome]".
+        const uuid = (value: string | null | undefined) =>
+          value && /^[0-9a-f-]{36}$/i.test(value) ? value : '00000000-0000-0000-0000-000000000000';
+        const seen = `(e.health_person_id is null or hp.id = '${uuid(me.person_id)}'::uuid
+          or '${uuid(me.user_id)}'::uuid = any(hp.guardian_user_ids))`;
+        const title = `case when ${seen} then e.title else 'Compromisso · ' || coalesce(nullif(hp.nickname, ''), hp.name) end`;
         const rows = await run(
-          'e.title',
-          `concat_ws(' ', e.title, e.location, e.notes)`,
-          `e.id, e.title, to_char(coalesce(e.start_date, (e.starts_at at time zone e.timezone)::date), 'YYYY-MM-DD') as date,
+          title,
+          `case when ${seen} then concat_ws(' ', e.title, e.location, e.notes) else ${title} end`,
+          `e.id, ${title} as title, to_char(coalesce(e.start_date, (e.starts_at at time zone e.timezone)::date), 'YYYY-MM-DD') as date,
            e.recurrence`,
-          'event e',
+          'event e left join person hp on hp.id = e.health_person_id',
           'e.deleted_at is null',
         );
         out.push(...cut(rows, 'event'));

@@ -2670,6 +2670,328 @@ paths:
           $ref: '#/components/responses/Error'
         '404':
           $ref: '#/components/responses/Error'
+        '409':
+          description: Em uso por uma consulta ou exame de quem o usuário vê (`in_use`). Não se apaga.
+          $ref: '#/components/responses/Error'
+  /people/{person_id}/appointments:
+    get:
+      tags: [health]
+      operationId: listAppointments
+      summary: Consultas da pessoa
+      description: A trava da saúde vale na web. Para quem não vê a saúde da pessoa, 404.
+      security:
+        - webSession: []
+        - deviceToken: []
+      parameters:
+        - name: person_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Da mais nova para a mais velha.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Appointment'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+  /appointments:
+    post:
+      tags: [health]
+      operationId: createAppointment
+      summary: Criar pela web
+      security:
+        - webSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AppointmentCreate'
+      responses:
+        '201':
+          description: Criado.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Appointment'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+  /appointments/{appointment_id}:
+    get:
+      tags: [health]
+      operationId: getAppointment
+      summary: Detalhe
+      security:
+        - webSession: []
+        - deviceToken: []
+      parameters:
+        - name: appointment_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: O registro.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Appointment'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+    patch:
+      tags: [health]
+      operationId: updateAppointment
+      summary: Mudar
+      security:
+        - webSession: []
+      parameters:
+        - name: appointment_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AppointmentFields'
+      responses:
+        '200':
+          description: Gravado. Só os campos enviados mudam.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Appointment'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+    delete:
+      tags: [health]
+      operationId: deleteAppointment
+      summary: Apagar
+      description: Leva junto o evento da agenda, os lembretes dele e os arquivos.
+      security:
+        - webSession: []
+      parameters:
+        - name: appointment_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '204':
+          description: Apagado.
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+  /people/{person_id}/exams:
+    get:
+      tags: [health]
+      operationId: listExams
+      summary: Exames da pessoa
+      description: A trava da saúde vale na web. Para quem não vê a saúde da pessoa, 404.
+      security:
+        - webSession: []
+        - deviceToken: []
+      parameters:
+        - name: person_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Da mais nova para a mais velha.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Exam'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+  /exams:
+    post:
+      tags: [health]
+      operationId: createExam
+      summary: Criar pela web
+      security:
+        - webSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ExamCreate'
+      responses:
+        '201':
+          description: Criado.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Exam'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+  /exams/{exam_id}:
+    get:
+      tags: [health]
+      operationId: getExam
+      summary: Detalhe
+      security:
+        - webSession: []
+        - deviceToken: []
+      parameters:
+        - name: exam_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: O registro.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Exam'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+    patch:
+      tags: [health]
+      operationId: updateExam
+      summary: Mudar
+      security:
+        - webSession: []
+      parameters:
+        - name: exam_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ExamFields'
+      responses:
+        '200':
+          description: Gravado. Só os campos enviados mudam.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Exam'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+    delete:
+      tags: [health]
+      operationId: deleteExam
+      summary: Apagar
+      description: Leva junto o evento da agenda, os lembretes dele e os arquivos.
+      security:
+        - webSession: []
+      parameters:
+        - name: exam_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '204':
+          description: Apagado.
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+  /exams/{exam_id}/access-log:
+    get:
+      tags: [attachments]
+      operationId: getExamAccessLog
+      summary: Quem abriu os resultados do exame
+      description: Só quem vê a saúde da pessoa (dono ou responsável). Os demais, 404. O admin não vê o de outro adulto (ADR 0019).
+      security:
+        - webSession: []
+        - deviceToken: []
+      parameters:
+        - name: exam_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Do mais novo para o mais antigo, até 200.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/AccessLogEntry'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
   /session/health-unlock:
     post:
       tags: [session]
@@ -3909,6 +4231,21 @@ components:
             format: uuid
         recurrence:
           $ref: '#/components/schemas/Recurrence'
+        health_person_id:
+          type: string
+          format: uuid
+          readOnly: true
+          description: >-
+            Evento de uma consulta ou exame: a pessoa de quem é. Só a casa grava. Quem não vê a saúde
+            dela recebe o evento mascarado ("Compromisso · [nome]", sem local, notas nem etiquetas).
+        source_kind:
+          type: string
+          enum: [appointment, exam]
+          readOnly: true
+        source_id:
+          type: string
+          format: uuid
+          readOnly: true
     EventFields:
       type: object
       additionalProperties: false
@@ -4657,7 +4994,7 @@ components:
           format: uuid
         owner_kind:
           type: string
-          enum: [document]
+          enum: [document, appointment, exam]
         owner_id:
           type: string
           format: uuid
@@ -4692,7 +5029,7 @@ components:
       properties:
         owner_kind:
           type: string
-          enum: [document]
+          enum: [document, appointment, exam]
         owner_id:
           type: string
           format: uuid
@@ -4716,7 +5053,7 @@ components:
       properties:
         owner_kind:
           type: string
-          enum: [document]
+          enum: [document, appointment, exam]
         owner_id:
           type: string
           format: uuid
@@ -5042,6 +5379,198 @@ components:
           items:
             type: string
             format: uuid
+    Appointment:
+      type: object
+      additionalProperties: false
+      required: [id, person_id, starts_at]
+      properties:
+        id:
+          type: string
+          format: uuid
+        person_id:
+          type: string
+          format: uuid
+        professional_id:
+          type: string
+          format: uuid
+        starts_at:
+          type: string
+          format: date-time
+        reason:
+          type: string
+          maxLength: 200
+        notes:
+          type: string
+          maxLength: 4000
+        follow_up_of_id:
+          type: string
+          format: uuid
+        event_id:
+          type: string
+          format: uuid
+          readOnly: true
+          description: O evento da agenda, enquanto a consulta é futura. Só a casa grava.
+    AppointmentCreate:
+      type: object
+      additionalProperties: false
+      required: [person_id, starts_at]
+      properties:
+        person_id:
+          type: string
+          format: uuid
+        professional_id:
+          type: string
+          format: uuid
+        starts_at:
+          type: string
+          format: date-time
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 200
+        notes:
+          type: string
+          minLength: 1
+          maxLength: 4000
+        follow_up_of_id:
+          type: string
+          format: uuid
+    AppointmentFields:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      description: Ausente não muda; `null` apaga o valor. `person_id` e `starts_at` não se apagam.
+      properties:
+        person_id:
+          type: string
+          format: uuid
+        professional_id:
+          type: string
+          format: uuid
+          nullable: true
+        starts_at:
+          type: string
+          format: date-time
+        reason:
+          type: string
+          nullable: true
+          maxLength: 200
+        notes:
+          type: string
+          nullable: true
+          maxLength: 4000
+        follow_up_of_id:
+          type: string
+          format: uuid
+          nullable: true
+    ExamStatus:
+      type: string
+      enum: [requested, scheduled, done, result_received]
+    Exam:
+      type: object
+      additionalProperties: false
+      required: [id, person_id, name, status]
+      properties:
+        id:
+          type: string
+          format: uuid
+        person_id:
+          type: string
+          format: uuid
+        name:
+          type: string
+          minLength: 1
+          maxLength: 120
+        status:
+          $ref: '#/components/schemas/ExamStatus'
+        requested_by_professional_id:
+          type: string
+          format: uuid
+        appointment_id:
+          type: string
+          format: uuid
+        scheduled_at:
+          type: string
+          format: date-time
+        requested_on:
+          type: string
+          format: date
+        lab:
+          type: string
+          maxLength: 120
+        event_id:
+          type: string
+          format: uuid
+          readOnly: true
+    ExamCreate:
+      type: object
+      additionalProperties: false
+      required: [person_id, name, status]
+      properties:
+        person_id:
+          type: string
+          format: uuid
+        name:
+          type: string
+          minLength: 1
+          maxLength: 120
+          pattern: '^\S(.*\S)?$'
+        status:
+          $ref: '#/components/schemas/ExamStatus'
+        requested_by_professional_id:
+          type: string
+          format: uuid
+        appointment_id:
+          type: string
+          format: uuid
+        scheduled_at:
+          type: string
+          format: date-time
+        requested_on:
+          type: string
+          format: date
+        lab:
+          type: string
+          minLength: 1
+          maxLength: 120
+    ExamFields:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      description: >-
+        Ausente não muda; `null` apaga o valor. `person_id`, `name` e `status` não se apagam.
+        `scheduled` exige `scheduled_at`.
+      properties:
+        person_id:
+          type: string
+          format: uuid
+        name:
+          type: string
+          minLength: 1
+          maxLength: 120
+          pattern: '^\S(.*\S)?$'
+        status:
+          $ref: '#/components/schemas/ExamStatus'
+        requested_by_professional_id:
+          type: string
+          format: uuid
+          nullable: true
+        appointment_id:
+          type: string
+          format: uuid
+          nullable: true
+        scheduled_at:
+          type: string
+          format: date-time
+          nullable: true
+        requested_on:
+          type: string
+          format: date
+          nullable: true
+        lab:
+          type: string
+          nullable: true
+          maxLength: 120
     HealthPersonAccess:
       type: object
       additionalProperties: false
@@ -5105,7 +5634,7 @@ components:
           maxLength: 200
     SyncEntity:
       type: string
-      enum: [person, group, user, list, list_item, list_favorite, tag, task, task_completion, event, event_exception, reminder, reminder_ack, document_type, document, attachment, keep_offline, emergency_card, health_profile, health_professional]
+      enum: [person, group, user, list, list_item, list_favorite, tag, task, task_completion, event, event_exception, reminder, reminder_ack, document_type, document, attachment, keep_offline, emergency_card, health_profile, health_professional, appointment, exam]
     SyncPushRequest:
       type: object
       additionalProperties: false

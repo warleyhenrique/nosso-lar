@@ -5,6 +5,8 @@ import { transaction } from '../../db/pool.js';
 import type { Db } from '../../db/pool.js';
 import { uuidv7 } from '../../db/uuid.js';
 import { EVENT_FIELDS, EXCEPTION_FIELDS } from '../../permissions/events.js';
+import { canSeeHealthEvent, MASKED_EVENT_FIELDS, maskedTitle } from '../../permissions/health.js';
+import type { HealthPerson } from '../../permissions/health.js';
 import { TAG_FIELDS } from '../../permissions/tags.js';
 import { applyChange } from '../../sync/apply.js';
 import type { EntityChange } from '../../sync/apply.js';
@@ -105,7 +107,9 @@ export async function eventRoutes(app: FastifyInstance, { db, now, contract }: O
   };
 
   writable('/tags', 'tag_id', 'tag', TAG_COLUMNS, (row) => toTag(row, TAG_FIELDS));
-  writable('/events', 'event_id', 'event', EVENT_COLUMNS, (row) => toEvent(row, EVENT_FIELDS));
+  // Os três últimos são só de leitura: quem os grava é a casa.
+  const EVENT_READ = [...EVENT_FIELDS, 'health_person_id', 'source_kind', 'source_id'] as unknown as typeof EVENT_FIELDS;
+  writable('/events', 'event_id', 'event', EVENT_COLUMNS, (row) => toEvent(row, EVENT_READ));
   writable('/event-exceptions', 'exception_id', 'event_exception', EXCEPTION_COLUMNS, (row) =>
     toException(row, EXCEPTION_FIELDS),
   );
@@ -113,12 +117,27 @@ export async function eventRoutes(app: FastifyInstance, { db, now, contract }: O
   app.get(
     '/events',
     { schema: { response: { 200: responseSchema(contract, '/events', 'get') } }, preHandler: app.requireActor() },
-    async () => {
+    async (request) => {
+      const { me } = request.actor!;
       const { rows } = await db.query<SyncRow>(
         `select ${EVENT_COLUMNS} from event where deleted_at is null
          order by coalesce(event.start_date::timestamptz, event.starts_at), lower(title), id`,
       );
-      return rows.map((row) => toEvent(row, EVENT_FIELDS));
+      const people = new Map(
+        (
+          await db.query<HealthPerson & { name: string; nickname: string | null }>(
+            'select id, guardian_user_ids, name, nickname from person',
+          )
+        ).rows.map((person) => [person.id, person]),
+      );
+      // Evento de saúde: quem não vê a saúde da pessoa recebe só quando e de quem (docs/02-permissoes.md).
+      return rows.map((row) => {
+        const personId = (row as SyncRow & { health_person_id?: string | null }).health_person_id;
+        const person = personId ? people.get(personId) : undefined;
+        if (!person || canSeeHealthEvent(me, person)) return toEvent(row, EVENT_READ);
+        const masked = toEvent(row, MASKED_EVENT_FIELDS as unknown as typeof EVENT_FIELDS);
+        return { ...masked, title: maskedTitle(person) };
+      });
     },
   );
 

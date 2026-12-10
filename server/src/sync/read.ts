@@ -78,7 +78,8 @@ const instant = (column: string) =>
   `to_char(${column} at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') as ${column}`;
 const dates = 'start_date::text as start_date, end_date::text as end_date';
 export const EVENT_COLUMNS = `id, title, all_day, ${instant('starts_at')}, ${instant('ends_at')}, ${dates}, timezone,
-  location, notes, participant_ids, group_ids, tag_ids, recurrence, versions, deleted_at`;
+  location, notes, participant_ids, group_ids, tag_ids, recurrence, health_person_id, source_kind, source_id,
+  versions, deleted_at`;
 export const EXCEPTION_COLUMNS = `id, event_id, occurrence_date::text as occurrence_date, cancelled, title,
   ${instant('starts_at')}, ${instant('ends_at')}, ${dates}, location, notes, versions, deleted_at`;
 
@@ -97,8 +98,12 @@ export const DOCUMENT_TYPE_COLUMNS = 'id, name, notice_days, builtin, versions, 
 export const DOCUMENT_COLUMNS = `id, person_ids, type_id, title, number, issued_on::text as issued_on,
   expires_on::text as expires_on, notice_days, notes, versions, deleted_at`;
 
+/** A pessoa dona de um anexo de saúde, só para decidir quem vê. Nunca sai na resposta. */
+const healthOwner = `(case owner_kind
+  when 'appointment' then (select person_id from appointment where appointment.id = attachment.owner_id)
+  when 'exam' then (select person_id from exam where exam.id = attachment.owner_id) end) as health_owner_person_id`;
 export const ATTACHMENT_COLUMNS = `id, owner_kind, owner_id, blob_id, name, position, mime, size, previous_blob_id,
-  ${instant('replaced_at')}, versions, deleted_at`;
+  ${instant('replaced_at')}, versions, deleted_at, ${healthOwner}`;
 /** `user_id` decide quem recebe, inclusive a marca de exclusão. */
 export const KEEP_OFFLINE_COLUMNS = 'id, attachment_id, user_id, versions, deleted_at';
 
@@ -107,7 +112,14 @@ export const EMERGENCY_CARD_COLUMNS = `id, person_id, blood_type, allergies, con
 export const HEALTH_PROFILE_COLUMNS = 'id, person_id, diet_restrictions, versions, deleted_at';
 export const HEALTH_PROFESSIONAL_COLUMNS = 'id, name, specialty, phone, location, person_ids, versions, deleted_at';
 
+export const APPOINTMENT_COLUMNS = `id, person_id, professional_id, ${instant('starts_at')}, reason, notes,
+  follow_up_of_id, versions, deleted_at`;
+export const EXAM_COLUMNS = `id, person_id, name, status, requested_by_professional_id, appointment_id,
+  ${instant('scheduled_at')}, requested_on::text as requested_on, lab, versions, deleted_at`;
+
 export const SYNC_SELECT = {
+  appointment: `select ${APPOINTMENT_COLUMNS} from appointment`,
+  exam: `select ${EXAM_COLUMNS} from exam`,
   emergency_card: `select ${EMERGENCY_CARD_COLUMNS} from emergency_card`,
   health_profile: `select ${HEALTH_PROFILE_COLUMNS} from health_profile`,
   health_professional: `select ${HEALTH_PROFESSIONAL_COLUMNS} from health_professional`,

@@ -14,8 +14,12 @@ import {
 } from '../permissions/documents.js';
 import { canWriteEvent, EVENT_FIELDS, EXCEPTION_FIELDS } from '../permissions/events.js';
 import {
+  APPOINTMENT_FIELDS,
   canSeeHealth,
   EMERGENCY_CARD_FIELDS,
+  EXAM_FIELDS,
+  EXAM_STATUSES,
+  HEALTH_EVENT_MINUTES,
   healthId,
   HEALTH_PROFESSIONAL_FIELDS,
   HEALTH_PROFILE_FIELDS,
@@ -105,7 +109,9 @@ export type EntityName =
   | 'keep_offline'
   | 'emergency_card'
   | 'health_profile'
-  | 'health_professional';
+  | 'health_professional'
+  | 'appointment'
+  | 'exam';
 
 /**
  * Quem pode ver o que mudou, para o push. Uma lista são os adultos mais esses usuários criança;
@@ -301,6 +307,23 @@ async function grantHealth(client: pg.PoolClient, writer: Writer, personId: stri
     [personId],
   );
   for (const { id } of professionals.rows) await record(client, writer, 'health_professional', id, 'grant', [], now);
+  await grantVisits(client, writer, personId, now);
+}
+
+/** Consultas, exames, os anexos deles e os eventos de saúde da pessoa: cada celular refaz o que vê. */
+async function grantVisits(client: pg.PoolClient, writer: Writer, personId: string, now: Date): Promise<void> {
+  const { rows } = await client.query<{ entity: 'appointment' | 'exam' | 'event' | 'attachment'; id: string }>(
+    `select 'appointment' as entity, id from appointment where person_id = $1 and deleted_at is null
+     union all select 'exam', id from exam where person_id = $1 and deleted_at is null
+     union all select 'event', id from event where health_person_id = $1 and deleted_at is null
+     union all select 'attachment', a.id from attachment a
+       where a.deleted_at is null and ((a.owner_kind = 'appointment' and a.owner_id in
+         (select id from appointment where person_id = $1))
+         or (a.owner_kind = 'exam' and a.owner_id in (select id from exam where person_id = $1)))
+     order by 1, 2`,
+    [personId],
+  );
+  for (const { entity, id } of rows) await record(client, writer, entity, id, 'grant', [], now);
 }
 
 /** A pessoa foi apagada: some a ficha, o perfil e a ligação dos profissionais, e saiu dos contatos. */
@@ -311,6 +334,12 @@ async function forgetHealth(client: pg.PoolClient, writer: Writer, personId: str
     [personId],
   );
   for (const { id, kind } of own.rows) await erase(client, writer, kind, id, now);
+  const visits = await client.query<{ id: string; kind: 'appointment' | 'exam' }>(
+    `select id, 'exam' as kind from exam where person_id = $1 and deleted_at is null
+     union all select id, 'appointment' from appointment where person_id = $1 and deleted_at is null order by 2, 1`,
+    [personId],
+  );
+  for (const { id, kind } of visits.rows) await erase(client, writer, kind, id, now);
   const professionals = await client.query<{ id: string; alone: boolean }>(
     `select id, cardinality(person_ids) = 1 as alone from health_professional
      where $1::uuid = any(person_ids) and deleted_at is null order by id`,
@@ -369,12 +398,22 @@ export async function dropWithoutLogin(
 export async function grantAllHealth(client: pg.PoolClient, now: Date): Promise<void> {
   await lockSync(client);
   const none = { userId: null, deviceId: null };
-  const { rows } = await client.query<{ entity: 'emergency_card' | 'health_profile' | 'health_professional'; id: string }>(
+  const { rows } = await client.query<{
+    entity: 'emergency_card' | 'health_profile' | 'health_professional' | 'appointment' | 'exam' | 'event';
+    id: string;
+  }>(
     `select 'emergency_card' as entity, id from emergency_card where deleted_at is null
      union all select 'health_profile', id from health_profile where deleted_at is null
-     union all select 'health_professional', id from health_professional where deleted_at is null`,
+     union all select 'health_professional', id from health_professional where deleted_at is null
+     union all select 'appointment', id from appointment where deleted_at is null
+     union all select 'exam', id from exam where deleted_at is null
+     union all select 'event', id from event where health_person_id is not null and deleted_at is null`,
   );
   for (const { entity, id } of rows) await record(client, none, entity, id, 'grant', [], now);
+  const files = await client.query<{ id: string }>(
+    `select id from attachment where deleted_at is null and owner_kind in ('appointment', 'exam') order by id`,
+  );
+  for (const { id } of files.rows) await record(client, none, 'attachment', id, 'grant', [], now);
 }
 
 /** O documento do plano foi apagado: a ficha deixa de apontar para ele. */
@@ -415,6 +454,295 @@ const textsFit = (values: Values) =>
     const value = values[field];
     return value === undefined || value === null || (typeof value === 'string' && value.length <= max);
   });
+
+const LIMIT_REASON = 200;
+const LIMIT_NOTES = 4000;
+const LIMIT_EXAM_NAME = 120;
+
+/** A pessoa de uma consulta ou exame: fixa depois de criada, e viva. */
+async function checkVisitPerson(
+  client: pg.PoolClient,
+  table: 'appointment' | 'exam',
+  entityId: string,
+  values: Values,
+): Promise<string | null> {
+  const stored = (await storedPeople(client, table, entityId))[0];
+  const sent = typeof values.person_id === 'string' ? values.person_id.toLowerCase() : undefined;
+  const personId = stored ?? sent;
+  if (!personId || (stored && sent && stored !== sent)) return null;
+  const alive = await client.query('select 1 from person where id = $1 and deleted_at is null', [personId]);
+  return alive.rowCount ? personId : null;
+}
+
+/** O profissional existe, está vivo e é da pessoa (ADR 0041). */
+async function professionalOf(client: pg.PoolClient, professionalId: unknown, personId: string): Promise<boolean> {
+  if (professionalId === undefined || professionalId === null) return true;
+  const { rowCount } = await client.query(
+    'select 1 from health_professional where id = $1 and deleted_at is null and $2::uuid = any(person_ids)',
+    [professionalId, personId],
+  );
+  return rowCount === 1;
+}
+
+async function authorizeVisit(
+  client: pg.PoolClient,
+  writer: Writer,
+  table: 'appointment' | 'exam',
+  entityId: string,
+  change: Authorization,
+): Promise<boolean> {
+  const stored = (await storedPeople(client, table, entityId))[0];
+  const sent = change.values.person_id;
+  const personId = stored ?? (typeof sent === 'string' ? sent.toLowerCase() : undefined);
+  if (!personId) return true; // sem pessoa, o `check` recusa
+  return (await seenPeople(client, writer, [personId])).has(personId);
+}
+
+/** Apaga o evento derivado e solta o vínculo; os lembretes dele vão junto. */
+async function dropHealthEvent(
+  client: pg.PoolClient,
+  writer: Writer,
+  table: 'appointment' | 'exam',
+  id: string,
+  eventId: string,
+  now: Date,
+): Promise<void> {
+  await erase(client, writer, 'event', eventId, now);
+  await client.query(`update ${table} set event_id = null where id = $1`, [id]);
+}
+
+const HEALTH_TAG_ID = '019c0000-0000-7000-8000-00000000e002';
+
+/**
+ * O evento da agenda de uma consulta ou exame agendado (docs/modulos/saude.md). É da casa: o
+ * cliente não o grava. O título nunca leva o motivo nem as anotações. Chamar depois de gravar a
+ * consulta ou o exame, e quando o profissional muda de nome ou de local.
+ */
+async function syncHealthEvent(
+  client: pg.PoolClient,
+  writer: Writer,
+  kind: 'appointment' | 'exam',
+  id: string,
+  now: Date,
+): Promise<void> {
+  const { rows } = await client.query<{
+    person_id: string;
+    at: Date | null;
+    event_id: string | null;
+    label: string | null;
+    place: string | null;
+    active: boolean;
+  }>(
+    kind === 'appointment'
+      ? `select a.person_id, a.starts_at as at, a.event_id, p.name as label, p.location as place, true as active
+         from appointment a left join health_professional p on p.id = a.professional_id where a.id = $1`
+      : `select e.person_id, e.scheduled_at as at, e.event_id, e.name as label, e.lab as place,
+           e.status = 'scheduled' as active from exam e where e.id = $1`,
+    [id],
+  );
+  const row = rows[0];
+  if (!row) return;
+  // A consulta só ganha evento se ainda é futura; o que já tem evento o mantém, mesmo no passado.
+  const wanted = Boolean(row.at) && row.active && (kind === 'exam' || Boolean(row.event_id) || row.at! > now);
+  if (!wanted) {
+    if (row.event_id) await dropHealthEvent(client, writer, kind, id, row.event_id, now);
+    return;
+  }
+  const start = row.at!;
+  const end = new Date(start.getTime() + HEALTH_EVENT_MINUTES * 60_000);
+  const title = kind === 'appointment' ? (row.label ? `Consulta · ${row.label}` : 'Consulta') : `Exame · ${row.label}`;
+  if (!row.event_id) {
+    const eventId = uuidv7();
+    const columns = [
+      'title', 'all_day', 'starts_at', 'ends_at', 'timezone', 'location', 'participant_ids', 'group_ids',
+      'tag_ids', 'health_person_id', 'source_kind', 'source_id',
+    ];
+    const seq = await record(client, writer, 'event', eventId, 'upsert', columns, now);
+    await client.query(
+      `insert into event (id, versions, created_at, updated_at, title, all_day, starts_at, ends_at, timezone,
+         location, participant_ids, group_ids, tag_ids, health_person_id, source_kind, source_id)
+       values ($1, $2::jsonb, $3, $3, $4, false, $5, $6, $7, $8, $9, '{}', $10, $11, $12, $13)`,
+      [
+        eventId,
+        JSON.stringify(Object.fromEntries(columns.map((column) => [column, seq]))),
+        now,
+        title,
+        start,
+        end,
+        HOME_TIMEZONE,
+        row.place,
+        [row.person_id],
+        [HEALTH_TAG_ID],
+        row.person_id,
+        kind,
+        id,
+      ],
+    );
+    await client.query(`update ${kind} set event_id = $2 where id = $1`, [id, eventId]);
+    return;
+  }
+  const current = await client.query<{ title: string; starts_at: Date; ends_at: Date; location: string | null }>(
+    'select title, starts_at, ends_at, location from event where id = $1',
+    [row.event_id],
+  );
+  const event = current.rows[0]!;
+  const next: Record<string, unknown> = { title, starts_at: start, ends_at: end, location: row.place };
+  const changed = Object.keys(next).filter((field) => {
+    const before = event[field as keyof typeof event];
+    const after = next[field];
+    return before instanceof Date ? before.getTime() !== (after as Date).getTime() : before !== after;
+  });
+  if (!changed.length) return;
+  const seq = await record(client, writer, 'event', row.event_id, 'upsert', changed, now);
+  const sets = changed.map((field, i) => `${field} = $${i + 4}`).join(', ');
+  await client.query(
+    `update event set ${sets}, versions = versions || $2::jsonb, updated_at = $3 where id = $1`,
+    [row.event_id, JSON.stringify(Object.fromEntries(changed.map((field) => [field, seq]))), now,
+      ...changed.map((field) => next[field])],
+  );
+}
+
+const visitSpecs: Pick<Record<EntityName, Spec>, 'appointment' | 'exam'> = {
+  appointment: {
+    table: 'appointment',
+    fields: APPOINTMENT_FIELDS,
+    canWrite: (writer) => writer.role !== 'child',
+    canDelete: (writer) => writer.role !== 'child',
+    authorize: (client, writer, entityId, change) => authorizeVisit(client, writer, 'appointment', entityId, change),
+    required: ['person_id', 'starts_at'],
+    creation: ['person_id', 'starts_at'],
+    defaults: async () => {},
+    prune: async (client, values) => {
+      // A consulta de origem que sumiu enquanto a mudança esperava: o vínculo cai.
+      if (typeof values.follow_up_of_id !== 'string') return [];
+      const gone = await client.query('select 1 from appointment where id = $1 and deleted_at is not null', [
+        values.follow_up_of_id,
+      ]);
+      if (!gone.rowCount) return [];
+      values.follow_up_of_id = null;
+      return ['follow_up_of_id'];
+    },
+    check: async (client, entityId, values) => {
+      const personId = await checkVisitPerson(client, 'appointment', entityId, values);
+      if (!personId) return false;
+      for (const [field, max] of [['reason', LIMIT_REASON], ['notes', LIMIT_NOTES]] as const) {
+        const value = values[field];
+        if (typeof value === 'string' && value.length > max) return false;
+      }
+      if (!(await professionalOf(client, values.professional_id, personId))) return false;
+      if (typeof values.follow_up_of_id === 'string') {
+        if (values.follow_up_of_id.toLowerCase() === entityId.toLowerCase()) return false;
+        const origin = await client.query(
+          'select 1 from appointment where id = $1 and deleted_at is null and person_id = $2',
+          [values.follow_up_of_id, personId],
+        );
+        if (!origin.rowCount) return false;
+      }
+      return true;
+    },
+    canBeDeleted: async () => true,
+    // O evento fica ligado na marca: `afterDelete` o lê.
+    blank: `person_id = null, professional_id = null, starts_at = null, reason = null, notes = null,
+      follow_up_of_id = null`,
+    afterDelete: async (client, writer, entityId, now) => {
+      const { rows } = await client.query<{ event_id: string | null }>('select event_id from appointment where id = $1', [
+        entityId,
+      ]);
+      if (rows[0]?.event_id) await dropHealthEvent(client, writer, 'appointment', entityId, rows[0].event_id, now);
+      const files = await client.query<{ id: string }>(
+        `select id from attachment where owner_id = $1 and deleted_at is null order by id`,
+        [entityId],
+      );
+      for (const { id } of files.rows) await erase(client, writer, 'attachment', id, now);
+      const exams = await client.query<{ id: string }>(
+        'select id from exam where appointment_id = $1 and deleted_at is null order by id',
+        [entityId],
+      );
+      for (const { id } of exams.rows) await unlink(client, writer, 'exam', 'appointment_id', id, now);
+      const next = await client.query<{ id: string }>(
+        'select id from appointment where follow_up_of_id = $1 and deleted_at is null order by id',
+        [entityId],
+      );
+      for (const { id } of next.rows) await unlink(client, writer, 'appointment', 'follow_up_of_id', id, now);
+    },
+  },
+  exam: {
+    table: 'exam',
+    fields: EXAM_FIELDS,
+    canWrite: (writer) => writer.role !== 'child',
+    canDelete: (writer) => writer.role !== 'child',
+    authorize: (client, writer, entityId, change) => authorizeVisit(client, writer, 'exam', entityId, change),
+    required: ['person_id', 'name', 'status'],
+    creation: ['person_id', 'name', 'status'],
+    defaults: async (_client, values) => {
+      values.requested_on ??= homeDate(new Date());
+    },
+    prune: async (client, values) => {
+      if (typeof values.appointment_id !== 'string') return [];
+      const gone = await client.query('select 1 from appointment where id = $1 and deleted_at is not null', [
+        values.appointment_id,
+      ]);
+      if (!gone.rowCount) return [];
+      values.appointment_id = null;
+      return ['appointment_id'];
+    },
+    check: async (client, entityId, values) => {
+      const personId = await checkVisitPerson(client, 'exam', entityId, values);
+      if (!personId) return false;
+      const name = values.name;
+      if (typeof name === 'string' && (!name.trim() || name.length > LIMIT_EXAM_NAME)) return false;
+      if (typeof values.lab === 'string' && values.lab.length > LIMIT_EXAM_NAME) return false;
+      if (values.status !== undefined && !(EXAM_STATUSES as readonly unknown[]).includes(values.status)) return false;
+      const { rows } = await client.query<{ status: string; scheduled_at: Date | null }>(
+        'select status, scheduled_at from exam where id = $1',
+        [entityId],
+      );
+      const status = values.status ?? rows[0]?.status;
+      const at = values.scheduled_at === undefined ? rows[0]?.scheduled_at : values.scheduled_at;
+      if (status === 'scheduled' && !at) return false;
+      if (!(await professionalOf(client, values.requested_by_professional_id, personId))) return false;
+      if (typeof values.appointment_id === 'string') {
+        const origin = await client.query(
+          'select 1 from appointment where id = $1 and deleted_at is null and person_id = $2',
+          [values.appointment_id, personId],
+        );
+        if (!origin.rowCount) return false;
+      }
+      return true;
+    },
+    canBeDeleted: async () => true,
+    blank: `person_id = null, name = null, status = null, requested_by_professional_id = null,
+      appointment_id = null, scheduled_at = null, requested_on = null, lab = null`,
+    afterDelete: async (client, writer, entityId, now) => {
+      const { rows } = await client.query<{ event_id: string | null }>('select event_id from exam where id = $1', [
+        entityId,
+      ]);
+      if (rows[0]?.event_id) await dropHealthEvent(client, writer, 'exam', entityId, rows[0].event_id, now);
+      const files = await client.query<{ id: string }>(
+        `select id from attachment where owner_id = $1 and deleted_at is null order by id`,
+        [entityId],
+      );
+      for (const { id } of files.rows) await erase(client, writer, 'attachment', id, now);
+    },
+  },
+};
+
+/** Tira o vínculo de uma coluna, registrando a mudança para chegar aos celulares. */
+async function unlink(
+  client: pg.PoolClient,
+  writer: Writer,
+  entity: 'appointment' | 'exam',
+  column: 'appointment_id' | 'follow_up_of_id',
+  rowId: string,
+  now: Date,
+): Promise<void> {
+  const seq = await record(client, writer, entity, rowId, 'upsert', [column], now);
+  await client.query(
+    `update ${entity} set ${column} = null,
+       versions = versions || jsonb_build_object('${column}', $2::bigint), updated_at = $3 where id = $1`,
+    [rowId, seq, now],
+  );
+}
 
 const healthSpecs: Pick<Record<EntityName, Spec>, 'emergency_card' | 'health_profile' | 'health_professional'> = {
   emergency_card: {
@@ -547,7 +875,15 @@ const healthSpecs: Pick<Record<EntityName, Spec>, 'emergency_card' | 'health_pro
       if (!people.length) return false;
       return allMatch(client, 'select 1 from person where id = any($1::uuid[]) and deleted_at is null', people);
     },
-    canBeDeleted: async () => true,
+    // Em uso por uma consulta ou exame: só se desliga da pessoa (ADR 0041).
+    canBeDeleted: async (client, entityId) => {
+      const used = await client.query(
+        `select 1 from appointment where professional_id = $1 and deleted_at is null
+         union all select 1 from exam where requested_by_professional_id = $1 and deleted_at is null`,
+        [entityId],
+      );
+      return !used.rowCount;
+    },
     blank: `name = null, specialty = null, phone = null, location = null, person_ids = '{}'`,
     afterDelete: async () => {},
   },
@@ -555,6 +891,7 @@ const healthSpecs: Pick<Record<EntityName, Spec>, 'emergency_card' | 'health_pro
 
 const SPECS: Record<EntityName, Spec> = {
   ...healthSpecs,
+  ...visitSpecs,
   person: {
     table: 'person',
     fields: PERSON_FIELDS,
@@ -1079,6 +1416,8 @@ const SPECS: Record<EntityName, Spec> = {
     canWrite: () => true,
     canDelete: () => true,
     authorize: async (client, writer, entityId, { exists }) => {
+      // O evento de uma consulta ou exame é da casa (`syncHealthEvent`): ninguém o grava por aqui.
+      if (exists && (await isHealthEvent(client, entityId))) return false;
       if (writer.role !== 'child' || !exists) return true;
       return canWriteEvent(writer, { createdByActor: await createdBy(client, entityId, writer) });
     },
@@ -1137,7 +1476,8 @@ const SPECS: Record<EntityName, Spec> = {
     },
     canBeDeleted: async () => true,
     blank: `title = '', all_day = false, starts_at = null, ends_at = null, start_date = null, end_date = null,
-      location = null, notes = null, participant_ids = '{}', group_ids = '{}', tag_ids = '{}', recurrence = null`,
+      location = null, notes = null, participant_ids = '{}', group_ids = '{}', tag_ids = '{}', recurrence = null,
+      health_person_id = null, source_kind = null, source_id = null`,
     // As exceções vão junto, cada uma com a própria marca.
     afterDelete: async (client, writer, entityId, now) => {
       const { rows } = await client.query<{ id: string }>(
@@ -1154,6 +1494,11 @@ const SPECS: Record<EntityName, Spec> = {
     canWrite: () => true,
     canDelete: () => true,
     authorize: async (client, writer, entityId, { exists, values }) => {
+      const parent = exists
+        ? await client.query<{ event_id: string }>('select event_id from event_exception where id = $1', [entityId])
+        : null;
+      const parentId = parent?.rows[0]?.event_id ?? (typeof values.event_id === 'string' ? values.event_id : null);
+      if (parentId && (await isHealthEvent(client, parentId))) return false;
       if (writer.role !== 'child') return true;
       const { rows } = exists
         ? await client.query<{ event_id: string }>('select event_id from event_exception where id = $1', [entityId])
@@ -1501,6 +1846,19 @@ const SPECS: Record<EntityName, Spec> = {
     fields: ATTACHMENT_FIELDS,
     canWrite: canWriteDocuments,
     canDelete: canWriteDocuments,
+    // O arquivo de uma consulta ou exame é da saúde da pessoa: só quem a vê o grava.
+    authorize: async (client, writer, entityId, { exists, values }) => {
+      const owner = exists
+        ? (
+            await client.query<{ owner_kind: string; owner_id: string }>(
+              'select owner_kind, owner_id from attachment where id = $1',
+              [entityId],
+            )
+          ).rows[0]
+        : { owner_kind: String(values.owner_kind), owner_id: String(values.owner_id) };
+      const personId = owner ? await healthOwnerPerson(client, owner.owner_kind, owner.owner_id) : null;
+      return personId ? (await seenPeople(client, writer, [personId])).has(personId) : true;
+    },
     required: ['owner_kind', 'owner_id', 'blob_id', 'name', 'position'],
     creation: ['owner_kind', 'owner_id', 'blob_id', 'name'],
     onlyNull: ['previous_blob_id'],
@@ -1561,7 +1919,8 @@ const SPECS: Record<EntityName, Spec> = {
         const owner = values.owner_id ?? row.owner_id;
         return kind === row.owner_kind && String(owner).toLowerCase() === row.owner_id;
       }
-      const document = await client.query<{ deleted_at: Date | null }>('select deleted_at from document where id = $1', [
+      const table = values.owner_kind === 'appointment' ? 'appointment' : values.owner_kind === 'exam' ? 'exam' : 'document';
+      const document = await client.query<{ deleted_at: Date | null }>(`select deleted_at from ${table} where id = $1`, [
         values.owner_id,
       ]);
       if (!document.rows[0]) return false;
@@ -1591,9 +1950,18 @@ const SPECS: Record<EntityName, Spec> = {
     fields: KEEP_OFFLINE_FIELDS,
     canWrite: canWriteDocuments,
     canDelete: canWriteDocuments,
-    // Cada um mexe só na própria marca (ADR 0040).
-    authorize: async (client, writer, entityId, { exists }) => {
-      if (!exists) return true;
+    // Cada um mexe só na própria marca (ADR 0040), e só no arquivo que pode ver.
+    authorize: async (client, writer, entityId, { exists, values }) => {
+      if (!exists) {
+        const attachment = (
+          await client.query<{ owner_kind: string; owner_id: string }>(
+            'select owner_kind, owner_id from attachment where id = $1',
+            [values.attachment_id ?? null],
+          )
+        ).rows[0];
+        const personId = attachment ? await healthOwnerPerson(client, attachment.owner_kind, attachment.owner_id) : null;
+        return personId ? (await seenPeople(client, writer, [personId])).has(personId) : true;
+      }
       const own = await client.query('select 1 from keep_offline where id = $1 and user_id = $2', [
         entityId,
         writer.userId,
@@ -1815,6 +2183,21 @@ function validZone(zone: string): boolean {
 const localDate = (instant: Date, timeZone: string): string =>
   new Intl.DateTimeFormat('en-CA', { timeZone }).format(instant);
 
+/** A pessoa dona de um arquivo de consulta ou exame; nulo se o dono é um documento. */
+async function healthOwnerPerson(client: pg.PoolClient, kind: string, ownerId: string): Promise<string | null> {
+  if (kind !== 'appointment' && kind !== 'exam') return null;
+  const { rows } = await client.query<{ person_id: string | null }>(`select person_id from ${kind} where id = $1`, [
+    ownerId,
+  ]);
+  return rows[0]?.person_id ?? null;
+}
+
+/** O evento nasceu de uma consulta ou exame. */
+async function isHealthEvent(client: pg.PoolClient, eventId: string): Promise<boolean> {
+  const { rowCount } = await client.query('select 1 from event where id = $1 and source_kind is not null', [eventId]);
+  return rowCount === 1;
+}
+
 async function createdBy(client: pg.PoolClient, eventId: string, writer: Writer): Promise<boolean> {
   const { rowCount } = await client.query('select 1 from event where id = $1 and created_by = $2', [
     eventId,
@@ -1985,9 +2368,19 @@ async function audienceOf(client: pg.PoolClient, entity: EntityName, entityId: s
     return audienceOf(client, 'reminder', rows[0]!.reminder_id);
   }
   if (['person', 'group', 'tag', 'event', 'event_exception'].includes(entity)) return 'all';
-  if (entity === 'document' || entity === 'document_type' || entity === 'attachment') return 'adults';
+  if (entity === 'attachment') {
+    const { rows } = await client.query<{ owner_kind: string; owner_id: string }>(
+      'select owner_kind, owner_id from attachment where id = $1',
+      [entityId],
+    );
+    const personId = rows[0] ? await healthOwnerPerson(client, rows[0].owner_kind, rows[0].owner_id) : null;
+    return personId ? { only: await healthAudience(client, [personId]) } : 'adults';
+  }
+  if (entity === 'document' || entity === 'document_type') return 'adults';
   // A ficha é de todos os adultos. O perfil e os profissionais, só de quem vê a saúde da pessoa.
   if (entity === 'emergency_card') return 'adults';
+  // Consulta e exame são de quem vê a saúde da pessoa; o evento que geram vai a todos, mascarado.
+  if (entity === 'appointment' || entity === 'exam') return 'all';
   if (entity === 'health_profile' || entity === 'health_professional') {
     return { only: await healthAudience(client, await storedPeople(client, entity, entityId)) };
   }
@@ -2144,7 +2537,8 @@ async function applyOne(
        union all select 1 from reminder_ack where id = $1 union all select 1 from document_type where id = $1
        union all select 1 from document where id = $1 union all select 1 from attachment where id = $1
        union all select 1 from keep_offline where id = $1 union all select 1 from emergency_card where id = $1
-       union all select 1 from health_profile where id = $1 union all select 1 from health_professional where id = $1`,
+       union all select 1 from health_profile where id = $1 union all select 1 from health_professional where id = $1
+       union all select 1 from appointment where id = $1 union all select 1 from exam where id = $1`,
       [entityId],
     );
     if (taken.rowCount) return rejected('invalid');
@@ -2284,6 +2678,22 @@ async function applyOne(
     await dropWithoutLogin(client, writer, entityId, now);
   }
   if (entity === 'document') await syncExpiryReminder(client, writer, entityId, movedDocument, now);
+  if (entity === 'appointment' || entity === 'exam') await syncHealthEvent(client, writer, entity, entityId, now);
+  if (entity === 'health_professional' && (values.name !== undefined || values.location !== undefined)) {
+    const used = await client.query<{ id: string }>(
+      'select id from appointment where professional_id = $1 and deleted_at is null and event_id is not null order by id',
+      [entityId],
+    );
+    for (const { id } of used.rows) await syncHealthEvent(client, writer, 'appointment', id, now);
+  }
+  if (entity === 'person' && row && (values.name !== undefined || values.nickname !== undefined)) {
+    // O título mascarado leva o nome: quem o vê assim precisa recebê-lo de novo.
+    const events = await client.query<{ id: string }>(
+      'select id from event where health_person_id = $1 and deleted_at is null order by id',
+      [entityId],
+    );
+    for (const { id } of events.rows) await record(client, writer, 'event', id, 'grant', [], now);
+  }
   if (photo && values.photo_sha256 !== undefined) released.add(photo);
   const removedBlobs = await release(client, released);
   let audience = await audienceOf(client, entity, entityId);

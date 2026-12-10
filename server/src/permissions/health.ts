@@ -20,6 +20,48 @@ export type HealthProfileField = (typeof HEALTH_PROFILE_FIELDS)[number];
 export const HEALTH_PROFESSIONAL_FIELDS = ['name', 'specialty', 'phone', 'location', 'person_ids'] as const;
 export type HealthProfessionalField = (typeof HEALTH_PROFESSIONAL_FIELDS)[number];
 
+export const APPOINTMENT_FIELDS = [
+  'person_id',
+  'professional_id',
+  'starts_at',
+  'reason',
+  'notes',
+  'follow_up_of_id',
+] as const;
+export type AppointmentField = (typeof APPOINTMENT_FIELDS)[number];
+
+export const EXAM_FIELDS = [
+  'person_id',
+  'name',
+  'status',
+  'requested_by_professional_id',
+  'appointment_id',
+  'scheduled_at',
+  'requested_on',
+  'lab',
+] as const;
+export type ExamField = (typeof EXAM_FIELDS)[number];
+
+export const EXAM_STATUSES = ['requested', 'scheduled', 'done', 'result_received'] as const;
+/** Consulta e exame ocupam 60 minutos na agenda: a consulta não tem fim (docs/modulos/saude.md). */
+export const HEALTH_EVENT_MINUTES = 60;
+
+/** O que o outro adulto vê de um evento de saúde: só quando, e de quem (docs/02-permissoes.md). */
+export const MASKED_EVENT_FIELDS = [
+  'title',
+  'all_day',
+  'starts_at',
+  'ends_at',
+  'start_date',
+  'end_date',
+  'timezone',
+  'participant_ids',
+  'health_person_id',
+] as const;
+
+export const maskedTitle = (person: { name: string; nickname: string | null }): string =>
+  `Compromisso · ${person.nickname || person.name}`;
+
 type Actor = Pick<Me, 'role' | 'user_id' | 'person_id'>;
 export interface HealthPerson {
   id: string;
@@ -29,6 +71,10 @@ export interface HealthPerson {
 /** O adulto vê a própria saúde; o responsável, a da pessoa pela qual responde. A criança, nenhuma. */
 export const canSeeHealth = (actor: Actor, person: HealthPerson): boolean =>
   actor.role !== 'child' && (actor.person_id === person.id || person.guardian_user_ids.includes(actor.user_id));
+
+/** A criança com login vê completo só o evento de saúde dela; os demais, pela regra da saúde. */
+export const canSeeHealthEvent = (actor: Actor, person: HealthPerson): boolean =>
+  canSeeHealth(actor, person) || (actor.role === 'child' && actor.person_id === person.id);
 
 /** Qualquer adulto vê a ficha de todos; a criança com login, nenhuma. */
 export const canSeeEmergencyCard = (actor: Pick<Me, 'role'>): boolean => actor.role !== 'child';

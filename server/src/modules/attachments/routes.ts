@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import type { components } from '@lar/contract/types';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
+import { healthLock } from '../../auth/health-lock.js';
 import { requestSchema, responseSchema } from '../../contract.js';
 import type { Contract } from '../../contract.js';
 import { transaction } from '../../db/pool.js';
@@ -14,6 +15,7 @@ import {
   canSeeDocuments,
   KEEP_OFFLINE_FIELDS,
 } from '../../permissions/documents.js';
+import { canSeeHealth } from '../../permissions/health.js';
 import { visibleAttachment } from '../../permissions/files.js';
 import type { AttachmentFile } from '../../permissions/files.js';
 import { applyChange, lockSync } from '../../sync/apply.js';
@@ -45,6 +47,20 @@ const version = { type: 'string', enum: ['current', 'previous'] } as const;
 /** Anexos, "manter offline" e histórico de acesso (docs/modulos/documentos.md). */
 export async function attachmentRoutes(app: FastifyInstance, { db, now, contract, thumbnail }: Options) {
   const notFound = (reply: FastifyReply) => reply.code(404).send({ error: 'not_found' });
+  const lock = healthLock(db, now);
+
+  /** A pessoa de um arquivo de consulta ou exame, com os responsáveis; nulo se o dono é um documento. */
+  const healthOwner = async (attachmentId: string) => {
+    const { rows } = await db.query<{ id: string; guardian_user_ids: string[] }>(
+      `select p.id, p.guardian_user_ids from attachment a
+       join person p on p.id = (case a.owner_kind
+         when 'appointment' then (select person_id from appointment where id = a.owner_id)
+         when 'exam' then (select person_id from exam where id = a.owner_id) end)
+       where a.id = $1`,
+      [attachmentId],
+    );
+    return rows[0] ?? null;
+  };
 
   const write = async (request: FastifyRequest, change: EntityChange) => {
     const { user_id: userId, role } = request.session!.me;
@@ -66,9 +82,14 @@ export async function attachmentRoutes(app: FastifyInstance, { db, now, contract
     return toAttachment(rows[0]!, ATTACHMENT_FIELDS);
   };
   // Como nos documentos: o apagado responde `deleted`; o que a criança não vê, 404.
-  const known = async (request: FastifyRequest, attachmentId: string) =>
-    canSeeDocuments(request.session!.me) &&
-    Boolean((await db.query('select 1 from attachment where id = $1', [attachmentId])).rowCount);
+  const known = async (request: FastifyRequest, attachmentId: string) => {
+    const me = request.session!.me;
+    if (!canSeeDocuments(me)) return false;
+    if (!(await db.query('select 1 from attachment where id = $1', [attachmentId])).rowCount) return false;
+    // Arquivo de consulta ou exame: quem não vê a saúde da pessoa recebe 404.
+    const owner = await healthOwner(attachmentId);
+    return !owner || canSeeHealth(me, owner);
+  };
 
   app.get<{ Querystring: { owner_id?: string } }>(
     '/attachments',
@@ -79,14 +100,30 @@ export async function attachmentRoutes(app: FastifyInstance, { db, now, contract
       },
       preHandler: app.requireActor(),
     },
-    async (request) => {
-      if (!canSeeDocuments(request.actor!.me)) return [];
-      const { rows } = await db.query<SyncRow>(
+    async (request, reply) => {
+      const { me } = request.actor!;
+      if (!canSeeDocuments(me)) return [];
+      const { rows } = await db.query<SyncRow & { health_owner_person_id: string | null }>(
         `select ${ATTACHMENT_COLUMNS} from attachment
          where deleted_at is null and ($1::uuid is null or owner_id = $1) order by owner_id, position, id`,
         [request.query.owner_id ?? null],
       );
-      return rows.map((row) => toAttachment(row, ATTACHMENT_FIELDS));
+      const people = new Map(
+        (await db.query<{ id: string; guardian_user_ids: string[] }>('select id, guardian_user_ids from person')).rows.map(
+          (person) => [person.id, person],
+        ),
+      );
+      // Arquivo de consulta ou exame só de quem vê a saúde da pessoa.
+      const visible = rows.filter((row) => {
+        if (!row.health_owner_person_id) return true;
+        const person = people.get(row.health_owner_person_id);
+        return Boolean(person) && canSeeHealth(me, person!);
+      });
+      if (visible.some((row) => row.health_owner_person_id)) {
+        await lock(request, reply);
+        if (reply.sent) return reply;
+      }
+      return visible.map((row) => toAttachment(row, ATTACHMENT_FIELDS));
     },
   );
 
@@ -95,6 +132,10 @@ export async function attachmentRoutes(app: FastifyInstance, { db, now, contract
     { schema: { body: requestSchema(contract, '/attachments', 'post') }, preHandler: app.requireSession() },
     async (request, reply) => {
       const entityId = uuidv7();
+      if (request.body.owner_kind !== 'document') {
+        await lock(request, reply);
+        if (reply.sent) return reply;
+      }
       const result = await write(request, { entity: 'attachment', entityId, op: 'upsert', fields: request.body });
       if (result.status === 'rejected') return refuse(reply, result.reason);
       return reply.code(201).send(await attachment(entityId));
@@ -116,6 +157,10 @@ export async function attachmentRoutes(app: FastifyInstance, { db, now, contract
       }
       const entityId = request.params.id;
       if (!(await known(request, entityId))) return notFound(reply);
+      if (await healthOwner(entityId)) {
+        await lock(request, reply);
+        if (reply.sent) return reply;
+      }
       const result = await write(request, { entity: 'attachment', entityId, op: 'upsert', fields: request.body });
       if (result.status === 'rejected') return refuse(reply, result.reason);
       return attachment(entityId);
@@ -128,6 +173,10 @@ export async function attachmentRoutes(app: FastifyInstance, { db, now, contract
     async (request, reply) => {
       const entityId = request.params.id;
       if (request.validationError || !(await known(request, entityId))) return notFound(reply);
+      if (await healthOwner(entityId)) {
+        await lock(request, reply);
+        if (reply.sent) return reply;
+      }
       const result = await write(request, { entity: 'attachment', entityId, op: 'delete', fields: {} });
       if (result.status === 'rejected') return refuse(reply, result.reason);
       return reply.code(204).send();
@@ -137,12 +186,12 @@ export async function attachmentRoutes(app: FastifyInstance, { db, now, contract
   const record = (
     entry: { id: string; userId: string; deviceId: string | null; itemId: string; version: Version; at: Date },
     action: 'opened' | 'downloaded',
-    where: { documentId: string | null; personIds: string[] | null },
+    where: { documentId: string | null; personIds: string[] | null; kind?: 'document_file' | 'exam_file' } | null,
   ) =>
-    db.query(
+    !where ? Promise.resolve() : db.query(
       `insert into access_log (id, user_id, device_id, kind, item_id, owner_id, person_ids, version, action, at,
          received_at)
-       values ($1, $2, $3, 'document_file', $4, $5, $6, $7, $8, $9, $10) on conflict (id) do nothing`,
+       values ($1, $2, $3, $11, $4, $5, $6, $7, $8, $9, $10) on conflict (id) do nothing`,
       [
         entry.id,
         entry.userId,
@@ -154,6 +203,7 @@ export async function attachmentRoutes(app: FastifyInstance, { db, now, contract
         action,
         entry.at,
         now(),
+        where.kind ?? 'document_file',
       ],
     );
 
@@ -180,13 +230,21 @@ export async function attachmentRoutes(app: FastifyInstance, { db, now, contract
       const file = await visibleAttachment(db, me, request.params.id, asked);
       const content = file && (await app.files.read(file.sha256));
       if (!content) return notFound(reply);
+      if (file.owner_kind !== 'document') {
+        await lock(request, reply);
+        if (reply.sent) return reply;
+      }
       // A web não guarda offline: por ela é sempre abrir.
       const keeping = deviceId !== null && request.query.purpose === 'keep_offline';
       // O registro vem antes dos bytes: sem registrar, não sai.
       await record(
         { id: uuidv7(), userId: me.user_id, deviceId, itemId: request.params.id, version: asked, at: now() },
         keeping ? 'downloaded' : 'opened',
-        { documentId: file.document_id, personIds: file.person_ids },
+        file.owner_kind === 'exam'
+          ? { documentId: file.owner_id, personIds: file.person_ids, kind: 'exam_file' }
+          : file.owner_kind === 'appointment'
+            ? null
+            : { documentId: file.document_id, personIds: file.person_ids },
       );
       // `attachment`: aberto direto no navegador, baixa em vez de rodar na origem da casa.
       return reply.header('Content-Disposition', 'attachment').type(file.mime).send(content);
@@ -225,6 +283,10 @@ export async function attachmentRoutes(app: FastifyInstance, { db, now, contract
     async (request, reply) => {
       if (request.validationError) return notFound(reply);
       const file = await visibleAttachment(db, request.actor!.me, request.params.id, request.query.version ?? 'current');
+      if (file && file.owner_kind !== 'document') {
+        await lock(request, reply);
+        if (reply.sent) return reply;
+      }
       const content = file && (await miniature(file));
       return content ? reply.type('image/jpeg').send(content) : notFound(reply);
     },
@@ -339,23 +401,43 @@ export async function attachmentRoutes(app: FastifyInstance, { db, now, contract
           continue;
         }
         // O anexo apagado depois da abertura ainda conta; o que a casa nunca viu, não.
-        const { rows } = await db.query<{ document_id: string | null; person_ids: string[] | null }>(
-          `select d.id as document_id, d.person_ids from attachment a
-           left join document d on d.id = a.owner_id where a.id = $1`,
+        const { rows } = await db.query<{
+          owner_kind: 'document' | 'appointment' | 'exam';
+          owner_id: string;
+          person_ids: string[] | null;
+          health_person_id: string | null;
+          guardian_user_ids: string[] | null;
+        }>(
+          `select a.owner_kind, a.owner_id, d.person_ids, h.id as health_person_id, h.guardian_user_ids
+           from attachment a
+           left join document d on a.owner_kind = 'document' and d.id = a.owner_id
+           left join person h on h.id = (case a.owner_kind
+             when 'appointment' then (select person_id from appointment where id = a.owner_id)
+             when 'exam' then (select person_id from exam where id = a.owner_id) end)
+           where a.id = $1`,
           [entry.attachment_id],
         );
         const other = await db.query('select 1 from access_log where id = $1 and user_id <> $2', [entry.id, me.user_id]);
-        if (!rows[0] || other.rowCount) {
+        const found = rows[0];
+        // Arquivo de saúde: quem não vê a pessoa não registra nada (e não descobre se existe).
+        const unseen =
+          found?.health_person_id &&
+          !canSeeHealth(me, { id: found.health_person_id, guardian_user_ids: found.guardian_user_ids ?? [] });
+        if (!found || other.rowCount || unseen) {
           results.push({ id: entry.id, status: 'rejected' });
           continue;
         }
         // Hora no futuro é relógio errado: vale a da casa.
         const at = told > now() ? now() : told;
-        await record(
-          { id: entry.id, userId: me.user_id, deviceId, itemId: entry.attachment_id, version: entry.version, at },
-          'opened',
-          { documentId: rows[0].document_id, personIds: rows[0].person_ids },
-        );
+        const base = { id: entry.id, userId: me.user_id, deviceId, itemId: entry.attachment_id, version: entry.version, at };
+        // Só o resultado de exame entra no histórico de saúde; o exame apagado já não tem pessoa.
+        if (found.owner_kind === 'exam') {
+          if (found.health_person_id) {
+            await record(base, 'opened', { documentId: found.owner_id, personIds: [found.health_person_id], kind: 'exam_file' });
+          }
+        } else if (found.owner_kind === 'document') {
+          await record(base, 'opened', { documentId: found.owner_id, personIds: found.person_ids });
+        }
         results.push({ id: entry.id, status: 'accepted' });
       }
       return { results };
