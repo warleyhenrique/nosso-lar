@@ -2017,6 +2017,7 @@ paths:
       tags: [attachments]
       operationId: listAttachments
       summary: Anexos
+      description: Sem `owner_id`, só os arquivos de documentos (os de consulta e exame não entram e a trava da saúde não vale). Com `owner_id`, o de saúde passa pela trava.
       security:
         - webSession: []
         - deviceToken: []

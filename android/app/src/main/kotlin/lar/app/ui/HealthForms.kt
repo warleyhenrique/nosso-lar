@@ -38,12 +38,14 @@ import lar.app.health.cardId
 import lar.app.health.cardProblem
 import lar.app.health.contactsFromJson
 import lar.app.health.contactsJson
+import lar.app.health.inUseText
 import lar.app.health.professionalDraftOf
 import lar.app.health.professionalFields
 import lar.app.health.professionalLine
 import lar.app.health.professionalProblem
 import lar.app.health.professionalsToLink
 import lar.app.health.seesHealth
+import lar.app.health.visitsUsing
 import lar.app.health.withoutLoginAllowed
 import lar.app.people.idList
 import lar.app.people.ids
@@ -57,6 +59,7 @@ import lar.app.ui.kit.LarButton
 import lar.app.ui.kit.LarButtonVariant
 import lar.app.ui.kit.LarCard
 import lar.app.ui.kit.LarCheckbox
+import lar.app.ui.kit.LarDialog
 import lar.app.ui.kit.LarFilterChip
 import lar.app.ui.kit.LarIconButton
 import lar.app.ui.kit.LarTextField
@@ -349,7 +352,15 @@ internal fun ProfessionalForm(
         }
         if (row != null) LarButton("Apagar profissional", { deleting = true }, variant = LarButtonVariant.Danger)
     }
-    if (deleting && row != null) {
+    val using = if (row == null) emptyList() else visitsUsing(row.id, state.appointments, state.exams)
+    if (deleting && row != null && using.isNotEmpty()) {
+        // A casa recusaria (`in_use`): a tela diz em quais consultas e exames ele está.
+        LarDialog(
+            title = "Não dá para apagar",
+            onDismiss = { deleting = false },
+            confirm = { LarButton("Entendi", { deleting = false }) },
+        ) { Text(inUseText(row.text("name").orEmpty(), using)) }
+    } else if (deleting && row != null) {
         ConfirmDialog(
             title = "Apagar “${row.text("name").orEmpty()}”?",
             text = "Some da casa e dos celulares. Se alguma consulta usa este profissional, ele fica.",

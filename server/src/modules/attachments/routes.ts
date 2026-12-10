@@ -114,8 +114,10 @@ export async function attachmentRoutes(app: FastifyInstance, { db, now, contract
         ),
       );
       // Arquivo de consulta ou exame só de quem vê a saúde da pessoa.
+      // Sem `owner_id` a lista é a dos documentos: arquivo de saúde fica de fora, e a trava não vale.
       const visible = rows.filter((row) => {
         if (!row.health_owner_person_id) return true;
+        if (!request.query.owner_id) return false;
         const person = people.get(row.health_owner_person_id);
         return Boolean(person) && canSeeHealth(me, person!);
       });

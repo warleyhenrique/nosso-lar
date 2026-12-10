@@ -221,12 +221,18 @@ internal fun FilesSection(
     documentId: String,
     actions: DocumentActions,
     view: (String, Boolean) -> Unit,
+    /** `document`, `appointment` ou `exam`: de quem é o arquivo. */
+    ownerKind: String = "document",
 ) {
     var adding by rememberSaveable { mutableStateOf(false) }
     filesOf(state.attachments, documentId).forEach { FileCard(state, it, actions, view) }
     if (adding) {
         FilePicker(actions) {
-            actions.attach(documentId, listOf(it))
+            if (ownerKind == "document") {
+                actions.attach(documentId, listOf(it))
+            } else {
+                actions.attachOwned(ownerKind, documentId, listOf(it))
+            }
             adding = false
         }
         LarButton("Cancelar", { adding = false }, variant = LarButtonVariant.Ghost)

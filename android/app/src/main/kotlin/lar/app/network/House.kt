@@ -42,6 +42,7 @@ import lar.app.health.EmergencyOpening
 import lar.app.push.PushAddress
 import lar.app.push.PushTransport
 import lar.app.settings.BackupSummary
+import lar.app.sync.APPOINTMENT
 import lar.app.sync.ATTACHMENT
 import lar.app.sync.DELETE
 import lar.app.sync.DOCUMENT
@@ -49,6 +50,7 @@ import lar.app.sync.DOCUMENT_TYPE
 import lar.app.sync.EMERGENCY_CARD
 import lar.app.sync.EVENT
 import lar.app.sync.EVENT_EXCEPTION
+import lar.app.sync.EXAM
 import lar.app.sync.GROUP
 import lar.app.sync.HEALTH_PROFESSIONAL
 import lar.app.sync.HEALTH_PROFILE
@@ -151,6 +153,8 @@ private val ENTITIES =
         EMERGENCY_CARD,
         HEALTH_PROFILE,
         HEALTH_PROFESSIONAL,
+        APPOINTMENT,
+        EXAM,
     )
 private val OPS = setOf(UPSERT, DELETE, "revoke")
 

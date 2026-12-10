@@ -30,6 +30,7 @@ import lar.app.data.Local
 import lar.app.data.MetaKeys
 import lar.app.data.RoomSyncStore
 import lar.app.data.reminderData
+import lar.app.health.lockTitle
 import lar.app.people.shownName
 import lar.app.sync.SyncEngine
 import lar.app.sync.SyncScheduler
@@ -76,6 +77,8 @@ object Notifications {
         context: Context,
         firing: Firing,
         subject: String?,
+        /** Evento de saúde de adulto: o que a tela de bloqueio mostra no lugar do título (F2.2). */
+        lockTitle: String? = null,
     ): Boolean {
         if (!allowed(context)) return false
         channel(context)
@@ -90,6 +93,17 @@ object Notifications {
                 .setOnlyAlertOnce(true)
                 .setAutoCancel(firing.origin == BIRTHDAY)
                 .setContentIntent(open(context, firing.itemId.takeIf { firing.origin == FROM_DOCUMENT }))
+        if (lockTitle != null) {
+            // Travado, só "Lembrete · [nome]": nada de médico, exame ou local (docs/06-seguranca.md).
+            builder.setVisibility(Notification.VISIBILITY_PRIVATE)
+            builder.setPublicVersion(
+                Notification
+                    .Builder(context, REMINDER_CHANNEL)
+                    .setSmallIcon(R.drawable.ms_notifications)
+                    .setContentTitle(lockTitle)
+                    .build(),
+            )
+        }
         if (firing.origin != BIRTHDAY) {
             builder
                 .addAction(action(context, ACTION_DONE, "Feito", firing.tag))
@@ -178,11 +192,18 @@ object AlarmCenter {
         result.wake.forEach { schedule(context, it) }
         result.cancel.forEach { Notifications.cancel(context, it) }
         val names = data.people.associate { it.id to shownName(it) }
+        val day = now.atZone(ZoneId.systemDefault()).toLocalDate()
         val silent =
             result.ring
                 .filterNot { firing ->
                     var shown = false
-                    safely { shown = Notifications.show(context, firing, names[firing.subjectId]) }
+                    val locked =
+                        if (firing.origin == FROM_EVENT) {
+                            lockTitle(data.events.find { it.id == firing.itemId }, data.people, day)
+                        } else {
+                            null
+                        }
+                    safely { shown = Notifications.show(context, firing, names[firing.subjectId], locked) }
                     shown
                 }.map { it.tag }
                 .toSet()

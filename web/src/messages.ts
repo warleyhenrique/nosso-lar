@@ -33,6 +33,8 @@ export function errorMessage({ error, retry_after_seconds: seconds }: ApiError):
       return BAD_TYPE;
     case 'bad_photo':
       return BAD_PHOTO;
+    case 'in_use':
+      return 'Isso está em uso e não pode ser apagado.';
     case 'last_admin':
       return 'A casa precisa de pelo menos um admin. Dê o papel a outra pessoa antes.';
     default:

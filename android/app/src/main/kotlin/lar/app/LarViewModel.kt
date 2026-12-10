@@ -139,6 +139,9 @@ data class HomeState(
     /** Os perfis de saúde e os profissionais que este celular vê. */
     val healthProfiles: List<LocalRow> = emptyList(),
     val professionals: List<LocalRow> = emptyList(),
+    /** As consultas e os exames das pessoas que este celular vê. */
+    val appointments: List<LocalRow> = emptyList(),
+    val exams: List<LocalRow> = emptyList(),
     /** Os arquivos que estão neste celular, pelo hash. */
     val localFiles: Map<String, LocalFile> = emptyMap(),
     val fileLimit: Long = DEFAULT_LIMIT,
@@ -318,19 +321,30 @@ private fun watchHome(database: LarDatabase): Flow<HomeState> {
                 professionals.map { it.toLocal() }.filterNot { it.id in deleting },
             )
         }
-    val kept = combine(papers, care) { a, b -> a to b }
+    val visits =
+        combine(
+            database.health().watchAppointments(),
+            database.health().watchExams(),
+            dao.watchDeleting(),
+        ) { appointments, exams, deleting ->
+            appointments.map { it.toLocal() }.filterNot { it.id in deleting || it.text("person_id") in deleting } to
+                exams.map { it.toLocal() }.filterNot { it.id in deleting || it.text("person_id") in deleting }
+        }
+    val kept = combine(papers, care, visits) { a, b, c -> Triple(a, b, c) }
     return combine(
         home,
         agenda,
         warnings,
         kept,
         files,
-    ) { state, (events, exceptions), (reminders, acks), (sheets, health), stored ->
+    ) { state, (events, exceptions), (reminders, acks), (sheets, health, visited), stored ->
         val (documents, types) = sheets
         state.copy(
             emergencyCards = health.first,
             healthProfiles = health.second,
             professionals = health.third,
+            appointments = visited.first,
+            exams = visited.second,
             attachments = stored.attachments,
             keepOffline = stored.marks,
             localFiles = stored.local,
@@ -789,6 +803,18 @@ class LarViewModel(
         val database = store.current() ?: return
         change {
             FileOps.attach(getApplication(), database, it, documentId, files, RoomSyncStore(database)::notify)
+        }
+    }
+
+    /** Arquivo de uma consulta ou de um exame: o dono vai no `owner_kind`. */
+    fun attachFilesTo(
+        ownerKind: String,
+        ownerId: String,
+        files: List<PickedFile>,
+    ) {
+        val database = store.current() ?: return
+        change {
+            FileOps.attach(getApplication(), database, it, ownerId, files, RoomSyncStore(database)::notify, ownerKind)
         }
     }
 

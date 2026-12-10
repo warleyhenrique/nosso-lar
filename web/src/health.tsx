@@ -8,11 +8,14 @@ import {
   getEmergencyCard,
   getEmergencyOpenings,
   getHealthProfile,
+  listAppointments,
   listDocuments,
   listDocumentTypes,
+  listExams,
   listHealthPeople,
   listHealthProfessionals,
   listPeople,
+  listUsers,
   unlockHealth,
   updateEmergencyCard,
   updateHealthProfessional,
@@ -29,6 +32,7 @@ import type {
   HealthProfessional,
   HealthProfile,
   Person,
+  User,
 } from './api';
 import {
   ConfirmDialog,
@@ -44,6 +48,7 @@ import {
   Notice,
   PageHeader,
   PersonAvatar,
+  Segmented,
 } from './components';
 import { formatSeen } from './dates';
 import {
@@ -65,6 +70,9 @@ import {
 } from './health-rules';
 import type { CardDraft } from './health-rules';
 import { errorMessage, OFFLINE } from './messages';
+import { inUseText, visitsUsing } from './visit-rules';
+import type { VisitTarget } from './visit-rules';
+import { VisitsTab } from './visits';
 import { shownName } from './people';
 import { cx, FOCUS } from './ui/cx';
 
@@ -79,6 +87,7 @@ interface Data {
   people: Person[];
   documents: FamilyDocument[];
   types: DocumentType[];
+  users: User[];
 }
 
 interface Detail {
@@ -135,11 +144,11 @@ export function CardView({ card, person, people, today }: { card: EmergencyCard;
   );
 }
 
-export function HealthScreen({ onExpired }: { onExpired: () => void }) {
+export function HealthScreen({ onExpired, openVisit }: { onExpired: () => void; openVisit?: VisitTarget }) {
   const [data, setData] = useState<Data | null>(null);
   const [locked, setLocked] = useState(false);
   const [error, setError] = useState('');
-  const [chosen, setChosen] = useState('');
+  const [chosen, setChosen] = useState(openVisit?.personId ?? '');
   const wanted = useRef(0);
 
   const fail = useCallback(
@@ -154,17 +163,18 @@ export function HealthScreen({ onExpired }: { onExpired: () => void }) {
   const load = useCallback(async () => {
     const mine = ++wanted.current;
     try {
-      const [access, people, documents, types] = await Promise.all([
+      const [access, people, documents, types, users] = await Promise.all([
         listHealthPeople(),
         listPeople(),
         listDocuments(),
         listDocumentTypes(),
+        listUsers(),
       ]);
       if (wanted.current !== mine) return;
-      const problem = access.error ?? people.error ?? documents.error ?? types.error;
+      const problem = access.error ?? people.error ?? documents.error ?? types.error ?? users.error;
       if (problem) return fail(problem);
       setLocked(false);
-      setData({ access: access.data!, people: people.data!, documents: documents.data!, types: types.data! });
+      setData({ access: access.data!, people: people.data!, documents: documents.data!, types: types.data!, users: users.data! });
       setError('');
     } catch {
       setError(OFFLINE);
@@ -187,7 +197,7 @@ export function HealthScreen({ onExpired }: { onExpired: () => void }) {
 
   return (
     <div className="flex flex-col gap-6">
-      <PageHeader title="Saúde" description="Ficha de emergência, plano e profissionais de cada pessoa." />
+      <PageHeader title="Saúde" description="Ficha de emergência, plano, profissionais, consultas e exames de cada pessoa." />
       {error && <Notice kind="error">{error}</Notice>}
       {!rows.length ? (
         <EmptyState icon="health" title="Nada por aqui">
@@ -232,6 +242,8 @@ export function HealthScreen({ onExpired }: { onExpired: () => void }) {
               today={today}
               fail={fail}
               onProblem={setError}
+              onExpired={onExpired}
+              openVisit={openVisit}
             />
           ) : (
             <EmptyState icon="health" title="Escolha uma pessoa">
@@ -305,6 +317,8 @@ function PersonHealth({
   today,
   fail,
   onProblem,
+  onExpired,
+  openVisit,
 }: {
   person: Person;
   access: HealthPersonAccess;
@@ -312,7 +326,10 @@ function PersonHealth({
   today: Date;
   fail: (problem: ApiError) => void;
   onProblem: (message: string) => void;
+  onExpired: () => void;
+  openVisit?: VisitTarget;
 }) {
+  const [tab, setTab] = useState<'profile' | 'visits'>(openVisit?.personId === person.id ? 'visits' : 'profile');
   const [detail, setDetail] = useState<Detail | null>(null);
   const [editing, setEditing] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -372,6 +389,30 @@ function PersonHealth({
   return (
     <div className="flex flex-col gap-6">
       {access.needs_guardian && <Notice kind="attention">{noGuardian(name)}</Notice>}
+      {full && (
+        <Segmented
+          label={`Saúde de ${name}`}
+          options={[
+            { value: 'profile', label: 'Perfil' },
+            { value: 'visits', label: 'Consultas e exames' },
+          ]}
+          value={tab}
+          onChange={setTab}
+        />
+      )}
+      {full && tab === 'visits' ? (
+        <VisitsTab
+          person={person}
+          professionals={professionals}
+          users={data.users}
+          people={data.people}
+          fail={fail}
+          onProblem={onProblem}
+          onExpired={onExpired}
+          open={openVisit?.personId === person.id ? openVisit : undefined}
+        />
+      ) : (
+        <>
       {empty && <Notice kind="info">{emptyProfile(name)}</Notice>}
       <LarCard padding="lg" aria-label="Ficha de emergência">
         <div className="flex flex-col gap-4">
@@ -529,6 +570,8 @@ function PersonHealth({
           )}
         </>
       )}
+        </>
+      )}
       {removing && (
         <ConfirmDialog
           title={`Apagar ${removing.name}?`}
@@ -538,7 +581,13 @@ function PersonHealth({
           onConfirm={async () => {
             const target = removing;
             setRemoving(null);
-            await run(() => deleteHealthProfessional(target.id));
+            await run(async () => {
+              const problem = await deleteHealthProfessional(target.id);
+              if (problem?.error !== 'in_use') return problem;
+              const [appointments, exams] = await Promise.all([listAppointments(person.id), listExams(person.id)]);
+              onProblem(inUseText(target.name, visitsUsing(target.id, appointments.data ?? [], exams.data ?? [])));
+              return null;
+            });
           }}
         >
           {removing.person_ids.length > 1

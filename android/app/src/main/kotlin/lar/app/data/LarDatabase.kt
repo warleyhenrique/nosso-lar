@@ -175,6 +175,10 @@ data class EventEntity(
     @ColumnInfo(name = "tag_ids") val tagIds: String,
     /** A regra de repetição, em JSON. */
     val recurrence: String?,
+    /** Evento de consulta ou exame (F2.2): a pessoa de quem é. Só a casa grava. */
+    @ColumnInfo(name = "health_person_id") val healthPersonId: String?,
+    @ColumnInfo(name = "source_kind") val sourceKind: String?,
+    @ColumnInfo(name = "source_id") val sourceId: String?,
     val versions: String,
     val confirmed: String,
     @ColumnInfo(name = "is_new") val isNew: Boolean,
@@ -711,8 +715,10 @@ class DocumentsMigration : AutoMigrationSpec {
         EmergencyCardEntity::class,
         HealthProfileEntity::class,
         HealthProfessionalEntity::class,
+        AppointmentEntity::class,
+        ExamEntity::class,
     ],
-    version = 12,
+    version = 13,
     autoMigrations = [
         AutoMigration(from = 1, to = 2),
         AutoMigration(from = 2, to = 3),
@@ -725,6 +731,7 @@ class DocumentsMigration : AutoMigrationSpec {
         AutoMigration(from = 9, to = 10, spec = DocumentsMigration::class),
         AutoMigration(from = 10, to = 11, spec = AttachmentsMigration::class),
         AutoMigration(from = 11, to = 12, spec = HealthMigration::class),
+        AutoMigration(from = 12, to = 13, spec = VisitsMigration::class),
     ],
 )
 abstract class LarDatabase : RoomDatabase() {

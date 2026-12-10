@@ -59,6 +59,7 @@ import lar.app.agenda.Birthday
 import lar.app.agenda.Event
 import lar.app.agenda.EventDraft
 import lar.app.agenda.EventException
+import lar.app.agenda.Instance
 import lar.app.agenda.NEW_EVENT
 import lar.app.agenda.Operation
 import lar.app.agenda.SHORT_MONTH
@@ -84,6 +85,10 @@ import lar.app.agenda.scopes
 import lar.app.agenda.splitBlocked
 import lar.app.agenda.weekdayName
 import lar.app.agenda.whenText
+import lar.app.health.HealthEvent
+import lar.app.health.VisitTarget
+import lar.app.health.healthEventOf
+import lar.app.health.visitOf
 import lar.app.lists.isChild
 import lar.app.people.livesHere
 import lar.app.people.shownName
@@ -92,6 +97,7 @@ import lar.app.reminders.leftBehind
 import lar.app.reminders.ownReminder
 import lar.app.reminders.warnOperation
 import lar.app.sync.EVENT
+import lar.app.sync.LocalRow
 import lar.app.tasks.homeNow
 import lar.app.ui.kit.Badge
 import lar.app.ui.kit.ConfirmDialog
@@ -149,6 +155,8 @@ internal fun AgendaScreen(
     /** O Hoje pediu um formulário novo; `started` avisa que já abriu. */
     startNew: Boolean = false,
     started: () -> Unit = {},
+    /** Evento de consulta ou exame: abre o registro em Saúde. */
+    openVisit: (VisitTarget) -> Unit = {},
 ) {
     val actions =
         remember(model) {
@@ -180,6 +188,7 @@ internal fun AgendaScreen(
         jumpEvent = jumpEvent,
         startNew = startNew,
         started = started,
+        openVisit = openVisit,
     )
 }
 
@@ -199,6 +208,7 @@ internal fun AgendaContent(
     jumpEvent: String? = null,
     startNew: Boolean = false,
     started: () -> Unit = {},
+    openVisit: (VisitTarget) -> Unit = {},
 ) {
     val today = homeNow(now).toLocalDate()
     var view by rememberSaveable { mutableStateOf(start) }
@@ -349,6 +359,7 @@ internal fun AgendaContent(
             exceptions = exceptions,
             date = date,
             zone = zone,
+            openVisit = openVisit,
             edit = {
                 editing = opened
                 opened = null
@@ -840,12 +851,20 @@ private fun EventDetail(
     exceptions: List<EventException>,
     date: LocalDate,
     zone: ZoneId,
+    openVisit: (VisitTarget) -> Unit,
     edit: () -> Unit,
     remove: () -> Unit,
     close: () -> Unit,
 ) {
     var confirming by remember { mutableStateOf(false) }
     val instance = instanceOf(event, exceptions, date)
+    // Evento de consulta ou exame (F2.2): só leitura; quem vê a saúde abre o registro.
+    val row = state.events.find { it.id == event.id }
+    val health = row?.let { healthEventOf(it, state.role, state.userId, state.users, state.people) }
+    if (row != null && health != null && health != HealthEvent.ORDINARY) {
+        HealthEventDetail(state, instance, event, zone, row, health, openVisit, close)
+        return
+    }
     if (confirming) {
         ConfirmDialog(
             title = "Apagar “${event.title}”?",
@@ -887,6 +906,59 @@ private fun EventDetail(
             instance.location?.let { Text("Local: $it") }
             instance.notes?.let { Text(it) }
             event.rejection?.let { Rejection(it) }
+        }
+    }
+}
+
+/** O evento de uma consulta ou exame: não se edita nem se apaga pela agenda (docs/modulos/saude.md). */
+@Composable
+private fun HealthEventDetail(
+    state: HomeState,
+    instance: Instance,
+    event: Event,
+    zone: ZoneId,
+    row: LocalRow,
+    health: HealthEvent,
+    openVisit: (VisitTarget) -> Unit,
+    close: () -> Unit,
+) {
+    val target = visitOf(row)
+    val subject = state.people.find { it.id == event.healthPersonId }
+    LarDialog(
+        title = instance.title,
+        onDismiss = close,
+        confirm = {
+            if (health == HealthEvent.OPENABLE && target != null) {
+                LarButton(
+                    if (target.kind == "exam") "Abrir exame" else "Abrir consulta",
+                    {
+                        close()
+                        openVisit(target)
+                    },
+                )
+            } else {
+                LarButton("Fechar", close)
+            }
+        },
+        dismiss = {
+            if (health == HealthEvent.OPENABLE &&
+                target != null
+            ) {
+                LarButton("Fechar", close, variant = LarButtonVariant.Ghost)
+            }
+        },
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(LarTheme.spacing.sm)) {
+            Text(whenText(instance, event, zone))
+            if (health == HealthEvent.MASKED) {
+                Text("Compromisso de saúde de outra pessoa: só o horário aparece.")
+            } else {
+                subject?.let { Text("De quem: ${shownName(it)}") }
+                instance.location?.let { Text("Local: $it") }
+                Text(
+                    "Este evento vem de ${if (event.sourceKind == "exam") "um exame" else "uma consulta"} e muda por lá.",
+                )
+            }
         }
     }
 }

@@ -31,8 +31,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -41,8 +43,10 @@ import kotlinx.serialization.json.JsonElement
 import lar.app.HomeState
 import lar.app.LarViewModel
 import lar.app.R
+import lar.app.files.FileOps
 import lar.app.files.PHOTO
 import lar.app.health.HealthLock
+import lar.app.health.RESULT_OFFLINE
 import lar.app.health.bloodText
 import lar.app.health.emergencyEntryOf
 import lar.app.health.hasNoOneInCharge
@@ -91,6 +95,8 @@ internal class HealthActions(
     val confirmPin: (String) -> String? = { null },
     val useBiometric: Boolean = false,
     val confirmBiometric: () -> Unit = {},
+    /** Os arquivos de consulta e exame: os mesmos de Documentos (abrir, anexar, tirar). */
+    val files: DocumentActions = DocumentActions(),
 )
 
 @Composable
@@ -98,10 +104,15 @@ internal fun HealthScreen(
     state: HomeState,
     refreshing: Boolean,
     model: LarViewModel,
+    /** "pessoa:tipo:id" pedido pela Agenda (consulta ou exame); `jumped` avisa que já foi aberto. */
+    jumpTo: String? = null,
+    jumped: () -> Unit = {},
 ) {
     val biometric = LocalHealthBiometric.current
+    val context = LocalContext.current
     val actions =
-        remember(model, biometric) {
+        remember(model, biometric, context) {
+            val app = context.applicationContext
             HealthActions(
                 refresh = model::refresh,
                 dismissNotice = model::dismissNotice,
@@ -110,9 +121,31 @@ internal fun HealthScreen(
                 confirmPin = model.flow::confirmHealth,
                 useBiometric = biometric != null && model.flow.biometricEnabled(),
                 confirmBiometric = model.flow::confirmHealthByBiometric,
+                files =
+                    DocumentActions(
+                        save = model::save,
+                        delete = model::delete,
+                        pick = model::pickFile,
+                        attachOwned = model::attachFilesTo,
+                        replace = model::replaceFile,
+                        keepOffline = model::keepOffline,
+                        thumb = { row, previous -> FileOps.thumb(app, row, previous)?.asImageBitmap() },
+                        load = { row, previous, log -> FileOps.load(app, row, previous, log) },
+                        share = { FileOps.share(context, it) },
+                        closeFile = { FileOps.dropShared(app, everything = true) },
+                    ),
             )
         }
-    HealthContent(state, refreshing, today(), model.flow.healthLock, actions, biometric)
+    HealthContent(
+        state,
+        refreshing,
+        today(),
+        model.flow.healthLock,
+        actions,
+        biometric,
+        jumpTo = jumpTo,
+        jumped = jumped,
+    )
 }
 
 @Composable
@@ -125,6 +158,8 @@ internal fun HealthContent(
     biometric: HealthBiometric? = null,
     /** Os testes de imagem desligam o relógio que confere a trava a cada 5 s. */
     watch: Boolean = true,
+    jumpTo: String? = null,
+    jumped: () -> Unit = {},
 ) {
     // A criança não vê saúde (a dela vem na F4, só com os lembretes).
     if (isChild(state.role)) {
@@ -143,7 +178,14 @@ internal fun HealthContent(
         // Do perfil volta à lista; de qualquer tela de dentro, ao perfil (a ficha de quem não se vê, à lista).
         val sees = person != null && seesHealth(state.role, state.userId, state.users, person)
         BackHandler(enabled = page.isNotEmpty()) {
-            page = if (parts[0] == "profile" || !sees) "" else "profile:${person?.id}"
+            page =
+                when {
+                    parts[0] == "profile" || !sees -> ""
+                    parts[0] == "appt" -> "visits:${person?.id}:appointments"
+                    parts[0] == "exam" -> "visits:${person?.id}:exams"
+                    parts[0] == "file" -> "${parts.getOrNull(3)}:${person?.id}:${parts.getOrNull(4)}"
+                    else -> "profile:${person?.id}"
+                }
         }
         // Perdeu o direito de ver o perfil com ele aberto: fica só a ficha de emergência.
         if (parts[0].isNotEmpty() && !sees && parts[0] != "ficha") {
@@ -151,6 +193,22 @@ internal fun HealthContent(
             return@HealthGate
         }
         val go: (String) -> Unit = { page = it }
+        // Um pedido da Agenda só abre aqui dentro: com a trava de 15 minutos vencida, o PIN vem antes.
+        LaunchedEffect(jumpTo) {
+            val asked = jumpTo?.split(':')
+            if (asked != null && asked.size == 3) {
+                val exam = asked[1] == "exam"
+                // O registro ainda não chegou do sync: abre a lista, não um formulário novo.
+                val known = (if (exam) state.exams else state.appointments).any { it.id == asked[2] }
+                page =
+                    if (known) {
+                        "${if (exam) "exam" else "appt"}:${asked[0]}:${asked[2]}"
+                    } else {
+                        "visits:${asked[0]}:${if (exam) "exams" else "appointments"}"
+                    }
+                jumped()
+            }
+        }
         val professional = state.professionals.find { it.id == parts.getOrNull(2) }
         when {
             person == null -> HealthList(state, refreshing, actions, go)
@@ -158,6 +216,23 @@ internal fun HealthContent(
             parts[0] == "form" -> key(person.id) { CardForm(state, person, today, actions, go) }
             parts[0] == "pro" ->
                 key(person.id, professional?.id) { ProfessionalForm(state, person, professional, actions, go) }
+            parts[0] == "visits" -> VisitsPage(state, person, today, parts.getOrNull(2).orEmpty(), actions, go)
+            parts[0] == "appt" ->
+                key(person.id, parts.getOrNull(2)) {
+                    AppointmentPage(
+                        state,
+                        person,
+                        state.appointments.find { it.id == parts.getOrNull(2) },
+                        today,
+                        actions,
+                        go,
+                    )
+                }
+            parts[0] == "exam" ->
+                key(person.id, parts.getOrNull(2)) {
+                    ExamPage(state, person, state.exams.find { it.id == parts.getOrNull(2) }, today, actions, go)
+                }
+            parts[0] == "file" -> OpenedFile(state, parts, actions, go)
             else -> ProfilePage(state, person, today, actions, go)
         }
     }
@@ -399,6 +474,25 @@ private fun ProfilePage(
         LarButton("Adicionar profissional", {
             go("pro:${person.id}:")
         }, variant = LarButtonVariant.Secondary, icon = R.drawable.ms_add)
+        Text("Consultas e exames", style = MaterialTheme.typography.titleMedium)
+        LarCard {
+            ListRow(
+                "Consultas e exames de $name",
+                Modifier.clickable(
+                    onClickLabel = "Abrir",
+                    role = Role.Button,
+                ) { go("visits:${person.id}:appointments") },
+                support = visitsLine(state, person.id),
+                trailing = {
+                    LarIcon(
+                        R.drawable.ms_chevron_right,
+                        null,
+                        Modifier.size(24.dp),
+                        MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                },
+            )
+        }
         Text("Restrições alimentares", style = MaterialTheme.typography.titleMedium)
         LarCard {
             ListRow(
@@ -415,6 +509,43 @@ private fun ProfilePage(
         }
     }
     if (editingDiet) DietDialog(person, profile, actions) { editingDiet = false }
+}
+
+private fun visitsLine(
+    state: HomeState,
+    personId: String,
+): String {
+    val appointments = state.appointments.count { it.text("person_id") == personId }
+    val exams = state.exams.count { it.text("person_id") == personId }
+    val consultas = if (appointments == 1) "consulta" else "consultas"
+    val exames = if (exams == 1) "exame" else "exames"
+    return "$appointments $consultas · $exams $exames"
+}
+
+/** Um arquivo de consulta ou exame aberto. Voltar leva à consulta ou ao exame de onde veio. */
+@Composable
+private fun OpenedFile(
+    state: HomeState,
+    parts: List<String>,
+    actions: HealthActions,
+    go: (String) -> Unit,
+) {
+    var logged by rememberSaveable { mutableStateOf(false) }
+    val file = state.attachments.find { it.id == parts.getOrNull(2) }
+    val back = "${parts.getOrNull(3)}:${parts.getOrNull(1)}:${parts.getOrNull(4)}"
+    if (file == null) {
+        // Tirado por outro aparelho enquanto era visto.
+        LaunchedEffect(parts) { go(back) }
+        return
+    }
+    FileViewer(
+        file,
+        parts.getOrNull(5) == "true",
+        actions.files,
+        !logged,
+        { logged = true },
+        if (parts.getOrNull(3) == "exam") RESULT_OFFLINE else OFFLINE_FILE,
+    ) { go(back) }
 }
 
 @Composable

@@ -1682,6 +1682,27 @@ const SPECS: Record<EntityName, Spec> = {
         [added],
       );
       if (users.rowCount !== added.length) return false;
+      // Evento de consulta ou exame: só quem vê a saúde da pessoa avisa e é avisado (ADR 0019).
+      if (origin === 'event') {
+        const owner = await client.query<{ health_person_id: string | null }>(
+          'select health_person_id from event where id = $1',
+          [after('linked_id')],
+        );
+        const personId = owner.rows[0]?.health_person_id;
+        if (personId) {
+          if (!(await seenPeople(client, writer, [personId])).has(personId)) return false;
+          const [person] = await healthPeople(client).then((all) => all.filter((one) => one.id === personId));
+          if (!person) return false;
+          const seen = await client.query<{ id: string; role: Me['role']; person_id: string }>(
+            'select id, role, person_id from "user" where id = any($1::uuid[])',
+            [added],
+          );
+          const all = seen.rows.every((user) =>
+            canSeeHealth({ role: user.role, user_id: user.id, person_id: user.person_id }, person),
+          );
+          if (!all) return false;
+        }
+      }
       if (origin === 'expiry') return users.rows.every(canWriteDocuments);
       if (origin !== 'task') return true;
       // Só é avisado quem pode ver o item. Evento, todos veem na F1.

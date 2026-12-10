@@ -305,6 +305,30 @@ describe('permissões', () => {
     expect((await call('DELETE', `/events/${event.id}`, undefined, ana)).statusCode).toBe(403);
     expect((await call('PATCH', `/events/${event.id}`, { title: 'outra' }, bruno)).statusCode).toBe(403);
   });
+  it('a lista de anexos de Documentos não traz arquivo de saúde nem pede a trava', async () => {
+    const exam = await ok('POST', '/exams', { person_id: p.ana, name: 'hemograma', status: 'requested' });
+    await resultFile(exam.id);
+    const all = await call('GET', '/attachments');
+    expect(all.statusCode, all.body).toBe(200);
+    expect((all.json() as Json[]).some((row) => row.owner_kind === 'exam')).toBe(false);
+    const own = await call('GET', `/attachments?owner_id=${exam.id}`);
+    expect(own.statusCode).toBe(200);
+    expect((own.json() as Json[]).length).toBe(1);
+  });
+  it('só quem vê a saúde avisa, e só quem vê é avisado, no evento da consulta', async () => {
+    const visit = await consulta(p.ana);
+    const event = await eventOf('appointment', visit.id);
+    const body = (recipient: string) => ({
+      origin: 'event',
+      linked_kind: 'event',
+      linked_id: event.id,
+      lead_minutes: 30,
+      recipient_user_ids: [recipient],
+    });
+    expect((await call('POST', '/reminders', body(house.ana), bruno)).statusCode).toBeGreaterThanOrEqual(400);
+    expect((await call('POST', '/reminders', body(house.bruno), ana)).statusCode).toBeGreaterThanOrEqual(400);
+    expect((await call('POST', '/reminders', body(house.ana), ana)).statusCode).toBe(201);
+  });
   it('o profissional em uso por uma consulta não se apaga', async () => {
     const doctor = await pediatra();
     await consulta(p.davi, { professional_id: doctor.id });

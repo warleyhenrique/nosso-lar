@@ -63,7 +63,7 @@ import lar.app.ui.theme.LarTheme
 import java.io.Closeable
 import java.nio.ByteBuffer
 
-private const val NOT_HERE =
+internal const val OFFLINE_FILE =
     "Esse arquivo não está neste celular. Ele baixa quando a VPN ligar. Para ter sempre à mão, use Manter offline."
 private const val NOT_NOW = "Não deu para abrir esse arquivo agora. Tente de novo."
 private const val NOT_SHOWN = "Não deu para mostrar esse arquivo aqui. Use Compartilhar para abrir em outro app."
@@ -78,6 +78,7 @@ internal fun FileViewer(
     actions: DocumentActions,
     log: Boolean,
     logged: () -> Unit,
+    offlineText: String = OFFLINE_FILE,
     close: () -> Unit,
 ) {
     val loaded by produceState<Loaded?>(null, attachment.id, previous) {
@@ -112,7 +113,7 @@ internal fun FileViewer(
         Box(Modifier.weight(1f).fillMaxWidth().clipToBounds(), contentAlignment = Alignment.Center) {
             when {
                 loaded == null -> Text("Abrindo…")
-                loaded == Loaded.Offline -> Message(NOT_HERE)
+                loaded == Loaded.Offline -> Message(offlineText)
                 file == null -> Message(NOT_NOW)
                 file.mime == PDF -> Pages(file.content, turns)
                 else -> Picture(file.content, turns)

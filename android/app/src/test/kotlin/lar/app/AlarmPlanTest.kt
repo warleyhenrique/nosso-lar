@@ -6,6 +6,7 @@ import lar.app.reminders.DISMISSED
 import lar.app.reminders.DONE
 import lar.app.reminders.Firing
 import lar.app.reminders.ReminderData
+import lar.app.reminders.WINDOW
 import lar.app.reminders.ackFields
 import lar.app.reminders.dismiss
 import lar.app.reminders.markDone
@@ -124,6 +125,66 @@ class AlarmPlanTest {
     @Test
     fun `quem nao e avisado nao agenda nada`() {
         assertTrue(planned(SWIM, "u-davi").isEmpty())
+    }
+
+    // F2.2, critérios 4 e 5: o aviso de uma consulta acompanha o horário do evento.
+    private fun visitData(startsAt: String?): ReminderData {
+        val reminder =
+            localRow(
+                "r-consulta",
+                "origin" to text("event"),
+                "linked_id" to text("ev-consulta"),
+                "lead_minutes" to JsonPrimitive(60),
+                "recipient_user_ids" to texts("u-ana"),
+            )
+        val events =
+            if (startsAt == null) {
+                emptyList()
+            } else {
+                val start = Instant.parse(startsAt)
+                listOf(
+                    localRow(
+                        "ev-consulta",
+                        "title" to text("Consulta · Dra. Lia"),
+                        "starts_at" to text(startsAt),
+                        "ends_at" to text(start.plus(Duration.ofMinutes(60)).toString()),
+                        "health_person_id" to text("p-ana"),
+                        "source_kind" to text("appointment"),
+                        "source_id" to text("a1"),
+                    ),
+                )
+            }
+        return ReminderData(reminders = listOf(reminder), events = events)
+    }
+
+    private fun visitPlan(
+        data: ReminderData,
+        now: Instant,
+    ) = plan(data, "u-ana", now.minus(WINDOW), now.plus(WINDOW), HOME, false)
+
+    @Test
+    fun `criterio 4 - consulta remarcada toca no horario novo e o aviso velho sai`() {
+        val now = Instant.parse("2027-06-17T12:00:00Z")
+        // 15:00 em São Paulo; aviso 1 h antes.
+        val first = reconcile(visitPlan(visitData("2027-06-18T18:00:00.000Z"), now), emptyList(), now)
+        assertEquals(listOf(Instant.parse("2027-06-18T17:00:00Z")), first.wake)
+
+        // Remarcada para 16:00.
+        val moved = reconcile(visitPlan(visitData("2027-06-18T19:00:00.000Z"), now), first.save, now)
+
+        assertEquals(listOf(Instant.parse("2027-06-18T18:00:00Z")), moved.wake)
+        assertEquals(first.save.map { it.tag }, moved.remove)
+    }
+
+    @Test
+    fun `criterio 5 - consulta apagada nao toca mais`() {
+        val now = Instant.parse("2027-06-17T12:00:00Z")
+        val first = reconcile(visitPlan(visitData("2027-06-18T18:00:00.000Z"), now), emptyList(), now)
+
+        val gone = reconcile(visitPlan(visitData(null), now), first.save, now)
+
+        assertTrue(gone.wake.isEmpty())
+        assertEquals(first.save.map { it.tag }, gone.remove)
     }
 
     @Test
