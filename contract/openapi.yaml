@@ -2962,6 +2962,150 @@ paths:
           $ref: '#/components/responses/Error'
         '404':
           $ref: '#/components/responses/Error'
+  /people/{person_id}/vaccinations:
+    get:
+      tags: [health]
+      operationId: listVaccinations
+      summary: Carteira de vacinação da pessoa
+      description: A trava da saúde vale na web. Para quem não vê a saúde da pessoa, 404.
+      security:
+        - webSession: []
+        - deviceToken: []
+      parameters:
+        - name: person_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Pela data (aplicada, esperada ou próxima), da mais antiga para a mais nova.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Vaccination'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+  /vaccinations:
+    post:
+      tags: [health]
+      operationId: createVaccination
+      summary: Registrar uma dose avulsa pela web
+      security:
+        - webSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/VaccinationCreate'
+      responses:
+        '201':
+          description: Criado.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Vaccination'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+  /vaccinations/{vaccination_id}:
+    get:
+      tags: [health]
+      operationId: getVaccination
+      summary: Detalhe
+      security:
+        - webSession: []
+        - deviceToken: []
+      parameters:
+        - name: vaccination_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: O registro.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Vaccination'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+    patch:
+      tags: [health]
+      operationId: updateVaccination
+      summary: Mudar
+      security:
+        - webSession: []
+      parameters:
+        - name: vaccination_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/VaccinationFields'
+      responses:
+        '200':
+          description: Gravado. Só os campos enviados mudam.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Vaccination'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+    delete:
+      tags: [health]
+      operationId: deleteVaccination
+      summary: Apagar
+      description: Só a dose avulsa; a do calendário responde 400. Leva o evento, o aviso e os arquivos.
+      security:
+        - webSession: []
+      parameters:
+        - name: vaccination_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '204':
+          description: Apagado.
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
   /exams/{exam_id}/access-log:
     get:
       tags: [attachments]
@@ -4241,7 +4385,7 @@ components:
             dela recebe o evento mascarado ("Compromisso · [nome]", sem local, notas nem etiquetas).
         source_kind:
           type: string
-          enum: [appointment, exam]
+          enum: [appointment, exam, vaccination]
           readOnly: true
         source_id:
           type: string
@@ -4509,7 +4653,7 @@ components:
           enum: [manual, event, task, expiry]
         linked_kind:
           type: string
-          enum: [event, task, document]
+          enum: [event, task, document, vaccination]
         linked_id:
           type: string
           format: uuid
@@ -4569,7 +4713,7 @@ components:
         linked_kind:
           type: string
           nullable: true
-          pattern: '^(event|task|document)$'
+          pattern: '^(event|task|document|vaccination)$'
         linked_id:
           type: string
           nullable: true
@@ -4995,7 +5139,7 @@ components:
           format: uuid
         owner_kind:
           type: string
-          enum: [document, appointment, exam]
+          enum: [document, appointment, exam, vaccination]
         owner_id:
           type: string
           format: uuid
@@ -5030,7 +5174,7 @@ components:
       properties:
         owner_kind:
           type: string
-          enum: [document, appointment, exam]
+          enum: [document, appointment, exam, vaccination]
         owner_id:
           type: string
           format: uuid
@@ -5054,7 +5198,7 @@ components:
       properties:
         owner_kind:
           type: string
-          enum: [document, appointment, exam]
+          enum: [document, appointment, exam, vaccination]
         owner_id:
           type: string
           format: uuid
@@ -5572,6 +5716,104 @@ components:
           type: string
           nullable: true
           maxLength: 120
+    Vaccination:
+      type: object
+      required: [id, person_id, vaccine]
+      properties:
+        id:
+          type: string
+          format: uuid
+        person_id:
+          type: string
+          format: uuid
+        vaccine:
+          type: string
+        dose_label:
+          type: string
+        applied_on:
+          type: string
+          format: date
+        due_on:
+          type: string
+          format: date
+          description: Só nas doses do calendário; quem grava é a casa.
+        calendar_key:
+          type: string
+          description: Nulo na dose avulsa.
+        place:
+          type: string
+        lot:
+          type: string
+        next_due_on:
+          type: string
+          format: date
+        event_id:
+          type: string
+          format: uuid
+    VaccinationCreate:
+      type: object
+      additionalProperties: false
+      required: [person_id, vaccine, applied_on]
+      properties:
+        person_id:
+          type: string
+          format: uuid
+        vaccine:
+          type: string
+          minLength: 1
+          maxLength: 80
+          pattern: '^\S(.*\S)?$'
+        dose_label:
+          type: string
+          minLength: 1
+          maxLength: 40
+        applied_on:
+          type: string
+          format: date
+        place:
+          type: string
+          maxLength: 120
+        lot:
+          type: string
+          maxLength: 60
+        next_due_on:
+          type: string
+          format: date
+    VaccinationFields:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      description: >-
+        Ausente não muda; `null` apaga o valor. Na dose do calendário não se muda a vacina nem o rótulo.
+      properties:
+        person_id:
+          type: string
+          format: uuid
+        vaccine:
+          type: string
+          minLength: 1
+          maxLength: 80
+          pattern: '^\S(.*\S)?$'
+        dose_label:
+          type: string
+          maxLength: 40
+          nullable: true
+        applied_on:
+          type: string
+          format: date
+          nullable: true
+        place:
+          type: string
+          maxLength: 120
+          nullable: true
+        lot:
+          type: string
+          maxLength: 60
+          nullable: true
+        next_due_on:
+          type: string
+          format: date
+          nullable: true
     HealthPersonAccess:
       type: object
       additionalProperties: false
@@ -5635,7 +5877,7 @@ components:
           maxLength: 200
     SyncEntity:
       type: string
-      enum: [person, group, user, list, list_item, list_favorite, tag, task, task_completion, event, event_exception, reminder, reminder_ack, document_type, document, attachment, keep_offline, emergency_card, health_profile, health_professional, appointment, exam]
+      enum: [person, group, user, list, list_item, list_favorite, tag, task, task_completion, event, event_exception, reminder, reminder_ack, document_type, document, attachment, keep_offline, emergency_card, health_profile, health_professional, appointment, exam, vaccination]
     SyncPushRequest:
       type: object
       additionalProperties: false

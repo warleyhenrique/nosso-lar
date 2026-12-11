@@ -26,7 +26,7 @@ export interface AttachmentFile {
   sha256: string;
   mime: string;
   thumb_sha256: string | null;
-  owner_kind: 'document' | 'appointment' | 'exam';
+  owner_kind: 'document' | 'appointment' | 'exam' | 'vaccination';
   owner_id: string;
   /** Só de arquivo de documento. */
   document_id: string | null;

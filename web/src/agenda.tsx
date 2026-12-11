@@ -679,7 +679,9 @@ export function AgendaScreen({
         ) : (
           <>
             <p className="m-0 text-body-sm text-on-surface-variant">
-              Este evento vem de {event.source_kind === 'exam' ? 'um exame' : 'uma consulta'} e muda por lá.
+              Este evento vem de{' '}
+              {{ exam: 'um exame', appointment: 'uma consulta', vaccination: 'uma vacina' }[event.source_kind ?? 'appointment']} e
+              muda por lá.
             </p>
             <div className="flex flex-wrap items-center gap-2">
               {target && (

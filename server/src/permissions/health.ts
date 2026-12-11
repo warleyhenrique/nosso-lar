@@ -109,3 +109,15 @@ export function isChildAge(birthDate: string | null | undefined, today: Date): b
 export const BLOOD_TYPES = ['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-', 'unknown'] as const;
 export const MAX_EMERGENCY_CONTACTS = 5;
 export const HEALTH_UNLOCK_MINUTES = 15;
+
+/** O que o cliente grava numa dose de vacina. `due_on` e `calendar_key` são só da casa. */
+export const VACCINATION_FIELDS = [
+  'person_id',
+  'vaccine',
+  'dose_label',
+  'applied_on',
+  'place',
+  'lot',
+  'next_due_on',
+] as const;
+export type VaccinationField = (typeof VACCINATION_FIELDS)[number];

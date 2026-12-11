@@ -24,7 +24,12 @@ beforeEach(async () => {
 });
 afterEach(() => house.app.close());
 
-const logSize = async () => Number((await database.db.query('select count(*) from change_log')).rows[0].count);
+// Sem o que a casa deriva do nascimento de uma criança: doses de vacina, eventos e avisos (F2.3).
+const logSize = async () =>
+  Number(
+    (await database.db.query("select count(*) from change_log where entity not in ('vaccination', 'event', 'reminder')"))
+      .rows[0].count,
+  );
 const idOf = async (name: string) =>
   (await database.db.query('select id from person where name = $1', [name])).rows[0].id as string;
 const phones = async (clockA?: () => number, clockB?: () => number) => ({
@@ -177,7 +182,9 @@ describe('cenário 13: relógio errado', () => {
     expect(b.person(davi)!.name).toBe('Davi Souza Certo');
     const { rows } = await database.db.query('select updated_at, versions from person where id = $1', [davi]);
     expect(rows[0].updated_at).toEqual(new Date(house.clock.now));
-    expect(rows[0].versions.name).toBe(b.cursor);
+    // Depois do nome vêm os eventos de vacina, reenviados porque o título mascarado leva o nome.
+    const last = await database.db.query("select max(seq)::int as seq from change_log where entity = 'person'");
+    expect(rows[0].versions.name).toBe(last.rows[0].seq);
   });
 
   it('o instante de criação é o do servidor, mesmo com ids do futuro', async () => {

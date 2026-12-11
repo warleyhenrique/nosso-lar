@@ -42,6 +42,10 @@ Antes da F4, Clara é pessoa sem login, e os testes da coluna `child` usam um us
 
 Números inventados.
 
+## Vacinas
+
+Clara tem 12 doses do calendário já aplicadas: Hepatite B, BCG, Penta (3), VIP (3), Rotavírus (2), Tríplice viral (1ª) e Febre amarela (1ª). Em 10/06/2027 a próxima prevista é a Dengue, em 21/07/2027.
+
 ## Agenda
 
 | Evento | Quando | Repetição | Participantes | Etiqueta |
