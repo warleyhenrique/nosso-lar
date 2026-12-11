@@ -1,11 +1,27 @@
 // Regras puras dos remédios (F2.4, docs/modulos/saude.md e docs/07-lembretes.md). Espelham o app
 // (MedicationRules.kt); os casos de contract/fixtures/reminders.json testam os dois.
 import { HOME_ZONE } from './agenda-rules';
-import type { Dose, Medication, MedicationCreate, MedicationFields, ReminderAck } from './api';
+import type { Dose, Medication, MedicationCreate, MedicationFields, Person, ReminderAck, User } from './api';
 import { addDays, instantOf, wallOf } from './recurrence';
 
 /** O reforço, e quando a dose sem registro passa a "esquecida". */
 export const FOLLOWUP_MINUTES = 30;
+
+/** "Tomei" e "Não tomou" aparecem a partir daqui, para um toque errado não calar a dose da noite. */
+export const EARLY_MINUTES = 30;
+export const canMark = (key: string, now: Date): boolean => now.getTime() >= Date.parse(key) - EARLY_MINUTES * 60_000;
+
+/**
+ * Quem pode ser avisado, como a casa decide (ADR 0019): o usuário adulto da pessoa; sem ele, os
+ * responsáveis; sem eles, quem está gravando.
+ */
+export function medicationRecipients(person: Person, users: User[], me: string): User[] {
+  const adults = users.filter((user) => user.active && user.role !== 'child');
+  const own = adults.filter((user) => user.person_id === person.id);
+  if (own.length) return own;
+  const guardians = adults.filter((user) => person.guardian_user_ids?.includes(user.id));
+  return guardians.length ? guardians : adults.filter((user) => user.id === me);
+}
 
 export const NO_MEDICATIONS = 'Nenhum remédio em uso. Use + para registrar.';
 export const NO_ENDED = 'Nenhum remédio encerrado.';

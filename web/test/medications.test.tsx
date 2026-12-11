@@ -102,7 +102,7 @@ describe('remédios', () => {
   it('apagar diz quantas doses vão junto e sugere encerrar', async () => {
     await openMedication();
     fireEvent.click(screen.getByRole('button', { name: 'Apagar' }));
-    expect(screen.getByText('Apaga também as 1 doses registradas. Para guardar o histórico, use Encerrar.')).toBeTruthy();
+    expect(screen.getByText('Apaga também 1 dose registrada. Para guardar o histórico, use Encerrar.')).toBeTruthy();
   });
 
   it('critério 8: encerrar chama a casa', async () => {

@@ -46,13 +46,15 @@ import {
   NO_DOSES,
   NO_ENDED,
   NO_MEDICATIONS,
+  canMark,
+  dosesAt,
+  medicationRecipients,
 } from './medication-rules';
 import type { MedicationDraft, Moment } from './medication-rules';
 import { OFFLINE } from './messages';
 import { shownName } from './people';
 import { addDays, instantOf, wallOf } from './recurrence';
 import { dueText, homeToday } from './task-rules';
-import { healthRecipients } from './visit-rules';
 import { Recipients } from './warn-fields';
 
 const GONE = 'Isso já não existe. A tela foi atualizada.';
@@ -117,10 +119,10 @@ export function MedicationsTab({
   const [version, setVersion] = useState(0);
   const name = shownName(person);
 
-  const load = useCallback(async () => {
+  const load = useCallback(async (background = false) => {
     try {
       const [medications, reminders, acks] = await Promise.all([
-        listMedications(person.id),
+        listMedications(person.id, background),
         listReminders(),
         listReminderAcks(),
       ]);
@@ -134,6 +136,12 @@ export function MedicationsTab({
 
   useEffect(() => {
     void load();
+    // Outro celular pode ter dado a dose: ao voltar para a aba, busca de novo, sem renovar a trava.
+    const refresh = () => {
+      void load(true).then(() => setVersion((count) => count + 1));
+    };
+    window.addEventListener('focus', refresh);
+    return () => window.removeEventListener('focus', refresh);
   }, [load]);
 
   /** Grava, recarrega e diz se deu certo. */
@@ -161,7 +169,7 @@ export function MedicationsTab({
   const selected = data.medications.find((one) => one.id === chosen);
   const edited = data.medications.find((one) => one.id === editing);
   // Só quem vê a saúde pode ser avisado (ADR 0019).
-  const allowed = healthRecipients(person, users, people, now);
+  const allowed = medicationRecipients(person, users, me);
 
   return (
     <div className="flex flex-col gap-4">
@@ -338,8 +346,38 @@ function MedicationDetail({
   const professional = professionals.find((one) => one.id === item.prescribed_by_id);
   const last = lastTaken(doses, item.id);
   const give = () => run(() => createDose({ medication_id: item.id, status: 'taken' }));
-  const mark = (key: string, status: 'taken' | 'skipped') =>
-    void run(() => createDose({ medication_id: item.id, scheduled_at: key, status }));
+
+  /** As doses de agora, e não as de quando a tela abriu: é o que evita dose dobrada. */
+  const freshDoses = async (): Promise<Dose[] | null> => {
+    try {
+      const result = await listDoses(item.id, false, FROM_START);
+      if (result.error) {
+        fail(result.error);
+        return null;
+      }
+      setDoses(result.data);
+      return result.data;
+    } catch {
+      onProblem(OFFLINE);
+      return null;
+    }
+  };
+
+  const mark = async (key: string, status: 'taken' | 'skipped') => {
+    const fresh = await freshDoses();
+    if (!fresh) return;
+    // Já registrada por outro: a tela se atualiza e mostra quem.
+    if (dosesAt(fresh, item.id, key).some((dose) => dose.status !== 'missed')) return;
+    await run(() => createDose({ medication_id: item.id, scheduled_at: key, status }));
+  };
+
+  const giveNow = async () => {
+    const fresh = await freshDoses();
+    if (!fresh) return;
+    const warning = intervalWarning(item, fresh, new Date());
+    if (warning) setEarly(warning);
+    else await give();
+  };
 
   const row = (moment: Moment) => {
     const { state, taken } = doseState(doses, acks, item.id, reminder?.id, moment.key, now);
@@ -359,12 +397,12 @@ function MedicationDetail({
           <LarChip tone={chips[state].tone} icon={state === 'missed' ? 'attention' : undefined}>
             {chips[state].text}
           </LarChip>
-          {(state === 'open' || state === 'missed') && (
+          {(state === 'open' || state === 'missed') && canMark(moment.key, now) && (
             <span className="flex gap-2">
-              <LarButton size="sm" disabled={saving} onClick={() => mark(moment.key, 'taken')}>
+              <LarButton size="sm" disabled={saving} onClick={() => void mark(moment.key, 'taken')}>
                 Tomei
               </LarButton>
-              <LarButton size="sm" variant="ghost" disabled={saving} onClick={() => mark(moment.key, 'skipped')}>
+              <LarButton size="sm" variant="ghost" disabled={saving} onClick={() => void mark(moment.key, 'skipped')}>
                 Não tomou
               </LarButton>
             </span>
@@ -401,14 +439,7 @@ function MedicationDetail({
         />
         {item.as_needed && !isOver(item, today) && (
           <div className="flex flex-wrap items-center gap-3">
-            <LarButton
-              disabled={saving}
-              onClick={() => {
-                const warning = intervalWarning(item, doses, new Date());
-                if (warning) setEarly(warning);
-                else void give();
-              }}
-            >
+            <LarButton disabled={saving} onClick={() => void giveNow()}>
               Dei uma dose agora
             </LarButton>
             {last && (
@@ -506,7 +537,7 @@ function MedicationDetail({
             void run(() => deleteMedication(item.id)).then((ok) => ok && onClose());
           }}
         >
-          Apaga também as {doses.length} doses registradas. Para guardar o histórico, use Encerrar.
+          {doses.length === 1 ? 'Apaga também 1 dose registrada' : `Apaga também as ${doses.length} doses registradas`}. Para guardar o histórico, use Encerrar.
         </ConfirmDialog>
       )}
       {erasing && (

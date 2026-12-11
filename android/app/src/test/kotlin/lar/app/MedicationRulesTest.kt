@@ -6,6 +6,7 @@ import lar.app.health.MedicationDraft
 import lar.app.health.NEEDS_TIME
 import lar.app.health.SKIPPED
 import lar.app.health.TAKEN
+import lar.app.health.canMark
 import lar.app.health.doseSituation
 import lar.app.health.healthId
 import lar.app.health.intervalWarning
@@ -131,6 +132,12 @@ class MedicationRulesTest {
     }
 
     @Test
+    fun `so deixa marcar a partir de 30 minutos antes`() {
+        assertEquals(false, canMark(KEY, KEY.minusSeconds(31 * 60)))
+        assertEquals(true, canMark(KEY, KEY.minusSeconds(30 * 60)))
+    }
+
+    @Test
     fun `intervalo minimo`() {
         val doses = listOf(dose(TAKEN))
 
@@ -155,14 +162,16 @@ class MedicationRulesTest {
     fun `quem pode ser avisado`() {
         val users =
             listOf("ana", "bruno").map {
-                localRow("u-$it", "person_id" to text("p-$it"), "active" to JsonPrimitive(true))
+                localRow("u-$it", "person_id" to text("p-$it"), "role" to text("member"))
             }
+        val helena = localRow("p-helena", "guardian_user_ids" to texts("u-ana"))
         val adult = localRow("p-ana", "birth_date" to text("1990-03-02"))
         val child =
             localRow("p-davi", "birth_date" to text("2019-05-01"), "guardian_user_ids" to texts("u-ana", "u-bruno"))
 
-        assertEquals(listOf("u-ana"), medicationRecipients(adult, users, DAY))
-        assertEquals(listOf("u-ana", "u-bruno"), medicationRecipients(child, users, DAY))
+        assertEquals(listOf("u-ana"), medicationRecipients(adult, users, "u-bruno"))
+        assertEquals(listOf("u-ana", "u-bruno"), medicationRecipients(child, users, "u-ana"))
+        assertEquals(listOf("u-ana"), medicationRecipients(helena, users, "u-bruno"))
     }
 
     @Test

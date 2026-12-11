@@ -667,11 +667,7 @@ private fun ReminderDetail(
                         val patient = state.people.find { it.id == medication?.text("person_id") }
                         patient
                             ?.let {
-                                medicationRecipients(
-                                    it,
-                                    state.users,
-                                    now.atZone(HOME_ZONE).toLocalDate(),
-                                ).toSet()
+                                medicationRecipients(it, state.users, state.userId).toSet()
                             }.orEmpty()
                     } else {
                         vaccineViewers(state, reminder)

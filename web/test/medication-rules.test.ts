@@ -2,6 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Dose, Medication, ReminderAck } from '../src/api';
 import {
+  canMark,
   doseState,
   doubleText,
   draftOfMedication,
@@ -12,6 +13,7 @@ import {
   medicationCreate,
   medicationMoments,
   medicationProblem,
+  medicationRecipients,
   NEEDS_TIME,
 } from '../src/medication-rules';
 
@@ -108,5 +110,28 @@ describe('formulário', () => {
       ends_on: '2027-06-16',
       recipient_user_ids: ['ana'],
     });
+  });
+});
+
+describe('quem pode ser avisado e quando marcar', () => {
+  const user = (id: string, person_id: string, role = 'member') => ({ id, person_id, role, active: true }) as never;
+  const users = [user('u-ana', 'p-ana'), user('u-bruno', 'p-bruno'), user('u-davi', 'p-davi', 'child')];
+
+  it('adulto sem login avisa os responsáveis (ADR 0019)', () => {
+    const helena = { id: 'p-helena', guardian_user_ids: ['u-ana'] } as never;
+    expect(medicationRecipients(helena, users, 'u-bruno').map((one) => one.id)).toEqual(['u-ana']);
+  });
+
+  it('adulto com login avisa só ele, e a criança com usuário infantil, os responsáveis', () => {
+    const ana = { id: 'p-ana' } as never;
+    const davi = { id: 'p-davi', guardian_user_ids: ['u-ana', 'u-bruno'] } as never;
+    expect(medicationRecipients(ana, users, 'u-bruno').map((one) => one.id)).toEqual(['u-ana']);
+    expect(medicationRecipients(davi, users, 'u-ana').map((one) => one.id)).toEqual(['u-ana', 'u-bruno']);
+  });
+
+  it('só deixa marcar a partir de 30 minutos antes', () => {
+    const key = '2027-06-10T18:00:00.000Z';
+    expect(canMark(key, new Date('2027-06-10T17:29:00.000Z'))).toBe(false);
+    expect(canMark(key, new Date('2027-06-10T17:30:00.000Z'))).toBe(true);
   });
 });

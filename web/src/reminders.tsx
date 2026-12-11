@@ -50,9 +50,8 @@ import {
   vaccineNotice,
 } from './reminder-rules';
 import { warnedMedications } from './medications';
-import { healthRecipients } from './visit-rules';
 import type { VisitTarget } from './visit-rules';
-import { medicationTitle } from './medication-rules';
+import { medicationTitle, medicationRecipients } from './medication-rules';
 import { documentName, peopleText } from './document-rules';
 import type { Line, ManualDraft, ReminderData } from './reminder-rules';
 import { RepeatFields } from './repeat';
@@ -412,8 +411,10 @@ export function RemindersScreen({
           <Recipients
             // A vacina e o remédio são saúde: só dá para avisar quem os vê.
             users={
-              remedy && patient
-                ? healthRecipients(patient, data.users, data.people, now)
+              remedy
+                ? patient
+                  ? medicationRecipients(patient, data.users, userId)
+                  : []
                 : vaccine
                   ? healthUsers(selected.subject_person_id!, data)
                   : data.users

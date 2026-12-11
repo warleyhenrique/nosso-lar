@@ -37,6 +37,7 @@ import lar.app.health.SKIPPED
 import lar.app.health.TAKEN
 import lar.app.health.asNeeded
 import lar.app.health.brDate
+import lar.app.health.canMark
 import lar.app.health.clock
 import lar.app.health.continuous
 import lar.app.health.dayOf
@@ -322,7 +323,9 @@ internal fun MedicationPage(
                     if (index > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                     val situation = doseSituation(doses, state.acks, medication.id, reminder?.id, moment.key, now)
                     val time = clock(moment.key)
-                    val open = situation.state == DoseState.Open || situation.state == DoseState.Missed
+                    val open =
+                        (situation.state == DoseState.Open || situation.state == DoseState.Missed) &&
+                            canMark(moment.key, now)
                     val first = situation.taken.firstOrNull()
                     val said =
                         when (situation.state) {
@@ -470,7 +473,7 @@ internal fun MedicationFormPage(
     actions: HealthActions,
     go: (String) -> Unit,
 ) {
-    val allowed = remember(person, state.users) { medicationRecipients(person, state.users, today) }
+    val allowed = remember(person, state.users) { medicationRecipients(person, state.users, state.userId) }
     val start =
         remember(row?.id) {
             val warned = row?.let { medicationReminder(state, it.id)?.recipients() }

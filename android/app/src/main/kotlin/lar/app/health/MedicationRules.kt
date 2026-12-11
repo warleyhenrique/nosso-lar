@@ -182,19 +182,31 @@ fun isOver(
     medication.text("ended_at") != null ||
         (!medication.continuous() && medication.dayOf("ends_on")?.let { it < today } == true)
 
-/** Quem pode ser avisado (ADR 0019): o adulto, só ele; a criança, os responsáveis dela. */
+/**
+ * Quem pode ser avisado, como a casa decide (ADR 0019): o usuário adulto da pessoa; sem ele, os
+ * responsáveis; sem eles, quem está gravando.
+ */
 fun medicationRecipients(
     person: LocalRow,
     users: List<LocalRow>,
-    today: LocalDate,
+    userId: String?,
 ): List<String> {
-    val active = users.filter { (it.values["active"] as? JsonPrimitive)?.booleanOrNull != false }
-    return if (isChildAge(person.text("birth_date"), today)) {
-        active.filter { it.id in person.ids("guardian_user_ids") }.map { it.id }
-    } else {
-        active.filter { it.text("person_id") == person.id }.map { it.id }
-    }
+    val adults =
+        users.filter {
+            (it.values["active"] as? JsonPrimitive)?.booleanOrNull != false && it.text("role") != "child"
+        }
+    val own = adults.filter { it.text("person_id") == person.id }
+    val guardians = adults.filter { it.id in person.ids("guardian_user_ids") }
+    return own.ifEmpty { guardians.ifEmpty { adults.filter { it.id == userId } } }.map { it.id }
 }
+
+/** "Tomei" e "Não tomou" aparecem a partir daqui, para um toque errado não calar a dose da noite. */
+private val EARLY: Duration = Duration.ofMinutes(30)
+
+fun canMark(
+    key: Instant,
+    now: Instant,
+): Boolean = now >= key.minus(EARLY)
 
 /** O último sync falhou, ou o último bom tem mais de 15 minutos. */
 fun maybeStale(
