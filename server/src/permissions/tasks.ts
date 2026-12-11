@@ -16,6 +16,10 @@ export const TASK_FIELDS = [
 ] as const;
 export type TaskField = (typeof TASK_FIELDS)[number];
 
+/** O aviso de saúde que originou a tarefa. Só vai a quem vê a saúde da pessoa (docs/02-permissoes.md). */
+export const TASK_SOURCE_FIELDS = ['source_kind', 'source_id'] as const;
+export type TaskSourceField = (typeof TASK_SOURCE_FIELDS)[number];
+
 type Actor = Pick<Me, 'role'>;
 
 export interface Assignee {

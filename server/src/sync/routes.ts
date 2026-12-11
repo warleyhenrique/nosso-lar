@@ -37,7 +37,7 @@ import { visiblePersonFields } from '../permissions/people.js';
 import { ACK_FIELDS, canSeeReminder, REMINDER_FIELDS } from '../permissions/reminders.js';
 import type { Audienced } from '../permissions/reminders.js';
 import { TAG_FIELDS } from '../permissions/tags.js';
-import { canSeeTask, COMPLETION_FIELDS, TASK_FIELDS } from '../permissions/tasks.js';
+import { canSeeTask, COMPLETION_FIELDS, TASK_FIELDS, TASK_SOURCE_FIELDS } from '../permissions/tasks.js';
 import type { Assignee } from '../permissions/tasks.js';
 import { visibleUserFields } from '../permissions/users.js';
 import { applyChange, lockSync } from './apply.js';
@@ -226,7 +226,7 @@ export async function syncRoutes(app: FastifyInstance, { db, now, contract }: Op
         list_item: ITEM_FIELDS as readonly string[],
         list_favorite: FAVORITE_FIELDS as readonly string[],
         tag: TAG_FIELDS as readonly string[],
-        task: TASK_FIELDS as readonly string[],
+        task: [...TASK_FIELDS, ...TASK_SOURCE_FIELDS] as readonly string[],
         task_completion: COMPLETION_FIELDS as readonly string[],
         // Os três últimos são só de leitura: quem os grava é a casa.
         event: [...EVENT_FIELDS, 'health_person_id', 'source_kind', 'source_id'] as readonly string[],
@@ -316,8 +316,9 @@ export async function syncRoutes(app: FastifyInstance, { db, now, contract }: Op
           entry.entity === 'reminder_ack' ||
           healthEntity(entry.entity) ||
           entry.entity === 'emergency_card';
-        // `grant` de evento e de anexo é só da saúde: refaz o que cada celular vê.
-        const regranting = entry.entity === 'event' || entry.entity === 'attachment';
+        // `grant` de evento, de anexo e de tarefa com aviso é só da saúde: refaz o que cada celular vê.
+        const ofTask = entry.entity === 'task' ? (row as SyncRow & { health_person_id?: string | null }).health_person_id : null;
+        const regranting = entry.entity === 'event' || entry.entity === 'attachment' || Boolean(ofTask);
         if (entry.op === 'grant' && !mine && !reminding && !regranting) return [];
         let entryFields = entry.fields;
         // A ficha vai a todos os adultos, nunca à criança. Perfil e profissional, só a quem vê a
@@ -412,6 +413,15 @@ export async function syncRoutes(app: FastifyInstance, { db, now, contract }: Op
           // A tarefa que passa a ser dela chega inteira.
           if (moved) entryFields = TASK_FIELDS.filter((field) => row.versions[field] !== undefined);
         }
+        // O link com o aviso de saúde só vai a quem vê a saúde da pessoa (docs/02-permissoes.md). No
+        // `grant` a tarefa chega inteira, e o que não se vê vai como `null` para o celular apagar.
+        const hiddenSource = Boolean(ofTask) && !seesHealthOf(ofTask!);
+        const isSource = (field: string) => (TASK_SOURCE_FIELDS as readonly string[]).includes(field);
+        if (ofTask && !row.deleted_at && entry.op === 'grant') {
+          entryFields = [...TASK_FIELDS, ...TASK_SOURCE_FIELDS].filter((field) => row.versions[field] !== undefined);
+        } else if (hiddenSource) {
+          entryFields = entryFields.filter((field) => !isSource(field));
+        }
         // A conclusão segue a tarefa: sem ver a tarefa, não recebe. Quem perde a tarefa apaga as
         // conclusões junto; a marca de exclusão vai sempre.
         if (entry.entity === 'task_completion' && mine && !row.deleted_at) {
@@ -424,10 +434,12 @@ export async function syncRoutes(app: FastifyInstance, { db, now, contract }: Op
         }
         const maskedHidden = (field: string) =>
           maskedFor !== null && !(MASKED_EVENT_FIELDS as readonly string[]).includes(field);
-        const seen = (field: string) => visible[entry.entity].includes(field) && !maskedHidden(field);
+        const seen = (field: string) =>
+          visible[entry.entity].includes(field) && !maskedHidden(field) && !(hiddenSource && isSource(field));
         // De usuário, o campo escondido vai como `null`: quem deixou de ser admin apaga a cópia.
         // O evento mascarado leva o que esconde como vazio, para o celular apagar o que já tinha.
-        const names = entry.entity === 'user' || maskedFor ? entryFields : entryFields.filter(seen);
+        const names =
+          entry.entity === 'user' || maskedFor || (ofTask && entry.op === 'grant') ? entryFields : entryFields.filter(seen);
         if (!names.length) return [];
         const source = row as unknown as Record<string, unknown>;
         const fields = Object.fromEntries(names.map((field) => [field, seen(field) ? source[field] : null]));
@@ -438,7 +450,7 @@ export async function syncRoutes(app: FastifyInstance, { db, now, contract }: Op
         }
         // Mudar o que se vê (completo, mascarado, o nome da pessoa) tem de vencer a versão que o celular
         // já tem: a do `grant` serve de versão de tudo o que vai.
-        if ((maskedFor || ofHealth) && entry.entity === 'event' && entry.op === 'grant') {
+        if (((maskedFor || ofHealth) && entry.entity === 'event' && entry.op === 'grant') || (ofTask && entry.op === 'grant')) {
           for (const field of names) versions[field] = Math.max(versions[field]!, Number(entry.seq));
         }
         // O profissional chega só com as pessoas que este celular vê (ADR 0041).

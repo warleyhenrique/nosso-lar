@@ -11,7 +11,7 @@ import type { FAVORITE_FIELDS, ITEM_FIELDS, LIST_FIELDS } from '../permissions/l
 import type { PersonField } from '../permissions/people.js';
 import type { AckField, ReminderField } from '../permissions/reminders.js';
 import type { TagField } from '../permissions/tags.js';
-import type { CompletionField, TaskField } from '../permissions/tasks.js';
+import type { CompletionField, TaskField, TaskSourceField } from '../permissions/tasks.js';
 import type { UserField } from '../permissions/users.js';
 
 export interface SyncRow {
@@ -65,7 +65,8 @@ export const FAVORITE_COLUMNS = `id, list_id, text, quantity, use_count, version
 export const TAG_COLUMNS = 'id, name, color, builtin, versions, deleted_at';
 export const TASK_COLUMNS = `id, title, notes, assignee_person_id, assignee_group_id, due_date::text as due_date,
   to_char(due_time, 'HH24:MI') as due_time, tag_ids,
-  to_char(done_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') as done_at, done_by, recurrence, versions, deleted_at`;
+  to_char(done_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') as done_at, done_by, recurrence,
+  source_kind, source_id, health_person_id, versions, deleted_at`;
 /** Quem faz a tarefa, só para decidir quem vê. Nunca sai na resposta. */
 const taskAssignee = (column: string) =>
   `(select ${column} from task where task.id = task_completion.task_id) as ${column}`;
@@ -184,7 +185,7 @@ export const toFavorite = (row: SyncRow, visible: readonly (typeof FAVORITE_FIEL
 
 export const toTag = (row: SyncRow, visible: readonly TagField[]) => pick<components['schemas']['Tag']>(row, visible);
 
-export const toTask = (row: SyncRow, visible: readonly TaskField[]) =>
+export const toTask = (row: SyncRow, visible: readonly (TaskField | TaskSourceField)[]) =>
   pick<components['schemas']['Task']>(row, visible);
 
 export const toCompletion = (row: SyncRow, visible: readonly CompletionField[]) =>

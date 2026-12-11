@@ -82,6 +82,7 @@ describe('migrações e CLI', () => {
       '0017_appointments_exams.sql',
       '0018_vaccinations.sql',
       '0019_medications.sql',
+      '0020_task_source.sql',
     ]);
     expect(await migrate(database.db)).toEqual([]);
   });
