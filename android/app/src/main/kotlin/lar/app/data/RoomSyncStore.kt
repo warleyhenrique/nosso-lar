@@ -533,6 +533,8 @@ fun TaskEntity.toLocal(): LocalRow {
     values.putText("done_at", doneAt)
     values.putText("done_by", doneBy)
     recurrence?.let { values["recurrence"] = parse(it) }
+    values.putText("source_kind", sourceKind)
+    values.putText("source_id", sourceId)
     return LocalRow(id, values, versionsOf(versions), parse(confirmed), isNew, rejection, TASK)
 }
 
@@ -840,6 +842,8 @@ private fun LocalRow.toTask() =
         doneAt = text("done_at"),
         doneBy = text("done_by"),
         recurrence = (values["recurrence"] as? JsonObject)?.toString(),
+        sourceKind = text("source_kind"),
+        sourceId = text("source_id"),
         versions = versionsJson(versions),
         confirmed = JsonObject(confirmed).toString(),
         isNew = isNew,

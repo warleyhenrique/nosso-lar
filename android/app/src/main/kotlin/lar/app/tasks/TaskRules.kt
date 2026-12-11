@@ -298,6 +298,13 @@ data class TaskDraft(
     val tagIds: List<String> = emptyList(),
     /** Só vale com data. */
     val repeat: Recurrence? = null,
+    /** O aviso de saúde de onde a tarefa nasce; só vai na criação. */
+    val source: TaskSource? = null,
+)
+
+data class TaskSource(
+    val kind: String,
+    val id: String,
 )
 
 fun draftOf(task: LocalRow): TaskDraft =
@@ -323,6 +330,8 @@ fun TaskDraft.pack(): ArrayList<String> =
         time?.toString().orEmpty(),
         tagIds.joinToString(","),
         repeat?.toJson()?.toString().orEmpty(),
+        source?.kind.orEmpty(),
+        source?.id.orEmpty(),
     )
 
 fun unpackDraft(packed: List<String>): TaskDraft {
@@ -336,6 +345,7 @@ fun unpackDraft(packed: List<String>): TaskDraft {
         time = packed[5].ifEmpty { null }?.let(LocalTime::parse),
         tagIds = packed[6].split(",").filter { it.isNotEmpty() },
         repeat = packed[7].ifEmpty { null }?.let { parseRecurrence(Json.parseToJsonElement(it)) },
+        source = packed[8].ifEmpty { null }?.let { TaskSource(it, packed[9]) },
     )
 }
 
@@ -374,6 +384,12 @@ fun draftFields(
     if (time != old.time) fields["due_time"] = text(time?.toString())
     if (after.tagIds.toSet() != old.tagIds.toSet()) {
         fields["tag_ids"] = idList(after.tagIds)
+    }
+    if (before == null) {
+        after.source?.let {
+            fields["source_kind"] = JsonPrimitive(it.kind)
+            fields["source_id"] = JsonPrimitive(it.id)
+        }
     }
     // Numa tarefa nova, o que está vazio não vai.
     return if (before == null) fields.filterValues { it != JsonNull } else fields

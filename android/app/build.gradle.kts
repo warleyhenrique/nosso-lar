@@ -82,6 +82,9 @@ tasks.withType<Test>().configureEach {
     val vaccines = rootProject.projectDir.resolve("../contract/fixtures/vaccines.json")
     systemProperty("lar.vaccines", vaccines.path)
     inputs.file(vaccines)
+    val todayHealth = rootProject.projectDir.resolve("../contract/fixtures/today-health.json")
+    systemProperty("lar.todayHealth", todayHealth.path)
+    inputs.file(todayHealth)
     inputs.dir("src/main/res")
     inputs.dir("src/main/assets")
 }

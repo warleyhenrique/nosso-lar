@@ -4,6 +4,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -34,11 +36,18 @@ import lar.app.LarViewModel
 import lar.app.R
 import lar.app.agenda.clock
 import lar.app.files.PHOTO
+import lar.app.health.DoseState
+import lar.app.health.SKIPPED
+import lar.app.health.TAKEN
+import lar.app.health.clock
+import lar.app.health.doubleText
+import lar.app.health.takenAt
 import lar.app.lists.isChild
 import lar.app.people.shownName
 import lar.app.reminders.Firing
 import lar.app.reminders.MANUAL
 import lar.app.sync.LocalRow
+import lar.app.tasks.TaskDraft
 import lar.app.tasks.dueDate
 import lar.app.tasks.dueTime
 import lar.app.tasks.homeNow
@@ -46,12 +55,15 @@ import lar.app.tasks.overdue
 import lar.app.today.Alert
 import lar.app.today.CARD_LINES
 import lar.app.today.Coming
+import lar.app.today.DoseLine
+import lar.app.today.HealthNotice
 import lar.app.today.Today
 import lar.app.today.TodayData
 import lar.app.today.adminText
 import lar.app.today.greeting
 import lar.app.today.longDate
 import lar.app.today.nothingToday
+import lar.app.today.noticeTask
 import lar.app.today.shortDay
 import lar.app.today.statusAge
 import lar.app.today.todayOf
@@ -69,6 +81,8 @@ import lar.app.ui.kit.LarIconButton
 import lar.app.ui.kit.LarIconTone
 import lar.app.ui.kit.LarSnackbar
 import lar.app.ui.kit.ListRow
+import lar.app.ui.kit.Notice
+import lar.app.ui.kit.NoticeTone
 import lar.app.ui.kit.ghostEdge
 import lar.app.ui.kit.heading
 import lar.app.ui.theme.LarIcon
@@ -114,6 +128,13 @@ internal class TodayActions(
     /** Nulo abre os documentos. */
     val openDocument: (String?) -> Unit = {},
     val add: (String) -> Unit = {},
+    /** "Tomei" (`TAKEN`) ou "Não tomou" (`SKIPPED`) de uma dose de hoje. */
+    val markDose: (String, Instant, String) -> Unit = { _, _, _ -> },
+    /** Abre a tarefa nova já preenchida pelo aviso. */
+    val createTaskFrom: (TaskDraft) -> Unit = {},
+    /** Abre o item em Saúde (pessoa, "vaccination" | "exam" | "medication", id), que pede a trava. */
+    val openHealthItem: (String, String, String) -> Unit = { _, _, _ -> },
+    val openHealth: () -> Unit = {},
     /** Baixa e instala a versão nova do app. */
     val update: () -> Unit = {},
 )
@@ -134,6 +155,11 @@ internal fun HomeState.todayData() =
         documentTypes = documentTypes,
         lists = lists,
         items = items,
+        vaccinations = vaccinations,
+        exams = exams,
+        medications = medications,
+        doses = doses,
+        tags = tags,
         update = update != null,
     )
 
@@ -178,6 +204,8 @@ internal fun TodayContent(
     }
     val me = state.users.find { it.id == state.userId }?.text("person_id")
     val name = state.people.find { it.id == me }?.let(::shownName)
+    // Nome de remédio ou aviso de saúde à vista: sem captura de tela (docs/06-seguranca.md).
+    if (today.doses.isNotEmpty() || today.alerts.any { it is Alert.Health }) GuardScreen()
 
     Box(Modifier.fillMaxSize()) {
         Refreshable(refreshing, actions.refresh) {
@@ -217,6 +245,7 @@ internal fun TodayContent(
                 AgendaCard(state, today, now, zone, actions)
                 TasksCard(state, today, now, actions, mark)
                 NextTasksCard(state, today, now, actions, mark)
+                MedicationsCard(state, today, actions)
                 RemindersCard(state, today, zone, actions)
                 ShoppingCard(state, today, actions)
                 ComingCard(state, today, now, actions)
@@ -360,6 +389,7 @@ private fun AlertsCard(
                                 )
                             },
                         )
+                    is Alert.Health -> NoticeLine(state, alert.notice, actions)
                     is Alert.Late -> {
                         val date = alert.task.dueDate()
                         val due = date?.let { dueText(it, alert.task.dueTime(), homeNow(now).toLocalDate()) }
@@ -377,7 +407,143 @@ private fun AlertsCard(
             }
         },
         hidden?.let {
-            { if (it is Alert.Late) actions.openTask(null) else actions.openDocument(null) }
+            {
+                when (it) {
+                    is Alert.Late -> actions.openTask(null)
+                    is Alert.Health -> actions.openHealth()
+                    else -> actions.openDocument(null)
+                }
+            }
+        },
+    )
+}
+
+@Composable
+private fun NoticeLine(
+    state: HomeState,
+    notice: HealthNotice,
+    actions: TodayActions,
+) {
+    val open = notice.taskId
+    ListRow(
+        title = notice.text,
+        modifier =
+            Modifier.clickable(role = Role.Button) {
+                actions.openHealthItem(notice.personId, notice.kind, notice.sourceId)
+            },
+        leading = { LarIcon(R.drawable.ms_favorite, null) },
+        trailing = {
+            LarButton(
+                if (open == null) "Criar tarefa" else "Ver tarefa",
+                {
+                    if (open == null) {
+                        actions.createTaskFrom(noticeTask(state.todayData(), notice))
+                    } else {
+                        actions.openTask(open)
+                    }
+                },
+                Modifier.ghostEdge(atEnd = true).semantics {
+                    contentDescription = "${if (open == null) "Criar tarefa" else "Ver tarefa"}: ${notice.text}"
+                },
+                variant = LarButtonVariant.Ghost,
+                size = LarButtonSize.Sm,
+            )
+        },
+    )
+}
+
+@Composable
+private fun MedicationsCard(
+    state: HomeState,
+    today: Today,
+    actions: TodayActions,
+) {
+    TodayCard(
+        "Remédios de hoje",
+        today.doses.take(CARD_LINES).map { line ->
+            @Composable { DoseRow(state, line, actions) }
+        },
+        actions.openHealth,
+    )
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun DoseRow(
+    state: HomeState,
+    line: DoseLine,
+    actions: TodayActions,
+) {
+    // Um toque só: a linha muda quando o banco responde, e dois toques seriam duas doses.
+    var sent by remember(line.key, line.medicationId, line.state) { mutableStateOf(false) }
+    val nameOf = { userId: String? ->
+        if (userId == null || userId == state.userId) {
+            "Você"
+        } else {
+            val personId = state.users.find { it.id == userId }?.text("person_id")
+            state.people.find { it.id == personId }?.let(::shownName) ?: "Outra pessoa"
+        }
+    }
+    val time = clock(line.key)
+    val said =
+        when (line.state) {
+            DoseState.Taken -> {
+                val first = line.taken.firstOrNull()
+                "Tomada às ${first?.takenAt()?.let { clock(it) }.orEmpty()} por ${nameOf(first?.text("by_user_id"))}"
+            }
+            DoseState.Skipped -> "Não tomou"
+            DoseState.Done -> "Feita"
+            DoseState.Missed -> "Dose das $time esquecida"
+            DoseState.Open -> "Por tomar"
+        }
+    val double = doubleText(line.key, line.taken, nameOf)
+    val missed = line.state == DoseState.Missed
+    ListRow(
+        title = "$time ${line.title}",
+        modifier =
+            Modifier.clickable(role = Role.Button) {
+                actions.openHealthItem(line.personId, "medication", line.medicationId)
+            },
+        support = "${line.person} · $said".takeUnless { missed },
+        leading = {
+            if (missed) {
+                LarIcon(R.drawable.ms_warning, null, tint = MaterialTheme.colorScheme.error)
+            } else {
+                LarIcon(R.drawable.ms_medication, null)
+            }
+        },
+        extra = {
+            if (missed) {
+                Text(
+                    "${line.person} · $said",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.error,
+                )
+            }
+            if (double.isNotEmpty()) Notice(double, tone = NoticeTone.Attention)
+            if (line.markable) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(LarTheme.spacing.sm)) {
+                    val mark = { status: String ->
+                        sent = true
+                        actions.markDose(line.medicationId, line.key, status)
+                    }
+                    LarButton(
+                        "Tomei",
+                        { mark(TAKEN) },
+                        Modifier.semantics { contentDescription = "Tomei: ${line.title} de ${line.person}" },
+                        size = LarButtonSize.Sm,
+                        enabled = !sent,
+                    )
+                    LarButton(
+                        "Não tomou",
+                        { mark(SKIPPED) },
+                        Modifier.semantics { contentDescription = "Não tomou: ${line.title} de ${line.person}" },
+                        variant = LarButtonVariant.Ghost,
+                        size = LarButtonSize.Sm,
+                        enabled = !sent,
+                    )
+                }
+            }
         },
     )
 }

@@ -134,6 +134,9 @@ data class TaskEntity(
     @ColumnInfo(name = "done_by") val doneBy: String?,
     /** A regra de repetição, em JSON. */
     val recurrence: String?,
+    /** O aviso de saúde que originou a tarefa; só chega a quem vê a saúde da pessoa. */
+    @ColumnInfo(name = "source_kind") val sourceKind: String?,
+    @ColumnInfo(name = "source_id") val sourceId: String?,
     val versions: String,
     val confirmed: String,
     @ColumnInfo(name = "is_new") val isNew: Boolean,
@@ -711,6 +714,13 @@ class VaccinesMigration : AutoMigrationSpec {
     }
 }
 
+/** O app anterior pulou o aviso de origem das tarefas: pede a casa toda de novo. */
+class TaskSourceMigration : AutoMigrationSpec {
+    override fun onPostMigrate(db: SupportSQLiteDatabase) {
+        db.execSQL("DELETE FROM local_meta WHERE `key` = ?", arrayOf<Any>(MetaKeys.CURSOR))
+    }
+}
+
 @Database(
     entities = [
         LocalMeta::class,
@@ -745,7 +755,7 @@ class VaccinesMigration : AutoMigrationSpec {
         MedicationEntity::class,
         DoseEntity::class,
     ],
-    version = 15,
+    version = 16,
     autoMigrations = [
         AutoMigration(from = 1, to = 2),
         AutoMigration(from = 2, to = 3),
@@ -761,6 +771,7 @@ class VaccinesMigration : AutoMigrationSpec {
         AutoMigration(from = 12, to = 13, spec = VisitsMigration::class),
         AutoMigration(from = 13, to = 14, spec = VaccinesMigration::class),
         AutoMigration(from = 14, to = 15, spec = MedicationsMigration::class),
+        AutoMigration(from = 15, to = 16, spec = TaskSourceMigration::class),
     ],
 )
 abstract class LarDatabase : RoomDatabase() {

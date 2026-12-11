@@ -5,6 +5,7 @@ import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonObject
 import lar.app.agenda.AgendaItem
@@ -21,18 +22,29 @@ import lar.app.documents.expiresOn
 import lar.app.documents.expiring
 import lar.app.documents.expiringText
 import lar.app.documents.peopleText
+import lar.app.health.DoseState
+import lar.app.health.HOME_ZONE
+import lar.app.health.canMark
+import lar.app.health.doseSituation
+import lar.app.health.medicationMoments
+import lar.app.health.medicationTitle
+import lar.app.health.pendingDate
+import lar.app.health.requestedDays
 import lar.app.lists.archived
 import lar.app.lists.checked
 import lar.app.lists.orderLists
 import lar.app.people.ids
 import lar.app.people.shownName
 import lar.app.reminders.FROM_DOCUMENT
+import lar.app.reminders.FROM_MEDICATION
 import lar.app.reminders.ReminderData
 import lar.app.reminders.ReminderLine
 import lar.app.reminders.listing
 import lar.app.reminders.origin
 import lar.app.reminders.recipients
 import lar.app.sync.LocalRow
+import lar.app.tasks.TaskDraft
+import lar.app.tasks.TaskSource
 import lar.app.tasks.allDoneToday
 import lar.app.tasks.currentTasks
 import lar.app.tasks.done
@@ -72,17 +84,52 @@ data class TodayData(
     val documentTypes: List<LocalRow> = emptyList(),
     val lists: List<LocalRow> = emptyList(),
     val items: List<LocalRow> = emptyList(),
+    /** A saúde que a casa mandou a este celular (`canSeeHealth`). */
+    val vaccinations: List<LocalRow> = emptyList(),
+    val exams: List<LocalRow> = emptyList(),
+    val medications: List<LocalRow> = emptyList(),
+    val doses: List<LocalRow> = emptyList(),
+    val tags: List<LocalRow> = emptyList(),
     /** Há uma versão nova do app na casa. */
     val update: Boolean = false,
 )
 
-/** Uma linha de Avisos: a versão nova do app, um documento vencendo ou uma tarefa atrasada. */
+/** Vacina atrasada ou exame pedido há mais de 30 dias. `taskId` é a tarefa aberta já criada dele. */
+data class HealthNotice(
+    val kind: String,
+    val personId: String,
+    val sourceId: String,
+    /** O nome da vacina ou do exame. */
+    val item: String,
+    val text: String,
+    val taskId: String? = null,
+)
+
+/** Uma dose de hoje no cartão "Remédios de hoje". */
+data class DoseLine(
+    val medicationId: String,
+    val personId: String,
+    /** A hora da casa, que é a chave da dose. */
+    val key: Instant,
+    val title: String,
+    val person: String,
+    val state: DoseState,
+    val taken: List<LocalRow> = emptyList(),
+    /** "Tomei" e "Não tomou" a partir de 30 min antes. */
+    val markable: Boolean = false,
+)
+
+/** Uma linha de Avisos: a versão nova do app, um documento vencendo, um aviso de saúde ou uma tarefa atrasada. */
 sealed interface Alert {
     data object Update : Alert
 
     data class Expiring(
         val documentId: String,
         val text: String,
+    ) : Alert
+
+    data class Health(
+        val notice: HealthNotice,
     ) : Alert
 
     data class Late(
@@ -124,6 +171,8 @@ data class Today(
     val nextTasks: List<LocalRow>,
     val reminders: List<ReminderLine>,
     val shopping: List<ShoppingLine>,
+    /** As doses de hoje, a partir da primeira em aberto ou esquecida. */
+    val doses: List<DoseLine>,
     /** De amanhã até daqui a 7 dias. */
     val coming: List<Coming>,
 )
@@ -154,6 +203,119 @@ private fun expiringAlert(
     val days = ChronoUnit.DAYS.between(today, document.expiresOn())
     val rest = if (days < 0) "venceu" else expiringText(days)
     return Alert.Expiring(document.id, "$subject $rest")
+}
+
+/** As doses de hoje, em ordem de hora. Ignora "Só eu": esconder a dose de uma criança é perigoso. */
+fun doseLines(
+    data: TodayData,
+    now: Instant,
+): List<DoseLine> {
+    val today = homeNow(now).toLocalDate()
+    val lines =
+        data.medications
+            .flatMap { medication ->
+                val person =
+                    data.people.find { it.id == medication.text("person_id") } ?: return@flatMap emptyList<DoseLine>()
+                val reminder =
+                    data.reminders.find { it.origin() == FROM_MEDICATION && it.text("linked_id") == medication.id }
+                medicationMoments(medication, now, now, HOME_ZONE)
+                    .filter { it.date == today }
+                    .map { moment ->
+                        val situation =
+                            doseSituation(data.doses, data.acks, medication.id, reminder?.id, moment.key, now)
+                        val open = situation.state == DoseState.Open || situation.state == DoseState.Missed
+                        DoseLine(
+                            medication.id,
+                            person.id,
+                            moment.key,
+                            medicationTitle(medication),
+                            shownName(person),
+                            situation.state,
+                            situation.taken,
+                            open && canMark(moment.key, now),
+                        )
+                    }
+            }.sortedWith(compareBy<DoseLine> { it.key }.thenBy { it.person.lowercase() })
+    val first = lines.indexOfFirst { it.state == DoseState.Open || it.state == DoseState.Missed }
+    return if (first < 0) lines.takeLast(CARD_LINES) else lines.drop(first)
+}
+
+/** Os avisos de saúde, calculados do que este celular já recebeu. */
+fun healthNotices(
+    data: TodayData,
+    now: Instant,
+): List<HealthNotice> {
+    val today = homeNow(now).toLocalDate()
+
+    fun open(sourceId: String) = data.tasks.find { !it.done() && it.text("source_id") == sourceId }?.id
+
+    // Uma linha por vacina de cada pessoa: a dose pendente mais antiga já vencida.
+    val late =
+        data.vaccinations
+            .mapNotNull { dose ->
+                val date = pendingDate(dose, data.vaccinations)
+                if (date != null && date < today) dose to date else null
+            }.sortedWith(
+                compareBy<Pair<LocalRow, LocalDate>> { it.second }.thenBy { it.first.text("vaccine")?.lowercase() },
+            ).distinctBy { it.first.text("person_id") to it.first.text("vaccine")?.lowercase() }
+    val doses =
+        late.mapNotNull { (dose, _) ->
+            val person = data.people.find { it.id == dose.text("person_id") } ?: return@mapNotNull null
+            val vaccine = dose.text("vaccine").orEmpty()
+            HealthNotice(
+                "vaccination",
+                person.id,
+                dose.id,
+                vaccine,
+                "Vacina $vaccine de ${shownName(person)} atrasada",
+                open(dose.id),
+            )
+        }
+    val exams =
+        data.exams.mapNotNull { exam ->
+            val days = requestedDays(exam, today) ?: return@mapNotNull null
+            val person = data.people.find { it.id == exam.text("person_id") } ?: return@mapNotNull null
+            val name = exam.text("name").orEmpty()
+            HealthNotice(
+                "exam",
+                person.id,
+                exam.id,
+                name,
+                "Exame $name de ${shownName(person)} pedido há $days dias",
+                open(exam.id),
+            )
+        }
+    return doses + exams
+}
+
+/**
+ * A tarefa que "Criar tarefa" abre. O título só diz o que é quando todo adulto vê a saúde da pessoa:
+ * tarefa é de todos os adultos (docs/modulos/saude.md).
+ */
+fun noticeTask(
+    data: TodayData,
+    notice: HealthNotice,
+): TaskDraft {
+    val person = data.people.first { it.id == notice.personId }
+    val adults =
+        data.users.filter {
+            (it.values["active"] as? JsonPrimitive)?.booleanOrNull != false && it.text("role") != "child"
+        }
+    val everyone =
+        adults.all { it.text("person_id") == person.id || it.id in person.ids("guardian_user_ids") }
+    val detailed =
+        if (notice.kind == "vaccination") {
+            "Dar a dose de ${notice.item} de ${shownName(person)}"
+        } else {
+            "Agendar ${notice.item} de ${shownName(person)}"
+        }
+    val tag = data.tags.find { it.text("name") == "saúde" }?.id
+    return TaskDraft(
+        title = if (everyone) detailed.take(120).trim() else "Marcar consulta",
+        personId = data.users.find { it.id == data.userId }?.text("person_id"),
+        tagIds = if (everyone && tag != null) listOf(tag) else emptyList(),
+        source = TaskSource(notice.kind, notice.sourceId),
+    )
 }
 
 fun todayOf(
@@ -274,7 +436,10 @@ fun todayOf(
 
     return Today(
         // A versão nova vem primeiro, para não sumir atrás do "Ver tudo".
-        alerts = listOfNotNull(Alert.Update.takeIf { data.update }) + papers + late,
+        alerts =
+            listOfNotNull(Alert.Update.takeIf { data.update }) + papers +
+                healthNotices(data, now).map { Alert.Health(it) } + late,
+        doses = doseLines(data, now),
         birthdays = day.birthdays.filter(::myBirthday),
         events = day.items.filter { myEvent(it.event) },
         // `sortedWith` é estável: dentro de cada um, vale a ordem pela hora.

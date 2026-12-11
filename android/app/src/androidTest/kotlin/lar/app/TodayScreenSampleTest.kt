@@ -153,6 +153,50 @@ class TodayScreenSampleTest {
         compose.onNodeWithText("Alimentação").assertDoesNotExist()
     }
 
+    private val remedies =
+        family.copy(
+            people =
+                family.people +
+                    row("p-davi", "name" to "Davi Souza").with("guardian_user_ids", "u-ana"),
+            medications =
+                listOf(
+                    row("m-amox", "person_id" to "p-davi", "name" to "Amoxicilina", "starts_on" to "2027-06-01")
+                        .with("times", "08:00", "15:00"),
+                ),
+            vaccinations =
+                listOf(
+                    row(
+                        "v-bcg",
+                        "person_id" to "p-davi",
+                        "vaccine" to "BCG",
+                        "calendar_key" to "bcg",
+                        "due_on" to "2026-06-01",
+                    ),
+                ),
+        )
+
+    @Test
+    fun remediosEAvisoDeSaude() {
+        val marked = mutableListOf<Pair<String, String>>()
+        val drafts = mutableListOf<String>()
+        show(
+            remedies,
+            TodayActions(
+                markDose = { id, _, status -> marked += id to status },
+                createTaskFrom = { drafts += it.title },
+            ),
+        )
+        compose.onNodeWithText("Vacina BCG de Davi atrasada").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithContentDescription("Criar tarefa: Vacina BCG de Davi atrasada").performClick()
+        // Só a Ana é adulta nesta casa de exemplo: todo adulto vê a saúde, o título vai detalhado.
+        assertEquals(listOf("Dar a dose de BCG de Davi"), drafts)
+        // Critério 2: às 09:00 a dose das 08:00 está esquecida e o "Tomei" a registra.
+        compose.onNodeWithText("Davi · Dose das 08:00 esquecida").performScrollTo().assertIsDisplayed()
+        png("hoje-remedios.png")
+        compose.onNodeWithContentDescription("Tomei: Amoxicilina de Davi").performScrollTo().performClick()
+        assertEquals(listOf("m-amox" to "taken"), marked)
+    }
+
     @Test
     fun versaoNova() {
         var asked = 0

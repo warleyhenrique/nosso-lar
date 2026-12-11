@@ -32,9 +32,12 @@ import lar.app.lists.orderLists
 import lar.app.reminders.FROM_DOCUMENT
 import lar.app.reminders.FROM_EVENT
 import lar.app.reminders.Firing
+import lar.app.tasks.pack
+import lar.app.tasks.unpackDraft
 import lar.app.ui.kit.BottomBar
 import lar.app.ui.kit.NavItem
 import lar.app.update.Updater
+import java.time.Instant
 
 /** As abas do app. Abre no Hoje. */
 @Composable
@@ -54,6 +57,8 @@ fun MainScreen(
     // O que o Hoje pediu para abrir: um formulário novo ou uma tarefa.
     var create by rememberSaveable { mutableStateOf<String?>(null) }
     var task by rememberSaveable { mutableStateOf<String?>(null) }
+    // A tarefa que um aviso do Hoje pediu, já preenchida.
+    var taskSeed by rememberSaveable { mutableStateOf<ArrayList<String>?>(null) }
     // Guarda o que estava aberto em cada aba ao trocar.
     val tabs = rememberSaveableStateHolder()
     // O dia que a tela de uma pessoa pediu para a Agenda abrir.
@@ -161,6 +166,20 @@ fun MainScreen(
             },
             openDocument = { if (it == null) openMore("documents") else showDocument(it) },
             add = ::add,
+            markDose = { medicationId, key, status ->
+                model.saveEvents(doseOperations(medicationId, key, status, state.userId.orEmpty(), Instant.now()))
+            },
+            createTaskFrom = {
+                taskSeed = it.pack()
+                create = ADD_TASK
+                tab = "tasks"
+            },
+            openHealthItem = { personId, kind, id ->
+                visit = "$personId:$kind:$id"
+                more = "health"
+                tab = "more"
+            },
+            openHealth = { openMore("health") },
             update = { Updater.start(context) },
         )
     Surface(Modifier.fillMaxSize()) {
@@ -197,7 +216,11 @@ fun MainScreen(
                                 jumpTo = task,
                                 jumped = { task = null },
                                 startNew = create == ADD_TASK,
-                                started = { create = null },
+                                started = {
+                                    create = null
+                                    taskSeed = null
+                                },
+                                seed = taskSeed?.let(::unpackDraft),
                             )
                         else -> {
                             BackHandler(enabled = more != null) { more = null }
