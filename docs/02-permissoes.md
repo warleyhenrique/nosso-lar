@@ -102,6 +102,8 @@ Compartilhar a saúde entre adultos não existe ainda (ADR 0019).
 
 ### Agenda e saúde
 
+As doses de vacina, o comprovante e o aviso delas são da saúde da pessoa: só o dono e os responsáveis veem, gravam e são avisados; os outros recebem `404`.
+
 Consulta, exame agendado e vacina prevista viram eventos com a etiqueta "saúde" e o campo `health_person_id` preenchido.
 
 | Quem olha a agenda | Evento de saúde de um adulto | Evento de saúde de uma criança |

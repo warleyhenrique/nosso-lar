@@ -16,6 +16,7 @@ import {
 import { EVENT_FIELDS, EXCEPTION_FIELDS } from '../permissions/events.js';
 import {
   APPOINTMENT_FIELDS,
+  VACCINATION_FIELDS,
   canSeeEmergencyCard,
   canSeeHealth,
   canSeeHealthEvent,
@@ -113,6 +114,9 @@ export async function syncRoutes(app: FastifyInstance, { db, now, contract }: Op
         ),
         appointment: request.compileValidationSchema(requestSchema(contract, '/appointments/{appointment_id}', 'patch')),
         exam: request.compileValidationSchema(requestSchema(contract, '/exams/{exam_id}', 'patch')),
+        vaccination: request.compileValidationSchema(
+          requestSchema(contract, '/vaccinations/{vaccination_id}', 'patch'),
+        ),
       };
 
       // Quem vê cada mudança aceita, para o push.
@@ -234,6 +238,8 @@ export async function syncRoutes(app: FastifyInstance, { db, now, contract }: Op
         health_professional: HEALTH_PROFESSIONAL_FIELDS as readonly string[],
         appointment: APPOINTMENT_FIELDS as readonly string[],
         exam: EXAM_FIELDS as readonly string[],
+        // Os dois últimos são só de leitura: quem os grava é a casa.
+        vaccination: [...VACCINATION_FIELDS, 'due_on', 'calendar_key'] as readonly string[],
       };
 
       // Um a mais só para saber se há outra página.
@@ -259,7 +265,7 @@ export async function syncRoutes(app: FastifyInstance, { db, now, contract }: Op
       const mine = me.role === 'child' ? await mineOf(db, me.user_id) : null;
       // Quem vê a saúde de quem: carregado uma vez por página, só se ela traz perfil ou profissional.
       const healthEntity = (name: string) =>
-        name === 'health_profile' || name === 'health_professional' || name === 'appointment' || name === 'exam';
+        name === 'health_profile' || name === 'health_professional' || name === 'appointment' || name === 'exam' || name === 'vaccination';
       const people = new Map<string, HealthPerson & { name: string; nickname: string | null }>();
       const healthRow = (entry: { entity: string; entity_id: string }) => {
         const row = byId.get(`${entry.entity}:${entry.entity_id}`) as
@@ -330,6 +336,8 @@ export async function syncRoutes(app: FastifyInstance, { db, now, contract }: Op
                     ? APPOINTMENT_FIELDS
                     : entry.entity === 'exam'
                       ? EXAM_FIELDS
+                      : entry.entity === 'vaccination'
+                        ? [...VACCINATION_FIELDS, 'due_on', 'calendar_key']
                       : HEALTH_PROFESSIONAL_FIELDS
               ) as readonly string[];
               entryFields = all.filter((field) => row.versions[field] !== undefined);

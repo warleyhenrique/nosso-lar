@@ -3,6 +3,7 @@ import { migrate } from './db/migrate.js';
 import { createDb } from './db/pool.js';
 import { sweep } from './files/cleanup.js';
 import { ntfySender } from './push/ntfy.js';
+import { reconcileAllVaccinations } from './sync/apply.js';
 
 const url = process.env.DATABASE_URL;
 if (!url) throw new Error('Falta a variável DATABASE_URL.');
@@ -31,6 +32,13 @@ const clean = () =>
   );
 await clean();
 setInterval(clean, 60 * 60_000).unref();
+// Ao subir e uma vez por dia: as doses de vacina esperadas, o evento e o aviso (ADR 0042).
+const vaccines = () =>
+  reconcileAllVaccinations(db, new Date())
+    .then((changed) => void (changed && app.notifier?.changed(null, 'all')))
+    .catch((error: NodeJS.ErrnoException) => app.log.warn({ code: error.code }, 'calendário de vacinas falhou'));
+await vaccines();
+setInterval(vaccines, 24 * 60 * 60_000).unref();
 await app.listen({
   host: process.env.HOST ?? '127.0.0.1',
   port: Number(process.env.PORT ?? 3000),

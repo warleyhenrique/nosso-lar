@@ -55,7 +55,8 @@ export async function attachmentRoutes(app: FastifyInstance, { db, now, contract
       `select p.id, p.guardian_user_ids from attachment a
        join person p on p.id = (case a.owner_kind
          when 'appointment' then (select person_id from appointment where id = a.owner_id)
-         when 'exam' then (select person_id from exam where id = a.owner_id) end)
+         when 'exam' then (select person_id from exam where id = a.owner_id)
+         when 'vaccination' then (select person_id from vaccination where id = a.owner_id) end)
        where a.id = $1`,
       [attachmentId],
     );
@@ -244,7 +245,7 @@ export async function attachmentRoutes(app: FastifyInstance, { db, now, contract
         keeping ? 'downloaded' : 'opened',
         file.owner_kind === 'exam'
           ? { documentId: file.owner_id, personIds: file.person_ids, kind: 'exam_file' }
-          : file.owner_kind === 'appointment'
+          : file.owner_kind === 'appointment' || file.owner_kind === 'vaccination'
             ? null
             : { documentId: file.document_id, personIds: file.person_ids },
       );
@@ -404,7 +405,7 @@ export async function attachmentRoutes(app: FastifyInstance, { db, now, contract
         }
         // O anexo apagado depois da abertura ainda conta; o que a casa nunca viu, não.
         const { rows } = await db.query<{
-          owner_kind: 'document' | 'appointment' | 'exam';
+          owner_kind: 'document' | 'appointment' | 'exam' | 'vaccination';
           owner_id: string;
           person_ids: string[] | null;
           health_person_id: string | null;
@@ -415,7 +416,8 @@ export async function attachmentRoutes(app: FastifyInstance, { db, now, contract
            left join document d on a.owner_kind = 'document' and d.id = a.owner_id
            left join person h on h.id = (case a.owner_kind
              when 'appointment' then (select person_id from appointment where id = a.owner_id)
-             when 'exam' then (select person_id from exam where id = a.owner_id) end)
+             when 'exam' then (select person_id from exam where id = a.owner_id)
+             when 'vaccination' then (select person_id from vaccination where id = a.owner_id) end)
            where a.id = $1`,
           [entry.attachment_id],
         );

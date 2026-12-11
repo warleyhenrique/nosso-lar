@@ -84,7 +84,11 @@ Um termo, um significado. Se um termo mudar aqui, muda no código, nos testes, n
 |---|---|---|
 | **Perfil de saúde** | `health_profile` | Os dados privados de saúde de uma pessoa (restrições alimentares e, nas próximas fatias, o resto). Um por pessoa. Os campos da ficha ficam na ficha de emergência. |
 | **Ficha de emergência** | `emergency_card` | Tipo sanguíneo, alergias, condições, plano de saúde e contatos de emergência de uma pessoa, sempre no celular de qualquer adulto. Nunca mostra exames. A "ficha sem login" é a opção, só para criança, de abrir na tela de PIN (ADR 0044). |
-| **Evento de saúde** | `event` com `health_person_id` | Evento da agenda criado pela casa a partir de uma consulta ou exame agendado. Não se edita na agenda. Quem não vê a saúde da pessoa o vê como "Compromisso · [nome]", sem local, notas nem etiquetas. |
+| **Evento de saúde** | `event` com `health_person_id` | Evento da agenda criado pela casa a partir de uma consulta, exame agendado ou vacina com dose pendente. Não se edita na agenda. Quem não vê a saúde da pessoa o vê como "Compromisso · [nome]", sem local, notas nem etiquetas. |
+| **Carteira de vacinação** | `vaccination` | As doses de vacina de uma pessoa: as esperadas e as avulsas. |
+| **Dose esperada** | `vaccination` com `calendar_key` | Dose do calendário nacional, criada pela casa a partir do nascimento (ADR 0042). Não se apaga. |
+| **Dose avulsa** | `vaccination` sem `calendar_key` | Dose registrada à mão, de vacina que o calendário não traz ou de adulto. |
+| **Situação da dose** | calculada | Aplicada, prevista, vence em breve (até 30 dias) ou atrasada. "Dose" sozinha é de remédio; na vacina, "dose de vacina". |
 | **Profissional de saúde** | `health_professional` | Médico, dentista ou outro profissional: nome, especialidade, telefone, local. Ligado a uma ou mais pessoas e visto só por quem vê a saúde delas (ADR 0041). |
 | **Consulta** | `appointment` | Ida a um profissional: data, motivo, anotações e anexos. A futura aparece na agenda. |
 | **Retorno** | `follow_up` | Consulta futura marcada a partir de outra. |

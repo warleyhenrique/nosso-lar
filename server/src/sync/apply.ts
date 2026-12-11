@@ -3,6 +3,7 @@ import type pg from 'pg';
 import type { Me } from '../auth/session.js';
 import { uuidv7 } from '../db/uuid.js';
 import { textKey } from '../modules/lists/text.js';
+import { dueDate, inCalendarAge, VACCINATION_CALENDAR } from '../modules/health/vaccination-calendar.js';
 import {
   ATTACHMENT_FIELDS,
   canDeleteDocumentType,
@@ -15,6 +16,7 @@ import {
 import { canWriteEvent, EVENT_FIELDS, EXCEPTION_FIELDS } from '../permissions/events.js';
 import {
   APPOINTMENT_FIELDS,
+  VACCINATION_FIELDS,
   canSeeHealth,
   EMERGENCY_CARD_FIELDS,
   EXAM_FIELDS,
@@ -111,7 +113,8 @@ export type EntityName =
   | 'health_profile'
   | 'health_professional'
   | 'appointment'
-  | 'exam';
+  | 'exam'
+  | 'vaccination';
 
 /**
  * Quem pode ver o que mudou, para o push. Uma lista são os adultos mais esses usuários criança;
@@ -312,14 +315,16 @@ async function grantHealth(client: pg.PoolClient, writer: Writer, personId: stri
 
 /** Consultas, exames, os anexos deles e os eventos de saúde da pessoa: cada celular refaz o que vê. */
 async function grantVisits(client: pg.PoolClient, writer: Writer, personId: string, now: Date): Promise<void> {
-  const { rows } = await client.query<{ entity: 'appointment' | 'exam' | 'event' | 'attachment'; id: string }>(
+  const { rows } = await client.query<{ entity: 'appointment' | 'exam' | 'vaccination' | 'event' | 'attachment'; id: string }>(
     `select 'appointment' as entity, id from appointment where person_id = $1 and deleted_at is null
      union all select 'exam', id from exam where person_id = $1 and deleted_at is null
+     union all select 'vaccination', id from vaccination where person_id = $1 and deleted_at is null
      union all select 'event', id from event where health_person_id = $1 and deleted_at is null
      union all select 'attachment', a.id from attachment a
        where a.deleted_at is null and ((a.owner_kind = 'appointment' and a.owner_id in
          (select id from appointment where person_id = $1))
-         or (a.owner_kind = 'exam' and a.owner_id in (select id from exam where person_id = $1)))
+         or (a.owner_kind = 'exam' and a.owner_id in (select id from exam where person_id = $1))
+         or (a.owner_kind = 'vaccination' and a.owner_id in (select id from vaccination where person_id = $1)))
      order by 1, 2`,
     [personId],
   );
@@ -340,6 +345,11 @@ async function forgetHealth(client: pg.PoolClient, writer: Writer, personId: str
     [personId],
   );
   for (const { id, kind } of visits.rows) await erase(client, writer, kind, id, now);
+  const doses = await client.query<{ id: string }>(
+    'select id from vaccination where person_id = $1 and deleted_at is null order by id',
+    [personId],
+  );
+  for (const { id } of doses.rows) await erase(client, writer, 'vaccination', id, now);
   const professionals = await client.query<{ id: string; alone: boolean }>(
     `select id, cardinality(person_ids) = 1 as alone from health_professional
      where $1::uuid = any(person_ids) and deleted_at is null order by id`,
@@ -399,7 +409,7 @@ export async function grantAllHealth(client: pg.PoolClient, now: Date): Promise<
   await lockSync(client);
   const none = { userId: null, deviceId: null };
   const { rows } = await client.query<{
-    entity: 'emergency_card' | 'health_profile' | 'health_professional' | 'appointment' | 'exam' | 'event';
+    entity: 'emergency_card' | 'health_profile' | 'health_professional' | 'appointment' | 'exam' | 'vaccination' | 'event';
     id: string;
   }>(
     `select 'emergency_card' as entity, id from emergency_card where deleted_at is null
@@ -407,11 +417,12 @@ export async function grantAllHealth(client: pg.PoolClient, now: Date): Promise<
      union all select 'health_professional', id from health_professional where deleted_at is null
      union all select 'appointment', id from appointment where deleted_at is null
      union all select 'exam', id from exam where deleted_at is null
+     union all select 'vaccination', id from vaccination where deleted_at is null
      union all select 'event', id from event where health_person_id is not null and deleted_at is null`,
   );
   for (const { entity, id } of rows) await record(client, none, entity, id, 'grant', [], now);
   const files = await client.query<{ id: string }>(
-    `select id from attachment where deleted_at is null and owner_kind in ('appointment', 'exam') order by id`,
+    `select id from attachment where deleted_at is null and owner_kind in ('appointment', 'exam', 'vaccination') order by id`,
   );
   for (const { id } of files.rows) await record(client, none, 'attachment', id, 'grant', [], now);
 }
@@ -462,7 +473,7 @@ const LIMIT_EXAM_NAME = 120;
 /** A pessoa de uma consulta ou exame: fixa depois de criada, e viva. */
 async function checkVisitPerson(
   client: pg.PoolClient,
-  table: 'appointment' | 'exam',
+  table: 'appointment' | 'exam' | 'vaccination',
   entityId: string,
   values: Values,
 ): Promise<string | null> {
@@ -487,7 +498,7 @@ async function professionalOf(client: pg.PoolClient, professionalId: unknown, pe
 async function authorizeVisit(
   client: pg.PoolClient,
   writer: Writer,
-  table: 'appointment' | 'exam',
+  table: 'appointment' | 'exam' | 'vaccination',
   entityId: string,
   change: Authorization,
 ): Promise<boolean> {
@@ -502,7 +513,7 @@ async function authorizeVisit(
 async function dropHealthEvent(
   client: pg.PoolClient,
   writer: Writer,
-  table: 'appointment' | 'exam',
+  table: 'appointment' | 'exam' | 'vaccination',
   id: string,
   eventId: string,
   now: Date,
@@ -744,6 +755,352 @@ async function unlink(
   );
 }
 
+// ---------------------------------------------------------------------------------------------
+// Vacinas (F2.3, ADR 0042). A casa cria as doses esperadas, o evento da próxima e o aviso de cada
+// dose pendente; o cliente só registra a aplicação e as doses avulsas.
+
+const LIMIT_VACCINE = 80;
+const LIMIT_DOSE_LABEL = 40;
+const LIMIT_PLACE = 120;
+const LIMIT_LOT = 60;
+
+interface DoseRow {
+  id: string;
+  vaccine: string;
+  dose_label: string | null;
+  calendar_key: string | null;
+  applied_on: string | null;
+  due_on: string | null;
+  next_due_on: string | null;
+  event_id: string | null;
+}
+
+async function dosesOf(client: pg.PoolClient, personId: string): Promise<DoseRow[]> {
+  const { rows } = await client.query<DoseRow>(
+    `select id, vaccine, dose_label, calendar_key, applied_on::text as applied_on, due_on::text as due_on,
+       next_due_on::text as next_due_on, event_id
+     from vaccination where person_id = $1 and deleted_at is null order by coalesce(due_on, applied_on), id`,
+    [personId],
+  );
+  return rows;
+}
+
+/**
+ * A data que a dose ainda espera: a esperada, sem aplicação; ou a próxima de uma avulsa, enquanto não
+ * há outra aplicação mais nova da mesma vacina (a gripe de todo ano não fica atrasada para sempre).
+ */
+function pendingDate(dose: DoseRow, all: DoseRow[]): string | null {
+  if (dose.calendar_key) return dose.applied_on ? null : dose.due_on;
+  if (!dose.next_due_on) return null;
+  const vaccine = dose.vaccine.toLowerCase();
+  const newer = all.some(
+    (other) => other.vaccine.toLowerCase() === vaccine && other.applied_on && other.applied_on > dose.applied_on!,
+  );
+  return newer ? null : dose.next_due_on;
+}
+
+type HouseEntity = 'vaccination' | 'event' | 'reminder';
+
+/** Grava o que é da casa, registrando para chegar aos celulares. Sem `created_by`. */
+async function houseInsert(
+  client: pg.PoolClient,
+  writer: Writer,
+  entity: HouseEntity,
+  id: string,
+  values: Record<string, unknown>,
+  now: Date,
+): Promise<void> {
+  const columns = Object.keys(values);
+  const seq = await record(client, writer, entity, id, 'upsert', columns, now);
+  const versions = JSON.stringify(Object.fromEntries(columns.map((column) => [column, seq])));
+  await client.query(
+    `insert into ${entity} (id, versions, created_at, updated_at, ${columns.join(', ')})
+     values ($1, $2::jsonb, $3, $3, ${columns.map((_, i) => `$${i + 4}`).join(', ')})`,
+    [id, versions, now, ...Object.values(values)],
+  );
+}
+
+async function houseUpdate(
+  client: pg.PoolClient,
+  writer: Writer,
+  entity: HouseEntity,
+  id: string,
+  values: Record<string, unknown>,
+  now: Date,
+): Promise<void> {
+  const columns = Object.keys(values);
+  const seq = await record(client, writer, entity, id, 'upsert', columns, now);
+  const versions = JSON.stringify(Object.fromEntries(columns.map((column) => [column, seq])));
+  const sets = columns.map((column, i) => `${column} = $${i + 4}`).join(', ');
+  await client.query(
+    `update ${entity} set ${sets}, versions = versions || $2::jsonb, updated_at = $3 where id = $1`,
+    [id, versions, now, ...Object.values(values)],
+  );
+}
+
+/** O evento de dia todo da próxima dose de uma vacina. */
+async function syncVaccineEvent(
+  client: pg.PoolClient,
+  writer: Writer,
+  personId: string,
+  dose: DoseRow,
+  date: string,
+  now: Date,
+): Promise<void> {
+  const next = { title: `Vacina · ${dose.vaccine}`, start_date: date, end_date: date };
+  if (!dose.event_id) {
+    const eventId = uuidv7();
+    await houseInsert(
+      client,
+      writer,
+      'event',
+      eventId,
+      {
+        ...next,
+        all_day: true,
+        timezone: HOME_TIMEZONE,
+        participant_ids: [personId],
+        group_ids: [],
+        tag_ids: [HEALTH_TAG_ID],
+        health_person_id: personId,
+        source_kind: 'vaccination',
+        source_id: dose.id,
+      },
+      now,
+    );
+    await client.query('update vaccination set event_id = $2 where id = $1', [dose.id, eventId]);
+    return;
+  }
+  const { rows } = await client.query<typeof next>(
+    'select title, start_date::text as start_date, end_date::text as end_date from event where id = $1',
+    [dose.event_id],
+  );
+  const changed = Object.entries(next).filter(([field, value]) => rows[0]![field as keyof typeof next] !== value);
+  if (changed.length) await houseUpdate(client, writer, 'event', dose.event_id, Object.fromEntries(changed), now);
+}
+
+/**
+ * Um aviso por dose pendente, para o dono ou os responsáveis. Quem foi tirado do aviso continua de
+ * fora, até os responsáveis mudarem (`moved`). Data já passada não ganha aviso novo.
+ */
+async function syncVaccineReminder(
+  client: pg.PoolClient,
+  writer: Writer,
+  personId: string,
+  doseId: string,
+  date: string | null,
+  allowed: string[],
+  moved: boolean,
+  now: Date,
+): Promise<void> {
+  const { rows } = await client.query<{ id: string; recipient_user_ids: string[] }>(
+    `select id, recipient_user_ids from reminder where linked_id = $1 and origin = 'expiry' and deleted_at is null`,
+    [doseId],
+  );
+  const current = rows[0];
+  if (!date || !allowed.length) {
+    if (current) await erase(client, writer, 'reminder', current.id, now);
+    return;
+  }
+  if (!current) {
+    if (date < homeDate(now)) return;
+    await houseInsert(
+      client,
+      writer,
+      'reminder',
+      uuidv7(),
+      {
+        origin: 'expiry',
+        linked_kind: 'vaccination',
+        linked_id: doseId,
+        subject_person_id: personId,
+        recipient_user_ids: allowed,
+        timezone: HOME_TIMEZONE,
+        active: true,
+      },
+      now,
+    );
+    return;
+  }
+  const stale = current.recipient_user_ids.some((id) => !allowed.includes(id));
+  if (!stale && !(moved && current.recipient_user_ids.join() !== allowed.join())) return;
+  await houseUpdate(client, writer, 'reminder', current.id, { recipient_user_ids: allowed }, now);
+  await grantAcks(client, writer, current.id, now);
+}
+
+/** Acerta o evento de cada vacina e o aviso de cada dose da pessoa. Idempotente. */
+async function syncVaccineSchedule(
+  client: pg.PoolClient,
+  writer: Writer,
+  personId: string,
+  now: Date,
+  moved = false,
+): Promise<void> {
+  const doses = await dosesOf(client, personId);
+  const today = homeDate(now);
+  const allowed = await expiryRecipients(client, { ...writer, userId: null }, [personId]);
+  const vaccines = new Map<string, DoseRow[]>();
+  for (const dose of doses) {
+    const key = dose.vaccine.toLowerCase();
+    vaccines.set(key, [...(vaccines.get(key) ?? []), dose]);
+  }
+  for (const group of vaccines.values()) {
+    const pending = group
+      .flatMap((dose) => {
+        const date = pendingDate(dose, doses);
+        return date ? [{ dose, date }] : [];
+      })
+      .sort((a, b) => a.date.localeCompare(b.date));
+    // A próxima de hoje em diante; sem ela, o evento que já existe fica no dia que passou.
+    const target = pending.find((one) => one.date >= today) ?? pending.find((one) => one.dose.event_id);
+    for (const dose of group) {
+      if (dose.event_id && dose.id !== target?.dose.id) {
+        await dropHealthEvent(client, writer, 'vaccination', dose.id, dose.event_id, now);
+      }
+    }
+    if (target) await syncVaccineEvent(client, writer, personId, target.dose, target.date, now);
+  }
+  for (const dose of doses) {
+    const date = pendingDate(dose, doses);
+    await syncVaccineReminder(client, writer, personId, dose.id, date, allowed, moved, now);
+  }
+}
+
+/** As doses esperadas da pessoa seguem o nascimento e o calendário; as aplicadas nunca mudam. */
+async function reconcileVaccinations(
+  client: pg.PoolClient,
+  writer: Writer,
+  personId: string,
+  now: Date,
+  moved = false,
+): Promise<void> {
+  const { rows } = await client.query<{ birth_date: string | null }>(
+    'select birth_date::text as birth_date from person where id = $1 and deleted_at is null',
+    [personId],
+  );
+  if (!rows[0]) return;
+  const birth = rows[0].birth_date;
+  const wanted = new Map(
+    birth && inCalendarAge(birth, homeDate(now))
+      ? VACCINATION_CALENDAR.doses.map((one) => [
+          one.key,
+          { vaccine: one.vaccine, dose_label: one.label, due_on: dueDate(birth, one.months) },
+        ])
+      : [],
+  );
+  for (const dose of await dosesOf(client, personId)) {
+    if (!dose.calendar_key) continue;
+    const want = wanted.get(dose.calendar_key);
+    wanted.delete(dose.calendar_key);
+    if (dose.applied_on) continue;
+    if (!want) {
+      // Com comprovante guardado (aplicação desfeita), a dose fica: apagar levaria o arquivo.
+      const files = await client.query('select 1 from attachment where owner_id = $1 and deleted_at is null', [dose.id]);
+      if (!files.rowCount) await erase(client, writer, 'vaccination', dose.id, now);
+      continue;
+    }
+    const changed = Object.entries(want).filter(([field, value]) => dose[field as keyof typeof want] !== value);
+    if (changed.length) await houseUpdate(client, writer, 'vaccination', dose.id, Object.fromEntries(changed), now);
+  }
+  for (const [key, want] of wanted) {
+    const values = { person_id: personId, calendar_key: key, ...want };
+    await houseInsert(client, writer, 'vaccination', uuidv7(), values, now);
+  }
+  await syncVaccineSchedule(client, writer, personId, now, moved);
+}
+
+/**
+ * Ao subir e uma vez por dia: pessoas que já estavam na casa, versão nova do calendário e quem passou
+ * dos 19 anos. Diz se gravou algo, para avisar os celulares.
+ */
+export async function reconcileAllVaccinations(db: pg.Pool, now: Date): Promise<boolean> {
+  const { rows } = await db.query<{ id: string }>('select id from person where deleted_at is null order by id');
+  let changed = false;
+  for (const { id } of rows) {
+    const client = await db.connect();
+    try {
+      await client.query('begin');
+      await lockSync(client);
+      const last = async () => (await client.query<{ seq: string }>('select max(seq) as seq from change_log')).rows[0]!.seq;
+      const before = await last();
+      const house: Writer = { userId: null, role: 'admin', deviceId: null, released: new Set() };
+      await reconcileVaccinations(client, house, id, now);
+      changed ||= before !== (await last());
+      await client.query('commit');
+    } catch (error) {
+      await client.query('rollback');
+      throw error;
+    } finally {
+      client.release();
+    }
+  }
+  return changed;
+}
+
+const vaccinationSpec: Spec = {
+  table: 'vaccination',
+  fields: VACCINATION_FIELDS,
+  canWrite: (writer) => writer.role !== 'child',
+  canDelete: (writer) => writer.role !== 'child',
+  authorize: (client, writer, entityId, change) => authorizeVisit(client, writer, 'vaccination', entityId, change),
+  required: ['person_id', 'vaccine'],
+  creation: ['person_id', 'vaccine', 'applied_on'],
+  defaults: async () => {},
+  prune: async () => [],
+  check: async (client, entityId, values, now) => {
+    if (!(await checkVisitPerson(client, 'vaccination', entityId, values))) return false;
+    for (const [field, max] of [
+      ['vaccine', LIMIT_VACCINE],
+      ['dose_label', LIMIT_DOSE_LABEL],
+      ['place', LIMIT_PLACE],
+      ['lot', LIMIT_LOT],
+    ] as const) {
+      const value = values[field];
+      if (typeof value === 'string' && value.length > max) return false;
+    }
+    if (typeof values.vaccine === 'string' && !values.vaccine.trim()) return false;
+    const { rows } = await client.query<{
+      calendar_key: string | null;
+      applied_on: string | null;
+      next_due_on: string | null;
+    }>(
+      `select calendar_key, applied_on::text as applied_on, next_due_on::text as next_due_on
+       from vaccination where id = $1`,
+      [entityId],
+    );
+    const row = rows[0];
+    // O nome e o rótulo da dose do calendário são da casa.
+    if (row?.calendar_key) {
+      if (values.vaccine !== undefined || values.dose_label !== undefined) return false;
+      if (typeof values.next_due_on === 'string') return false;
+    }
+    const applied = values.applied_on === undefined ? row?.applied_on : values.applied_on;
+    if (!row?.calendar_key && !applied) return false;
+    if (typeof values.applied_on === 'string' && values.applied_on > homeDate(now)) return false;
+    const next = values.next_due_on === undefined ? row?.next_due_on : values.next_due_on;
+    return !next || String(next) > String(applied);
+  },
+  // A dose do calendário não se apaga: a casa a traria de volta.
+  canBeDeleted: async (client, entityId) => {
+    const own = await client.query('select 1 from vaccination where id = $1 and calendar_key is null', [entityId]);
+    return own.rowCount === 1;
+  },
+  blank: `person_id = null, vaccine = null, dose_label = null, applied_on = null, due_on = null,
+    calendar_key = null, place = null, lot = null, next_due_on = null`,
+  afterDelete: async (client, writer, entityId, now) => {
+    const { rows } = await client.query<{ event_id: string | null }>('select event_id from vaccination where id = $1', [
+      entityId,
+    ]);
+    if (rows[0]?.event_id) await dropHealthEvent(client, writer, 'vaccination', entityId, rows[0].event_id, now);
+    const files = await client.query<{ id: string }>(
+      'select id from attachment where owner_id = $1 and deleted_at is null order by id',
+      [entityId],
+    );
+    for (const { id } of files.rows) await erase(client, writer, 'attachment', id, now);
+    await eraseRemindersOf(client, writer, entityId, now);
+  },
+};
+
 const healthSpecs: Pick<Record<EntityName, Spec>, 'emergency_card' | 'health_profile' | 'health_professional'> = {
   emergency_card: {
     table: 'emergency_card',
@@ -892,6 +1249,7 @@ const healthSpecs: Pick<Record<EntityName, Spec>, 'emergency_card' | 'health_pro
 const SPECS: Record<EntityName, Spec> = {
   ...healthSpecs,
   ...visitSpecs,
+  vaccination: vaccinationSpec,
   person: {
     table: 'person',
     fields: PERSON_FIELDS,
@@ -1655,7 +2013,8 @@ const SPECS: Record<EntityName, Spec> = {
       } else {
         if (after('title') !== null || once || parts.some((part) => part !== null) || !after('linked_id')) return false;
         if (origin === 'expiry') {
-          if (after('linked_kind') !== 'document' || after('lead_minutes') !== null) return false;
+          const kind = after('linked_kind');
+          if ((kind !== 'document' && kind !== 'vaccination') || after('lead_minutes') !== null) return false;
         } else if (after('linked_kind') !== origin || after('lead_minutes') === null) return false;
       }
       // O de validade nasce na casa (`syncExpiryReminder`), nunca aqui.
@@ -1702,6 +2061,18 @@ const SPECS: Record<EntityName, Spec> = {
           );
           if (!all) return false;
         }
+      }
+      // Aviso de vacina: só é avisado quem vê a saúde da pessoa (ADR 0019).
+      if (origin === 'expiry' && after('linked_kind') === 'vaccination') {
+        const { rows: seen } = await client.query<{ role: Me['role']; user_id: string; person_id: string; guardians: string[]; subject: string }>(
+          `select u.role, u.id as user_id, u.person_id, p.guardian_user_ids as guardians, p.id as subject from vaccination v
+           join person p on p.id = v.person_id join "user" u on u.id = any($2::uuid[]) where v.id = $1`,
+          [after('linked_id'), added],
+        );
+        return (
+          seen.length === added.length &&
+          seen.every((user) => canSeeHealth(user, { id: user.subject, guardian_user_ids: user.guardians }))
+        );
       }
       if (origin === 'expiry') return users.rows.every(canWriteDocuments);
       if (origin !== 'task') return true;
@@ -1940,7 +2311,9 @@ const SPECS: Record<EntityName, Spec> = {
         const owner = values.owner_id ?? row.owner_id;
         return kind === row.owner_kind && String(owner).toLowerCase() === row.owner_id;
       }
-      const table = values.owner_kind === 'appointment' ? 'appointment' : values.owner_kind === 'exam' ? 'exam' : 'document';
+      const table = ['appointment', 'exam', 'vaccination'].includes(String(values.owner_kind))
+        ? String(values.owner_kind)
+        : 'document';
       const document = await client.query<{ deleted_at: Date | null }>(`select deleted_at from ${table} where id = $1`, [
         values.owner_id,
       ]);
@@ -2144,7 +2517,7 @@ async function forgetInReminders(client: pg.PoolClient, writer: Writer, personId
   for (const { id } of about.rows) await erase(client, writer, 'reminder', id, now);
   const { rows } = await client.query<{ id: string; user_id: string; alone: boolean; document_id: string | null }>(
     `select r.id, u.id as user_id, cardinality(r.recipient_user_ids) = 1 as alone,
-       case when r.origin = 'expiry' then r.linked_id end as document_id from reminder r
+       case when r.linked_kind = 'document' then r.linked_id end as document_id from reminder r
      join "user" u on u.id = any(r.recipient_user_ids)
      where u.person_id = $1 and r.deleted_at is null order by r.id`,
     [personId],
@@ -2206,7 +2579,7 @@ const localDate = (instant: Date, timeZone: string): string =>
 
 /** A pessoa dona de um arquivo de consulta ou exame; nulo se o dono é um documento. */
 async function healthOwnerPerson(client: pg.PoolClient, kind: string, ownerId: string): Promise<string | null> {
-  if (kind !== 'appointment' && kind !== 'exam') return null;
+  if (kind !== 'appointment' && kind !== 'exam' && kind !== 'vaccination') return null;
   const { rows } = await client.query<{ person_id: string | null }>(`select person_id from ${kind} where id = $1`, [
     ownerId,
   ]);
@@ -2401,7 +2774,7 @@ async function audienceOf(client: pg.PoolClient, entity: EntityName, entityId: s
   // A ficha é de todos os adultos. O perfil e os profissionais, só de quem vê a saúde da pessoa.
   if (entity === 'emergency_card') return 'adults';
   // Consulta e exame são de quem vê a saúde da pessoa; o evento que geram vai a todos, mascarado.
-  if (entity === 'appointment' || entity === 'exam') return 'all';
+  if (entity === 'appointment' || entity === 'exam' || entity === 'vaccination') return 'all';
   if (entity === 'health_profile' || entity === 'health_professional') {
     return { only: await healthAudience(client, await storedPeople(client, entity, entityId)) };
   }
@@ -2559,7 +2932,8 @@ async function applyOne(
        union all select 1 from document where id = $1 union all select 1 from attachment where id = $1
        union all select 1 from keep_offline where id = $1 union all select 1 from emergency_card where id = $1
        union all select 1 from health_profile where id = $1 union all select 1 from health_professional where id = $1
-       union all select 1 from appointment where id = $1 union all select 1 from exam where id = $1`,
+       union all select 1 from appointment where id = $1 union all select 1 from exam where id = $1
+       union all select 1 from vaccination where id = $1`,
       [entityId],
     );
     if (taken.rowCount) return rejected('invalid');
@@ -2582,7 +2956,9 @@ async function applyOne(
   if (op === 'delete') {
     if (!row || !(await spec.canBeDeleted(client, entityId, now))) return rejected('invalid');
     const audience = await audienceOf(client, entity, entityId);
+    const dosed = entity === 'vaccination' ? (await storedPeople(client, entity, entityId))[0] : undefined;
     await erase(client, writer, entity, entityId, now);
+    if (dosed) await syncVaccineSchedule(client, writer, dosed, now);
     if (photo) released.add(photo);
     return { status: 'accepted', versions: {}, conflicts: [], removedBlobs: await release(client, released), audience };
   }
@@ -2697,6 +3073,12 @@ async function applyOne(
   }
   if (entity === 'person' && row && values.birth_date !== undefined) {
     await dropWithoutLogin(client, writer, entityId, now);
+  }
+  if (entity === 'person' && (values.birth_date !== undefined || (row && values.guardian_user_ids !== undefined))) {
+    await reconcileVaccinations(client, writer, entityId, now, values.guardian_user_ids !== undefined);
+  }
+  if (entity === 'vaccination') {
+    await syncVaccineSchedule(client, writer, (await storedPeople(client, entity, entityId))[0]!, now);
   }
   if (entity === 'document') await syncExpiryReminder(client, writer, entityId, movedDocument, now);
   if (entity === 'appointment' || entity === 'exam') await syncHealthEvent(client, writer, entity, entityId, now);

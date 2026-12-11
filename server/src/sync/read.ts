@@ -101,7 +101,9 @@ export const DOCUMENT_COLUMNS = `id, person_ids, type_id, title, number, issued_
 /** A pessoa dona de um anexo de saúde, só para decidir quem vê. Nunca sai na resposta. */
 const healthOwner = `(case owner_kind
   when 'appointment' then (select person_id from appointment where appointment.id = attachment.owner_id)
-  when 'exam' then (select person_id from exam where exam.id = attachment.owner_id) end) as health_owner_person_id`;
+  when 'exam' then (select person_id from exam where exam.id = attachment.owner_id)
+  when 'vaccination' then (select person_id from vaccination where vaccination.id = attachment.owner_id) end)
+  as health_owner_person_id`;
 export const ATTACHMENT_COLUMNS = `id, owner_kind, owner_id, blob_id, name, position, mime, size, previous_blob_id,
   ${instant('replaced_at')}, versions, deleted_at, ${healthOwner}`;
 /** `user_id` decide quem recebe, inclusive a marca de exclusão. */
@@ -117,8 +119,12 @@ export const APPOINTMENT_COLUMNS = `id, person_id, professional_id, ${instant('s
 export const EXAM_COLUMNS = `id, person_id, name, status, requested_by_professional_id, appointment_id,
   ${instant('scheduled_at')}, requested_on::text as requested_on, lab, versions, deleted_at`;
 
+export const VACCINATION_COLUMNS = `id, person_id, vaccine, dose_label, applied_on::text as applied_on,
+  due_on::text as due_on, calendar_key, place, lot, next_due_on::text as next_due_on, versions, deleted_at`;
+
 export const SYNC_SELECT = {
   appointment: `select ${APPOINTMENT_COLUMNS} from appointment`,
+  vaccination: `select ${VACCINATION_COLUMNS} from vaccination`,
   exam: `select ${EXAM_COLUMNS} from exam`,
   emergency_card: `select ${EMERGENCY_CARD_COLUMNS} from emergency_card`,
   health_profile: `select ${HEALTH_PROFILE_COLUMNS} from health_profile`,
