@@ -237,15 +237,16 @@ Um por pessoa, criado quando alguém abre a saúde dela pela primeira vez.
 | Avisados | Por padrão os responsáveis da criança, ou só o próprio adulto. Adulto não tem outro adulto como avisado (ADR 0019) |
 
 - A receita (anexo e validade) fica fora da F2; quem quiser guarda como Documento comum.
-- "Encerrar remédio" grava `ended_at` (o instante) e `ends_on = hoje`: nenhum horário depois dele toca, nem os de hoje. O histórico de doses fica.
+- "Encerrar remédio" grava `ended_at` (o instante) e `ends_on = hoje` (ou mantém o fim, se já tinha passado): nenhum horário depois dele toca, nem os de hoje. O histórico de doses fica.
 - O remédio cria o lembrete `origin = medication` com os horários (`../07-lembretes.md`). Editar horário ou avisados ajusta o lembrete; apagar o remédio apaga o lembrete, as marcas e as doses registradas. Antes de apagar, a tela diz: "Apaga também as N doses registradas. Para guardar o histórico, use Encerrar." (decisão de 11/12/2026).
-- Um remédio tem um lembrete só, a vida toda. Quem vê a saúde da pessoa vê o lembrete, mesmo fora dos avisados, para poder voltar a eles.
+- Um remédio tem um lembrete só, a vida toda; no "se precisar" ele existe, mas não tem horário e não toca. Esse lembrete não se pausa e usa sempre o fuso da casa. Quem vê a saúde da pessoa vê o lembrete, mesmo fora dos avisados, para poder voltar a eles.
 - Mudar os responsáveis refaz os avisados com todos os que podem.
 
 ### Dose
 
 - Uma dose é cada horário de cada dia do remédio. Só se acrescenta (`taken`, `skipped`, `missed`).
 - Os horários não são gravados um a um: o celular, o site e a casa os calculam a partir do remédio. Grava-se só o que aconteceu.
+- Um registro errado se apaga pelo histórico (quem vê a saúde da pessoa, com confirmação). Apagar não reabre o alarme: a marca `done` fica.
 - `missed` só a casa grava, uma vez, 30 minutos depois do horário sem `taken` nem `skipped`. Um "Tomei" ou "Não tomou" posterior vale mais que ele.
 - Alarme, "Tomei" (funciona travado), "Adiar 10 min", reforço aos 30 minutos para todos os avisados, "esquecida", dois "Tomei" para a mesma dose: tudo como `../07-lembretes.md`. Esta spec não repete.
 - "Não tomou" registra `skipped`.

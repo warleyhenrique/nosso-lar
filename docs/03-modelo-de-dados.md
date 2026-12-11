@@ -295,7 +295,7 @@ Para tarefa com repetição (F1.3b): `task_id`, `occurrence_date`, `done_by`, `d
 - **Um lembrete por item e por quem criou.** Cada adulto pode ter o seu aviso de um evento ou tarefa, porque só vê os que criou ou em que é avisado. O `created_by` sai na resposta e no pull, só para leitura: é como o cliente acha o dele.
 - Avisado que não existe mais sai da lista; sem nenhum, a mudança é recusada. Avisado novo precisa ser usuário ativo e poder ver o item.
 - Apagar o evento, a tarefa ou a pessoa de "sobre quem" apaga o lembrete e as marcas dele. Apagar uma pessoa a tira também dos avisados, e o lembrete que fica sem avisado é apagado.
-- `followup_minutes` (reforço de dose) entra na F2.4: 30 no lembrete de remédio, gravado pela casa; nulo nos outros. Há um lembrete `medication` por remédio, com `id` UUIDv5 de `medication_reminder:<medication_id>` e `linked_kind = medication`.
+- `followup_minutes` (reforço de dose) entra na F2.4: 30 no lembrete de remédio, gravado pela casa; nulo nos outros. Há um lembrete `medication` por remédio, com `id` UUIDv5 de `medication_reminder:<medication_id>` e `linked_kind = medication`. Não se pausa, o fuso é o da casa, e os avisados ficam vazios só quando ninguém mais responde pela pessoa.
 - No celular há ainda `scheduled_alarm`, só local: o que foi agendado ou já tocou.
 
 Lembretes `expiry` são criados pela API quando um documento ganha validade, um por documento, sem `created_by` e sem `lead_minutes`: a hora sai da validade e da antecedência. Detalhes em `07-lembretes.md`.

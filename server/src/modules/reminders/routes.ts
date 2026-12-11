@@ -84,6 +84,10 @@ export async function reminderRoutes(app: FastifyInstance, { db, now, contract }
       }
       const { id } = request.params;
       if (!(await seen(request.session!.me.user_id, id))) return notFound(reply);
+      // Dado de saúde: os avisados do de remédio mudam na rota do remédio, que pede a trava.
+      if ((await db.query(`select 1 from reminder where id = $1 and origin = 'medication'`, [id])).rowCount) {
+        return reply.code(403).send({ error: 'forbidden' });
+      }
       const result = await write(request, { entity: 'reminder', entityId: id, op: 'upsert', fields: request.body });
       if (result.status === 'rejected') return reply.code(STATUS[result.reason]).send({ error: result.reason });
       return read(id);

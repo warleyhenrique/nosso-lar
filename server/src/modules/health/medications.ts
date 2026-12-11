@@ -246,9 +246,11 @@ export async function medicationRoutes(app: FastifyInstance, { db, now, contract
       const current = await readMedication(id);
       if (current.ended_at) return badRequest(reply);
       const today = homeDate(now());
+      // O que já tinha acabado fica com o fim que tinha.
+      const last = current.ends_on && current.ends_on < today ? current.ends_on : today;
       const fields = {
         ended_at: now().toISOString(),
-        ends_on: current.starts_on > today ? current.starts_on : today,
+        ends_on: current.starts_on > last ? current.starts_on : last,
         continuous: false,
       };
       const reason = await write(request, (_client, apply) =>
@@ -309,11 +311,13 @@ export async function medicationRoutes(app: FastifyInstance, { db, now, contract
       if (context === 'params') return notFound(reply);
       const personId = await personOfMedication(id);
       if (!personId || !(await seesPerson(request, personId))) return notFound(reply);
+      const real = (day: string | undefined) =>
+        day === undefined || new Date(`${day}T12:00:00Z`).toJSON()?.slice(0, 10) === day;
+      if (context || !real(request.query.from) || !real(request.query.to)) return badRequest(reply);
       const to = request.query.to ?? homeDate(now());
       const from =
         request.query.from ??
         new Date(Date.parse(`${to}T12:00:00Z`) - HISTORY_DAYS * 24 * 60 * 60_000).toISOString().slice(0, 10);
-      if (context || Number.isNaN(Date.parse(from)) || Number.isNaN(Date.parse(to))) return badRequest(reply);
       return readDoses(
         `d.medication_id = $1
          and (coalesce(d.scheduled_at, d.at) at time zone 'America/Sao_Paulo')::date between $2::date and $3::date`,
@@ -336,8 +340,9 @@ export async function medicationRoutes(app: FastifyInstance, { db, now, contract
       const scheduled = request.body.scheduled_at;
       const reason = await write(request, async (client, apply) => {
         await apply({ entity: 'dose', entityId: id, op: 'upsert', fields: request.body as Fields });
-        // Com horário, a ocorrência fica feita: o alarme dos celulares para.
-        if (!scheduled) return;
+        // "Tomei" com horário deixa a ocorrência feita. "Não tomou" já a fecha pela própria dose, e uma
+        // marca `done` faria o outro celular dizer "Tomado".
+        if (!scheduled || request.body.status !== 'taken') return;
         const reminderId = healthId('medication_reminder', medicationId);
         const alive = await client.query('select 1 from reminder where id = $1 and deleted_at is null', [reminderId]);
         if (!alive.rowCount) return;

@@ -118,7 +118,7 @@ Alarme com `origin = fever`, no canal "Remédios", para os mesmos avisados das d
 
 "Registrar" abre a medição e pede o PIN. Sem rede, pode tocar a mais, com o aviso de talvez já ter sido medido. Detalhes em `modulos/saude.md`.
 
-"Se precisar" (`as_needed`): remédio sem horário fixo não gera lembrete. Registrar uma dose mostra quando foi a última e o intervalo mínimo, se houver.
+"Se precisar" (`as_needed`): remédio sem horário fixo não gera toque (o lembrete dele existe, sem ocorrências). Registrar uma dose mostra quando foi a última e o intervalo mínimo, se houver.
 
 ## O que chega aos outros celulares
 

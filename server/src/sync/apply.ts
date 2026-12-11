@@ -1309,6 +1309,7 @@ interface MedicationRow {
   ends_on: string | null;
   continuous: boolean;
   ended_at: Date | null;
+  prescribed_by_id: string | null;
 }
 
 /** Quem pode ser avisado: o usuário adulto da pessoa; sem ele, os responsáveis (ADR 0019). */
@@ -1364,8 +1365,20 @@ async function syncMedicationReminders(
       continue;
     }
     if (current.deleted_at) continue;
-    const kept = current.recipient_user_ids.filter((user) => allowed.includes(user));
-    const next = moved || !kept.length ? allowed : kept;
+    // Quem está desativado e ainda responde pela pessoa fica, para voltar a ser avisado ao reativar.
+    const paused = await client.query<{ id: string }>(
+      `select u.id from "user" u join person p on p.id = $1
+       where not u.active and u.id = any($2::uuid[]) and u.role in ('admin', 'member')
+         and (u.person_id = p.id or u.id = any(p.guardian_user_ids))`,
+      [personId, current.recipient_user_ids],
+    );
+    const inactive = new Set(paused.rows.map((row) => row.id));
+    const kept = current.recipient_user_ids.filter((user) => allowed.includes(user) || inactive.has(user));
+    const next = moved
+      ? allowed
+      : kept.some((user) => allowed.includes(user))
+        ? kept
+        : [...new Set([...allowed, ...kept])];
     if ([...next].sort().join() === [...current.recipient_user_ids].sort().join()) continue;
     await houseUpdate(client, writer, 'reminder', id, { recipient_user_ids: next }, now);
     await grantAcks(client, writer, id, now);
@@ -1428,16 +1441,15 @@ async function markMissed(client: pg.PoolClient, writer: Writer, now: Date): Pro
   const after = mark.rows[0] && mark.rows[0].ran_until > floor ? mark.rows[0].ran_until : floor;
   const people = new Set<string>();
   if (after >= until) return people;
-  const { rows } = await client.query<MedicationRow & { id: string; person_id: string; since: Date; zone: string | null }>(
+  const { rows } = await client.query<MedicationRow & { id: string; person_id: string; since: Date }>(
     `select m.id, m.person_id, m.times, m.starts_on::text as starts_on, m.ends_on::text as ends_on, m.ended_at,
        greatest(m.created_at, (select max(l.at) from change_log l where l.entity = 'medication'
-         and l.entity_id = m.id and l.fields && array['times', 'starts_on', 'as_needed'])) as since,
-       (select timezone from reminder r where r.linked_id = m.id and r.origin = 'medication' and r.deleted_at is null) as zone
+         and l.entity_id = m.id and l.fields && array['times', 'starts_on', 'as_needed'])) as since
      from medication m join person p on p.id = m.person_id and p.deleted_at is null
      where m.deleted_at is null and not m.as_needed order by m.id`,
   );
   for (const medication of rows) {
-    for (const at of occurrences(medication, medication.zone ?? HOME_TIMEZONE, after, until)) {
+    for (const at of occurrences(medication, HOME_TIMEZONE, after, until)) {
       // O horário de antes de o remédio (ou o horário) existir não foi esquecido por ninguém.
       if (at < medication.since) continue;
       const done = await client.query(
@@ -1522,7 +1534,7 @@ const medicationSpec: Spec = {
     if (typeof values.dose === 'string' && values.dose.length > LIMIT_DOSE_TEXT) return false;
     const { rows } = await client.query<MedicationRow>(
       `select name, times, as_needed, min_interval_hours, starts_on::text as starts_on, ends_on::text as ends_on,
-         continuous, ended_at from medication where id = $1`,
+         continuous, ended_at, prescribed_by_id from medication where id = $1`,
       [entityId],
     );
     const row = rows[0];
@@ -1539,6 +1551,8 @@ const medicationSpec: Spec = {
     // Encerrar antes do começo deixa o fim no começo; quem manda é o `ended_at`.
     const endsOn = after('ends_on');
     if (endsOn && after('ended_at') === null && endsOn < after('starts_on')!) return false;
+    // O profissional já gravado pode ter sido apagado depois: reenviá-lo não é erro.
+    if (row && values.prescribed_by_id === row.prescribed_by_id) return true;
     return professionalOf(client, values.prescribed_by_id, personId);
   },
   canBeDeleted: async () => true,
@@ -2338,6 +2352,12 @@ const SPECS: Record<EntityName, Spec> = {
           set('followup_minutes', FOLLOWUP_MINUTES);
           set('subject_person_id', await medicationPerson(client, values.linked_id));
         }
+      }
+      // O de remédio toca sempre, com a chave no fuso da casa: celular em viagem e pausa não mudam isso.
+      const medicationReminder = values.origin === 'medication' || (await reminderOf(client, entityId))?.origin === 'medication';
+      if (medicationReminder) {
+        if (values.timezone !== undefined && values.timezone !== HOME_TIMEZONE) set('timezone', HOME_TIMEZONE);
+        if (values.active === false) set('active', true);
       }
       // Uma vez ou repetido: o que chega anula o outro.
       if (typeof values.fires_at === 'string') {

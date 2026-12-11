@@ -186,6 +186,24 @@ describe('o lembrete do remédio', () => {
     expect((await reminderOf(id)).recipient_user_ids).toEqual([house.ana]);
   });
 
+  it('não se pausa, não muda de fuso e a rota genérica de lembretes não o muda', async () => {
+    const medication = await create();
+    const reminder = await reminderOf(medication.id);
+    await anaPhone.pull();
+    anaPhone.change(reminder.id, { active: false, timezone: 'Europe/Lisbon' }, 'reminder');
+    expect(await anaPhone.push()).toMatchObject([{ status: 'accepted' }]);
+    const stored = await database.db.query('select active, timezone from reminder where id = $1', [reminder.id]);
+    expect(stored.rows[0]).toEqual({ active: true, timezone: 'America/Sao_Paulo' });
+    expect((await call('PATCH', `/reminders/${reminder.id}`, { active: false })).statusCode).toBe(403);
+  });
+
+  it('o desativado fica nos avisados para voltar ao ser reativado', async () => {
+    const medication = await create();
+    await database.db.query('update "user" set active = false where id = $1', [house.bruno]);
+    await house5min('2027-06-10T09:05:00-03:00');
+    expect((await reminderOf(medication.id)).recipient_user_ids).toHaveLength(2);
+  });
+
   it('não se apaga o lembrete sozinho', async () => {
     const medication = await create();
     await anaPhone.pull();
@@ -280,6 +298,20 @@ describe('doses', () => {
     expect(acks.rows).toEqual([{ action: 'done', user_id: house.bruno }]);
   });
 
+  it('"Não tomou" pela web não grava marca de feito', async () => {
+    const medication = await create();
+    await ok('POST', '/doses', { medication_id: medication.id, status: 'skipped', scheduled_at: AT_15 });
+    const acks = await database.db.query('select count(*) from reminder_ack where deleted_at is null');
+    expect(acks.rows[0].count).toBe('0');
+  });
+
+  it('data inválida no histórico é 400', async () => {
+    const medication = await create();
+    for (const query of ['to=abc', 'from=2027-13-01', 'to=2027-02-30']) {
+      expect((await call('GET', `/medications/${medication.id}/doses?${query}`)).statusCode, query).toBe(400);
+    }
+  });
+
   it('a hora é a do celular, nunca no futuro; e não se muda depois', async () => {
     const medication = await create();
     const late = anaPhone.create({ medication_id: medication.id, status: 'taken', at: '2027-06-10T11:00:00.000Z' }, 'dose');
@@ -346,6 +378,10 @@ describe('encerrar e apagar', () => {
     });
     expect(await doses(medication.id)).toHaveLength(1);
     expect((await cardOf(p.davi)).medications).toBeUndefined();
+  });
+  it('encerrar um remédio vencido não estende o fim', async () => {
+    const medication = await create({ ...amoxicillin(), starts_on: '2027-06-01', ends_on: '2027-06-05' });
+    expect(await ok('POST', `/medications/${medication.id}/end`)).toMatchObject({ ends_on: '2027-06-05' });
   });
   it('apagar leva o lembrete, as marcas e as doses; o "Tomei" que esperava é recusado', async () => {
     const medication = await create();
