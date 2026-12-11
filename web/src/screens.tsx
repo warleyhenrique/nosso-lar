@@ -7,6 +7,7 @@ import { CommandPalette, LarButton, LarCard, LarCheckbox, LarTextField, Notice }
 import { DOCUMENTS_PATH, DocumentsScreen } from './documents';
 import { HEALTH_PATH, HealthScreen } from './health';
 import type { VisitTarget } from './visit-rules';
+import type { TaskDraft } from './task-rules';
 import { PrintCard, PrintVaccines } from './health-print';
 import { LISTS_PATH, ListsScreen } from './lists';
 import { BrandMark } from './icons';
@@ -215,6 +216,8 @@ export function HomeScreen({
   const [listId, setListId] = useState('');
   /** O formulário novo que o "Adicionar" do Hoje pediu. */
   const [creating, setCreating] = useState<AddKind>();
+  /** A tarefa que um aviso do Hoje pediu, já preenchida. */
+  const [taskPrefill, setTaskPrefill] = useState<TaskDraft>();
   /** A Busca em tudo (Ctrl K) aberta. */
   const [searching, setSearching] = useState(false);
   /** O lembrete e a pessoa que a busca pediu para abrir. */
@@ -233,6 +236,7 @@ export function HomeScreen({
       setDocumentId('');
       setListId('');
       setCreating(undefined);
+      setTaskPrefill(undefined);
       setPath(currentPath());
     };
     window.addEventListener('popstate', back);
@@ -259,6 +263,7 @@ export function HomeScreen({
     setDocumentId('');
     setListId('');
     setCreating(undefined);
+    setTaskPrefill(undefined);
     window.history.pushState(null, '', to);
     setPath(to);
   }
@@ -369,6 +374,12 @@ export function HomeScreen({
     lists: openListIn,
     documents: openDocumentIn,
     vaccine: openVisitIn,
+    health: () => navigate(HEALTH_PATH),
+    taskFrom: (prefill) => {
+      navigate(TASKS_PATH);
+      setTaskPrefill(prefill);
+      setCreating('task');
+    },
     add: (kind, shoppingListId) => {
       const to = {
         event: AGENDA_PATH,
@@ -411,7 +422,14 @@ export function HomeScreen({
       ) : family ? (
         <PeopleSection key={opened} me={me} onExpired={onExpired} onSelfChanged={onSelfChanged} openId={personId} />
       ) : tasks ? (
-        <TasksScreen key={opened} me={me} onExpired={onExpired} taskId={taskId} startNew={creating === 'task'} />
+        <TasksScreen
+          key={opened}
+          me={me}
+          onExpired={onExpired}
+          taskId={taskId}
+          startNew={creating === 'task'}
+          prefill={creating === 'task' ? taskPrefill : undefined}
+        />
       ) : reminders ? (
         <RemindersScreen
           key={opened}

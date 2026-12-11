@@ -114,12 +114,15 @@ export function TasksScreen({
   onExpired,
   taskId = '',
   startNew = false,
+  prefill,
 }: {
   me?: Me;
   onExpired: () => void;
   taskId?: string;
   /** Vindo do "Adicionar" do Hoje: já abre o formulário. */
   startNew?: boolean;
+  /** A tarefa nova já preenchida, vinda de um aviso de saúde. */
+  prefill?: TaskDraft;
 }) {
   const [data, setData] = useState<Data | null>(null);
   const [error, setError] = useState('');
@@ -130,6 +133,8 @@ export function TasksScreen({
   /** A tarefa como estava ao abrir o formulário: só o que a pessoa mudar vai. */
   const [form, setForm] = useState<Task | 'new' | null>(startNew ? 'new' : null);
   const [removing, setRemoving] = useState<Task | null>(null);
+  /** O preenchimento do aviso vale só para o primeiro formulário. */
+  const [seed, setSeed] = useState(prefill);
   const [editingTags, setEditingTags] = useState(false);
   const [saving, setSaving] = useState(false);
   const panelBox = useRef<HTMLDivElement>(null);
@@ -429,7 +434,13 @@ export function TasksScreen({
   );
 
   const newTask = (
-    <LarButton icon="add" onClick={() => setForm('new')}>
+    <LarButton
+      icon="add"
+      onClick={() => {
+        setSeed(undefined);
+        setForm('new');
+      }}
+    >
       Nova tarefa
     </LarButton>
   );
@@ -507,6 +518,8 @@ export function TasksScreen({
             ? [{ term: 'Última', detail: lastMark(task) }]
             : []),
           { term: 'Etiquetas', detail: chips(task) ?? 'Nenhuma' },
+          // Só vem para quem vê a saúde da pessoa (docs/02-permissoes.md).
+          ...(task.source_id ? [{ term: 'Origem', detail: 'Criada a partir de um aviso de saúde' }] : []),
           ...(task.notes
             ? [{ term: 'Notas', detail: <span className="whitespace-pre-wrap wrap-anywhere">{task.notes}</span> }]
             : []),
@@ -545,6 +558,7 @@ export function TasksScreen({
       <TaskForm
         key={form === 'new' ? 'new' : form.id}
         opened={form}
+        prefill={seed}
         data={data}
         me={userId}
         own={form === 'new' ? undefined : own(form.id)}
@@ -624,6 +638,7 @@ export function TasksScreen({
 /** "Nova tarefa" e editar: o título primeiro, o resto opcional embaixo. */
 function TaskForm({
   opened,
+  prefill,
   data,
   me,
   own,
@@ -633,6 +648,7 @@ function TaskForm({
   onCancel,
 }: {
   opened: Task | 'new';
+  prefill?: TaskDraft;
   data: Data;
   me: string;
   /** O aviso que este usuário já tem para a tarefa. */
@@ -642,7 +658,7 @@ function TaskForm({
   onTags: () => void;
   onCancel: () => void;
 }) {
-  const before = draftOf(opened === 'new' ? undefined : opened);
+  const before = opened === 'new' ? (prefill ?? draftOf()) : draftOf(opened);
   const [date, setDate] = useState(before.date);
   const [repeat, setRepeat] = useState(before.repeat);
   const [problem, setProblem] = useState('');
@@ -681,6 +697,7 @@ function TaskForm({
       // Etiqueta que a tela não conhece fica como estava.
       tagIds: [...form.getAll('tag').map(String), ...before.tagIds.filter((tag) => !known.has(tag))],
       repeat,
+      source: before.source,
     };
     const wrong = repeatProblem(opened === 'new' ? null : before, draft, today);
     setProblem(wrong);

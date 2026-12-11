@@ -620,8 +620,10 @@ export async function unlockHealth(password: string): Promise<ApiError | null> {
   return response.ok ? null : failure(error).error;
 }
 
-export async function listHealthPeople(): Promise<Result<HealthPersonAccess[]>> {
-  const { data, error } = await client().GET('/health/people');
+export async function listHealthPeople(background = false): Promise<Result<HealthPersonAccess[]>> {
+  const { data, error } = await client().GET('/health/people', {
+    params: { ...(background && { query: { renew: false } }) },
+  });
   return data ? { data } : failure(error);
 }
 
@@ -721,9 +723,9 @@ export async function deleteAppointment(id: string): Promise<ApiError | null> {
   return response.ok ? null : failure(error).error;
 }
 
-export async function listExams(personId: string): Promise<Result<Exam[]>> {
+export async function listExams(personId: string, background = false): Promise<Result<Exam[]>> {
   const { data, error } = await client().GET('/people/{person_id}/exams', {
-    params: { path: { person_id: personId } },
+    params: { path: { person_id: personId }, ...(background && { query: { renew: false } }) },
   });
   return data ? { data } : failure(error);
 }
