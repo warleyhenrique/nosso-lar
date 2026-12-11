@@ -42,6 +42,7 @@ import lar.app.health.clock
 import lar.app.health.continuous
 import lar.app.health.dayOf
 import lar.app.health.doseFields
+import lar.app.health.doseKey
 import lar.app.health.doseSituation
 import lar.app.health.doubleText
 import lar.app.health.draftOfMedication
@@ -58,7 +59,6 @@ import lar.app.health.medicationRecipients
 import lar.app.health.medicationTitle
 import lar.app.health.minInterval
 import lar.app.health.professionalsOf
-import lar.app.health.scheduledAt
 import lar.app.health.takenAt
 import lar.app.health.times
 import lar.app.people.idList
@@ -375,7 +375,7 @@ internal fun MedicationPage(
         val days =
             doses
                 .sortedByDescending { it.takenAt() ?: Instant.MIN }
-                .groupBy { (it.scheduledAt() ?: it.takenAt() ?: now).atZone(HOME_ZONE).toLocalDate() }
+                .groupBy { (it.doseKey() ?: it.takenAt() ?: now).atZone(HOME_ZONE).toLocalDate() }
                 .filterKeys { it >= since }
                 .toSortedMap(compareByDescending<LocalDate> { it })
         if (days.isEmpty()) Muted(NO_DOSES)
@@ -383,7 +383,7 @@ internal fun MedicationPage(
             Text(brDate(day), style = MaterialTheme.typography.labelLarge)
             LarCard {
                 list.forEach { dose ->
-                    val slot = dose.scheduledAt()?.let { "${clock(it)} · " }.orEmpty()
+                    val slot = dose.doseKey()?.let { "${clock(it)} · " }.orEmpty()
                     val by = nameOf(state, dose.text("by_user_id"))
                     val said =
                         when (dose.text("status")) {

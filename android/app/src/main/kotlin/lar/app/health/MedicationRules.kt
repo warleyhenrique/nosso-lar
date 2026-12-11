@@ -50,7 +50,7 @@ private fun moment(text: String?): Instant? =
 
 fun LocalRow.takenAt(): Instant? = moment(text("at"))
 
-fun LocalRow.scheduledAt(): Instant? = moment(text("scheduled_at"))
+fun LocalRow.doseKey(): Instant? = moment(text("scheduled_at"))
 
 fun LocalRow.times(): List<String> = ids("times")
 
@@ -106,7 +106,7 @@ fun dosesAt(
     key: Instant,
 ): List<LocalRow> =
     doses
-        .filter { it.text("medication_id") == medicationId && it.scheduledAt() == key }
+        .filter { it.text("medication_id") == medicationId && it.doseKey() == key }
         .sortedBy { it.takenAt() ?: Instant.MAX }
 
 enum class DoseState { Taken, Skipped, Done, Missed, Open }
