@@ -50,6 +50,7 @@ import lar.app.documents.peopleText
 import lar.app.files.PHOTO
 import lar.app.health.vaccineNotice
 import lar.app.lists.isChild
+import lar.app.people.ids
 import lar.app.people.shownName
 import lar.app.reminders.BIRTHDAY
 import lar.app.reminders.FROM_DOCUMENT
@@ -352,6 +353,21 @@ internal fun RemindersContent(
     }
 }
 
+/** A vacina é saúde: só dá para avisar quem a vê. Nulo nos outros avisos. */
+private fun vaccineViewers(
+    state: HomeState,
+    reminder: LocalRow,
+): Set<String>? {
+    if (reminder.text("linked_kind") != "vaccination") return null
+    val dose = state.vaccinations.find { it.id == reminder.text("linked_id") }
+    val person = state.people.find { it.id == dose?.text("person_id") } ?: return null
+    val guardians = person.ids("guardian_user_ids")
+    return state.users
+        .filter { it.text("person_id") == person.id || it.id in guardians }
+        .map { it.id }
+        .toSet()
+}
+
 private fun title(
     state: HomeState,
     reminder: LocalRow,
@@ -568,7 +584,7 @@ private fun ReminderDetail(
             }
             Text("Avisados", style = MaterialTheme.typography.labelLarge)
             if (adult) {
-                RecipientChips(state, reminder.recipients()) { chosen ->
+                RecipientChips(state, reminder.recipients(), vaccineViewers(state, reminder)) { chosen ->
                     // Pelo menos um continua avisado.
                     if (chosen.isNotEmpty()) {
                         val fields = mapOf("recipient_user_ids" to JsonArray(chosen.map(::JsonPrimitive)))

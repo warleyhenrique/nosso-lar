@@ -410,7 +410,6 @@ function PersonHealth({
           fail={fail}
           onProblem={onProblem}
           onExpired={onExpired}
-          open={openVisit?.personId === person.id && openVisit.kind === 'vaccination' ? openVisit.id : undefined}
         />
       ) : full && tab === 'visits' ? (
         <VisitsTab

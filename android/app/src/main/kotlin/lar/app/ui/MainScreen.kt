@@ -82,9 +82,11 @@ fun MainScreen(
         if (dose != null) {
             visit = "${dose.text("person_id")}:vaccination:$id"
             more = "health"
-        } else {
+        } else if (state.documents.any { it.id == id }) {
             document = id
             more = "documents"
+        } else {
+            more = "reminders"
         }
         tab = "more"
     }

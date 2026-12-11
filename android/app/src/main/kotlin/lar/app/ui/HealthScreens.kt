@@ -200,9 +200,9 @@ internal fun HealthContent(
         LaunchedEffect(jumpTo) {
             val asked = jumpTo?.split(':')
             if (asked != null && asked.size == 3) {
+                // A vacina abre a carteira, não o registro: um "Salvar" ali marcaria a dose como aplicada hoje.
                 if (asked[1] == "vaccination") {
-                    val here = state.vaccinations.any { it.id == asked[2] }
-                    page = if (here) "dose:${asked[0]}:${asked[2]}" else "vaccines:${asked[0]}"
+                    page = "vaccines:${asked[0]}"
                     jumped()
                     return@LaunchedEffect
                 }
@@ -244,8 +244,14 @@ internal fun HealthContent(
             parts[0] == "vaccines" -> VaccinesPage(state, person, today, actions, go)
             parts[0] == "dose" ->
                 key(person.id, parts.getOrNull(2)) {
-                    val dose = state.vaccinations.find { it.id == parts.getOrNull(2) }
-                    DosePage(state, person, dose, today, actions, go)
+                    val asked = parts.getOrNull(2).orEmpty()
+                    val dose = state.vaccinations.find { it.id == asked }
+                    // A dose que sumiu pelo sync não pode virar o formulário de uma vacina nova.
+                    if (asked.isNotEmpty() && dose == null) {
+                        LaunchedEffect(page) { page = "vaccines:${person.id}" }
+                    } else {
+                        DosePage(state, person, dose, today, actions, go)
+                    }
                 }
             parts[0] == "file" -> OpenedFile(state, parts, actions, go)
             else -> ProfilePage(state, person, today, actions, go)

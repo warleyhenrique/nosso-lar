@@ -40,18 +40,15 @@ export function VaccinesTab({
   fail,
   onProblem,
   onExpired,
-  open,
 }: {
   person: Person;
   fail: (problem: ApiError) => void;
   onProblem: (message: string) => void;
   onExpired: () => void;
-  /** Pedido da agenda ou do lembrete: abre a dose. */
-  open?: string;
 }) {
   const [doses, setDoses] = useState<Vaccination[] | null>(null);
   const [filter, setFilter] = useState<VaccineFilter>('all');
-  const [editing, setEditing] = useState<string | null>(open ?? null);
+  const [editing, setEditing] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const name = shownName(person);
 
