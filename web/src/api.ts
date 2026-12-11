@@ -755,9 +755,10 @@ export type Vaccination = components['schemas']['Vaccination'];
 export type VaccinationCreate = components['schemas']['VaccinationCreate'];
 export type VaccinationFields = components['schemas']['VaccinationFields'];
 
-export async function listVaccinations(personId: string): Promise<Result<Vaccination[]>> {
+/** `background`: a tela buscou sozinha, e isso não pode renovar a trava da saúde. */
+export async function listVaccinations(personId: string, background = false): Promise<Result<Vaccination[]>> {
   const { data, error } = await client().GET('/people/{person_id}/vaccinations', {
-    params: { path: { person_id: personId } },
+    params: { path: { person_id: personId }, ...(background && { query: { renew: false } }) },
   });
   return data ? { data } : failure(error);
 }

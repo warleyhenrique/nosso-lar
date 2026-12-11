@@ -114,9 +114,14 @@ describe('aviso de vacina', () => {
     vi.setSystemTime(new Date('2027-07-21T11:00:00Z'));
     answer(false);
     const open = vi.fn();
+    const asked: string[] = [];
+    const answered = globalThis.fetch as (request: Request) => Promise<Response>;
+    vi.stubGlobal('fetch', (request: Request) => (asked.push(request.url), answered(request)));
     screenOf(open);
     fireEvent.click(await screen.findByRole('button', { name: /Dengue · 1ª dose de Clara hoje/ }));
     expect(screen.getByText('O dia do aviso vem da carteira de vacinação.')).toBeTruthy();
+    // Buscar sozinho não renova a trava da saúde.
+    expect(asked.some((url) => url.endsWith('/people/p-clara/vaccinations?renew=false'))).toBe(true);
     fireEvent.click(screen.getByRole('button', { name: 'Abrir a carteira' }));
     expect(open).toHaveBeenCalledWith({ personId: 'p-clara', kind: 'vaccination', id: 'd-den' });
   });

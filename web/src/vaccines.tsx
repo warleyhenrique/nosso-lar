@@ -336,7 +336,7 @@ export async function warnedDoses(
   const ids = reminders.flatMap((one) =>
     one.linked_kind === 'vaccination' && one.subject_person_id ? [one.subject_person_id] : [],
   );
-  const cards = await Promise.all([...new Set(ids)].map((personId) => listVaccinations(personId)));
+  const cards = await Promise.all([...new Set(ids)].map((personId) => listVaccinations(personId, true)));
   return {
     doses: cards.flatMap((one) => one.data ?? []),
     locked: cards.some((one) => one.error?.error === 'health_locked'),

@@ -197,6 +197,7 @@ Um por pessoa, criado quando alguém abre a saúde dela pela primeira vez.
 ### Telas
 
 - **App — Vacinas** dentro do perfil: agrupado por vacina; cada linha mostra as doses com chip. Tocar na dose abre "Registrar aplicação".
+- "Abrir a carteira" (Agenda e Lembretes) abre a carteira, não o registro da dose. O aviso aparece também no Hoje, e os avisados dele só podem ser quem vê a saúde da pessoa. Na web, com a trava vencida, o aviso de vacina some do Hoje e de Lembretes até a senha ser confirmada.
 - O aviso de vacina de adulto, na tela de bloqueio, mostra só "Lembrete · [nome]", como o evento de saúde; o de criança vai completo.
 - **Web — Vacinas**: tabela, filtro por situação ("Atrasadas"), "Imprimir".
 - A tela diz: "Doses esperadas seguem o Calendário Nacional de Vacinação. Confira com o pediatra."

@@ -2972,6 +2972,12 @@ paths:
         - webSession: []
         - deviceToken: []
       parameters:
+        - name: renew
+          in: query
+          required: false
+          description: '`false` na leitura que a tela faz sozinha: obedece à trava da saúde sem renovar o prazo.'
+          schema:
+            type: boolean
         - name: person_id
           in: path
           required: true
