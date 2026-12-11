@@ -27,6 +27,7 @@ import { peopleRoutes } from './modules/people/routes.js';
 import { eventRoutes } from './modules/events/routes.js';
 import { healthRoutes } from './modules/health/routes.js';
 import { visitRoutes } from './modules/health/visits.js';
+import { medicationRoutes } from './modules/health/medications.js';
 import { searchRoutes } from './modules/search/routes.js';
 import { reminderRoutes } from './modules/reminders/routes.js';
 import { serverStatusRoutes } from './modules/server-status/routes.js';
@@ -126,6 +127,7 @@ export async function buildApp({
   await app.register(attachmentRoutes, { prefix: '/api/v1', db, now, contract, thumbnail });
   await app.register(healthRoutes, { prefix: '/api/v1', db, now, contract });
   await app.register(visitRoutes, { prefix: '/api/v1', db, now, contract });
+  await app.register(medicationRoutes, { prefix: '/api/v1', db, now, contract });
   await app.register(searchRoutes, { prefix: '/api/v1', db, now, contract });
   await app.register(userRoutes, { prefix: '/api/v1', db, now, hashParams, contract });
   await app.register(syncRoutes, { prefix: '/api/v1', db, now, contract });

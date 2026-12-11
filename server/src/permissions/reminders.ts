@@ -16,6 +16,8 @@ export const REMINDER_FIELDS = [
   'lead_minutes',
   'timezone',
   'active',
+  // Só a casa grava (o reforço da dose).
+  'followup_minutes',
 ] as const;
 export type ReminderField = (typeof REMINDER_FIELDS)[number];
 

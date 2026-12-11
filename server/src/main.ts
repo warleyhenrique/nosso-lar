@@ -3,7 +3,7 @@ import { migrate } from './db/migrate.js';
 import { createDb } from './db/pool.js';
 import { sweep } from './files/cleanup.js';
 import { ntfySender } from './push/ntfy.js';
-import { reconcileAllVaccinations } from './sync/apply.js';
+import { reconcileAllVaccinations, runMedicationHouse } from './sync/apply.js';
 
 const url = process.env.DATABASE_URL;
 if (!url) throw new Error('Falta a variável DATABASE_URL.');
@@ -39,6 +39,13 @@ const vaccines = () =>
     .catch((error: NodeJS.ErrnoException) => app.log.warn({ code: error.code }, 'calendário de vacinas falhou'));
 await vaccines();
 setInterval(vaccines, 24 * 60 * 60_000).unref();
+// Ao subir e a cada 5 minutos: doses esquecidas, avisados e os remédios em uso da ficha.
+const medications = () =>
+  runMedicationHouse(db, new Date())
+    .then((audience) => void (audience && app.notifier?.changed(null, audience)))
+    .catch((error: NodeJS.ErrnoException) => app.log.warn({ code: error.code }, 'trabalho dos remédios falhou'));
+await medications();
+setInterval(medications, 5 * 60_000).unref();
 await app.listen({
   host: process.env.HOST ?? '127.0.0.1',
   port: Number(process.env.PORT ?? 3000),

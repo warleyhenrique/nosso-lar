@@ -86,13 +86,14 @@ export const EXCEPTION_COLUMNS = `id, event_id, occurrence_date::text as occurre
 /** `created_by` decide quem vê e sai na resposta: há um lembrete por item e por quem criou. */
 export const REMINDER_COLUMNS = `id, title, subject_person_id, recipient_user_ids, origin, linked_kind, linked_id,
   ${instant('fires_at')}, to_char(time_of_day, 'HH24:MI') as time_of_day, start_date::text as start_date, recurrence,
-  lead_minutes, timezone, active, created_by, versions, deleted_at`;
+  lead_minutes, timezone, active, followup_minutes, created_by, versions, deleted_at`;
 /** Quem vê o lembrete, só para decidir quem recebe a marca. Nunca sai na resposta. */
 const ofReminder = (column: string) =>
   `(select ${column} from reminder where reminder.id = reminder_ack.reminder_id) as ${column}`;
 export const ACK_COLUMNS = `id, reminder_id, ${instant('occurrence_at')}, action, user_id,
   to_char(reminder_ack.at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') as at, versions, deleted_at,
-  ${ofReminder('created_by')}, ${ofReminder('recipient_user_ids')}`;
+  ${ofReminder('created_by')}, ${ofReminder('recipient_user_ids')}, ${ofReminder('origin')},
+  ${ofReminder('subject_person_id')}`;
 
 export const DOCUMENT_TYPE_COLUMNS = 'id, name, notice_days, builtin, versions, deleted_at';
 export const DOCUMENT_COLUMNS = `id, person_ids, type_id, title, number, issued_on::text as issued_on,
@@ -110,7 +111,7 @@ export const ATTACHMENT_COLUMNS = `id, owner_kind, owner_id, blob_id, name, posi
 export const KEEP_OFFLINE_COLUMNS = 'id, attachment_id, user_id, versions, deleted_at';
 
 export const EMERGENCY_CARD_COLUMNS = `id, person_id, blood_type, allergies, conditions, insurance_document_id,
-  emergency_contacts, without_login, versions, deleted_at`;
+  emergency_contacts, without_login, medications, versions, deleted_at`;
 export const HEALTH_PROFILE_COLUMNS = 'id, person_id, diet_restrictions, versions, deleted_at';
 export const HEALTH_PROFESSIONAL_COLUMNS = 'id, name, specialty, phone, location, person_ids, versions, deleted_at';
 
@@ -122,7 +123,17 @@ export const EXAM_COLUMNS = `id, person_id, name, status, requested_by_professio
 export const VACCINATION_COLUMNS = `id, person_id, vaccine, dose_label, applied_on::text as applied_on,
   due_on::text as due_on, calendar_key, place, lot, next_due_on::text as next_due_on, versions, deleted_at`;
 
+export const MEDICATION_COLUMNS = `id, person_id, name, dose, times, as_needed, min_interval_hours,
+  starts_on::text as starts_on, ends_on::text as ends_on, continuous, prescribed_by_id, ${instant('ended_at')},
+  versions, deleted_at`;
+/** A pessoa do remédio, só para decidir quem vê. Nunca sai na resposta. */
+export const DOSE_COLUMNS = `id, medication_id, ${instant('scheduled_at')}, status, by_user_id,
+  to_char(dose.at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') as at, versions, deleted_at,
+  (select person_id from medication where medication.id = dose.medication_id) as person_id`;
+
 export const SYNC_SELECT = {
+  medication: `select ${MEDICATION_COLUMNS} from medication`,
+  dose: `select ${DOSE_COLUMNS} from dose`,
   appointment: `select ${APPOINTMENT_COLUMNS} from appointment`,
   vaccination: `select ${VACCINATION_COLUMNS} from vaccination`,
   exam: `select ${EXAM_COLUMNS} from exam`,

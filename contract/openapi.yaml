@@ -3112,6 +3112,329 @@ paths:
           $ref: '#/components/responses/Error'
         '404':
           $ref: '#/components/responses/Error'
+  /people/{person_id}/medications:
+    get:
+      tags: [health]
+      operationId: listMedications
+      summary: Remédios da pessoa
+      description: A trava da saúde vale na web. Para quem não vê a saúde da pessoa, 404.
+      security:
+        - webSession: []
+        - deviceToken: []
+      parameters:
+        - name: renew
+          in: query
+          required: false
+          description: '`false` na leitura que a tela faz sozinha: obedece à trava da saúde sem renovar o prazo.'
+          schema:
+            type: boolean
+        - name: person_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Em uso primeiro, depois os encerrados, por nome.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Medication'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+  /medications:
+    post:
+      tags: [health]
+      operationId: createMedication
+      summary: Registrar um remédio pela web
+      security:
+        - webSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MedicationCreate'
+      responses:
+        '201':
+          description: Criado, com o lembrete.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Medication'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+  /medications/{medication_id}:
+    get:
+      tags: [health]
+      operationId: getMedication
+      summary: Detalhe
+      security:
+        - webSession: []
+        - deviceToken: []
+      parameters:
+        - name: renew
+          in: query
+          required: false
+          description: '`false` na leitura que a tela faz sozinha: obedece à trava da saúde sem renovar o prazo.'
+          schema:
+            type: boolean
+        - name: medication_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: O remédio.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Medication'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+    patch:
+      tags: [health]
+      operationId: updateMedication
+      summary: Mudar
+      security:
+        - webSession: []
+      parameters:
+        - name: medication_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MedicationFields'
+      responses:
+        '200':
+          description: Gravado. Só os campos enviados mudam.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Medication'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+    delete:
+      tags: [health]
+      operationId: deleteMedication
+      summary: Apagar
+      description: Leva o lembrete, as marcas e as doses registradas. Para guardar o histórico, encerre.
+      security:
+        - webSession: []
+      parameters:
+        - name: medication_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '204':
+          description: Apagado.
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+  /medications/{medication_id}/end:
+    post:
+      tags: [health]
+      operationId: endMedication
+      summary: Encerrar
+      security:
+        - webSession: []
+      parameters:
+        - name: medication_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Encerrado agora; o histórico fica.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Medication'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+  /medications/{medication_id}/recipients:
+    put:
+      tags: [health]
+      operationId: setMedicationRecipients
+      summary: Mudar quem é avisado
+      security:
+        - webSession: []
+      parameters:
+        - name: medication_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MedicationRecipients'
+      responses:
+        '200':
+          description: Gravado.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Medication'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+  /medications/{medication_id}/doses:
+    get:
+      tags: [health]
+      operationId: listDoses
+      summary: Doses registradas
+      security:
+        - webSession: []
+        - deviceToken: []
+      parameters:
+        - name: renew
+          in: query
+          required: false
+          description: '`false` na leitura que a tela faz sozinha: obedece à trava da saúde sem renovar o prazo.'
+          schema:
+            type: boolean
+        - name: medication_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: from
+          in: query
+          required: false
+          description: Primeiro dia (da casa). Padrão, 30 dias antes de `to`.
+          schema:
+            type: string
+            format: date
+        - name: to
+          in: query
+          required: false
+          description: Último dia (da casa). Padrão, hoje.
+          schema:
+            type: string
+            format: date
+      responses:
+        '200':
+          description: Da mais nova para a mais velha.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Dose'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+  /doses:
+    post:
+      tags: [health]
+      operationId: createDose
+      summary: Registrar uma dose pela web
+      security:
+        - webSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DoseCreate'
+      responses:
+        '201':
+          description: Registrada; com horário, a ocorrência fica feita.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Dose'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+  /doses/{dose_id}:
+    delete:
+      tags: [health]
+      operationId: deleteDose
+      summary: Apagar um registro de dose
+      security:
+        - webSession: []
+      parameters:
+        - name: dose_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '204':
+          description: Apagado.
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
   /exams/{exam_id}/access-log:
     get:
       tags: [attachments]
@@ -4656,10 +4979,10 @@ components:
             format: uuid
         origin:
           type: string
-          enum: [manual, event, task, expiry]
+          enum: [manual, event, task, expiry, medication]
         linked_kind:
           type: string
-          enum: [event, task, document, vaccination]
+          enum: [event, task, document, vaccination, medication]
         linked_id:
           type: string
           format: uuid
@@ -4687,6 +5010,10 @@ components:
           maxLength: 64
         active:
           type: boolean
+        followup_minutes:
+          type: integer
+          readOnly: true
+          description: Reforço da dose, em minutos. Só no lembrete de remédio; quem grava é a casa.
     ReminderFields:
       type: object
       additionalProperties: false
@@ -4715,11 +5042,11 @@ components:
             format: uuid
         origin:
           type: string
-          enum: [manual, event, task, expiry]
+          enum: [manual, event, task, expiry, medication]
         linked_kind:
           type: string
           nullable: true
-          pattern: '^(event|task|document|vaccination)$'
+          pattern: '^(event|task|document|vaccination|medication)$'
         linked_id:
           type: string
           nullable: true
@@ -5377,6 +5704,19 @@ components:
             $ref: '#/components/schemas/EmergencyContact'
         without_login:
           type: boolean
+        medications:
+          type: array
+          readOnly: true
+          description: Remédios em uso, só nome e dose. Quem grava é a casa.
+          items:
+            type: object
+            additionalProperties: false
+            required: [name]
+            properties:
+              name:
+                type: string
+              dose:
+                type: string
         updated_at:
           type: string
           format: date-time
@@ -5820,6 +6160,227 @@ components:
           type: string
           format: date
           nullable: true
+    Medication:
+      type: object
+      additionalProperties: false
+      required: [id, person_id, name, times, as_needed, starts_on, continuous]
+      properties:
+        id:
+          type: string
+          format: uuid
+        person_id:
+          type: string
+          format: uuid
+        name:
+          type: string
+          minLength: 1
+          maxLength: 60
+          pattern: '^\S(.*\S)?$'
+        dose:
+          type: string
+          minLength: 1
+          maxLength: 60
+        times:
+          type: array
+          maxItems: 12
+          uniqueItems: true
+          items:
+            type: string
+            pattern: '^([01][0-9]|2[0-3]):[0-5][0-9]$'
+        as_needed:
+          type: boolean
+        min_interval_hours:
+          type: integer
+          minimum: 1
+          maximum: 72
+        starts_on:
+          type: string
+          format: date
+          pattern: '^[12]'
+        ends_on:
+          type: string
+          format: date
+          pattern: '^[12]'
+        continuous:
+          type: boolean
+        prescribed_by_id:
+          type: string
+          format: uuid
+        ended_at:
+          type: string
+          format: date-time
+        recipient_user_ids:
+          type: array
+          readOnly: true
+          description: Os avisados do lembrete do remédio.
+          items:
+            type: string
+            format: uuid
+    MedicationCreate:
+      type: object
+      additionalProperties: false
+      required: [person_id, name]
+      description: >-
+        Sem `as_needed`, pede ao menos um horário. Pede `ends_on` ou `continuous`. `starts_on` é hoje
+        por padrão.
+      properties:
+        person_id:
+          type: string
+          format: uuid
+        name:
+          type: string
+          minLength: 1
+          maxLength: 60
+          pattern: '^\S(.*\S)?$'
+        dose:
+          type: string
+          minLength: 1
+          maxLength: 60
+        times:
+          type: array
+          maxItems: 12
+          uniqueItems: true
+          items:
+            type: string
+            pattern: '^([01][0-9]|2[0-3]):[0-5][0-9]$'
+        as_needed:
+          type: boolean
+        min_interval_hours:
+          type: integer
+          minimum: 1
+          maximum: 72
+        starts_on:
+          type: string
+          format: date
+          pattern: '^[12]'
+        ends_on:
+          type: string
+          format: date
+          pattern: '^[12]'
+        continuous:
+          type: boolean
+        prescribed_by_id:
+          type: string
+          format: uuid
+        recipient_user_ids:
+          type: array
+          minItems: 1
+          maxItems: 20
+          uniqueItems: true
+          items:
+            type: string
+            format: uuid
+    MedicationFields:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      description: >-
+        Ausente não muda; `null` apaga o valor. `person_id` não muda. `ended_at` é o "Encerrar".
+      properties:
+        person_id:
+          type: string
+          format: uuid
+        name:
+          type: string
+          minLength: 1
+          maxLength: 60
+          pattern: '^\S(.*\S)?$'
+        dose:
+          type: string
+          minLength: 1
+          maxLength: 60
+          nullable: true
+        times:
+          type: array
+          maxItems: 12
+          uniqueItems: true
+          items:
+            type: string
+            pattern: '^([01][0-9]|2[0-3]):[0-5][0-9]$'
+        as_needed:
+          type: boolean
+        min_interval_hours:
+          type: integer
+          minimum: 1
+          maximum: 72
+          nullable: true
+        starts_on:
+          type: string
+          format: date
+          pattern: '^[12]'
+        ends_on:
+          type: string
+          format: date
+          pattern: '^[12]'
+          nullable: true
+        continuous:
+          type: boolean
+        prescribed_by_id:
+          type: string
+          format: uuid
+          nullable: true
+        ended_at:
+          type: string
+          format: date-time
+          pattern: '^[12].*([Zz]|[+-](0[0-9]|1[0-4]):?[0-5][0-9])$'
+    MedicationRecipients:
+      type: object
+      additionalProperties: false
+      required: [recipient_user_ids]
+      properties:
+        recipient_user_ids:
+          type: array
+          minItems: 1
+          maxItems: 20
+          uniqueItems: true
+          items:
+            type: string
+            format: uuid
+    Dose:
+      type: object
+      additionalProperties: false
+      required: [id, medication_id, status, at]
+      properties:
+        id:
+          type: string
+          format: uuid
+        medication_id:
+          type: string
+          format: uuid
+        scheduled_at:
+          type: string
+          format: date-time
+          description: O horário do remédio. Falta na dose de "se precisar".
+        status:
+          type: string
+          enum: [taken, skipped, missed]
+        by_user_id:
+          type: string
+          format: uuid
+          description: Falta na esquecida, que é a casa que grava.
+        at:
+          type: string
+          format: date-time
+    DoseCreate:
+      type: object
+      additionalProperties: false
+      required: [medication_id, status]
+      properties:
+        medication_id:
+          type: string
+          format: uuid
+        scheduled_at:
+          type: string
+          format: date-time
+          pattern: '^[12].*([Zz]|[+-](0[0-9]|1[0-4]):?[0-5][0-9])$'
+        status:
+          type: string
+          enum: [taken, skipped]
+        at:
+          type: string
+          format: date-time
+          pattern: '^[12].*([Zz]|[+-](0[0-9]|1[0-4]):?[0-5][0-9])$'
+          description: A hora real. Padrão, agora; hora futura vira a da casa.
     HealthPersonAccess:
       type: object
       additionalProperties: false
@@ -5883,7 +6444,7 @@ components:
           maxLength: 200
     SyncEntity:
       type: string
-      enum: [person, group, user, list, list_item, list_favorite, tag, task, task_completion, event, event_exception, reminder, reminder_ack, document_type, document, attachment, keep_offline, emergency_card, health_profile, health_professional, appointment, exam, vaccination]
+      enum: [person, group, user, list, list_item, list_favorite, tag, task, task_completion, event, event_exception, reminder, reminder_ack, document_type, document, attachment, keep_offline, emergency_card, health_profile, health_professional, appointment, exam, vaccination, medication, dose]
     SyncPushRequest:
       type: object
       additionalProperties: false

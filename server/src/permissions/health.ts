@@ -84,10 +84,10 @@ export const visiblePersonIds = (actor: Actor, people: HealthPerson[]): string[]
   people.filter((person) => canSeeHealth(actor, person)).map((person) => person.id);
 
 // Os ids da ficha e do perfil são UUIDv5 da pessoa (docs/03-modelo-de-dados.md): dois responsáveis
-// que a criam sem rede caem no mesmo registro.
+// que a criam sem rede caem no mesmo registro. O do lembrete de remédio é UUIDv5 do remédio.
 const NAMESPACE = Buffer.from('0e5a2c4e3d7b4f1a9c1d6b2f8a7e5d31', 'hex');
 
-export function healthId(kind: 'emergency_card' | 'health_profile', personId: string): string {
+export function healthId(kind: 'emergency_card' | 'health_profile' | 'medication_reminder', personId: string): string {
   const hash = createHash('sha1').update(NAMESPACE).update(`${kind}:${personId.toLowerCase()}`).digest();
   hash[6] = (hash[6]! & 0x0f) | 0x50;
   hash[8] = (hash[8]! & 0x3f) | 0x80;
@@ -121,3 +121,26 @@ export const VACCINATION_FIELDS = [
   'next_due_on',
 ] as const;
 export type VaccinationField = (typeof VACCINATION_FIELDS)[number];
+
+/** `ended_at` é o "Encerrar". */
+export const MEDICATION_FIELDS = [
+  'person_id',
+  'name',
+  'dose',
+  'times',
+  'as_needed',
+  'min_interval_hours',
+  'starts_on',
+  'ends_on',
+  'continuous',
+  'prescribed_by_id',
+  'ended_at',
+] as const;
+export type MedicationField = (typeof MEDICATION_FIELDS)[number];
+
+/** Só acréscimo. `by_user_id` é a casa que grava. */
+export const DOSE_FIELDS = ['medication_id', 'scheduled_at', 'status', 'by_user_id', 'at'] as const;
+export type DoseField = (typeof DOSE_FIELDS)[number];
+
+/** Reforço da dose, em minutos (docs/07-lembretes.md). */
+export const FOLLOWUP_MINUTES = 30;
