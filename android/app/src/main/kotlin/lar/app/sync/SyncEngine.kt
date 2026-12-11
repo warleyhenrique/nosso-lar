@@ -35,6 +35,7 @@ const val HEALTH_PROFILE = "health_profile"
 const val HEALTH_PROFESSIONAL = "health_professional"
 const val APPOINTMENT = "appointment"
 const val EXAM = "exam"
+const val VACCINATION = "vaccination"
 
 /** Sem este campo ainda não há o que mostrar. */
 private fun mainField(entity: String) =
@@ -49,6 +50,7 @@ private fun mainField(entity: String) =
         EMERGENCY_CARD, HEALTH_PROFILE, APPOINTMENT -> "person_id"
         ATTACHMENT -> "blob_id"
         KEEP_OFFLINE -> "attachment_id"
+        VACCINATION -> "vaccine"
         else -> "name"
     }
 
@@ -81,6 +83,7 @@ private fun refusedNew(
         HEALTH_PROFESSIONAL -> "O profissional “$name” não entrou na casa."
         APPOINTMENT -> "A consulta não entrou na casa."
         EXAM -> "O exame “$name” não entrou na casa."
+        VACCINATION -> "A vacina “$name” não entrou na casa."
         // Outro aparelho da mesma pessoa já tinha marcado: a marca dele chega pelo pull.
         KEEP_OFFLINE -> null
         // Quem saiu dos avisados não marca mais: não há o que dizer.

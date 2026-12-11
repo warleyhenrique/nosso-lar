@@ -48,6 +48,7 @@ import lar.app.documents.documentName
 import lar.app.documents.documentPeople
 import lar.app.documents.peopleText
 import lar.app.files.PHOTO
+import lar.app.health.vaccineNotice
 import lar.app.lists.isChild
 import lar.app.people.shownName
 import lar.app.reminders.BIRTHDAY
@@ -171,7 +172,18 @@ internal class ReminderActions(
 )
 
 internal fun HomeState.reminderData() =
-    ReminderData(reminders, acks, events, exceptions, tasks, completions, people, documents, documentTypes)
+    ReminderData(
+        reminders,
+        acks,
+        events,
+        exceptions,
+        tasks,
+        completions,
+        people,
+        documents,
+        documentTypes,
+        vaccinations,
+    )
 
 @Composable
 internal fun RemindersScreen(
@@ -346,6 +358,9 @@ private fun title(
 ): String {
     reminder.text("title")?.let { return it }
     val id = reminder.text("linked_id")
+    state.vaccinations.find { it.id == id }?.let { dose ->
+        return vaccineNotice(dose, state.people.find { it.id == dose.text("person_id") })
+    }
     val document = state.documents.find { it.id == id }
     if (document != null) {
         val owners = documentPeople(document, state.people)
@@ -355,12 +370,15 @@ private fun title(
     return (state.events + state.tasks).find { it.id == id }?.text("title").orEmpty()
 }
 
-private fun originText(origin: String): String? =
+private fun originText(
+    origin: String,
+    vaccine: Boolean = false,
+): String? =
     when (origin) {
         FROM_EVENT -> "da agenda"
         FROM_TASK -> "da tarefa"
         BIRTHDAY -> "aniversário"
-        FROM_DOCUMENT -> "validade do documento"
+        FROM_DOCUMENT -> if (vaccine) "carteira de vacinação" else "validade do documento"
         else -> null
     }
 
@@ -398,7 +416,7 @@ private fun Section(
                         moment,
                         person?.let(::shownName),
                         line.reminder?.let { warnsText(it.recipients(), state.userId, state.users, state.people) },
-                        originText(line.firing.origin),
+                        originText(line.firing.origin, line.reminder?.text("linked_kind") == "vaccination"),
                         line.status,
                     ).joinToString(" · ")
                 ListRow(
@@ -501,15 +519,30 @@ private fun ReminderDetail(
         ) {
             val expiry = reminder.origin() == FROM_DOCUMENT
             if (expiry) {
-                Muted("O dia do aviso vem da validade do documento.")
-                LarButton(
-                    "Abrir o documento",
-                    {
-                        close()
-                        reminder.text("linked_id")?.let(actions.openDocument)
-                    },
-                    variant = LarButtonVariant.Secondary,
-                )
+                val dose = state.vaccinations.find { it.id == reminder.text("linked_id") }
+                if (reminder.text("linked_kind") == "vaccination") {
+                    Muted("O dia do aviso vem da carteira de vacinação.")
+                    dose?.let {
+                        LarButton(
+                            "Abrir a carteira",
+                            {
+                                close()
+                                actions.openDocument(it.id)
+                            },
+                            variant = LarButtonVariant.Secondary,
+                        )
+                    }
+                } else {
+                    Muted("O dia do aviso vem da validade do documento.")
+                    LarButton(
+                        "Abrir o documento",
+                        {
+                            close()
+                            reminder.text("linked_id")?.let(actions.openDocument)
+                        },
+                        variant = LarButtonVariant.Secondary,
+                    )
+                }
             } else {
                 originText(reminder.origin())?.let { Muted("Vem $it. O horário muda lá.") }
             }

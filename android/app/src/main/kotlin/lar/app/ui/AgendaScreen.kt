@@ -930,7 +930,11 @@ private fun HealthEventDetail(
         confirm = {
             if (health == HealthEvent.OPENABLE && target != null) {
                 LarButton(
-                    if (target.kind == "exam") "Abrir exame" else "Abrir consulta",
+                    when (target.kind) {
+                        "exam" -> "Abrir exame"
+                        "vaccination" -> "Abrir a carteira"
+                        else -> "Abrir consulta"
+                    },
                     {
                         close()
                         openVisit(target)
