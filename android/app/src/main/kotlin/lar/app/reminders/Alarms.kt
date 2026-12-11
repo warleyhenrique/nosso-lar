@@ -11,7 +11,10 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.media.AudioAttributes
+import android.media.RingtoneManager
 import android.net.Uri
+import android.os.Build
 import android.util.Log
 import androidx.work.CoroutineWorker
 import androidx.work.ExistingPeriodicWorkPolicy
@@ -30,11 +33,15 @@ import lar.app.data.Local
 import lar.app.data.MetaKeys
 import lar.app.data.RoomSyncStore
 import lar.app.data.reminderData
+import lar.app.health.FOLLOWUP
+import lar.app.health.NO_CONNECTION
 import lar.app.health.lockTitle
+import lar.app.health.maybeStale
 import lar.app.health.personLockTitle
 import lar.app.people.shownName
 import lar.app.sync.SyncEngine
 import lar.app.sync.SyncScheduler
+import java.time.Duration
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -45,10 +52,15 @@ import java.util.concurrent.TimeUnit
 
 const val REMINDER_CHANNEL = "reminders"
 const val NOTICE_CHANNEL = "notices"
+const val MEDICATION_CHANNEL = "medications"
+const val ACTION_TAKEN = "lar.reminder.TAKEN"
 const val ACTION_DONE = "lar.reminder.DONE"
 const val ACTION_DISMISS = "lar.reminder.DISMISS"
 const val ACTION_SNOOZE = "lar.reminder.SNOOZE"
 const val EXTRA_TAG = "tag"
+const val EXTRA_TITLE = "title"
+const val EXTRA_TEXT = "text"
+const val EXTRA_WARNING = "warning"
 const val EXTRA_OPEN_REMINDERS = "open_reminders"
 const val EXTRA_OPEN_DOCUMENT = "open_document"
 private const val NOTIFICATION_ID = 1
@@ -57,11 +69,23 @@ private val TIME = DateTimeFormatter.ofPattern("HH:mm")
 object Notifications {
     private fun manager(context: Context) = context.getSystemService(NotificationManager::class.java)
 
-    /** Os dois canais são criados juntos, para a pessoa poder ajustá-los no Android. */
+    /** Os três canais são criados juntos, para a pessoa poder ajustá-los no Android. */
     fun channel(context: Context): NotificationChannel {
         // Aviso de validade: sem som (docs/07-lembretes.md).
         val notices = NotificationChannel(NOTICE_CHANNEL, "Avisos", NotificationManager.IMPORTANCE_LOW)
         manager(context).createNotificationChannel(notices)
+        // O som de alarme é do canal, e não muda depois de criado.
+        val doses = NotificationChannel(MEDICATION_CHANNEL, "Remédios", NotificationManager.IMPORTANCE_HIGH)
+        doses.setSound(
+            RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM),
+            AudioAttributes
+                .Builder()
+                .setUsage(AudioAttributes.USAGE_ALARM)
+                .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                .build(),
+        )
+        doses.enableVibration(true)
+        manager(context).createNotificationChannel(doses)
         val channel = NotificationChannel(REMINDER_CHANNEL, "Lembretes", NotificationManager.IMPORTANCE_DEFAULT)
         manager(context).createNotificationChannel(channel)
         return manager(context).getNotificationChannel(REMINDER_CHANNEL)
@@ -73,6 +97,17 @@ object Notifications {
 
     fun channelOn(context: Context): Boolean = channel(context).importance != NotificationManager.IMPORTANCE_NONE
 
+    /** O canal "Remédios" com som. Mudo ou desligado, a tela de Ajustes avisa. */
+    fun medicationChannelOn(context: Context): Boolean {
+        channel(context)
+        val doses = manager(context).getNotificationChannel(MEDICATION_CHANNEL)
+        return doses.importance >= NotificationManager.IMPORTANCE_DEFAULT && doses.sound != null
+    }
+
+    /** Desde o Android 14, a tela cheia do alarme pode ser negada. */
+    fun fullScreenAllowed(context: Context): Boolean =
+        Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE || manager(context).canUseFullScreenIntent()
+
     /** `false`: não apareceu, e fica para a próxima vez que os alarmes forem postos em dia. */
     fun show(
         context: Context,
@@ -83,6 +118,7 @@ object Notifications {
     ): Boolean {
         if (!allowed(context)) return false
         channel(context)
+        if (firing.origin == FROM_MEDICATION) return showDose(context, firing, subject, lockTitle, null)
         val time = TIME.format(firing.at.atZone(ZoneId.systemDefault()))
         val builder =
             Notification
@@ -113,6 +149,110 @@ object Notifications {
         }
         manager(context).notify(firing.tag, NOTIFICATION_ID, builder.build())
         return true
+    }
+
+    /** O texto do reforço, com o nome de quem toma e a hora da dose. */
+    fun doseText(
+        firing: Firing,
+        subject: String?,
+    ): String {
+        val time =
+            TIME.format(
+                firing.at.minus(if (firing.followup) FOLLOWUP else Duration.ZERO).atZone(ZoneId.systemDefault()),
+            )
+        return if (firing.followup) {
+            "${subject ?: "Alguém"} ainda não tomou o remédio das $time"
+        } else {
+            listOfNotNull(subject, time).joinToString(" · ")
+        }
+    }
+
+    /**
+     * A dose toca como alarme, até "Tomei" ou "Adiar", e abre em tela cheia com o celular travado
+     * (docs/07-lembretes.md). Nada daqui pede o PIN.
+     */
+    fun showDose(
+        context: Context,
+        firing: Firing,
+        subject: String?,
+        lockTitle: String?,
+        warning: String?,
+    ): Boolean {
+        if (!allowed(context)) return false
+        channel(context)
+        val text = doseText(firing, subject)
+        val builder =
+            Notification
+                .Builder(context, MEDICATION_CHANNEL)
+                .setSmallIcon(R.drawable.ms_notifications)
+                .setContentTitle(firing.title)
+                .setContentText(text)
+                .setStyle(Notification.BigTextStyle().bigText(listOfNotNull(text, warning).joinToString("\n")))
+                .setCategory(Notification.CATEGORY_ALARM)
+                .setOngoing(true)
+                // Para de tocar quando o reforço assume.
+                .setTimeoutAfter(FOLLOWUP.toMillis())
+                .setContentIntent(open(context, null))
+                .setFullScreenIntent(alarmScreen(context, firing.tag, lockTitle, text, warning, firing.title), true)
+                .addAction(action(context, ACTION_TAKEN, "Tomei", firing.tag))
+                .addAction(action(context, ACTION_SNOOZE, "Adiar 10 min", firing.tag))
+        if (lockTitle != null) {
+            builder.setVisibility(Notification.VISIBILITY_PRIVATE)
+            builder.setPublicVersion(
+                Notification
+                    .Builder(context, MEDICATION_CHANNEL)
+                    .setSmallIcon(R.drawable.ms_notifications)
+                    .setContentTitle(lockTitle)
+                    .build(),
+            )
+        } else {
+            builder.setVisibility(Notification.VISIBILITY_PUBLIC)
+        }
+        val notification = builder.build()
+        notification.flags = notification.flags or Notification.FLAG_INSISTENT
+        manager(context).notify(firing.tag, NOTIFICATION_ID, notification)
+        return true
+    }
+
+    /** Outro marcou: o alarme vira um aviso quieto por 1 hora. */
+    fun showTaken(
+        context: Context,
+        tag: String,
+        text: String,
+    ) {
+        if (!allowed(context)) return
+        channel(context)
+        val builder =
+            Notification
+                .Builder(context, REMINDER_CHANNEL)
+                .setSmallIcon(R.drawable.ms_notifications)
+                .setContentTitle(text)
+                .setOnlyAlertOnce(true)
+                .setAutoCancel(true)
+                .setTimeoutAfter(TimeUnit.HOURS.toMillis(1))
+                .setContentIntent(open(context, null))
+                .setVisibility(Notification.VISIBILITY_PRIVATE)
+        manager(context).notify(tag, NOTIFICATION_ID, builder.build())
+    }
+
+    private fun alarmScreen(
+        context: Context,
+        tag: String,
+        lockTitle: String?,
+        text: String,
+        warning: String?,
+        title: String,
+    ): PendingIntent {
+        val intent =
+            Intent(context, DoseAlarmActivity::class.java)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                .setData(Uri.fromParts("lar", tag, "alarm"))
+                .putExtra(EXTRA_TAG, tag)
+                // De adulto, a tela cheia sobre o bloqueio mostra só "Lembrete · [nome]".
+                .putExtra(EXTRA_TITLE, lockTitle ?: title)
+                .putExtra(EXTRA_TEXT, if (lockTitle == null) text else null)
+                .putExtra(EXTRA_WARNING, warning)
+        return PendingIntent.getActivity(context, 0, intent, FLAGS)
     }
 
     fun cancel(
@@ -184,14 +324,25 @@ object AlarmCenter {
     ) {
         val dao = database.sync()
         val userId = dao.meta(MetaKeys.USER_ID) ?: return
-        val data = dao.reminderData()
+        val data = database.reminderData()
         val birthdays = dao.meta(MetaKeys.BIRTHDAYS) != "0" && dao.meta(MetaKeys.ROLE) != "child"
         val planned =
             plan(data, userId, now.minus(WINDOW), now.plus(WINDOW), ZoneId.systemDefault(), birthdays)
         val result = reconcile(planned, dao.alarms(), now)
         // Os próximos alarmes primeiro: uma falha ao mostrar não pode deixar o celular sem eles.
         result.wake.forEach { schedule(context, it) }
-        result.cancel.forEach { Notifications.cancel(context, it) }
+        val zone = ZoneId.systemDefault()
+        result.cancel.forEach { tag ->
+            Notifications.cancel(context, tag)
+            // Marcado em outro celular: fica "Tomado às 08:12 · Ana" por uma hora.
+            takenByOther(data, tag, userId, zone)?.let { text ->
+                safely { Notifications.showTaken(context, tag, text) }
+            }
+        }
+        val warning =
+            NO_CONNECTION.takeIf {
+                maybeStale(dao.meta(MetaKeys.LAST_OK)?.toLong(), dao.meta(MetaKeys.FAILED) != null, now)
+            }
         val names = data.people.associate { it.id to shownName(it) }
         val day = now.atZone(ZoneId.systemDefault()).toLocalDate()
         val silent =
@@ -201,12 +352,27 @@ object AlarmCenter {
                     val dose = data.vaccinations.find { it.id == firing.itemId }
                     val locked =
                         when {
+                            firing.origin == FROM_MEDICATION ->
+                                personLockTitle(
+                                    data.medications.find { it.id == firing.itemId }?.text("person_id"),
+                                    data.people,
+                                    day,
+                                )
                             firing.origin == FROM_EVENT ->
                                 lockTitle(data.events.find { it.id == firing.itemId }, data.people, day)
                             dose != null -> personLockTitle(dose.text("person_id"), data.people, day)
                             else -> null
                         }
-                    safely { shown = Notifications.show(context, firing, names[firing.subjectId], locked) }
+                    safely {
+                        shown =
+                            if (firing.followup) {
+                                // O reforço substitui o primeiro toque na tela.
+                                Notifications.cancel(context, firing.tag.removeSuffix("|followup"))
+                                Notifications.showDose(context, firing, names[firing.subjectId], locked, warning)
+                            } else {
+                                Notifications.show(context, firing, names[firing.subjectId], locked)
+                            }
+                    }
                     shown
                 }.map { it.tag }
                 .toSet()
@@ -259,18 +425,36 @@ object AlarmCenter {
     ) {
         val dao = database.sync()
         val userId = dao.meta(MetaKeys.USER_ID) ?: return
-        val reminderId = tag.substringBefore('|')
-        val key = runCatching { Instant.parse(tag.substringAfter('|')) }.getOrNull() ?: return
+        val parsed = parseTag(tag) ?: return
+        val (reminderId, key) = parsed
         val engine = SyncEngine(RoomSyncStore(database))
         when (action) {
-            ACTION_DONE -> markDone(engine, dao.reminderData(), reminderId, key, userId, now, ZoneId.systemDefault())
+            ACTION_DONE ->
+                markDone(
+                    engine,
+                    database.reminderData(),
+                    reminderId,
+                    key,
+                    userId,
+                    now,
+                    ZoneId.systemDefault(),
+                )
             ACTION_DISMISS -> dismiss(engine, reminderId, key, userId, now)
+            ACTION_TAKEN ->
+                database.runInTransaction {
+                    markTaken(engine, database.reminderData(), reminderId, key, userId, now)
+                }
             ACTION_SNOOZE ->
                 dao.alarm(tag)?.let {
                     dao.save(it.copy(fireAt = now.plus(SNOOZE).toEpochMilli(), fired = false, snoozed = true))
                 }
         }
         Notifications.cancel(context, tag)
+        // O primeiro toque e o reforço fecham juntos.
+        if (action == ACTION_TAKEN) {
+            Notifications.cancel(context, tag.removeSuffix("|followup"))
+            Notifications.cancel(context, tag.removeSuffix("|followup") + "|followup")
+        }
         apply(context, database, now)
     }
 

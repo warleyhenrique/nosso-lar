@@ -142,6 +142,8 @@ data class HomeState(
     /** As consultas e os exames das pessoas que este celular vê. */
     val appointments: List<LocalRow> = emptyList(),
     val vaccinations: List<LocalRow> = emptyList(),
+    val medications: List<LocalRow> = emptyList(),
+    val doses: List<LocalRow> = emptyList(),
     val exams: List<LocalRow> = emptyList(),
     /** Os arquivos que estão neste celular, pelo hash. */
     val localFiles: Map<String, LocalFile> = emptyMap(),
@@ -337,32 +339,48 @@ private fun watchHome(database: LarDatabase): Flow<HomeState> {
             )
         }
     val kept = combine(papers, care, visits) { a, b, c -> Triple(a, b, c) }
-    return combine(
-        home,
-        agenda,
-        warnings,
-        kept,
-        files,
-    ) { state, (events, exceptions), (reminders, acks), (sheets, health, visited), stored ->
-        val (documents, types) = sheets
-        state.copy(
-            emergencyCards = health.first,
-            healthProfiles = health.second,
-            professionals = health.third,
-            appointments = visited.first,
-            exams = visited.second,
-            vaccinations = visited.third,
-            attachments = stored.attachments,
-            keepOffline = stored.marks,
-            localFiles = stored.local,
-            fileLimit = stored.limit,
-            events = events,
-            exceptions = exceptions,
-            reminders = reminders,
-            acks = acks,
-            documents = documents,
-            documentTypes = types,
-        )
+    val remedies =
+        combine(
+            database.health().watchMedications(),
+            database.health().watchDoses(),
+            dao.watchDeleting(),
+        ) { medications, doses, deleting ->
+            val kept =
+                medications
+                    .map { it.toLocal() }
+                    .filterNot { it.id in deleting || it.text("person_id") in deleting }
+            kept to doses.map { it.toLocal() }.filterNot { it.id in deleting || it.text("medication_id") in deleting }
+        }
+    val everything =
+        combine(
+            home,
+            agenda,
+            warnings,
+            kept,
+            files,
+        ) { state, (events, exceptions), (reminders, acks), (sheets, health, visited), stored ->
+            val (documents, types) = sheets
+            state.copy(
+                emergencyCards = health.first,
+                healthProfiles = health.second,
+                professionals = health.third,
+                appointments = visited.first,
+                exams = visited.second,
+                vaccinations = visited.third,
+                attachments = stored.attachments,
+                keepOffline = stored.marks,
+                localFiles = stored.local,
+                fileLimit = stored.limit,
+                events = events,
+                exceptions = exceptions,
+                reminders = reminders,
+                acks = acks,
+                documents = documents,
+                documentTypes = types,
+            )
+        }
+    return combine(everything, remedies) { state, (medications, doses) ->
+        state.copy(medications = medications, doses = doses)
     }
 }
 
@@ -639,7 +657,7 @@ class LarViewModel(
         val database = store.current() ?: return
         val userId = home.value?.userId ?: return
         change { engine ->
-            val data = database.sync().reminderData()
+            val data = database.reminderData()
             markDone(engine, data, firing.reminderId, firing.key, userId, Instant.now(), ZoneId.systemDefault())
         }
     }

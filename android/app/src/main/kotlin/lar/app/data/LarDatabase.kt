@@ -262,6 +262,8 @@ data class ReminderEntity(
     @ColumnInfo(name = "lead_minutes") val leadMinutes: Long?,
     val timezone: String?,
     val active: Boolean,
+    /** Só no de remédio: o reforço, tantos minutos depois. */
+    @ColumnInfo(name = "followup_minutes") val followupMinutes: Long? = null,
     /** Vem da casa; nulo enquanto o lembrete criado aqui não voltou. */
     @ColumnInfo(name = "created_by") val createdBy: String?,
     val versions: String,
@@ -740,8 +742,10 @@ class VaccinesMigration : AutoMigrationSpec {
         AppointmentEntity::class,
         ExamEntity::class,
         VaccinationEntity::class,
+        MedicationEntity::class,
+        DoseEntity::class,
     ],
-    version = 14,
+    version = 15,
     autoMigrations = [
         AutoMigration(from = 1, to = 2),
         AutoMigration(from = 2, to = 3),
@@ -756,6 +760,7 @@ class VaccinesMigration : AutoMigrationSpec {
         AutoMigration(from = 11, to = 12, spec = HealthMigration::class),
         AutoMigration(from = 12, to = 13, spec = VisitsMigration::class),
         AutoMigration(from = 13, to = 14, spec = VaccinesMigration::class),
+        AutoMigration(from = 14, to = 15, spec = MedicationsMigration::class),
     ],
 )
 abstract class LarDatabase : RoomDatabase() {

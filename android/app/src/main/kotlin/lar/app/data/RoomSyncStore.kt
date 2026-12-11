@@ -13,11 +13,13 @@ import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.long
 import kotlinx.serialization.json.longOrNull
 import lar.app.files.PHOTO
+import lar.app.reminders.FROM_MEDICATION
 import lar.app.reminders.ReminderData
 import lar.app.sync.APPOINTMENT
 import lar.app.sync.ATTACHMENT
 import lar.app.sync.DOCUMENT
 import lar.app.sync.DOCUMENT_TYPE
+import lar.app.sync.DOSE
 import lar.app.sync.EMERGENCY_CARD
 import lar.app.sync.EVENT
 import lar.app.sync.EVENT_EXCEPTION
@@ -30,6 +32,7 @@ import lar.app.sync.LIST
 import lar.app.sync.LIST_FAVORITE
 import lar.app.sync.LIST_ITEM
 import lar.app.sync.LocalRow
+import lar.app.sync.MEDICATION
 import lar.app.sync.PERSON
 import lar.app.sync.PendingMutation
 import lar.app.sync.REMINDER
@@ -307,8 +310,69 @@ fun EmergencyCardEntity.toLocal(): LocalRow {
     values.putText("insurance_document_id", insuranceDocumentId)
     values.putList("emergency_contacts", emergencyContacts)
     values["without_login"] = JsonPrimitive(withoutLogin)
+    values.putList("medications", medications)
     return LocalRow(id, values, versionsOf(versions), parse(confirmed), isNew, rejection, EMERGENCY_CARD)
 }
+
+fun MedicationEntity.toLocal(): LocalRow {
+    val values = mutableMapOf<String, JsonElement>()
+    values.putText("person_id", personId)
+    values.putText("name", name)
+    values.putText("dose", dose)
+    values.putList("times", times)
+    values["as_needed"] = JsonPrimitive(asNeeded)
+    minIntervalHours?.let { values["min_interval_hours"] = JsonPrimitive(it) }
+    values.putText("starts_on", startsOn)
+    values.putText("ends_on", endsOn)
+    values["continuous"] = JsonPrimitive(continuous)
+    values.putText("prescribed_by_id", prescribedById)
+    values.putText("ended_at", endedAt)
+    return LocalRow(id, values, versionsOf(versions), parse(confirmed), isNew, rejection, MEDICATION)
+}
+
+fun DoseEntity.toLocal(): LocalRow {
+    val values = mutableMapOf<String, JsonElement>()
+    values.putText("medication_id", medicationId)
+    values.putText("scheduled_at", scheduledAt)
+    values.putText("status", status)
+    values.putText("by_user_id", byUserId)
+    values.putText("at", at)
+    return LocalRow(id, values, versionsOf(versions), parse(confirmed), isNew, rejection, DOSE)
+}
+
+private fun LocalRow.toMedication() =
+    MedicationEntity(
+        id = id,
+        personId = text("person_id").orEmpty(),
+        name = text("name").orEmpty(),
+        dose = text("dose"),
+        times = listJson("times"),
+        asNeeded = flag("as_needed", false),
+        minIntervalHours = (values["min_interval_hours"] as? JsonPrimitive)?.longOrNull,
+        startsOn = text("starts_on"),
+        endsOn = text("ends_on"),
+        continuous = flag("continuous", false),
+        prescribedById = text("prescribed_by_id"),
+        endedAt = text("ended_at"),
+        versions = versionsJson(versions),
+        confirmed = JsonObject(confirmed).toString(),
+        isNew = isNew,
+        rejection = rejection,
+    )
+
+private fun LocalRow.toDose() =
+    DoseEntity(
+        id = id,
+        medicationId = text("medication_id").orEmpty(),
+        scheduledAt = text("scheduled_at"),
+        status = text("status").orEmpty(),
+        byUserId = text("by_user_id"),
+        at = text("at"),
+        versions = versionsJson(versions),
+        confirmed = JsonObject(confirmed).toString(),
+        isNew = isNew,
+        rejection = rejection,
+    )
 
 fun HealthProfileEntity.toLocal(): LocalRow {
     val values = mutableMapOf<String, JsonElement>()
@@ -425,6 +489,7 @@ private fun LocalRow.toCard() =
         insuranceDocumentId = text("insurance_document_id"),
         emergencyContacts = listJson("emergency_contacts"),
         withoutLogin = flag("without_login", false),
+        medications = listJson("medications"),
         versions = versionsJson(versions),
         confirmed = JsonObject(confirmed).toString(),
         isNew = isNew,
@@ -532,6 +597,7 @@ fun ReminderEntity.toLocal(): LocalRow {
     leadMinutes?.let { values["lead_minutes"] = JsonPrimitive(it) }
     values.putText("timezone", timezone)
     values["active"] = JsonPrimitive(active)
+    followupMinutes?.let { values["followup_minutes"] = JsonPrimitive(it) }
     values.putText("created_by", createdBy)
     return LocalRow(id, values, versionsOf(versions), parse(confirmed), isNew, rejection, REMINDER)
 }
@@ -562,6 +628,7 @@ private fun LocalRow.toReminder() =
         leadMinutes = (values["lead_minutes"] as? JsonPrimitive)?.longOrNull,
         timezone = text("timezone"),
         active = flag("active", true),
+        followupMinutes = (values["followup_minutes"] as? JsonPrimitive)?.longOrNull,
         createdBy = text("created_by"),
         versions = versionsJson(versions),
         confirmed = JsonObject(confirmed).toString(),
@@ -644,13 +711,31 @@ fun LarDatabase.keepRole(role: String) =
                 dao.removeFor(it.id)
                 dao.deleteVaccination(it.id)
             }
+            health.doses().forEach {
+                dao.removeFor(it.id)
+                health.deleteDose(it.id)
+            }
+            health.medications().forEach {
+                dao.removeFor(it.id)
+                health.deleteMedication(it.id)
+            }
+            dao.reminders().filter { it.origin == FROM_MEDICATION }.forEach {
+                dao.acksOf(it.id).forEach { ack ->
+                    dao.removeFor(ack.id)
+                    dao.deleteAck(ack.id)
+                }
+                dao.removeFor(it.id)
+                dao.deleteReminder(it.id)
+            }
         } else if (before == "child") {
             dao.clear(MetaKeys.CURSOR)
         }
     }
 
 /** O que os lembretes olham. O que está para ser apagado já não conta. */
-fun SyncDao.reminderData(): ReminderData {
+fun LarDatabase.reminderData(): ReminderData = sync().reminderData(health())
+
+private fun SyncDao.reminderData(health: HealthDao): ReminderData {
     val gone = deleting().toSet()
 
     fun alive(rows: List<LocalRow>) = rows.filter { it.id !in gone }
@@ -666,6 +751,9 @@ fun SyncDao.reminderData(): ReminderData {
         people = alive(people().map { it.toLocal() }),
         documents = alive(documents().map { it.toLocal() }),
         documentTypes = alive(documentTypes().map { it.toLocal() }),
+        medications = alive(health.medications().map { it.toLocal() }),
+        doses = alive(health.doses().map { it.toLocal() }),
+        users = alive(users().map { it.toLocal() }),
     )
 }
 
@@ -905,6 +993,8 @@ class RoomSyncStore(
             APPOINTMENT -> health.appointment(id)?.toLocal()
             EXAM -> health.exam(id)?.toLocal()
             VACCINATION -> dao.vaccination(id)?.toLocal()
+            MEDICATION -> health.medication(id)?.toLocal()
+            DOSE -> health.dose(id)?.toLocal()
             else -> error("entidade desconhecida: $entity")
         }
 
@@ -933,6 +1023,8 @@ class RoomSyncStore(
             APPOINTMENT -> health.save(row.toAppointment())
             EXAM -> health.save(row.toExam())
             VACCINATION -> dao.save(row.toVaccination())
+            MEDICATION -> health.save(row.toMedication())
+            DOSE -> health.save(row.toDose())
             else -> error("entidade desconhecida: ${row.entity}")
         }
 
@@ -1001,6 +1093,15 @@ class RoomSyncStore(
                 dropAttachmentsOf(id)
                 dao.deleteVaccination(id)
             }
+            MEDICATION -> {
+                // As doses vão junto, como as conclusões de uma tarefa.
+                health.dosesOf(id).forEach {
+                    dao.removeFor(it.id)
+                    health.deleteDose(it.id)
+                }
+                health.deleteMedication(id)
+            }
+            DOSE -> health.deleteDose(id)
             else -> error("entidade desconhecida: $entity")
         }
     }

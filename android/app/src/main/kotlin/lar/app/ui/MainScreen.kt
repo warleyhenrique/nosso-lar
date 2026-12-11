@@ -79,7 +79,11 @@ fun MainScreen(
     // O aviso de vacina é do mesmo tipo do de validade: o id diz se abre a carteira ou o documento.
     fun showDocument(id: String) {
         val dose = state.vaccinations.find { it.id == id }
-        if (dose != null) {
+        val medication = state.medications.find { it.id == id }
+        if (medication != null) {
+            visit = "${medication.text("person_id")}:medication:$id"
+            more = "health"
+        } else if (dose != null) {
             visit = "${dose.text("person_id")}:vaccination:$id"
             more = "health"
         } else if (state.documents.any { it.id == id }) {

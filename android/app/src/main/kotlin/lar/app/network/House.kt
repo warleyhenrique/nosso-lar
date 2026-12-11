@@ -47,6 +47,7 @@ import lar.app.sync.ATTACHMENT
 import lar.app.sync.DELETE
 import lar.app.sync.DOCUMENT
 import lar.app.sync.DOCUMENT_TYPE
+import lar.app.sync.DOSE
 import lar.app.sync.EMERGENCY_CARD
 import lar.app.sync.EVENT
 import lar.app.sync.EVENT_EXCEPTION
@@ -59,6 +60,7 @@ import lar.app.sync.KEEP_OFFLINE
 import lar.app.sync.LIST
 import lar.app.sync.LIST_FAVORITE
 import lar.app.sync.LIST_ITEM
+import lar.app.sync.MEDICATION
 import lar.app.sync.Outcome
 import lar.app.sync.PERSON
 import lar.app.sync.Page
@@ -157,6 +159,8 @@ private val ENTITIES =
         APPOINTMENT,
         EXAM,
         VACCINATION,
+        MEDICATION,
+        DOSE,
     )
 private val OPS = setOf(UPSERT, DELETE, "revoke")
 

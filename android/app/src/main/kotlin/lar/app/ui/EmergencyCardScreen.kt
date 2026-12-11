@@ -97,8 +97,8 @@ internal fun EmergencyCardView(
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
         ListRow(entry.conditions ?: NO_CONDITION, support = "Condições")
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-        // Os remédios em uso vêm da F2.4; até lá, um traço.
-        ListRow("—", support = "Remédios em uso")
+        val medications = entry.medications.joinToString("\n") { listOfNotNull(it.name, it.dose).joinToString(" · ") }
+        ListRow(medications.ifEmpty { "—" }, support = "Remédios em uso")
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
         if (entry.insuranceName == null) {
             ListRow(noPlan, support = "Plano de saúde")

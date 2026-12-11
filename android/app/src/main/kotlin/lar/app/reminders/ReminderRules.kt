@@ -17,6 +17,12 @@ import lar.app.documents.expiresOn
 import lar.app.documents.expiringText
 import lar.app.documents.noticeOf
 import lar.app.documents.peopleText
+import lar.app.health.FOLLOWUP
+import lar.app.health.SKIPPED
+import lar.app.health.TAKEN
+import lar.app.health.dosesAt
+import lar.app.health.medicationMoments
+import lar.app.health.medicationTitle
 import lar.app.health.pendingDate
 import lar.app.health.vaccineNotice
 import lar.app.people.ids
@@ -46,6 +52,7 @@ const val FROM_EVENT = "event"
 const val FROM_TASK = "task"
 const val BIRTHDAY = "birthday"
 const val FROM_DOCUMENT = "expiry"
+const val FROM_MEDICATION = "medication"
 const val DONE = "done"
 const val DISMISSED = "dismissed"
 
@@ -107,6 +114,10 @@ data class ReminderData(
     val documents: List<LocalRow> = emptyList(),
     val documentTypes: List<LocalRow> = emptyList(),
     val vaccinations: List<LocalRow> = emptyList(),
+    val medications: List<LocalRow> = emptyList(),
+    val doses: List<LocalRow> = emptyList(),
+    /** Para o "Tomado às · [nome]". */
+    val users: List<LocalRow> = emptyList(),
 )
 
 /** Uma ocorrência de um lembrete. */
@@ -124,9 +135,11 @@ data class Firing(
     /** A data da ocorrência no item. */
     val itemDate: LocalDate? = null,
     val subjectId: String? = null,
+    /** O reforço da dose: o segundo toque da mesma ocorrência. */
+    val followup: Boolean = false,
 ) {
-    /** Identifica a ocorrência no banco local e na notificação. */
-    val tag: String get() = "$reminderId|${wire(key)}"
+    /** Identifica o toque no banco local e na notificação. */
+    val tag: String get() = "$reminderId|${wire(key)}" + if (followup) "|followup" else ""
 }
 
 private data class Moment(
@@ -151,6 +164,7 @@ fun firingsOf(
             FROM_EVENT -> eventMoments(reminder, data, from, to)
             FROM_TASK -> taskMoments(reminder, data, to)
             FROM_DOCUMENT -> expiryMoments(reminder, data)
+            FROM_MEDICATION -> remedyMoments(reminder, data, from, to, phoneZone)
             else -> manualMoments(reminder, from, to, phoneZone)
         }
     return moments
@@ -168,6 +182,19 @@ fun firingsOf(
                 subjectId = reminder.text("subject_person_id"),
             )
         }
+}
+
+/** Os horários saem do remédio; sem ele (não se vê, ou foi apagado), nada toca. */
+private fun remedyMoments(
+    reminder: LocalRow,
+    data: ReminderData,
+    from: Instant,
+    to: Instant,
+    phoneZone: ZoneId,
+): List<Moment> {
+    val medication = data.medications.find { it.id == reminder.text("linked_id") } ?: return emptyList()
+    return medicationMoments(medication, from, to, phoneZone)
+        .map { Moment(it.key, it.at, medicationTitle(medication), it.date) }
 }
 
 private fun manualMoments(
@@ -272,17 +299,25 @@ private fun expiryMoments(
     }
 }
 
-/** A ocorrência já foi encerrada para este usuário: "Feito" de qualquer um, ou "Dispensar" dele. */
+/**
+ * A ocorrência já foi encerrada para este usuário: "Feito" de qualquer um, "Dispensar" dele ou, na
+ * dose, o registro de "Tomei" ou "Não tomou".
+ */
 fun closed(
     firing: Firing,
     acks: List<LocalRow>,
     userId: String?,
+    doses: List<LocalRow> = emptyList(),
 ): Boolean =
-    acks.any { ack ->
-        ack.text("reminder_id") == firing.reminderId &&
-            instant(ack.text("occurrence_at")) == firing.key &&
-            (ack.text("action") == DONE || ack.text("user_id") == userId)
-    }
+    (
+        firing.origin == FROM_MEDICATION &&
+            dosesAt(doses, firing.itemId.orEmpty(), firing.key).any { it.text("status") in setOf(TAKEN, SKIPPED) }
+    ) ||
+        acks.any { ack ->
+            ack.text("reminder_id") == firing.reminderId &&
+                instant(ack.text("occurrence_at")) == firing.key &&
+                (ack.text("action") == DONE || ack.text("user_id") == userId)
+        }
 
 /** O que toca neste celular entre `from` e `to`. */
 fun plan(
@@ -297,7 +332,15 @@ fun plan(
         data.reminders
             .filter { it.active() && userId in it.recipients() }
             .flatMap { firingsOf(it, data, from, to, phoneZone) }
-            .filterNot { closed(it, data.acks, userId) }
+            .filterNot { closed(it, data.acks, userId, data.doses) }
+            // A dose toca de novo aos 30 minutos, se ninguém marcar.
+            .flatMap {
+                if (it.origin == FROM_MEDICATION) {
+                    listOf(it, it.copy(at = it.at.plus(FOLLOWUP), followup = true))
+                } else {
+                    listOf(it)
+                }
+            }
     val parties = if (birthdays) birthdayFirings(data.people, from, to, phoneZone) else emptyList()
     return (mine + parties).sortedBy { it.at }
 }

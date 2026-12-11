@@ -4,6 +4,14 @@ import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonPrimitive
 import lar.app.agenda.wire
 import lar.app.data.ScheduledAlarm
+import lar.app.health.SKIPPED
+import lar.app.health.TAKEN
+import lar.app.health.clock
+import lar.app.health.doseFields
+import lar.app.health.dosesAt
+import lar.app.health.takenAt
+import lar.app.people.shownName
+import lar.app.sync.DOSE
 import lar.app.sync.REMINDER_ACK
 import lar.app.sync.SyncEngine
 import lar.app.sync.TASK
@@ -39,6 +47,67 @@ data class Reconciled(
     /** Os instantes para acordar o celular. */
     val wake: List<Instant>,
 )
+
+/** A etiqueta de um toque: lembrete, chave e, no reforço da dose, o sufixo. */
+data class AlarmTag(
+    val reminderId: String,
+    val key: Instant,
+    val followup: Boolean,
+)
+
+fun parseTag(tag: String): AlarmTag? {
+    val parts = tag.split('|')
+    val key = parts.getOrNull(1)?.let { runCatching { Instant.parse(it) }.getOrNull() } ?: return null
+    return AlarmTag(parts[0], key, parts.getOrNull(2) == "followup")
+}
+
+/** "Tomei": a dose e, em seguida, a marca que para o alarme dos outros. */
+fun markTaken(
+    engine: SyncEngine,
+    data: ReminderData,
+    reminderId: String,
+    key: Instant,
+    userId: String,
+    now: Instant,
+) {
+    val medicationId = data.reminders.find { it.id == reminderId }?.text("linked_id") ?: return
+    engine.write(null, doseFields(medicationId, key, TAKEN, now), DOSE)
+    engine.write(null, ackFields(reminderId, key, DONE, userId, now), REMINDER_ACK)
+}
+
+/** "Não tomou" grava só a dose: uma marca faria o outro celular dizer "Tomado". */
+fun markSkipped(
+    engine: SyncEngine,
+    data: ReminderData,
+    reminderId: String,
+    key: Instant,
+    now: Instant,
+) {
+    val medicationId = data.reminders.find { it.id == reminderId }?.text("linked_id") ?: return
+    engine.write(null, doseFields(medicationId, key, SKIPPED, now), DOSE)
+}
+
+/**
+ * "Tomado às 15:12 · Ana", para o aviso que sai da tela quando outro marcou. Nulo se não há dose
+ * tomada por outro naquela chave.
+ */
+fun takenByOther(
+    data: ReminderData,
+    tag: String,
+    userId: String,
+    phoneZone: ZoneId,
+): String? {
+    val parsed = parseTag(tag) ?: return null
+    val medicationId = data.reminders.find { it.id == parsed.reminderId }?.text("linked_id") ?: return null
+    val dose =
+        dosesAt(data.doses, medicationId, parsed.key).firstOrNull { it.text("status") == TAKEN } ?: return null
+    val by = dose.text("by_user_id") ?: return null
+    if (by == userId) return null
+    val personId = data.users.find { it.id == by }?.text("person_id")
+    val name = data.people.find { it.id == personId }?.let(::shownName) ?: "outra pessoa"
+    val at = dose.takenAt() ?: return null
+    return "Tomado às ${clock(at, phoneZone)} · $name"
+}
 
 /** Compara o que devia tocar (`planned`, desde 48 h atrás) com o que o celular já agendou. */
 fun reconcile(

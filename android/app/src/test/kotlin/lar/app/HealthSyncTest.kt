@@ -9,11 +9,13 @@ import lar.app.health.Contact
 import lar.app.health.cardId
 import lar.app.health.contactsJson
 import lar.app.health.profileId
+import lar.app.sync.DOSE
 import lar.app.sync.EMERGENCY_CARD
 import lar.app.sync.HEALTH_PROFESSIONAL
 import lar.app.sync.HEALTH_PROFILE
 import lar.app.sync.Incoming
 import lar.app.sync.LocalRow
+import lar.app.sync.MEDICATION
 import lar.app.sync.Outcome
 import lar.app.sync.Page
 import lar.app.sync.PendingMutation
@@ -113,6 +115,20 @@ class HealthSyncTest {
     private val store = Memory()
     private val house = HealthHouse()
     private val engine = SyncEngine(store)
+
+    @Test
+    fun `remedios - sobem na ordem gravada, e a dose de remedio apagado sai calada`() =
+        runTest {
+            engine.write("m1", mapOf("person_id" to text(DAVI), "name" to text("Amoxicilina")), MEDICATION)
+            engine.write(null, mapOf("medication_id" to text("m1"), "status" to text("taken")), DOSE)
+            engine.sync(house)
+            assertEquals(listOf(MEDICATION, DOSE), house.pushed.map { it.entity })
+
+            house.refuse = "deleted"
+            engine.write(null, mapOf("medication_id" to text("m1"), "status" to text("taken")), DOSE)
+            engine.sync(house)
+            assertTrue(store.notices.isEmpty())
+        }
 
     @Test
     fun `vacinas - a dose chega da casa, a aplicacao sobe e o revoke apaga`() =

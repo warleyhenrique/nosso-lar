@@ -43,6 +43,7 @@ import kotlinx.serialization.json.JsonElement
 import lar.app.HomeState
 import lar.app.LarViewModel
 import lar.app.R
+import lar.app.agenda.Operation
 import lar.app.files.FileOps
 import lar.app.files.PHOTO
 import lar.app.health.HealthLock
@@ -52,6 +53,7 @@ import lar.app.health.bloodText
 import lar.app.health.doseChips
 import lar.app.health.emergencyEntryOf
 import lar.app.health.hasNoOneInCharge
+import lar.app.health.isOver
 import lar.app.health.professionalLine
 import lar.app.health.professionalsOf
 import lar.app.health.profileFields
@@ -93,6 +95,8 @@ internal class HealthActions(
     val dismissNotice: () -> Unit = {},
     val save: (String?, Map<String, JsonElement>, String) -> Unit = { _, _, _ -> },
     val delete: (String, String) -> Unit = { _, _ -> },
+    /** Várias gravações numa transação só: a dose e a marca, o remédio e o lembrete. */
+    val saveAll: (List<Operation>) -> Unit = {},
     /** O PIN pedido de novo: devolve o que dizer, ou nulo se estava certo. */
     val confirmPin: (String) -> String? = { null },
     val useBiometric: Boolean = false,
@@ -120,6 +124,7 @@ internal fun HealthScreen(
                 dismissNotice = model::dismissNotice,
                 save = model::saveHealth,
                 delete = model::delete,
+                saveAll = model::saveEvents,
                 confirmPin = model.flow::confirmHealth,
                 useBiometric = biometric != null && model.flow.biometricEnabled(),
                 confirmBiometric = model.flow::confirmHealthByBiometric,
@@ -186,6 +191,10 @@ internal fun HealthContent(
                     parts[0] == "appt" -> "visits:${person?.id}:appointments"
                     parts[0] == "exam" -> "visits:${person?.id}:exams"
                     parts[0] == "dose" -> "vaccines:${person?.id}"
+                    parts[0] == "med" -> "meds:${person?.id}"
+                    parts[0] == "medform" ->
+                        parts.getOrNull(2)?.takeIf { it.isNotEmpty() }?.let { "med:${person?.id}:$it" }
+                            ?: "meds:${person?.id}"
                     parts[0] == "file" -> "${parts.getOrNull(3)}:${person?.id}:${parts.getOrNull(4)}"
                     else -> "profile:${person?.id}"
                 }
@@ -203,6 +212,12 @@ internal fun HealthContent(
                 // A vacina abre a carteira, não o registro: um "Salvar" ali marcaria a dose como aplicada hoje.
                 if (asked[1] == "vaccination") {
                     page = "vaccines:${asked[0]}"
+                    jumped()
+                    return@LaunchedEffect
+                }
+                if (asked[1] == "medication") {
+                    val found = state.medications.any { it.id == asked[2] }
+                    page = if (found) "med:${asked[0]}:${asked[2]}" else "meds:${asked[0]}"
                     jumped()
                     return@LaunchedEffect
                 }
@@ -251,6 +266,26 @@ internal fun HealthContent(
                         LaunchedEffect(page) { page = "vaccines:${person.id}" }
                     } else {
                         DosePage(state, person, dose, today, actions, go)
+                    }
+                }
+            parts[0] == "meds" -> MedicationsPage(state, person, actions, go)
+            parts[0] == "med" -> {
+                val medication = state.medications.find { it.id == parts.getOrNull(2) }
+                if (medication == null) {
+                    LaunchedEffect(page) { page = "meds:${person.id}" }
+                } else {
+                    key(medication.id) { MedicationPage(state, person, medication, actions, go) }
+                }
+            }
+            parts[0] == "medform" ->
+                key(person.id, parts.getOrNull(2)) {
+                    val asked = parts.getOrNull(2).orEmpty()
+                    val medication = state.medications.find { it.id == asked }
+                    // Apagado por outro aparelho: não vira o formulário de um remédio novo.
+                    if (asked.isNotEmpty() && medication == null) {
+                        LaunchedEffect(page) { page = "meds:${person.id}" }
+                    } else {
+                        MedicationFormPage(state, person, medication, today, actions, go)
                     }
                 }
             parts[0] == "file" -> OpenedFile(state, parts, actions, go)
@@ -533,6 +568,25 @@ private fun ProfilePage(
                 },
             )
         }
+        Text("Remédios", style = MaterialTheme.typography.titleMedium)
+        LarCard {
+            ListRow(
+                "Remédios de $name",
+                Modifier.clickable(
+                    onClickLabel = "Abrir",
+                    role = Role.Button,
+                ) { go("meds:${person.id}") },
+                support = medicationsLine(state, person.id, today),
+                trailing = {
+                    LarIcon(
+                        R.drawable.ms_chevron_right,
+                        null,
+                        Modifier.size(24.dp),
+                        MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                },
+            )
+        }
         Text("Restrições alimentares", style = MaterialTheme.typography.titleMedium)
         LarCard {
             ListRow(
@@ -560,6 +614,15 @@ private fun visitsLine(
     val consultas = if (appointments == 1) "consulta" else "consultas"
     val exames = if (exams == 1) "exame" else "exames"
     return "$appointments $consultas · $exams $exames"
+}
+
+private fun medicationsLine(
+    state: HomeState,
+    personId: String,
+    today: LocalDate,
+): String {
+    val count = state.medications.count { it.text("person_id") == personId && !isOver(it, today) }
+    return "$count em uso"
 }
 
 private fun vaccinesLine(

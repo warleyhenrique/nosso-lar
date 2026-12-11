@@ -1,5 +1,7 @@
 package lar.app.reminders
 
+import lar.app.health.DoseState
+import lar.app.health.doseSituation
 import lar.app.sync.LocalRow
 import java.time.Duration
 import java.time.Instant
@@ -12,8 +14,10 @@ import java.time.ZoneId
 data class ReminderLine(
     val firing: Firing,
     val reminder: LocalRow?,
-    /** "feito", "dispensado" ou nulo. */
+    /** "feito", "dispensado", "tomado", "não tomou" ou nulo. */
     val status: String? = null,
+    /** Dose sem registro 30 minutos depois do horário. */
+    val missed: Boolean = false,
 )
 
 data class ReminderListing(
@@ -42,6 +46,27 @@ private fun status(
     }
 }
 
+/** A dose olha também o registro dela; "esquecida" não risca a linha. */
+private fun line(
+    firing: Firing,
+    reminder: LocalRow,
+    data: ReminderData,
+    userId: String,
+    now: Instant,
+): ReminderLine {
+    if (firing.origin != FROM_MEDICATION) return ReminderLine(firing, reminder, status(firing, data.acks, userId))
+    val state =
+        doseSituation(data.doses, data.acks, firing.itemId.orEmpty(), firing.reminderId, firing.key, now).state
+    val said =
+        when (state) {
+            DoseState.Taken -> "tomado"
+            DoseState.Skipped -> "não tomou"
+            DoseState.Done -> "feito"
+            else -> null
+        }
+    return ReminderLine(firing, reminder, said, missed = state == DoseState.Missed)
+}
+
 private fun shown(
     data: ReminderData,
     userId: String,
@@ -56,12 +81,11 @@ private fun lines(
     from: Instant,
     to: Instant,
     zone: ZoneId,
+    now: Instant,
 ): List<ReminderLine> {
     val mine =
         shown(data, userId, onlyMine).filter { it.active() }.flatMap { reminder ->
-            firingsOf(reminder, data, from, to, zone).map {
-                ReminderLine(it, reminder, status(it, data.acks, userId))
-            }
+            firingsOf(reminder, data, from, to, zone).map { line(it, reminder, data, userId, now) }
         }
     val parties =
         if (birthdays) {
@@ -88,7 +112,7 @@ fun listing(
     val today = now.atZone(zone).toLocalDate()
     val from = startOf(today, zone)
     val to = startOf(today.plusDays(8), zone).minusMillis(1)
-    val all = lines(data, userId, onlyMine, birthdays, from, to, zone)
+    val all = lines(data, userId, onlyMine, birthdays, from, to, zone, now)
     val byDay =
         all.groupBy {
             it.firing.at
@@ -131,5 +155,5 @@ fun past(
 ): List<ReminderLine> {
     val today = now.atZone(zone).toLocalDate()
     val from = startOf(today.minusDays(PAST_DAYS), zone)
-    return lines(data, userId, onlyMine, false, from, startOf(today, zone).minusMillis(1), zone).reversed()
+    return lines(data, userId, onlyMine, false, from, startOf(today, zone).minusMillis(1), zone, now).reversed()
 }
