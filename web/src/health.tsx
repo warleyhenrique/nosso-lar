@@ -74,6 +74,7 @@ import { inUseText, visitsUsing } from './visit-rules';
 import type { VisitTarget } from './visit-rules';
 import { VaccinesTab } from './vaccines';
 import { VisitsTab } from './visits';
+import { MedicationsTab } from './medications';
 import { shownName } from './people';
 import { cx, FOCUS } from './ui/cx';
 
@@ -120,7 +121,12 @@ export function CardView({ card, person, people, today }: { card: EmergencyCard;
           { term: 'Tipo sanguíneo', detail: bloodText(card.blood_type) },
           { term: 'Alergias', detail: <span className="whitespace-pre-wrap">{allergiesText(card)}</span> },
           { term: 'Condições', detail: <span className="whitespace-pre-wrap">{conditionsText(card)}</span> },
-          { term: 'Remédios em uso', detail: '—' },
+          {
+            term: 'Remédios em uso',
+            detail: card.medications?.length
+              ? card.medications.map((one) => [one.name, one.dose].filter(Boolean).join(' · ')).join('; ')
+              : '—',
+          },
           {
             term: 'Plano de saúde',
             detail: card.insurance_name
@@ -145,7 +151,16 @@ export function CardView({ card, person, people, today }: { card: EmergencyCard;
   );
 }
 
-export function HealthScreen({ onExpired, openVisit }: { onExpired: () => void; openVisit?: VisitTarget }) {
+export function HealthScreen({
+  onExpired,
+  openVisit,
+  me = '',
+}: {
+  onExpired: () => void;
+  openVisit?: VisitTarget;
+  /** O usuário da sessão, para "Você" nas doses e nos avisados. */
+  me?: string;
+}) {
   const [data, setData] = useState<Data | null>(null);
   const [locked, setLocked] = useState(false);
   const [error, setError] = useState('');
@@ -245,6 +260,7 @@ export function HealthScreen({ onExpired, openVisit }: { onExpired: () => void; 
               onProblem={setError}
               onExpired={onExpired}
               openVisit={openVisit}
+              me={me}
             />
           ) : (
             <EmptyState icon="health" title="Escolha uma pessoa">
@@ -320,6 +336,7 @@ function PersonHealth({
   onProblem,
   onExpired,
   openVisit,
+  me,
 }: {
   person: Person;
   access: HealthPersonAccess;
@@ -329,9 +346,11 @@ function PersonHealth({
   onProblem: (message: string) => void;
   onExpired: () => void;
   openVisit?: VisitTarget;
+  me: string;
 }) {
-  const [tab, setTab] = useState<'profile' | 'visits' | 'vaccines'>(
-    openVisit?.personId !== person.id ? 'profile' : openVisit.kind === 'vaccination' ? 'vaccines' : 'visits',
+  const target = openVisit?.personId === person.id ? openVisit : undefined;
+  const [tab, setTab] = useState<'profile' | 'visits' | 'vaccines' | 'medications'>(
+    !target ? 'profile' : target.kind === 'vaccination' ? 'vaccines' : target.kind === 'medication' ? 'medications' : 'visits',
   );
   const [detail, setDetail] = useState<Detail | null>(null);
   const [editing, setEditing] = useState(false);
@@ -399,12 +418,24 @@ function PersonHealth({
             { value: 'profile', label: 'Perfil' },
             { value: 'visits', label: 'Consultas e exames' },
             { value: 'vaccines', label: 'Vacinas' },
+            { value: 'medications', label: 'Remédios' },
           ]}
           value={tab}
           onChange={setTab}
         />
       )}
-      {full && tab === 'vaccines' ? (
+      {full && tab === 'medications' ? (
+        <MedicationsTab
+          person={person}
+          people={data.people}
+          users={data.users}
+          professionals={professionals}
+          me={me}
+          open={target?.kind === 'medication' ? target.id : undefined}
+          fail={fail}
+          onProblem={onProblem}
+        />
+      ) : full && tab === 'vaccines' ? (
         <VaccinesTab
           person={person}
           fail={fail}
@@ -420,7 +451,7 @@ function PersonHealth({
           fail={fail}
           onProblem={onProblem}
           onExpired={onExpired}
-          open={openVisit?.personId === person.id && openVisit.kind !== 'vaccination' ? openVisit : undefined}
+          open={target && (target.kind === 'appointment' || target.kind === 'exam') ? { ...target, kind: target.kind } : undefined}
         />
       ) : (
         <>

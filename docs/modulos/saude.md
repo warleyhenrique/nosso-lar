@@ -249,6 +249,8 @@ Um por pessoa, criado quando alguém abre a saúde dela pela primeira vez.
 - Um registro errado se apaga pelo histórico (quem vê a saúde da pessoa, com confirmação). Apagar não reabre o alarme: a marca `done` fica.
 - `missed` só a casa grava, uma vez, 30 minutos depois do horário sem `taken` nem `skipped`. Um "Tomei" ou "Não tomou" posterior vale mais que ele.
 - Alarme, "Tomei" (funciona travado), "Adiar 10 min", reforço aos 30 minutos para todos os avisados, "esquecida", dois "Tomei" para a mesma dose: tudo como `../07-lembretes.md`. Esta spec não repete.
+- Nas telas, "Tomei" e "Não tomou" aparecem a partir de 30 minutos antes do horário. Na web, antes de gravar, as doses são buscadas de novo: se outro já registrou, a tela só se atualiza.
+- Na F2.4, a dose "esquecida" aparece na tela do remédio e em Lembretes; no Hoje ela chega com o cartão "Remédios" (F2.5).
 - "Não tomou" registra `skipped`.
 - Remédio "se precisar": botão "Dei uma dose agora" registra `taken` com a hora; a tela mostra a última dose e o intervalo mínimo, se houver. Dar de novo antes do intervalo mínimo mostra o aviso "Faz 2 h da última. O intervalo é de 6 h." e pede confirmação.
 - Notificação na tela de bloqueio: adulto mostra "Lembrete · [nome]", sem o remédio; criança mostra completo para os responsáveis (`../06-seguranca.md`).

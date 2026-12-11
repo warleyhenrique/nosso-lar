@@ -129,6 +129,6 @@ describe('aviso de vacina', () => {
   it('com a trava vencida diz como ver', async () => {
     answer(true);
     screenOf();
-    expect(await screen.findByText('Confirme sua senha em Saúde para ver os avisos de vacina.')).toBeTruthy();
+    expect(await screen.findByText('Confirme sua senha em Saúde para ver os avisos de vacina e de remédio.')).toBeTruthy();
   });
 });

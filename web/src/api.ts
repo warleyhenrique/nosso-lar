@@ -782,3 +782,72 @@ export async function deleteVaccination(id: string): Promise<ApiError | null> {
   });
   return response.ok ? null : failure(error).error;
 }
+
+// --- Remédios e doses (F2.4) ---
+
+export type Medication = components['schemas']['Medication'];
+export type MedicationCreate = components['schemas']['MedicationCreate'];
+export type MedicationFields = components['schemas']['MedicationFields'];
+export type Dose = components['schemas']['Dose'];
+export type DoseCreate = components['schemas']['DoseCreate'];
+
+/** `background`: a tela buscou sozinha, e isso não pode renovar a trava da saúde. */
+export async function listMedications(personId: string, background = false): Promise<Result<Medication[]>> {
+  const { data, error } = await client().GET('/people/{person_id}/medications', {
+    params: { path: { person_id: personId }, ...(background && { query: { renew: false } }) },
+  });
+  return data ? { data } : failure(error);
+}
+
+export async function createMedication(body: MedicationCreate): Promise<Result<Medication>> {
+  const { data, error } = await client().POST('/medications', { body });
+  return data ? { data } : failure(error);
+}
+
+export async function updateMedication(id: string, body: MedicationFields): Promise<Result<Medication>> {
+  const { data, error } = await client().PATCH('/medications/{medication_id}', {
+    params: { path: { medication_id: id } },
+    body,
+  });
+  return data ? { data } : failure(error);
+}
+
+export async function endMedication(id: string): Promise<Result<Medication>> {
+  const { data, error } = await client().POST('/medications/{medication_id}/end', {
+    params: { path: { medication_id: id } },
+  });
+  return data ? { data } : failure(error);
+}
+
+export async function deleteMedication(id: string): Promise<ApiError | null> {
+  const { response, error } = await client().DELETE('/medications/{medication_id}', {
+    params: { path: { medication_id: id } },
+  });
+  return response.ok ? null : failure(error).error;
+}
+
+export async function setMedicationRecipients(id: string, userIds: string[]): Promise<ApiError | null> {
+  const { response, error } = await client().PUT('/medications/{medication_id}/recipients', {
+    params: { path: { medication_id: id } },
+    body: { recipient_user_ids: userIds },
+  });
+  return response.ok ? null : failure(error).error;
+}
+
+/** Sem `from`, os últimos 30 dias. */
+export async function listDoses(id: string, background = false, from?: string): Promise<Result<Dose[]>> {
+  const { data, error } = await client().GET('/medications/{medication_id}/doses', {
+    params: { path: { medication_id: id }, query: { ...(background && { renew: false }), ...(from && { from }) } },
+  });
+  return data ? { data } : failure(error);
+}
+
+export async function createDose(body: DoseCreate): Promise<ApiError | null> {
+  const { response, error } = await client().POST('/doses', { body });
+  return response.ok ? null : failure(error).error;
+}
+
+export async function deleteDose(id: string): Promise<ApiError | null> {
+  const { response, error } = await client().DELETE('/doses/{dose_id}', { params: { path: { dose_id: id } } });
+  return response.ok ? null : failure(error).error;
+}

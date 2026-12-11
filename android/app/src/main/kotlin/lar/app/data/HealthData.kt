@@ -23,6 +23,8 @@ data class EmergencyCardEntity(
     /** Lista de contatos (pessoa ou nome e telefone), em JSON. */
     @ColumnInfo(name = "emergency_contacts", defaultValue = "[]") val emergencyContacts: String,
     @ColumnInfo(name = "without_login") val withoutLogin: Boolean,
+    /** Os remédios em uso, só nome e dose, em JSON: quem calcula é a casa. */
+    @ColumnInfo(defaultValue = "[]") val medications: String = "[]",
     val versions: String,
     val confirmed: String,
     @ColumnInfo(name = "is_new") val isNew: Boolean,
@@ -110,8 +112,78 @@ data class ExamEntity(
     val rejection: String?,
 )
 
+/** Um remédio. Os horários não são gravados um a um: o celular os calcula. */
+@Entity(tableName = "medication", indices = [Index(value = ["person_id"])])
+data class MedicationEntity(
+    @PrimaryKey val id: String,
+    @ColumnInfo(name = "person_id") val personId: String,
+    val name: String,
+    val dose: String?,
+    /** Lista de "HH:MM", em JSON. */
+    val times: String,
+    @ColumnInfo(name = "as_needed") val asNeeded: Boolean,
+    @ColumnInfo(name = "min_interval_hours") val minIntervalHours: Long?,
+    @ColumnInfo(name = "starts_on") val startsOn: String?,
+    @ColumnInfo(name = "ends_on") val endsOn: String?,
+    val continuous: Boolean,
+    @ColumnInfo(name = "prescribed_by_id") val prescribedById: String?,
+    @ColumnInfo(name = "ended_at") val endedAt: String?,
+    val versions: String,
+    val confirmed: String,
+    @ColumnInfo(name = "is_new") val isNew: Boolean,
+    val rejection: String?,
+)
+
+/** Uma dose registrada: tomada, não tomada ou esquecida (só a casa grava esta). */
+@Entity(tableName = "dose", indices = [Index(value = ["medication_id", "scheduled_at"])])
+data class DoseEntity(
+    @PrimaryKey val id: String,
+    @ColumnInfo(name = "medication_id") val medicationId: String,
+    @ColumnInfo(name = "scheduled_at") val scheduledAt: String?,
+    val status: String,
+    @ColumnInfo(name = "by_user_id") val byUserId: String?,
+    val at: String?,
+    val versions: String,
+    val confirmed: String,
+    @ColumnInfo(name = "is_new") val isNew: Boolean,
+    val rejection: String?,
+)
+
 @Dao
 interface HealthDao {
+    @Query("SELECT * FROM medication WHERE id = :id")
+    fun medication(id: String): MedicationEntity?
+
+    @Upsert
+    fun save(medication: MedicationEntity)
+
+    @Query("DELETE FROM medication WHERE id = :id")
+    fun deleteMedication(id: String)
+
+    @Query("SELECT * FROM medication")
+    fun medications(): List<MedicationEntity>
+
+    @Query("SELECT * FROM medication ORDER BY name COLLATE NOCASE, id")
+    fun watchMedications(): Flow<List<MedicationEntity>>
+
+    @Query("SELECT * FROM dose WHERE id = :id")
+    fun dose(id: String): DoseEntity?
+
+    @Upsert
+    fun save(dose: DoseEntity)
+
+    @Query("DELETE FROM dose WHERE id = :id")
+    fun deleteDose(id: String)
+
+    @Query("SELECT * FROM dose")
+    fun doses(): List<DoseEntity>
+
+    @Query("SELECT * FROM dose WHERE medication_id = :medicationId")
+    fun dosesOf(medicationId: String): List<DoseEntity>
+
+    @Query("SELECT * FROM dose ORDER BY id")
+    fun watchDoses(): Flow<List<DoseEntity>>
+
     @Query("SELECT * FROM emergency_card WHERE id = :id")
     fun card(id: String): EmergencyCardEntity?
 
@@ -197,6 +269,13 @@ class HealthMigration : AutoMigrationSpec {
 
 /** As consultas e os exames chegam da casa toda de novo, com o evento de saúde e os campos novos dele. */
 class VisitsMigration : AutoMigrationSpec {
+    override fun onPostMigrate(db: SupportSQLiteDatabase) {
+        db.execSQL("DELETE FROM local_meta WHERE `key` = ?", arrayOf<Any>(MetaKeys.CURSOR))
+    }
+}
+
+/** O app anterior pulou os remédios e as doses, mas avançou o cursor: pede a casa toda de novo. */
+class MedicationsMigration : AutoMigrationSpec {
     override fun onPostMigrate(db: SupportSQLiteDatabase) {
         db.execSQL("DELETE FROM local_meta WHERE `key` = ?", arrayOf<Any>(MetaKeys.CURSOR))
     }

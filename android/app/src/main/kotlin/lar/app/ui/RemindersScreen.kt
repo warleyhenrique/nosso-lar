@@ -4,6 +4,7 @@ import android.app.AlarmManager
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.os.Build
 import android.provider.Settings
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
@@ -48,6 +49,10 @@ import lar.app.documents.documentName
 import lar.app.documents.documentPeople
 import lar.app.documents.peopleText
 import lar.app.files.PHOTO
+import lar.app.health.SKIPPED
+import lar.app.health.TAKEN
+import lar.app.health.medicationRecipients
+import lar.app.health.medicationTitle
 import lar.app.health.vaccineNotice
 import lar.app.lists.isChild
 import lar.app.people.ids
@@ -55,6 +60,7 @@ import lar.app.people.shownName
 import lar.app.reminders.BIRTHDAY
 import lar.app.reminders.FROM_DOCUMENT
 import lar.app.reminders.FROM_EVENT
+import lar.app.reminders.FROM_MEDICATION
 import lar.app.reminders.FROM_TASK
 import lar.app.reminders.Firing
 import lar.app.reminders.MANUAL
@@ -99,12 +105,17 @@ private const val MINUTE = 60_000L
 internal data class AlarmHealth(
     val notifications: Boolean = true,
     val exact: Boolean = true,
+    /** O canal "Remédios" com som. */
+    val doses: Boolean = true,
+    val fullScreen: Boolean = true,
 )
 
 private fun alarmHealth(context: Context) =
     AlarmHealth(
         notifications = Notifications.allowed(context) && Notifications.channelOn(context),
         exact = context.getSystemService(AlarmManager::class.java).canScheduleExactAlarms(),
+        doses = Notifications.medicationChannelOn(context),
+        fullScreen = Notifications.fullScreenAllowed(context),
     )
 
 /** Conferido de novo a cada volta à tela: a pessoa pode ter mudado nos ajustes do Android. */
@@ -128,6 +139,11 @@ internal fun Context.openNotificationSettings() =
         Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, packageName),
     )
 
+internal fun Context.openFullScreenSettings() {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE) return
+    openSettings(Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT, Uri.fromParts("package", packageName, null)))
+}
+
 internal fun Context.openExactAlarmSettings() =
     openSettings(Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.fromParts("package", packageName, null)))
 
@@ -143,6 +159,30 @@ internal fun AlarmWarnings(health: AlarmHealth) {
             LarButton(
                 "Ligar",
                 { context.openNotificationSettings() },
+                variant = LarButtonVariant.Ghost,
+                size = LarButtonSize.Sm,
+            )
+        }
+    }
+    // Com tudo desligado, o aviso de cima já diz o que fazer.
+    if (health.notifications && !health.doses) {
+        Notice("O canal Remédios está mudo. O alarme da dose não vai tocar.", tone = NoticeTone.Attention) {
+            LarButton(
+                "Ligar",
+                { context.openNotificationSettings() },
+                variant = LarButtonVariant.Ghost,
+                size = LarButtonSize.Sm,
+            )
+        }
+    }
+    if (!health.fullScreen) {
+        Notice(
+            "O alarme da dose não abre em tela cheia. Libere para tocar com o celular travado.",
+            tone = NoticeTone.Attention,
+        ) {
+            LarButton(
+                "Liberar",
+                { context.openFullScreenSettings() },
                 variant = LarButtonVariant.Ghost,
                 size = LarButtonSize.Sm,
             )
@@ -184,6 +224,9 @@ internal fun HomeState.reminderData() =
         documents,
         documentTypes,
         vaccinations,
+        medications,
+        doses,
+        users,
     )
 
 @Composable
@@ -374,6 +417,7 @@ private fun title(
 ): String {
     reminder.text("title")?.let { return it }
     val id = reminder.text("linked_id")
+    state.medications.find { it.id == id }?.let { return medicationTitle(it) }
     state.vaccinations.find { it.id == id }?.let { dose ->
         return vaccineNotice(dose, state.people.find { it.id == dose.text("person_id") })
     }
@@ -393,6 +437,7 @@ private fun originText(
     when (origin) {
         FROM_EVENT -> "da agenda"
         FROM_TASK -> "da tarefa"
+        FROM_MEDICATION -> "do remédio"
         BIRTHDAY -> "aniversário"
         FROM_DOCUMENT -> if (vaccine) "carteira de vacinação" else "validade do documento"
         else -> null
@@ -404,6 +449,7 @@ private fun originIcon(origin: String): Int =
         FROM_TASK -> R.drawable.ms_task_alt
         BIRTHDAY -> R.drawable.ms_cake
         FROM_DOCUMENT -> R.drawable.ms_description
+        FROM_MEDICATION -> R.drawable.ms_medication
         else -> R.drawable.ms_notifications
     }
 
@@ -433,7 +479,7 @@ private fun Section(
                         person?.let(::shownName),
                         line.reminder?.let { warnsText(it.recipients(), state.userId, state.users, state.people) },
                         originText(line.firing.origin, line.reminder?.text("linked_kind") == "vaccination"),
-                        line.status,
+                        line.status ?: "esquecida".takeIf { line.missed },
                     ).joinToString(" · ")
                 ListRow(
                     line.firing.title,
@@ -515,6 +561,8 @@ private fun ReminderDetail(
     }
     val manual = reminder.origin() == MANUAL
     val adult = !isChild(state.role)
+    // O de remédio não se pausa nem se apaga: some junto com o remédio.
+    val remedy = reminder.origin() == FROM_MEDICATION
     LarDialog(
         title = name,
         onDismiss = close,
@@ -522,7 +570,7 @@ private fun ReminderDetail(
         dismiss = { LarButton("Fechar", close, variant = LarButtonVariant.Ghost) },
         // O de validade sai junto com o documento.
         delete =
-            if (adult && reminder.origin() != FROM_DOCUMENT) {
+            if (adult && reminder.origin() != FROM_DOCUMENT && !remedy) {
                 { LarButton("Apagar", { confirming = true }, variant = LarButtonVariant.Danger) }
             } else {
                 null
@@ -563,16 +611,45 @@ private fun ReminderDetail(
                 originText(reminder.origin())?.let { Muted("Vem $it. O horário muda lá.") }
             }
             if (line != null && line.status == null && line.firing.at <= now) {
-                LarButton("Feito", {
-                    actions.done(line.firing)
+                val medicationId = reminder.text("linked_id").orEmpty()
+                LarButton(if (remedy) "Tomei" else "Feito", {
+                    if (remedy) {
+                        actions.saveAll(
+                            doseOperations(medicationId, line.firing.key, TAKEN, state.userId.orEmpty(), Instant.now()),
+                        )
+                    } else {
+                        actions.done(line.firing)
+                    }
                     close()
                 })
-                LarButton("Dispensar", {
-                    actions.dismiss(line.firing)
+                LarButton(if (remedy) "Não tomou" else "Dispensar", {
+                    if (remedy) {
+                        actions.saveAll(
+                            doseOperations(
+                                medicationId,
+                                line.firing.key,
+                                SKIPPED,
+                                state.userId.orEmpty(),
+                                Instant.now(),
+                            ),
+                        )
+                    } else {
+                        actions.dismiss(line.firing)
+                    }
                     close()
                 }, variant = LarButtonVariant.Secondary)
             }
-            if (!manual && !expiry && item != null) {
+            if (remedy) {
+                LarButton(
+                    "Abrir o remédio",
+                    {
+                        close()
+                        reminder.text("linked_id")?.let(actions.openDocument)
+                    },
+                    variant = LarButtonVariant.Secondary,
+                )
+            }
+            if (!manual && !expiry && !remedy && item != null) {
                 LarButton(
                     if (reminder.origin() == FROM_EVENT) "Abrir na agenda" else "Abrir em Tarefas",
                     {
@@ -584,14 +661,25 @@ private fun ReminderDetail(
             }
             Text("Avisados", style = MaterialTheme.typography.labelLarge)
             if (adult) {
-                RecipientChips(state, reminder.recipients(), vaccineViewers(state, reminder)) { chosen ->
+                val only =
+                    if (remedy) {
+                        val medication = state.medications.find { it.id == reminder.text("linked_id") }
+                        val patient = state.people.find { it.id == medication?.text("person_id") }
+                        patient
+                            ?.let {
+                                medicationRecipients(it, state.users, state.userId).toSet()
+                            }.orEmpty()
+                    } else {
+                        vaccineViewers(state, reminder)
+                    }
+                RecipientChips(state, reminder.recipients(), only) { chosen ->
                     // Pelo menos um continua avisado.
                     if (chosen.isNotEmpty()) {
                         val fields = mapOf("recipient_user_ids" to JsonArray(chosen.map(::JsonPrimitive)))
                         actions.saveAll(listOf(Operation(REMINDER, reminder.id, fields)))
                     }
                 }
-                if (reminder.values["recurrence"] != null || !manual) {
+                if (!remedy && (reminder.values["recurrence"] != null || !manual)) {
                     LarButton(
                         if (reminder.active()) "Pausar" else "Retomar",
                         {

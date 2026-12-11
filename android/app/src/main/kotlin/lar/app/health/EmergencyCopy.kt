@@ -4,7 +4,10 @@ import android.content.Context
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.contentOrNull
 import lar.app.security.EMERGENCY_ALIAS
 import lar.app.security.KeystoreCipher
 import lar.app.security.SecretCipher
@@ -24,6 +27,21 @@ data class EmergencyContactLine(
     val phone: String? = null,
 )
 
+@Serializable
+data class EmergencyMedicationLine(
+    val name: String,
+    val dose: String? = null,
+)
+
+/** Os remédios em uso como a casa os mandou na ficha. */
+private fun medicationsOf(card: LocalRow?): List<EmergencyMedicationLine> =
+    (card?.values?.get("medications") as? JsonArray)
+        ?.mapNotNull { entry ->
+            val line = entry as? JsonObject ?: return@mapNotNull null
+            val name = (line["name"] as? JsonPrimitive)?.contentOrNull ?: return@mapNotNull null
+            EmergencyMedicationLine(name, (line["dose"] as? JsonPrimitive)?.contentOrNull)
+        }.orEmpty()
+
 /** Só os campos da ficha. Nunca restrições alimentares, exames, consultas, documentos nem anotações. */
 @Serializable
 data class EmergencyEntry(
@@ -38,6 +56,8 @@ data class EmergencyEntry(
     val insuranceName: String? = null,
     val insuranceNumber: String? = null,
     val contacts: List<EmergencyContactLine> = emptyList(),
+    /** Os remédios em uso, só nome e dose. A cópia de antes da F2.4 abre sem eles. */
+    val medications: List<EmergencyMedicationLine> = emptyList(),
 ) {
     fun photoBytes(): ByteArray? = photo?.let { runCatching { Base64.getDecoder().decode(it) }.getOrNull() }
 }
@@ -80,6 +100,7 @@ fun emergencyEntryOf(
         insuranceName = plan?.let { it.text("title") ?: "Plano de saúde" },
         insuranceNumber = plan?.text("number"),
         contacts = contacts,
+        medications = medicationsOf(card),
     )
 }
 

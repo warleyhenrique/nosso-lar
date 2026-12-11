@@ -85,7 +85,7 @@ export function VisitsTab({
   const [appointments, setAppointments] = useState<Appointment[] | null>(null);
   const [exams, setExams] = useState<Exam[] | null>(null);
   const [editing, setEditing] = useState<Editing>(
-    open && open.personId === person.id && open.kind !== 'vaccination' ? { kind: open.kind, id: open.id } : null,
+    open && open.personId === person.id && (open.kind === 'appointment' || open.kind === 'exam') ? { kind: open.kind, id: open.id } : null,
   );
   const [saving, setSaving] = useState(false);
   const name = shownName(person);
