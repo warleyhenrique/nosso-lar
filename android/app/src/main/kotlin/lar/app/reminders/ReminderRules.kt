@@ -137,6 +137,8 @@ data class Firing(
     val subjectId: String? = null,
     /** O reforço da dose: o segundo toque da mesma ocorrência. */
     val followup: Boolean = false,
+    /** Dose já registrada: não toca, mas a linha do alarme fica. */
+    val closed: Boolean = false,
 ) {
     /** Identifica o toque no banco local e na notificação. */
     val tag: String get() = "$reminderId|${wire(key)}" + if (followup) "|followup" else ""
@@ -332,7 +334,14 @@ fun plan(
         data.reminders
             .filter { it.active() && userId in it.recipients() }
             .flatMap { firingsOf(it, data, from, to, phoneZone) }
-            .filterNot { closed(it, data.acks, userId, data.doses) }
+            // A dose fechada segue no plano, marcada: apagar o registro não faz o alarme voltar.
+            .mapNotNull {
+                when {
+                    !closed(it, data.acks, userId, data.doses) -> it
+                    it.origin == FROM_MEDICATION -> it.copy(closed = true)
+                    else -> null
+                }
+            }
             // A dose toca de novo aos 30 minutos, se ninguém marcar.
             .flatMap {
                 if (it.origin == FROM_MEDICATION) {

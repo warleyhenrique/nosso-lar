@@ -138,6 +138,9 @@ object Notifications {
                     .Builder(context, REMINDER_CHANNEL)
                     .setSmallIcon(R.drawable.ms_notifications)
                     .setContentTitle(lockTitle)
+                    // "Tomei" funciona travado (06-seguranca.md).
+                    .addAction(action(context, ACTION_TAKEN, "Tomei", firing.tag))
+                    .addAction(action(context, ACTION_SNOOZE, "Adiar 10 min", firing.tag))
                     .build(),
             )
         }
@@ -190,12 +193,12 @@ object Notifications {
                 .setStyle(Notification.BigTextStyle().bigText(listOfNotNull(text, warning).joinToString("\n")))
                 .setCategory(Notification.CATEGORY_ALARM)
                 .setOngoing(true)
-                // Para de tocar quando o reforço assume.
-                .setTimeoutAfter(FOLLOWUP.toMillis())
                 .setContentIntent(open(context, null))
                 .setFullScreenIntent(alarmScreen(context, firing.tag, lockTitle, text, warning, firing.title), true)
                 .addAction(action(context, ACTION_TAKEN, "Tomei", firing.tag))
                 .addAction(action(context, ACTION_SNOOZE, "Adiar 10 min", firing.tag))
+        // O primeiro toque para quando o reforço assume; o reforço fica até alguém marcar.
+        if (!firing.followup) builder.setTimeoutAfter(FOLLOWUP.toMillis())
         if (lockTitle != null) {
             builder.setVisibility(Notification.VISIBILITY_PRIVATE)
             builder.setPublicVersion(
@@ -228,6 +231,9 @@ object Notifications {
                 .setSmallIcon(R.drawable.ms_notifications)
                 .setContentTitle(text)
                 .setOnlyAlertOnce(true)
+                // Aviso quieto: quem toca é o resumo do grupo, que não existe.
+                .setGroup("taken")
+                .setGroupAlertBehavior(Notification.GROUP_ALERT_SUMMARY)
                 .setAutoCancel(true)
                 .setTimeoutAfter(TimeUnit.HOURS.toMillis(1))
                 .setContentIntent(open(context, null))
@@ -332,11 +338,11 @@ object AlarmCenter {
         // Os próximos alarmes primeiro: uma falha ao mostrar não pode deixar o celular sem eles.
         result.wake.forEach { schedule(context, it) }
         val zone = ZoneId.systemDefault()
-        result.cancel.forEach { tag ->
-            Notifications.cancel(context, tag)
-            // Marcado em outro celular: fica "Tomado às 08:12 · Ana" por uma hora.
+        result.cancel.forEach { Notifications.cancel(context, it) }
+        // Marcado em outro celular: fica "Tomado às 08:12 · Ana" por uma hora, um por dose.
+        result.cancel.distinctBy { it.removeSuffix("|followup") }.forEach { tag ->
             takenByOther(data, tag, userId, zone)?.let { text ->
-                safely { Notifications.showTaken(context, tag, text) }
+                safely { Notifications.showTaken(context, tag.removeSuffix("|followup"), text) }
             }
         }
         val warning =

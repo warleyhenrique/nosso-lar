@@ -35,6 +35,9 @@ val WINDOW: Duration = Duration.ofHours(48)
 
 val SNOOZE: Duration = Duration.ofMinutes(10)
 
+/** `fireAt` da linha de uma dose fechada depois da hora. */
+private const val CLOSED = -1L
+
 data class Reconciled(
     /** Linhas a gravar. */
     val save: List<ScheduledAlarm>,
@@ -121,9 +124,21 @@ fun reconcile(
     val ring = mutableListOf<Firing>()
     val wake = sortedSetOf<Long>()
     val kept = mutableSetOf<String>()
+    val silenced = mutableListOf<String>()
     planned.forEach { firing ->
         val old = before[firing.tag]
         val at = firing.at.toEpochMilli()
+        if (firing.closed) {
+            // Antes da hora não se guarda nada: se o registro for apagado, toca normalmente.
+            if (at > now.toEpochMilli()) return@forEach
+            val row = old ?: ScheduledAlarm(firing.tag, firing.reminderId, wire(firing.key), at)
+            if (row.fireAt != CLOSED) {
+                if (old?.fired == true) silenced.add(row.tag)
+                save.add(row.copy(fireAt = CLOSED, fired = true))
+            }
+            kept.add(row.tag)
+            return@forEach
+        }
         if (old == null && at < oldest) return@forEach
         var row = old ?: ScheduledAlarm(firing.tag, firing.reminderId, wire(firing.key), at)
         // Trocou o fuso do celular: o que ainda não tocou muda de hora.
@@ -141,7 +156,7 @@ fun reconcile(
     return Reconciled(
         save = save,
         remove = gone.map { it.tag },
-        cancel = gone.filter { it.fired }.map { it.tag },
+        cancel = silenced + gone.filter { it.fired && it.fireAt != CLOSED }.map { it.tag },
         ring = ring,
         wake = wake.map(Instant::ofEpochMilli),
     )

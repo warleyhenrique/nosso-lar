@@ -17,6 +17,7 @@ import lar.app.reminders.FROM_MEDICATION
 import lar.app.reminders.ReminderData
 import lar.app.reminders.parseTag
 import lar.app.reminders.plan
+import lar.app.reminders.reconcile
 import lar.app.reminders.takenByOther
 import lar.app.sync.DOSE
 import lar.app.sync.LocalRow
@@ -99,8 +100,21 @@ class MedicationRulesTest {
 
     @Test
     fun `dose tomada ou pulada para o toque e o reforco`() {
-        assertTrue(planned(listOf(dose(TAKEN))).isEmpty())
-        assertTrue(planned(listOf(dose(SKIPPED))).isEmpty())
+        assertTrue(planned(listOf(dose(TAKEN))).all { it.closed })
+        assertTrue(planned(listOf(dose(SKIPPED))).all { it.closed })
+    }
+
+    @Test
+    fun `apagar o registro nao faz o alarme tocar de novo`() {
+        val now = KEY.plusSeconds(60)
+        val rang = reconcile(planned(emptyList()), emptyList(), now)
+
+        val skipped = reconcile(planned(listOf(dose(SKIPPED))), rang.save, now)
+
+        assertEquals(1, skipped.cancel.size)
+        val after = rang.save.associateBy { it.tag } + skipped.save.associateBy { it.tag }
+        val erased = reconcile(planned(emptyList()), after.values.toList(), now.plusSeconds(60))
+        assertTrue(erased.ring.isEmpty())
     }
 
     @Test
