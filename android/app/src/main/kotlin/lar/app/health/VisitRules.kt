@@ -263,6 +263,8 @@ data class VisitTarget(
 fun visitOf(event: LocalRow): VisitTarget? {
     val person = event.text("health_person_id") ?: return null
     val kind = event.text("source_kind") ?: return null
+    // A carteira de vacinação entra na F2.3b: até lá o evento de vacina não tem o que abrir.
+    if (kind == "vaccination") return null
     val id = event.text("source_id") ?: return null
     return VisitTarget(person, kind, id)
 }

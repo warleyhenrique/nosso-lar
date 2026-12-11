@@ -124,6 +124,19 @@ describe('critério 1: a carteira da Clara', () => {
       ['acwy-11', '2028-07-21'],
     ]);
   });
+  it('com as 12 doses da família de exemplo aplicadas, sobram as atrasadas e as futuras', async () => {
+    const done = ['hepb-nascer', 'bcg', 'penta-1', 'penta-2', 'penta-3', 'vip-1', 'vip-2', 'vip-3', 'rota-1', 'rota-2', 'scr-1', 'fa-1'];
+    for (const key of done) await apply(p.clara, key, (await dose(p.clara, key)).due_on);
+    const pending = (await card(p.clara)).filter((one) => !one.applied_on);
+    expect(pending.filter((one) => one.due_on < '2027-06-10')).toHaveLength(VACCINATION_CALENDAR.doses.length - 15);
+    expect(pending.filter((one) => one.due_on > '2027-06-10')).toHaveLength(3);
+  });
+  it('a dose que passa da data mantém o evento e os lembretes dele até ser registrada', async () => {
+    const before = (await vaccineEvents(p.clara)).find((event) => event.title === 'Vacina · Dengue')!;
+    await reconcileAllVaccinations(database.db, new Date('2027-08-01T12:00:00-03:00'));
+    const after = (await vaccineEvents(p.clara)).filter((event) => event.title === 'Vacina · Dengue');
+    expect(after.map((event) => event.id)).toEqual([before.id]);
+  });
   it('rodar de novo não grava nada', async () => {
     const before = await logSize();
     expect(await reconcileAllVaccinations(database.db, new Date(house.clock.now))).toBe(false);
@@ -155,6 +168,31 @@ describe('critério 4: o aviso', () => {
     expect(await reminders((await dose(p.clara, 'bcg')).id)).toEqual([]);
     await apply(p.clara, 'dengue-1', '2027-06-10');
     expect(await reminders(next.id)).toEqual([]);
+  });
+  it('quem foi tirado do aviso não volta na rodada diária', async () => {
+    const next = await dose(p.clara, 'dengue-1');
+    const { rows } = await database.db.query('select id from reminder where linked_id = $1', [next.id]);
+    await ok('PATCH', `/reminders/${rows[0].id}`, { recipient_user_ids: [house.ana] });
+    await reconcileAllVaccinations(database.db, new Date(house.clock.now));
+    expect((await reminders(next.id))[0].recipient_user_ids).toEqual([house.ana]);
+  });
+  it('quem não vê a saúde não entra no aviso nem anexa', async () => {
+    const own = await ok('POST', '/vaccinations', {
+      person_id: p.ana,
+      vaccine: 'Gripe',
+      applied_on: '2027-05-01',
+      next_due_on: '2028-05-01',
+    });
+    const { rows } = await database.db.query('select id from reminder where linked_id = $1', [own.id]);
+    const response = await call('PATCH', `/reminders/${rows[0].id}`, { recipient_user_ids: [house.ana, house.bruno] });
+    expect(response.statusCode).toBe(400);
+    const attach = await call(
+      'POST',
+      '/attachments',
+      { owner_kind: 'vaccination', owner_id: own.id, blob_id: 'a'.repeat(64), name: 'x.pdf' },
+      bruno,
+    );
+    expect(attach.statusCode).toBe(403);
   });
   it('quem deixa de ser responsável sai do aviso', async () => {
     const next = await dose(p.clara, 'dengue-1');
@@ -227,6 +265,12 @@ describe('critério 8 e regra da saúde', () => {
       (await call('POST', '/vaccinations', { person_id: p.ana, vaccine: 'Gripe', applied_on: '2027-05-01' }, bruno))
         .statusCode,
     ).toBe(404);
+  });
+  it('sem a senha confirmada, a web recebe 403 health_locked', async () => {
+    const fresh = await house.web('ana');
+    const response = await call('GET', `/people/${p.davi}/vaccinations`, undefined, fresh);
+    expect(response.statusCode).toBe(403);
+    expect(response.json()).toMatchObject({ error: 'health_locked' });
   });
   it('o celular recebe só as carteiras que o usuário vê, e o evento do outro chega mascarado', async () => {
     const one = await ok('POST', '/vaccinations', {

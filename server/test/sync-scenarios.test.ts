@@ -24,9 +24,12 @@ beforeEach(async () => {
 });
 afterEach(() => house.app.close());
 
-// Só as mudanças de pessoa: criança com nascimento gera também as doses de vacina (F2.3).
+// Sem o que a casa deriva do nascimento de uma criança: doses de vacina, eventos e avisos (F2.3).
 const logSize = async () =>
-  Number((await database.db.query("select count(*) from change_log where entity = 'person'")).rows[0].count);
+  Number(
+    (await database.db.query("select count(*) from change_log where entity not in ('vaccination', 'event', 'reminder')"))
+      .rows[0].count,
+  );
 const idOf = async (name: string) =>
   (await database.db.query('select id from person where name = $1', [name])).rows[0].id as string;
 const phones = async (clockA?: () => number, clockB?: () => number) => ({

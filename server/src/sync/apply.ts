@@ -922,9 +922,11 @@ async function syncVaccineReminder(
     );
     return;
   }
-  const stale = current.recipient_user_ids.some((id) => !allowed.includes(id));
-  if (!stale && !(moved && current.recipient_user_ids.join() !== allowed.join())) return;
-  await houseUpdate(client, writer, 'reminder', current.id, { recipient_user_ids: allowed }, now);
+  // Quem deixou de poder sai; quem tinha sido tirado só volta se os responsáveis mudarem.
+  const kept = current.recipient_user_ids.filter((id) => allowed.includes(id));
+  const next = moved || !kept.length ? allowed : kept;
+  if ([...next].sort().join() === [...current.recipient_user_ids].sort().join()) return;
+  await houseUpdate(client, writer, 'reminder', current.id, { recipient_user_ids: next }, now);
   await grantAcks(client, writer, current.id, now);
 }
 
@@ -951,8 +953,10 @@ async function syncVaccineSchedule(
         return date ? [{ dose, date }] : [];
       })
       .sort((a, b) => a.date.localeCompare(b.date));
-    // A próxima de hoje em diante; sem ela, o evento que já existe fica no dia que passou.
-    const target = pending.find((one) => one.date >= today) ?? pending.find((one) => one.dose.event_id);
+    // A dose que passou da data mantém o evento dela (e os lembretes) até ser registrada; fora isso,
+    // vale a próxima de hoje em diante.
+    const overdue = pending.find((one) => one.dose.event_id && one.date < today);
+    const target = overdue ?? pending.find((one) => one.date >= today);
     for (const dose of group) {
       if (dose.event_id && dose.id !== target?.dose.id) {
         await dropHealthEvent(client, writer, 'vaccination', dose.id, dose.event_id, now);
@@ -994,9 +998,13 @@ async function reconcileVaccinations(
     wanted.delete(dose.calendar_key);
     if (dose.applied_on) continue;
     if (!want) {
-      // Com comprovante guardado (aplicação desfeita), a dose fica: apagar levaria o arquivo.
-      const files = await client.query('select 1 from attachment where owner_id = $1 and deleted_at is null', [dose.id]);
-      if (!files.rowCount) await erase(client, writer, 'vaccination', dose.id, now);
+      // Com local, lote ou comprovante guardado (aplicação desfeita), a dose fica: apagar os levaria.
+      const written = await client.query(
+        `select 1 from vaccination where id = $1 and (place is not null or lot is not null)
+         union all select 1 from attachment where owner_id = $1 and deleted_at is null`,
+        [dose.id],
+      );
+      if (!written.rowCount) await erase(client, writer, 'vaccination', dose.id, now);
       continue;
     }
     const changed = Object.entries(want).filter(([field, value]) => dose[field as keyof typeof want] !== value);
@@ -1016,6 +1024,8 @@ async function reconcileVaccinations(
 export async function reconcileAllVaccinations(db: pg.Pool, now: Date): Promise<boolean> {
   const { rows } = await db.query<{ id: string }>('select id from person where deleted_at is null order by id');
   let changed = false;
+  // O erro de uma pessoa não deixa as outras sem as doses.
+  let failure: unknown;
   for (const { id } of rows) {
     const client = await db.connect();
     try {
@@ -1029,11 +1039,12 @@ export async function reconcileAllVaccinations(db: pg.Pool, now: Date): Promise<
       await client.query('commit');
     } catch (error) {
       await client.query('rollback');
-      throw error;
+      failure ??= error;
     } finally {
       client.release();
     }
   }
+  if (failure) throw failure;
   return changed;
 }
 

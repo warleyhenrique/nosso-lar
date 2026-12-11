@@ -955,9 +955,13 @@ private fun HealthEventDetail(
             } else {
                 subject?.let { Text("De quem: ${shownName(it)}") }
                 instance.location?.let { Text("Local: $it") }
-                Text(
-                    "Este evento vem de ${if (event.sourceKind == "exam") "um exame" else "uma consulta"} e muda por lá.",
-                )
+                val source =
+                    when (event.sourceKind) {
+                        "exam" -> "um exame"
+                        "vaccination" -> "uma vacina"
+                        else -> "uma consulta"
+                    }
+                Text("Este evento vem de $source e muda por lá.")
             }
         }
     }
