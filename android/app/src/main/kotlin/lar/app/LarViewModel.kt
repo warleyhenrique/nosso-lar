@@ -141,6 +141,7 @@ data class HomeState(
     val professionals: List<LocalRow> = emptyList(),
     /** As consultas e os exames das pessoas que este celular vê. */
     val appointments: List<LocalRow> = emptyList(),
+    val vaccinations: List<LocalRow> = emptyList(),
     val exams: List<LocalRow> = emptyList(),
     /** Os arquivos que estão neste celular, pelo hash. */
     val localFiles: Map<String, LocalFile> = emptyMap(),
@@ -325,10 +326,15 @@ private fun watchHome(database: LarDatabase): Flow<HomeState> {
         combine(
             database.health().watchAppointments(),
             database.health().watchExams(),
+            dao.watchVaccinations(),
             dao.watchDeleting(),
-        ) { appointments, exams, deleting ->
-            appointments.map { it.toLocal() }.filterNot { it.id in deleting || it.text("person_id") in deleting } to
-                exams.map { it.toLocal() }.filterNot { it.id in deleting || it.text("person_id") in deleting }
+        ) { appointments, exams, vaccinations, deleting ->
+            fun alive(rows: List<LocalRow>) = rows.filterNot { it.id in deleting || it.text("person_id") in deleting }
+            Triple(
+                alive(appointments.map { it.toLocal() }),
+                alive(exams.map { it.toLocal() }),
+                alive(vaccinations.map { it.toLocal() }),
+            )
         }
     val kept = combine(papers, care, visits) { a, b, c -> Triple(a, b, c) }
     return combine(
@@ -345,6 +351,7 @@ private fun watchHome(database: LarDatabase): Flow<HomeState> {
             professionals = health.third,
             appointments = visited.first,
             exams = visited.second,
+            vaccinations = visited.third,
             attachments = stored.attachments,
             keepOffline = stored.marks,
             localFiles = stored.local,

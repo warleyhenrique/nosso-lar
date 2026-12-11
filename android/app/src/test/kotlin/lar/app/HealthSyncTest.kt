@@ -21,6 +21,7 @@ import lar.app.sync.SyncEngine
 import lar.app.sync.SyncStore
 import lar.app.sync.SyncTransport
 import lar.app.sync.UPSERT
+import lar.app.sync.VACCINATION
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -112,6 +113,29 @@ class HealthSyncTest {
     private val store = Memory()
     private val house = HealthHouse()
     private val engine = SyncEngine(store)
+
+    @Test
+    fun `vacinas - a dose chega da casa, a aplicacao sobe e o revoke apaga`() =
+        runTest {
+            house.incoming +=
+                upsert(
+                    VACCINATION,
+                    MARTA,
+                    "person_id" to text(DAVI),
+                    "vaccine" to text("BCG"),
+                    "due_on" to text("2022-11-05"),
+                )
+            engine.sync(house)
+            assertEquals("BCG", store.row(VACCINATION, MARTA)?.text("vaccine"))
+
+            engine.write(MARTA, mapOf("applied_on" to text("2022-11-06")), VACCINATION)
+            engine.sync(house)
+            assertEquals(VACCINATION, house.pushed.single().entity)
+
+            house.incoming += revoke(VACCINATION, MARTA)
+            engine.sync(house)
+            assertNull(store.row(VACCINATION, MARTA))
+        }
 
     @Test
     fun `ganhar permissao - a saude do Davi chega no pull seguinte`() =

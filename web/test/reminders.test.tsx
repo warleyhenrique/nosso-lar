@@ -29,6 +29,7 @@ type Case = {
   task?: object;
   completions?: object[];
   document?: object;
+  vaccinations?: object[];
   types?: object[];
   zone?: string;
   from: string;
@@ -86,6 +87,7 @@ describe('quando cada lembrete toca', () => {
       completions: (one.completions ?? []).map((fields, n) => ({ id: `c${n}`, task_id: 'item', ...fields }) as never),
       documents: one.document ? [{ id: 'item', person_ids: [ana.id], ...one.document } as never] : [],
       documentTypes: (one.types ?? []) as never,
+      vaccinations: (one.vaccinations ?? []).map((fields, n) => ({ id: n ? `v${n}` : 'item', person_id: ana.id, ...fields }) as never),
     });
     const found = firingsOf(mine, all, one.from, one.to, one.zone ?? 'America/Sao_Paulo');
     expect(found.map(({ key, at }) => ({ key, at }))).toEqual(one.expected);

@@ -333,6 +333,21 @@ data class PendingChange(
 
 @Dao
 interface SyncDao {
+    @Query("SELECT * FROM vaccination WHERE id = :id")
+    fun vaccination(id: String): VaccinationEntity?
+
+    @Upsert
+    fun save(vaccination: VaccinationEntity)
+
+    @Query("DELETE FROM vaccination WHERE id = :id")
+    fun deleteVaccination(id: String)
+
+    @Query("SELECT * FROM vaccination")
+    fun vaccinations(): List<VaccinationEntity>
+
+    @Query("SELECT * FROM vaccination ORDER BY id")
+    fun watchVaccinations(): Flow<List<VaccinationEntity>>
+
     @Query("SELECT * FROM person WHERE id = :id")
     fun person(id: String): PersonEntity?
 
@@ -687,6 +702,13 @@ class DocumentsMigration : AutoMigrationSpec {
     }
 }
 
+/** O app anterior pulou as doses, mas avançou o cursor: pede a casa toda de novo. */
+class VaccinesMigration : AutoMigrationSpec {
+    override fun onPostMigrate(db: SupportSQLiteDatabase) {
+        db.execSQL("DELETE FROM local_meta WHERE `key` = ?", arrayOf<Any>(MetaKeys.CURSOR))
+    }
+}
+
 @Database(
     entities = [
         LocalMeta::class,
@@ -717,8 +739,9 @@ class DocumentsMigration : AutoMigrationSpec {
         HealthProfessionalEntity::class,
         AppointmentEntity::class,
         ExamEntity::class,
+        VaccinationEntity::class,
     ],
-    version = 13,
+    version = 14,
     autoMigrations = [
         AutoMigration(from = 1, to = 2),
         AutoMigration(from = 2, to = 3),
@@ -732,6 +755,7 @@ class DocumentsMigration : AutoMigrationSpec {
         AutoMigration(from = 10, to = 11, spec = AttachmentsMigration::class),
         AutoMigration(from = 11, to = 12, spec = HealthMigration::class),
         AutoMigration(from = 12, to = 13, spec = VisitsMigration::class),
+        AutoMigration(from = 13, to = 14, spec = VaccinesMigration::class),
     ],
 )
 abstract class LarDatabase : RoomDatabase() {

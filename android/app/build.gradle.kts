@@ -79,6 +79,9 @@ tasks.withType<Test>().configureEach {
     val reminders = rootProject.projectDir.resolve("../contract/fixtures/reminders.json")
     systemProperty("lar.reminders", reminders.path)
     inputs.file(reminders)
+    val vaccines = rootProject.projectDir.resolve("../contract/fixtures/vaccines.json")
+    systemProperty("lar.vaccines", vaccines.path)
+    inputs.file(vaccines)
     inputs.dir("src/main/res")
     inputs.dir("src/main/assets")
 }

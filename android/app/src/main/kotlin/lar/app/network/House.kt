@@ -71,6 +71,7 @@ import lar.app.sync.TASK
 import lar.app.sync.TASK_COMPLETION
 import lar.app.sync.UPSERT
 import lar.app.sync.USER
+import lar.app.sync.VACCINATION
 import lar.app.today.AdminAlert
 import lar.app.update.Release
 import okhttp3.MediaType.Companion.toMediaType
@@ -155,6 +156,7 @@ private val ENTITIES =
         HEALTH_PROFESSIONAL,
         APPOINTMENT,
         EXAM,
+        VACCINATION,
     )
 private val OPS = setOf(UPSERT, DELETE, "revoke")
 

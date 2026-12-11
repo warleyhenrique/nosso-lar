@@ -266,6 +266,15 @@ describe('critério 8 e regra da saúde', () => {
         .statusCode,
     ).toBe(404);
   });
+  it('a leitura de fundo obedece à trava e não renova o prazo', async () => {
+    const web = await house.web('ana');
+    const unlock = { method: 'POST' as const, url: '/api/v1/session/health-unlock', headers: web };
+    await house.app.inject({ ...unlock, payload: { password: PASSWORD } });
+    house.clock.now += 10 * 60_000;
+    expect((await call('GET', `/people/${p.davi}/vaccinations?renew=false`, undefined, web)).statusCode).toBe(200);
+    house.clock.now += 6 * 60_000;
+    expect((await call('GET', `/people/${p.davi}/vaccinations?renew=false`, undefined, web)).statusCode).toBe(403);
+  });
   it('sem a senha confirmada, a web recebe 403 health_locked', async () => {
     const fresh = await house.web('ana');
     const response = await call('GET', `/people/${p.davi}/vaccinations`, undefined, fresh);

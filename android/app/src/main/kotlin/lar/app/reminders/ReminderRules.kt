@@ -17,6 +17,8 @@ import lar.app.documents.expiresOn
 import lar.app.documents.expiringText
 import lar.app.documents.noticeOf
 import lar.app.documents.peopleText
+import lar.app.health.pendingDate
+import lar.app.health.vaccineNotice
 import lar.app.people.ids
 import lar.app.people.shownName
 import lar.app.sync.LocalRow
@@ -104,6 +106,7 @@ data class ReminderData(
     val people: List<LocalRow> = emptyList(),
     val documents: List<LocalRow> = emptyList(),
     val documentTypes: List<LocalRow> = emptyList(),
+    val vaccinations: List<LocalRow> = emptyList(),
 )
 
 /** Uma ocorrência de um lembrete. */
@@ -241,10 +244,23 @@ private fun taskMoments(
     }
 }
 
+/** O aviso de vacina toca uma vez, às 09:00 do dia previsto (ADR 0042). */
+private fun vaccineMoments(
+    reminder: LocalRow,
+    data: ReminderData,
+): List<Moment> {
+    val dose = data.vaccinations.find { it.id == reminder.text("linked_id") } ?: return emptyList()
+    val date = pendingDate(dose, data.vaccinations) ?: return emptyList()
+    val at = instantOf(date, EXPIRY_TIME, reminder.zone())
+    val person = data.people.find { it.id == dose.text("person_id") }
+    return listOf(Moment(at, at, "${vaccineNotice(dose, person)} hoje", date))
+}
+
 private fun expiryMoments(
     reminder: LocalRow,
     data: ReminderData,
 ): List<Moment> {
+    if (reminder.text("linked_kind") == "vaccination") return vaccineMoments(reminder, data)
     val document = data.documents.find { it.id == reminder.text("linked_id") } ?: return emptyList()
     val expires = document.expiresOn() ?: return emptyList()
     val owners = documentPeople(document, data.people)

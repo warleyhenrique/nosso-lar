@@ -1,0 +1,55 @@
+{
+  "about": "Os chips de situação de uma dose de vacina. Os mesmos casos testam a web e o app.",
+  "today": "2027-06-10",
+  "cases": [
+    {
+      "name": "aplicada no ano",
+      "dose": { "calendar_key": "bcg", "due_on": "2017-07-21", "applied_on": "2027-05-21" },
+      "chips": [{ "status": "applied", "text": "aplicada em 21/05" }]
+    },
+    {
+      "name": "aplicada em outro ano",
+      "dose": { "calendar_key": "bcg", "due_on": "2017-07-21", "applied_on": "2017-07-22" },
+      "chips": [{ "status": "applied", "text": "aplicada em 22/07/2017" }]
+    },
+    {
+      "name": "atrasada",
+      "dose": { "calendar_key": "hpv", "due_on": "2027-06-09" },
+      "chips": [{ "status": "late", "text": "atrasada" }]
+    },
+    {
+      "name": "é hoje",
+      "dose": { "calendar_key": "hpv", "due_on": "2027-06-10" },
+      "chips": [{ "status": "planned", "text": "é hoje" }]
+    },
+    {
+      "name": "vence em breve",
+      "dose": { "calendar_key": "hpv", "due_on": "2027-06-22" },
+      "chips": [{ "status": "planned", "text": "em 12 dias" }]
+    },
+    {
+      "name": "trinta dias ainda é em breve",
+      "dose": { "calendar_key": "hpv", "due_on": "2027-07-10" },
+      "chips": [{ "status": "planned", "text": "em 30 dias" }]
+    },
+    {
+      "name": "prevista",
+      "dose": { "calendar_key": "dengue-1", "due_on": "2027-07-21" },
+      "chips": [{ "status": "planned", "text": "prevista para 21/07" }]
+    },
+    {
+      "name": "avulsa com próxima dose",
+      "dose": { "applied_on": "2027-05-01", "next_due_on": "2028-05-01" },
+      "chips": [
+        { "status": "applied", "text": "aplicada em 01/05" },
+        { "status": "planned", "text": "próxima: prevista para 01/05/2028" }
+      ]
+    },
+    {
+      "name": "avulsa com próxima encerrada por outra aplicação",
+      "dose": { "applied_on": "2026-05-01", "next_due_on": "2027-05-01" },
+      "others": [{ "applied_on": "2027-05-02" }],
+      "chips": [{ "status": "applied", "text": "aplicada em 01/05/2026" }]
+    }
+  ]
+}

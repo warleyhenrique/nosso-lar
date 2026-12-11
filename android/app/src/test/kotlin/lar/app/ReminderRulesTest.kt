@@ -74,6 +74,10 @@ class ReminderRulesTest {
                     tasks = listOfNotNull((case["task"] as? JsonObject)?.let { row("item", it) }),
                     completions = rows(case, "completions", "task_id", "item"),
                     documents = listOfNotNull((case["document"] as? JsonObject)?.let { row("item", it) }),
+                    vaccinations =
+                        (case["vaccinations"] as? JsonArray).orEmpty().mapIndexed { index, fields ->
+                            row(if (index == 0) "item" else "v$index", fields.jsonObject, "person_id" to text("p-ana"))
+                        },
                     documentTypes =
                         (case["types"] as? JsonArray).orEmpty().map { type ->
                             val fields = type.jsonObject

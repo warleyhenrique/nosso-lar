@@ -85,7 +85,7 @@ export function VisitsTab({
   const [appointments, setAppointments] = useState<Appointment[] | null>(null);
   const [exams, setExams] = useState<Exam[] | null>(null);
   const [editing, setEditing] = useState<Editing>(
-    open && open.personId === person.id ? { kind: open.kind, id: open.id } : null,
+    open && open.personId === person.id && open.kind !== 'vaccination' ? { kind: open.kind, id: open.id } : null,
   );
   const [saving, setSaving] = useState(false);
   const name = shownName(person);
@@ -502,7 +502,7 @@ function ExamForm({
 }
 
 /** Os arquivos de uma consulta ou de um exame. Abrir um resultado de exame entra no "Quem abriu". */
-function VisitFiles({
+export function VisitFiles({
   ownerKind,
   ownerId,
   fail,
@@ -510,7 +510,7 @@ function VisitFiles({
   onExpired,
   askResult,
 }: {
-  ownerKind: 'appointment' | 'exam';
+  ownerKind: 'appointment' | 'exam' | 'vaccination';
   ownerId: string;
   fail: (problem: ApiError) => void;
   onProblem: (message: string) => void;
@@ -588,10 +588,14 @@ function VisitFiles({
   if (!files) return null;
   return (
     <section aria-label="Arquivos" className="flex flex-col gap-3">
-      <h3 className="m-0 font-display text-title-md text-on-surface">{ownerKind === 'exam' ? 'Resultado' : 'Arquivos'}</h3>
+      <h3 className="m-0 font-display text-title-md text-on-surface">{ownerKind === 'exam' ? 'Resultado' : ownerKind === 'vaccination' ? 'Comprovante' : 'Arquivos'}</h3>
       {!files.length && (
         <p className="m-0 text-body-md text-on-surface-variant">
-          {ownerKind === 'exam' ? 'Nenhum resultado anexado. PDF, JPG ou PNG.' : 'Nenhum arquivo anexado (pedido, relatório). PDF, JPG ou PNG.'}
+          {ownerKind === 'exam'
+            ? 'Nenhum resultado anexado. PDF, JPG ou PNG.'
+            : ownerKind === 'vaccination'
+              ? 'Nenhum comprovante anexado (foto da carteira). PDF, JPG ou PNG.'
+              : 'Nenhum arquivo anexado (pedido, relatório). PDF, JPG ou PNG.'}
         </p>
       )}
       {files.map((file) => (

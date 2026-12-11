@@ -72,6 +72,7 @@ import type { CardDraft } from './health-rules';
 import { errorMessage, OFFLINE } from './messages';
 import { inUseText, visitsUsing } from './visit-rules';
 import type { VisitTarget } from './visit-rules';
+import { VaccinesTab } from './vaccines';
 import { VisitsTab } from './visits';
 import { shownName } from './people';
 import { cx, FOCUS } from './ui/cx';
@@ -329,7 +330,9 @@ function PersonHealth({
   onExpired: () => void;
   openVisit?: VisitTarget;
 }) {
-  const [tab, setTab] = useState<'profile' | 'visits'>(openVisit?.personId === person.id ? 'visits' : 'profile');
+  const [tab, setTab] = useState<'profile' | 'visits' | 'vaccines'>(
+    openVisit?.personId !== person.id ? 'profile' : openVisit.kind === 'vaccination' ? 'vaccines' : 'visits',
+  );
   const [detail, setDetail] = useState<Detail | null>(null);
   const [editing, setEditing] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -395,12 +398,20 @@ function PersonHealth({
           options={[
             { value: 'profile', label: 'Perfil' },
             { value: 'visits', label: 'Consultas e exames' },
+            { value: 'vaccines', label: 'Vacinas' },
           ]}
           value={tab}
           onChange={setTab}
         />
       )}
-      {full && tab === 'visits' ? (
+      {full && tab === 'vaccines' ? (
+        <VaccinesTab
+          person={person}
+          fail={fail}
+          onProblem={onProblem}
+          onExpired={onExpired}
+        />
+      ) : full && tab === 'visits' ? (
         <VisitsTab
           person={person}
           professionals={professionals}
@@ -409,7 +420,7 @@ function PersonHealth({
           fail={fail}
           onProblem={onProblem}
           onExpired={onExpired}
-          open={openVisit?.personId === person.id ? openVisit : undefined}
+          open={openVisit?.personId === person.id && openVisit.kind !== 'vaccination' ? openVisit : undefined}
         />
       ) : (
         <>

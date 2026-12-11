@@ -12,6 +12,7 @@ import type {
   ReminderAck,
   ServerAlert,
   Task,
+  Vaccination,
   TaskCompletion,
   User,
 } from './api';
@@ -40,6 +41,8 @@ export type TodayData = {
   acks: ReminderAck[];
   documents: FamilyDocument[];
   documentTypes: DocumentType[];
+  /** As doses por trás dos avisos de vacina. */
+  vaccinations?: Vaccination[];
   lists: List[];
   /** Os itens das listas de compras. */
   items: Map<string, ListItem[]>;

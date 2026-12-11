@@ -47,7 +47,9 @@ import lar.app.files.FileOps
 import lar.app.files.PHOTO
 import lar.app.health.HealthLock
 import lar.app.health.RESULT_OFFLINE
+import lar.app.health.VaccineStatus
 import lar.app.health.bloodText
+import lar.app.health.doseChips
 import lar.app.health.emergencyEntryOf
 import lar.app.health.hasNoOneInCharge
 import lar.app.health.professionalLine
@@ -183,6 +185,7 @@ internal fun HealthContent(
                     parts[0] == "profile" || !sees -> ""
                     parts[0] == "appt" -> "visits:${person?.id}:appointments"
                     parts[0] == "exam" -> "visits:${person?.id}:exams"
+                    parts[0] == "dose" -> "vaccines:${person?.id}"
                     parts[0] == "file" -> "${parts.getOrNull(3)}:${person?.id}:${parts.getOrNull(4)}"
                     else -> "profile:${person?.id}"
                 }
@@ -197,6 +200,12 @@ internal fun HealthContent(
         LaunchedEffect(jumpTo) {
             val asked = jumpTo?.split(':')
             if (asked != null && asked.size == 3) {
+                // A vacina abre a carteira, não o registro: um "Salvar" ali marcaria a dose como aplicada hoje.
+                if (asked[1] == "vaccination") {
+                    page = "vaccines:${asked[0]}"
+                    jumped()
+                    return@LaunchedEffect
+                }
                 val exam = asked[1] == "exam"
                 // O registro ainda não chegou do sync: abre a lista, não um formulário novo.
                 val known = (if (exam) state.exams else state.appointments).any { it.id == asked[2] }
@@ -231,6 +240,18 @@ internal fun HealthContent(
             parts[0] == "exam" ->
                 key(person.id, parts.getOrNull(2)) {
                     ExamPage(state, person, state.exams.find { it.id == parts.getOrNull(2) }, today, actions, go)
+                }
+            parts[0] == "vaccines" -> VaccinesPage(state, person, today, actions, go)
+            parts[0] == "dose" ->
+                key(person.id, parts.getOrNull(2)) {
+                    val asked = parts.getOrNull(2).orEmpty()
+                    val dose = state.vaccinations.find { it.id == asked }
+                    // A dose que sumiu pelo sync não pode virar o formulário de uma vacina nova.
+                    if (asked.isNotEmpty() && dose == null) {
+                        LaunchedEffect(page) { page = "vaccines:${person.id}" }
+                    } else {
+                        DosePage(state, person, dose, today, actions, go)
+                    }
                 }
             parts[0] == "file" -> OpenedFile(state, parts, actions, go)
             else -> ProfilePage(state, person, today, actions, go)
@@ -493,6 +514,25 @@ private fun ProfilePage(
                 },
             )
         }
+        Text("Vacinas", style = MaterialTheme.typography.titleMedium)
+        LarCard {
+            ListRow(
+                "Carteira de vacinação de $name",
+                Modifier.clickable(
+                    onClickLabel = "Abrir",
+                    role = Role.Button,
+                ) { go("vaccines:${person.id}") },
+                support = vaccinesLine(state, person.id, today),
+                trailing = {
+                    LarIcon(
+                        R.drawable.ms_chevron_right,
+                        null,
+                        Modifier.size(24.dp),
+                        MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                },
+            )
+        }
         Text("Restrições alimentares", style = MaterialTheme.typography.titleMedium)
         LarCard {
             ListRow(
@@ -522,7 +562,21 @@ private fun visitsLine(
     return "$appointments $consultas · $exams $exames"
 }
 
-/** Um arquivo de consulta ou exame aberto. Voltar leva à consulta ou ao exame de onde veio. */
+private fun vaccinesLine(
+    state: HomeState,
+    personId: String,
+    today: LocalDate,
+): String {
+    val mine = state.vaccinations.filter { it.text("person_id") == personId }
+    val chips = mine.flatMap { doseChips(it, mine, today) }
+    val late = chips.count { it.status == VaccineStatus.Late }
+    val applied = chips.count { it.status == VaccineStatus.Applied }
+    val atrasadas = if (late == 1) "atrasada" else "atrasadas"
+    val aplicadas = if (applied == 1) "aplicada" else "aplicadas"
+    return "$late $atrasadas · $applied $aplicadas"
+}
+
+/** Um arquivo de consulta, exame ou vacina aberto. Voltar leva à consulta ou ao exame de onde veio. */
 @Composable
 private fun OpenedFile(
     state: HomeState,

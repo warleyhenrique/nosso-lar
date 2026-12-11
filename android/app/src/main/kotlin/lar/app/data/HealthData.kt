@@ -57,6 +57,25 @@ data class HealthProfessionalEntity(
     val rejection: String?,
 )
 
+/** Uma dose de vacina. A esperada nasce na casa; a avulsa, em qualquer aparelho. */
+@Entity(tableName = "vaccination", indices = [Index(value = ["person_id"])])
+data class VaccinationEntity(
+    @PrimaryKey val id: String,
+    @ColumnInfo(name = "person_id") val personId: String,
+    val vaccine: String,
+    @ColumnInfo(name = "dose_label") val doseLabel: String?,
+    @ColumnInfo(name = "applied_on") val appliedOn: String?,
+    @ColumnInfo(name = "due_on") val dueOn: String?,
+    @ColumnInfo(name = "calendar_key") val calendarKey: String?,
+    val place: String?,
+    val lot: String?,
+    @ColumnInfo(name = "next_due_on") val nextDueOn: String?,
+    val versions: String,
+    val confirmed: String,
+    @ColumnInfo(name = "is_new") val isNew: Boolean,
+    val rejection: String?,
+)
+
 /** Uma consulta de uma pessoa. O evento da agenda (se futura) nasce na casa. */
 @Entity(tableName = "appointment", indices = [Index(value = ["person_id"])])
 data class AppointmentEntity(

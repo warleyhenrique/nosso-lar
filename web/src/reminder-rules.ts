@@ -4,6 +4,7 @@ import { HOME_ZONE } from './agenda-rules';
 import type {
   DocumentType,
   Event,
+  Vaccination,
   EventException,
   FamilyDocument,
   Group,
@@ -16,6 +17,7 @@ import type {
   TaskCompletion,
   User,
 } from './api';
+import { pendingDate } from './vaccine-rules';
 import { documentName, expiringText, noticeOf, peopleText } from './document-rules';
 import { shownName } from './people';
 import { addDays, expand, instantOf, occurrences, sameRule, wallOf } from './recurrence';
@@ -39,6 +41,8 @@ export type ReminderData = {
   tasks: Task[];
   completions: TaskCompletion[];
   documents?: FamilyDocument[];
+  /** As doses das pessoas dos avisos de vacina. */
+  vaccinations?: Vaccination[];
   documentTypes?: DocumentType[];
   people?: Person[];
 };
@@ -140,7 +144,23 @@ function taskMoments(reminder: Reminder, data: ReminderData, to: string): Moment
   });
 }
 
+/** O aviso de vacina toca uma vez, às 09:00 do dia previsto (ADR 0042). */
+function vaccineMoments(reminder: Reminder, data: ReminderData): Moment[] {
+  const all = data.vaccinations ?? [];
+  const dose = all.find((one) => one.id === reminder.linked_id);
+  const date = dose && pendingDate(dose, all);
+  if (!date) return [];
+  const at = instantOf(date, EXPIRY_TIME, reminder.timezone);
+  const person = data.people?.find((one) => one.id === dose.person_id);
+  return [{ key: at, at, title: `${vaccineNotice(dose, person)} hoje`, date }];
+}
+
+/** "Dengue · 1ª dose de Clara". */
+export const vaccineNotice = (dose: Vaccination, person: Person | undefined): string =>
+  [dose.vaccine, dose.dose_label].filter(Boolean).join(' · ') + (person ? ` de ${shownName(person)}` : '');
+
 function expiryMoments(reminder: Reminder, data: ReminderData): Moment[] {
+  if (reminder.linked_kind === 'vaccination') return vaccineMoments(reminder, data);
   const document = data.documents?.find((one) => one.id === reminder.linked_id);
   if (!document?.expires_on) return [];
   const expires = document.expires_on;
@@ -229,7 +249,7 @@ export function listing(data: ReminderData, userId: string, now: Date, zone: str
     .filter((one) => one.active && one.origin === 'manual' && !here.has(one.id))
     .flatMap((reminder) => firingsOf(reminder, data, to, far, zone).slice(0, 1))
     .sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
-  const items = new Set([...data.events, ...data.tasks, ...(data.documents ?? [])].map((one) => one.id));
+  const items = new Set([...data.events, ...data.tasks, ...(data.documents ?? []), ...(data.vaccinations ?? [])].map((one) => one.id));
   return {
     today: all.filter((line) => day(line) === today),
     tomorrow: all.filter((line) => day(line) === addDays(today, 1)),

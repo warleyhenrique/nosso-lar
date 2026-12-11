@@ -112,7 +112,7 @@ Regras do token:
 - "Lembrar por 30 dias" é uma caixa na tela de entrada, desmarcada por padrão. A sessão lembrada não fecha por ficar parada; fecha 30 dias depois de aberta.
 - Com `must_change_password`, a API só aceita ver a própria sessão, sair e trocar a senha (`403 password_change_required` no resto). Essa primeira troca não pede a senha atual; as outras pedem.
 - Trocar a senha encerra as outras sessões web da pessoa.
-- Saúde pede a senha de novo: abrir a área de saúde exige senha se a última confirmação (`health_unlocked_at`) tem mais de 15 min. Cada chamada de saúde que passa renova o prazo (15 min sem mexer na saúde).
+- Saúde pede a senha de novo: abrir a área de saúde exige senha se a última confirmação (`health_unlocked_at`) tem mais de 15 min. Cada chamada de saúde que passa renova o prazo (15 min sem mexer na saúde), menos a leitura que a tela faz sozinha (`?renew=false`: os avisos de vacina no Hoje e em Lembretes), que obedece à trava sem renovar.
 - Proteção contra CSRF: `SameSite=Strict` mais cabeçalho `X-Requested-With: lar` em toda chamada que muda dados.
 - Cabeçalhos: `Content-Security-Policy` sem scripts de fora, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`.
 - Sair encerra a sessão no servidor, não só no navegador.

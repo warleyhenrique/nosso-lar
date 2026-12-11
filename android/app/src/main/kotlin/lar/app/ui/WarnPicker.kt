@@ -67,10 +67,12 @@ internal fun warnable(state: HomeState): List<Pair<String, String>> =
 internal fun RecipientChips(
     state: HomeState,
     chosen: List<String>,
+    /** Só estes dá para avisar; nulo é qualquer um. */
+    only: Set<String>? = null,
     change: (List<String>) -> Unit,
 ) {
     FlowRow(horizontalArrangement = Arrangement.spacedBy(LarTheme.spacing.sm)) {
-        warnable(state).forEach { (id, name) ->
+        warnable(state).filter { only == null || it.first in only }.forEach { (id, name) ->
             val on = id in chosen
             LarFilterChip(name, on, { change(if (on) chosen - id else chosen + id) }, role = Role.Checkbox)
         }

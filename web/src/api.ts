@@ -750,3 +750,35 @@ export async function getExamAccessLog(examId: string): Promise<Result<AccessLog
   });
   return data ? { data } : failure(error);
 }
+
+export type Vaccination = components['schemas']['Vaccination'];
+export type VaccinationCreate = components['schemas']['VaccinationCreate'];
+export type VaccinationFields = components['schemas']['VaccinationFields'];
+
+/** `background`: a tela buscou sozinha, e isso não pode renovar a trava da saúde. */
+export async function listVaccinations(personId: string, background = false): Promise<Result<Vaccination[]>> {
+  const { data, error } = await client().GET('/people/{person_id}/vaccinations', {
+    params: { path: { person_id: personId }, ...(background && { query: { renew: false } }) },
+  });
+  return data ? { data } : failure(error);
+}
+
+export async function createVaccination(body: VaccinationCreate): Promise<Result<Vaccination>> {
+  const { data, error } = await client().POST('/vaccinations', { body });
+  return data ? { data } : failure(error);
+}
+
+export async function updateVaccination(id: string, body: VaccinationFields): Promise<Result<Vaccination>> {
+  const { data, error } = await client().PATCH('/vaccinations/{vaccination_id}', {
+    params: { path: { vaccination_id: id } },
+    body,
+  });
+  return data ? { data } : failure(error);
+}
+
+export async function deleteVaccination(id: string): Promise<ApiError | null> {
+  const { response, error } = await client().DELETE('/vaccinations/{vaccination_id}', {
+    params: { path: { vaccination_id: id } },
+  });
+  return response.ok ? null : failure(error).error;
+}

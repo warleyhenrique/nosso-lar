@@ -161,6 +161,38 @@
       "from": "2027-05-01T00:00:00.000Z",
       "to": "2027-08-01T00:00:00.000Z",
       "expected": []
+    },
+    {
+      "name": "vacina avisa uma vez, às 09:00 do dia previsto",
+      "reminder": { "origin": "expiry", "linked_kind": "vaccination" },
+      "vaccinations": [{ "vaccine": "Dengue", "calendar_key": "dengue-1", "due_on": "2027-07-21" }],
+      "from": "2027-05-01T00:00:00.000Z",
+      "to": "2028-08-01T00:00:00.000Z",
+      "expected": [{ "key": "2027-07-21T12:00:00.000Z", "at": "2027-07-21T12:00:00.000Z" }]
+    },
+    {
+      "name": "vacina aplicada não toca",
+      "reminder": { "origin": "expiry", "linked_kind": "vaccination" },
+      "vaccinations": [{ "vaccine": "Dengue", "calendar_key": "dengue-1", "due_on": "2027-07-21", "applied_on": "2027-07-01" }],
+      "from": "2027-05-01T00:00:00.000Z",
+      "to": "2028-08-01T00:00:00.000Z",
+      "expected": []
+    },
+    {
+      "name": "avulsa avisa na próxima dose",
+      "reminder": { "origin": "expiry", "linked_kind": "vaccination" },
+      "vaccinations": [{ "vaccine": "Gripe", "applied_on": "2027-05-02", "next_due_on": "2028-05-02" }],
+      "from": "2027-05-01T00:00:00.000Z",
+      "to": "2028-08-01T00:00:00.000Z",
+      "expected": [{ "key": "2028-05-02T12:00:00.000Z", "at": "2028-05-02T12:00:00.000Z" }]
+    },
+    {
+      "name": "próxima da avulsa encerrada por outra aplicação",
+      "reminder": { "origin": "expiry", "linked_kind": "vaccination" },
+      "vaccinations": [{ "vaccine": "Gripe", "applied_on": "2027-05-02", "next_due_on": "2028-05-02" }, { "vaccine": "gripe", "applied_on": "2027-06-01" }],
+      "from": "2027-05-01T00:00:00.000Z",
+      "to": "2028-08-01T00:00:00.000Z",
+      "expected": []
     }
   ]
 }

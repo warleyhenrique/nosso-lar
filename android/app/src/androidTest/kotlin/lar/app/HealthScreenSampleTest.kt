@@ -8,6 +8,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasSetTextAction
@@ -18,6 +19,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.io.PlatformTestStorageRegistry
@@ -63,6 +65,20 @@ private fun person(
     vararg more: Pair<String, JsonElement>,
 ) = row(id, "name" to text(name), "birth_date" to text(born), "color" to text("person-coral"), *more)
 
+private fun dose(
+    id: String,
+    vaccine: String,
+    label: String,
+    vararg fields: Pair<String, String>,
+) = row(
+    id,
+    "person_id" to text("p-davi"),
+    "vaccine" to text(vaccine),
+    "dose_label" to text(label),
+    "calendar_key" to text(id),
+    *fields.map { it.first to text(it.second) }.toTypedArray(),
+)
+
 private val family =
     HomeState(
         people =
@@ -107,6 +123,12 @@ private val family =
                     "title" to text("Plano Saúde Mais"),
                     "number" to text("0099 8877"),
                 ),
+            ),
+        vaccinations =
+            listOf(
+                dose("v-bcg", "BCG", "dose única", "due_on" to "2019-05-01", "applied_on" to "2019-05-02"),
+                dose("v-hpv", "HPV", "dose única", "due_on" to "2020-05-01"),
+                dose("v-d1", "Dengue", "1ª dose", "due_on" to "2029-05-01"),
             ),
         emergencyCards =
             listOf(
@@ -228,6 +250,18 @@ class HealthScreenSampleTest {
     }
 
     @Test
+    fun carteiraDeVacinacaoDoDavi() {
+        health()
+        compose.onNodeWithText("Davi").performClick()
+        compose.onNodeWithText("Carteira de vacinação de Davi").performScrollTo().performClick()
+        compose.onNodeWithText("Vacinas de Davi").assertIsDisplayed()
+        png("saude-vacinas.png")
+        compose.onNodeWithText("atrasada").performScrollTo().performClick()
+        compose.onNodeWithText("Registrar aplicação").assertIsDisplayed()
+        png("saude-vacina-registrar.png")
+    }
+
+    @Test
     fun formularioDaFichaGravaSoOQueMudou() {
         health()
         compose.onNodeWithText("Davi").performClick()
@@ -238,7 +272,8 @@ class HealthScreenSampleTest {
         png("saude-ficha-form.png")
         // Os campos de texto, de cima para baixo: alergias, condições.
         compose.onAllNodes(hasSetTextAction())[1].performScrollTo().performTextInput("asma")
-        compose.onNodeWithText("Salvar").performScrollTo().performClick()
+        // Com o teclado subindo, o toque às vezes cai fora do botão: aciona o clique direto.
+        compose.onNodeWithText("Salvar").performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
         compose.runOnIdle {
             assertEquals(1, saved.size, "gravações: $saved")
             val (id, fields, entity) = saved.single()

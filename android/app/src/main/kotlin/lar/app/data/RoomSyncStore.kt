@@ -39,6 +39,7 @@ import lar.app.sync.TAG
 import lar.app.sync.TASK
 import lar.app.sync.TASK_COMPLETION
 import lar.app.sync.USER
+import lar.app.sync.VACCINATION
 import java.util.concurrent.Callable
 
 object MetaKeys {
@@ -350,6 +351,38 @@ fun ExamEntity.toLocal(): LocalRow {
     return LocalRow(id, values, versionsOf(versions), parse(confirmed), isNew, rejection, EXAM)
 }
 
+fun VaccinationEntity.toLocal(): LocalRow {
+    val values = mutableMapOf<String, JsonElement>()
+    values.putText("person_id", personId)
+    values.putText("vaccine", vaccine)
+    values.putText("dose_label", doseLabel)
+    values.putText("applied_on", appliedOn)
+    values.putText("due_on", dueOn)
+    values.putText("calendar_key", calendarKey)
+    values.putText("place", place)
+    values.putText("lot", lot)
+    values.putText("next_due_on", nextDueOn)
+    return LocalRow(id, values, versionsOf(versions), parse(confirmed), isNew, rejection, VACCINATION)
+}
+
+private fun LocalRow.toVaccination() =
+    VaccinationEntity(
+        id = id,
+        personId = text("person_id").orEmpty(),
+        vaccine = text("vaccine").orEmpty(),
+        doseLabel = text("dose_label"),
+        appliedOn = text("applied_on"),
+        dueOn = text("due_on"),
+        calendarKey = text("calendar_key"),
+        place = text("place"),
+        lot = text("lot"),
+        nextDueOn = text("next_due_on"),
+        versions = versionsJson(versions),
+        confirmed = JsonObject(confirmed).toString(),
+        isNew = isNew,
+        rejection = rejection,
+    )
+
 private fun LocalRow.toAppointment() =
     AppointmentEntity(
         id = id,
@@ -607,6 +640,10 @@ fun LarDatabase.keepRole(role: String) =
                 dao.removeFor(it.id)
                 health.deleteExam(it.id)
             }
+            dao.vaccinations().forEach {
+                dao.removeFor(it.id)
+                dao.deleteVaccination(it.id)
+            }
         } else if (before == "child") {
             dao.clear(MetaKeys.CURSOR)
         }
@@ -623,6 +660,7 @@ fun SyncDao.reminderData(): ReminderData {
         acks = alive(acks().map { it.toLocal() }),
         events = alive(events().map { it.toLocal() }),
         exceptions = alive(exceptions().map { it.toLocal() }),
+        vaccinations = alive(vaccinations().map { it.toLocal() }),
         tasks = alive(tasks().map { it.toLocal() }),
         completions = alive(completions().map { it.toLocal() }),
         people = alive(people().map { it.toLocal() }),
@@ -866,6 +904,7 @@ class RoomSyncStore(
             HEALTH_PROFESSIONAL -> health.professional(id)?.toLocal()
             APPOINTMENT -> health.appointment(id)?.toLocal()
             EXAM -> health.exam(id)?.toLocal()
+            VACCINATION -> dao.vaccination(id)?.toLocal()
             else -> error("entidade desconhecida: $entity")
         }
 
@@ -893,6 +932,7 @@ class RoomSyncStore(
             HEALTH_PROFESSIONAL -> health.save(row.toProfessional())
             APPOINTMENT -> health.save(row.toAppointment())
             EXAM -> health.save(row.toExam())
+            VACCINATION -> dao.save(row.toVaccination())
             else -> error("entidade desconhecida: ${row.entity}")
         }
 
@@ -956,6 +996,10 @@ class RoomSyncStore(
             EXAM -> {
                 dropAttachmentsOf(id)
                 health.deleteExam(id)
+            }
+            VACCINATION -> {
+                dropAttachmentsOf(id)
+                dao.deleteVaccination(id)
             }
             else -> error("entidade desconhecida: $entity")
         }

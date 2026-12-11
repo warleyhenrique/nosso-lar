@@ -103,7 +103,7 @@ fun listing(
             .mapNotNull { reminder ->
                 firingsOf(reminder, data, to, far, zone).firstOrNull()?.let { ReminderLine(it, reminder) }
             }.sortedBy { it.firing.at }
-    val items = (data.events + data.tasks + data.documents).map { it.id }.toSet()
+    val items = (data.events + data.tasks + data.documents + data.vaccinations).map { it.id }.toSet()
     return ReminderListing(
         today = byDay[today].orEmpty(),
         tomorrow = byDay[today.plusDays(1)].orEmpty(),

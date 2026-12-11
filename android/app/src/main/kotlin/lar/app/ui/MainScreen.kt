@@ -76,14 +76,24 @@ fun MainScreen(
     // A consulta ou o exame que um evento de saúde da Agenda pediu: "pessoa:tipo:id".
     var visit by rememberSaveable { mutableStateOf<String?>(null) }
 
+    // O aviso de vacina é do mesmo tipo do de validade: o id diz se abre a carteira ou o documento.
     fun showDocument(id: String) {
-        document = id
-        more = "documents"
+        val dose = state.vaccinations.find { it.id == id }
+        if (dose != null) {
+            visit = "${dose.text("person_id")}:vaccination:$id"
+            more = "health"
+        } else if (state.documents.any { it.id == id }) {
+            document = id
+            more = "documents"
+        } else {
+            more = "reminders"
+        }
         tab = "more"
     }
     val askedDocument by model.openDocument.collectAsStateWithLifecycle()
-    LaunchedEffect(askedDocument) {
-        askedDocument?.let {
+    // Com o app recém-aberto, espera o banco chegar para saber o que o id é.
+    LaunchedEffect(askedDocument, state.userId) {
+        askedDocument?.takeIf { state.userId != null }?.let {
             showDocument(it)
             model.documentOpened()
         }

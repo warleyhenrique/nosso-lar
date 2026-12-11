@@ -31,6 +31,7 @@ import lar.app.data.MetaKeys
 import lar.app.data.RoomSyncStore
 import lar.app.data.reminderData
 import lar.app.health.lockTitle
+import lar.app.health.personLockTitle
 import lar.app.people.shownName
 import lar.app.sync.SyncEngine
 import lar.app.sync.SyncScheduler
@@ -197,11 +198,13 @@ object AlarmCenter {
             result.ring
                 .filterNot { firing ->
                     var shown = false
+                    val dose = data.vaccinations.find { it.id == firing.itemId }
                     val locked =
-                        if (firing.origin == FROM_EVENT) {
-                            lockTitle(data.events.find { it.id == firing.itemId }, data.people, day)
-                        } else {
-                            null
+                        when {
+                            firing.origin == FROM_EVENT ->
+                                lockTitle(data.events.find { it.id == firing.itemId }, data.people, day)
+                            dose != null -> personLockTitle(dose.text("person_id"), data.people, day)
+                            else -> null
                         }
                     safely { shown = Notifications.show(context, firing, names[firing.subjectId], locked) }
                     shown
