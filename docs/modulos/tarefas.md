@@ -115,7 +115,7 @@ No critério 1, "aparece em Hoje" é o bloco "Hoje" do agrupamento Por data; a t
 
 ## Fora desta fase
 
-- Arrastar tarefas na Semana, criar tarefa a partir de um aviso (backlog, `../roadmap.md`).
+- Arrastar tarefas na Semana (backlog, `../roadmap.md`). Criar tarefa a partir de um aviso de saúde é da F2.5 (`saude.md`).
 - Mudar só uma ocorrência de uma tarefa (a exceção do ADR 0009 é da agenda, F1.4); na tarefa há só "Pular esta".
 - Subtarefas, pontos ou recompensas para crianças, tempo estimado.
 - Pets como entidade (ADR 0030): o cuidado com o pet é tarefa comum.

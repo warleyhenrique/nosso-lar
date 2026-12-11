@@ -133,3 +133,7 @@ Episódios de febre, temperatura, peso e altura (F2.6 e F2.7) e, na F3, as outra
 ## Fase 4: criança com login
 
 A matriz acima já traz a coluna `child`. Na fase 4, o que muda é só que ela passa a ser usada: o admin cria o usuário da criança, define uma senha curta e pareia o celular.
+
+## Tarefa criada de um aviso de saúde (F2.5)
+
+A tarefa segue a linha Tarefas (todos os adultos a veem), mas o aviso de origem (`source_kind`, `source_id`) segue a regra da saúde: a API e o sync só o entregam a quem vê a saúde da pessoa, e a criança nunca. Por isso o título só diz qual é a vacina ou o exame quando todo adulto vê aquela saúde (`modulos/hoje.md`). O cartão "Remédios de hoje" mostra só as pessoas cuja saúde o usuário vê.

@@ -25,7 +25,7 @@ O Hoje é uma coluna de cartões (`../design/componentes.md`). Cada cartão só 
 
 | Ordem | Cartão | Conteúdo | Fase | Quem vê |
 |---|---|---|---|---|
-| 1 | Avisos | O que precisa de ação: notificações desligadas ou alarme exato negado (app), tarefas atrasadas, documentos vencendo e versão nova do app | F1 | Todos (cada um os seus) |
+| 1 | Avisos | O que precisa de ação: notificações desligadas ou alarme exato negado (app), versão nova do app, documentos vencendo, avisos de saúde (F2) e tarefas atrasadas | F1 | Todos (cada um os seus) |
 | 2 | Administração | Backup falhou, B2 acima de 10 GB, HD sem cópia há 7 dias, disco em 80%, teste de restauração atrasado (`../08-operacao.md`) | F1 | Só admin |
 | 3 | Agenda de hoje | Eventos de hoje da família, por hora, com os pontos das pessoas. Aniversários do dia no topo. No app, a marca "Agora" vem antes do próximo evento com horário | F1 | Todos |
 | 4 | Tarefas de hoje | Tarefas com prazo hoje, agrupadas por pessoa, com caixa de marcar | F1 | Todos |
@@ -33,7 +33,7 @@ O Hoje é uma coluna de cartões (`../design/componentes.md`). Cada cartão só 
 | 6 | Lembretes de hoje | O que ainda vai tocar hoje para mim, nos dois filtros | F1 | Todos |
 | 7 | Compras | Uma linha por lista de compras com itens para pegar ("Mercado: 4 itens"), com atalho | F1 | Todos |
 | 8 | Próximos dias | Eventos e aniversários de amanhã até daqui a 7 dias, com a placa do dia | F1 | Todos |
-| 9 | Remédios de hoje | Doses de hoje de quem eu cuido, com "Tomei" | F2 | Avisados |
+| 9 | Remédios de hoje | Doses de hoje das pessoas cuja saúde eu vejo, com "Tomei" e "Não tomou"; só quando há dose | F2 | Quem vê a saúde |
 | 10 | Alimentação | Calorias do dia contra a meta | F3 | O próprio |
 
 - Cada cartão mostra no máximo 3 linhas e "Ver tudo", que abre o módulo. Em Tarefas de hoje as 3 linhas são do cartão todo, ordenadas por quem faz, cada uma com o avatar. O cartão Administração mostra todos os seus avisos e não tem "Ver tudo".
@@ -62,6 +62,19 @@ O Hoje é uma coluna de cartões (`../design/componentes.md`). Cada cartão só 
 - Tarefas atrasadas seguem o filtro: com "Família", todas as que eu vejo; com "Só eu", as minhas. Aqui entram as de dias anteriores; a de hoje com a hora já passada fica em "Tarefas de hoje", marcada "Atrasada", para não aparecer duas vezes.
 - Primeiro os documentos, depois as tarefas. Passando de 3 linhas, "Ver tudo" abre o módulo da primeira que ficou de fora.
 - Documentos vencendo são os do cartão "Vencendo" de Documentos (dentro do aviso ou vencidos) **em que sou avisado no lembrete de validade**. O próprio documento aparece como "Sua CNH vence em 40 dias"; o de outra pessoa, como "RG de Clara vence em 20 dias" (como na notificação); o de várias pessoas, "Contrato de Ana e Bruno vence em 20 dias" ("Sua" só quando é só meu). O vencido diz "venceu". Lembrete pausado não tira o documento do cartão.
+
+### Avisos de saúde (F2.5)
+
+- Vacina atrasada (uma linha por vacina de cada pessoa, a dose pendente mais antiga já vencida) e exame "Pedido" há mais de 30 dias, depois dos documentos e antes das tarefas atrasadas. Ignoram "Só eu".
+- Cada linha tem "Criar tarefa"; com uma tarefa aberta daquele aviso, "Ver tarefa". A tarefa abre preenchida, com quem cria como "Quem faz". O título só diz o que é ("Dar a dose de [vacina] de [pessoa]", "Agendar [exame] de [pessoa]", com a etiqueta "saúde") quando todo adulto ativo vê a saúde da pessoa; senão é "Marcar consulta", sem etiqueta.
+- Tocar na linha abre o item em Saúde.
+
+### Remédios de hoje (F2.5)
+
+- Doses de hoje em ordem de hora, a partir da primeira em aberto ou esquecida (sem nenhuma, as três últimas). Remédio "se precisar" não entra. Ignora "Só eu".
+- A esquecida aparece em destaque ("Dose das 15:00 esquecida"). "Tomei" e "Não tomou" aparecem a partir de 30 minutos antes.
+- No app, o cartão não pede a trava de 15 minutos (como o "Tomei" da notificação); abrir o remédio pede. Com dose ou aviso de saúde à vista, a captura de tela fica bloqueada.
+- Na web, com a trava vencida, o cartão e os avisos de saúde somem e o resto do Hoje fica.
 
 ### Cartão Administração
 
@@ -130,5 +143,5 @@ O uso do disco é o medido no último backup. No app, sem conexão, o cartão mo
 
 ## Fora desta fase
 
-- Cartões de remédios (F2) e alimentação (F3).
+- Cartão de alimentação (F3).
 - Personalizar a ordem ou esconder cartões.

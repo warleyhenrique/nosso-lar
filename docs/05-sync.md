@@ -286,6 +286,11 @@ Cada um vira um teste automatizado (dois clientes simulados contra a API) e um r
 46. **Apagar uma pessoa de documento dividido.** O documento fica com as outras, o aviso passa à primeira que sobrou e os celulares recebem a lista nova. O documento só dela some.
 47. **App 250.** Cria e edita com `person_id` (vira `[person_id]`) e recebe `person_id`, a primeira pessoa, de um documento de duas; o documento dividido aparece só no grupo da primeira, e mudar "De quem" nele troca a lista por uma pessoa só.
 
+48. **Link com o aviso de saúde.** Quem passa a ser responsável recebe a tarefa de novo, com o aviso de origem; quem deixa de ser recebe o aviso como nulo e o apaga. O título não muda.
+49. **Tarefa de um aviso criada sem rede.** Entra com o link. Se a vacina ou o exame foi apagado enquanto esperava, entra sem ele.
+50. **Pessoa apagada com tarefa ligada.** A tarefa fica e perde o link.
+51. **Mudança de papel.** Quem vira criança apaga o link das tarefas; quem vira adulto recebe o que pode ver.
+
 ### Limites de "Este e os próximos"
 
 Dividir uma série são várias mudanças (evento novo, exceções, corte da antiga), e a casa aplica uma de cada vez:
