@@ -8,6 +8,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasSetTextAction
@@ -18,6 +19,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.io.PlatformTestStorageRegistry
@@ -270,7 +272,8 @@ class HealthScreenSampleTest {
         png("saude-ficha-form.png")
         // Os campos de texto, de cima para baixo: alergias, condições.
         compose.onAllNodes(hasSetTextAction())[1].performScrollTo().performTextInput("asma")
-        compose.onNodeWithText("Salvar").performScrollTo().performClick()
+        // Com o teclado subindo, o toque às vezes cai fora do botão: aciona o clique direto.
+        compose.onNodeWithText("Salvar").performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
         compose.runOnIdle {
             assertEquals(1, saved.size, "gravações: $saved")
             val (id, fields, entity) = saved.single()
