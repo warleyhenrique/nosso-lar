@@ -237,12 +237,16 @@ Um por pessoa, criado quando alguém abre a saúde dela pela primeira vez.
 | Avisados | Por padrão os responsáveis da criança, ou só o próprio adulto. Adulto não tem outro adulto como avisado (ADR 0019) |
 
 - A receita (anexo e validade) fica fora da F2; quem quiser guarda como Documento comum.
-- "Encerrar remédio" põe `ends_on = hoje`; o histórico de doses fica.
-- O remédio cria o lembrete `origin = medication` com os horários (`../07-lembretes.md`). Editar horário ou avisados ajusta o lembrete; apagar o remédio apaga lembrete e doses futuras. O histórico de doses já registradas segue o apagar da pessoa.
+- "Encerrar remédio" grava `ended_at` (o instante) e `ends_on = hoje`: nenhum horário depois dele toca, nem os de hoje. O histórico de doses fica.
+- O remédio cria o lembrete `origin = medication` com os horários (`../07-lembretes.md`). Editar horário ou avisados ajusta o lembrete; apagar o remédio apaga o lembrete, as marcas e as doses registradas. Antes de apagar, a tela diz: "Apaga também as N doses registradas. Para guardar o histórico, use Encerrar." (decisão de 11/12/2026).
+- Um remédio tem um lembrete só, a vida toda. Quem vê a saúde da pessoa vê o lembrete, mesmo fora dos avisados, para poder voltar a eles.
+- Mudar os responsáveis refaz os avisados com todos os que podem.
 
 ### Dose
 
 - Uma dose é cada horário de cada dia do remédio. Só se acrescenta (`taken`, `skipped`, `missed`).
+- Os horários não são gravados um a um: o celular, o site e a casa os calculam a partir do remédio. Grava-se só o que aconteceu.
+- `missed` só a casa grava, uma vez, 30 minutos depois do horário sem `taken` nem `skipped`. Um "Tomei" ou "Não tomou" posterior vale mais que ele.
 - Alarme, "Tomei" (funciona travado), "Adiar 10 min", reforço aos 30 minutos para todos os avisados, "esquecida", dois "Tomei" para a mesma dose: tudo como `../07-lembretes.md`. Esta spec não repete.
 - "Não tomou" registra `skipped`.
 - Remédio "se precisar": botão "Dei uma dose agora" registra `taken` com a hora; a tela mostra a última dose e o intervalo mínimo, se houver. Dar de novo antes do intervalo mínimo mostra o aviso "Faz 2 h da última. O intervalo é de 6 h." e pede confirmação.
@@ -250,7 +254,7 @@ Um por pessoa, criado quando alguém abre a saúde dela pela primeira vez.
 
 ### Ficha
 
-O cartão "Remédios em uso" da ficha de emergência mostra os remédios com início passado e fim futuro ou contínuo, só nome e dose.
+O cartão "Remédios em uso" da ficha de emergência mostra os remédios (inclusive os "se precisar") já começados, não encerrados e com fim hoje, futuro ou contínuo. Todo adulto vê, também na ficha de outro adulto, **só nome e dose** (decisão de 11/12/2026); a casa calcula a lista e não manda datas nem horários.
 
 ### Telas
 
@@ -275,10 +279,10 @@ O cartão "Remédios em uso" da ficha de emergência mostra os remédios com in�
 3. **Dado** ninguém marca em 30 minutos, **então** o reforço toca nos dois e a dose fica "esquecida" no Hoje e na tela do remédio.
 4. **Dado** Bruno sem rede, **então** o reforço toca nele mesmo depois do "Tomei" da Ana, com o aviso de talvez já ter sido dado.
 5. **Dado** dois "Tomei" para a mesma dose, **então** os dois ficam registrados e o histórico mostra os dois.
-6. **Dado** a Ana toma remédio dela, **então** só ela é avisada e Bruno não vê o remédio nem a dose; a tela de bloqueio mostra "Lembrete · Ana".
+6. **Dado** a Ana toma remédio dela, **então** só ela é avisada e Bruno não vê o remédio nem a dose, a não ser o nome e a dose na ficha dela; a tela de bloqueio mostra "Lembrete · Ana".
 7. **Dado** remédio "se precisar" com intervalo de 6 h e a última dose há 2 h, **então** a tela avisa e pede confirmação.
 8. **Dado** Ana encerra o remédio, **então** os lembretes futuros somem e o histórico fica.
-9. **Dado** Davi tem remédio em uso, **então** a ficha dele mostra nome e dose, e para o remédio da Ana ela só vê a ficha dela.
+9. **Dado** Davi tem remédio em uso, **então** a ficha dele mostra nome e dose; do remédio da Ana, Bruno vê na ficha dela só nome e dose.
 10. **Dado** a hora de um "Tomei" atrasado, **então** os horários seguintes continuam fixos no relógio.
 
 ## F2.5 — Hoje e tarefa a partir de um aviso
@@ -441,6 +445,6 @@ Vale para adultos e crianças. Reaproveita a `measurement` e o gráfico da febre
 - **F2.1:** resolvido no ADR 0044 (cópia só da ficha, em arquivo cifrado à parte, apagada ao desligar, no `revoke` e ao sair).
 - **F2.2:** resolvido: `access_log.kind = exam_file` no contrato e no modelo. Decisões menores tomadas no plano: o evento só nasce se a consulta é futura (mantém-se depois, mesmo no passado); o exame sai do evento ao deixar "Agendado" para qualquer outro estado; a criança com login vê os eventos de saúde de outros mascarados; quem não vê a saúde da pessoa não pode pôr "avisar" no compromisso; os eventos "saúde" que já existiam antes da F2.2 ficam como estão (não viram consultas). O profissional em uso por uma consulta ou exame responde `409 in_use`. Na web e no app (F2.2b): "Avisar" só aparece no detalhe do evento de saúde completo (e o app só o mostra depois que a casa cria o evento); voltar o exame para "Pedido" apaga a data agendada; `GET /attachments` sem `owner_id` não traz arquivo de saúde (a lista de Documentos não tropeça em `health_locked`) e a casa confere "avisar" também no evento de saúde; o app só registra a abertura do resultado do exame (a tela "Quem abriu" existe só na web); na tela de bloqueio, o alarme de evento de saúde de adulto mostra só "Lembrete · [nome]" (o Android só troca o título quando o usuário escolheu ocultar conteúdo sensível na tela de bloqueio; com "mostrar tudo" a plataforma exibe o título completo). Decisão do Warley (09/12/2026): a trava de 15 minutos não precisa mascarar o evento de saúde para o dono em `GET /events` nem na busca.
 - **F2.3:** resolvido: o calendário está em `server/src/modules/health/vaccination-calendar.ts` e em `saude-calendario-vacinal.md`, que o Warley confere antes de a fatia ficar "Pronta". Decisões menores tomadas no plano: só dose de hoje em diante ganha evento e aviso novo; a dose que passa da data mantém o evento dela até ser registrada, e só então nasce o da seguinte; a dose do calendário não se apaga; aplicação com data futura é recusada; a próxima dose de uma avulsa se encerra quando há aplicação mais nova da mesma vacina; o comprovante não entra no "Quem abriu"; dose pendente com comprovante guardado não é apagada ao recalcular.
-- **F2.4:** `min_interval_hours` e o estado `missed` são novos em relação ao modelo-resumo.
+- **F2.4:** resolvido: `min_interval_hours`, `missed` e `ended_at` estão no modelo. Decisões menores tomadas no plano: o reforço é um segundo toque com etiqueta própria e a mesma chave de ocorrência; "sem conexão" é o último sync ter falhado ou o último bom ter mais de 15 minutos; em viagem o horário toca na hora local, com a chave no fuso da casa; "fim depois do início" aceita o mesmo dia; remédios ficam fora da busca.
 - **F2.6:** se "Registrar" na notificação pode aceitar o valor digitado ali mesmo (resposta direta do Android) sem abrir o app, mantendo o PIN para o detalhe; e como o alarme repetido a cada 10 minutos convive com o modo "Não perturbe". O gráfico é um componente comum com o da F2.7.
 - **F2.7:** gravação do peso com três casas (bebê) e o encaixe com a F3 quando o Health Connect trouxer o mesmo tipo de medição (`source` e `hc_record_id` já existem).

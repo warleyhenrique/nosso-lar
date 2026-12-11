@@ -295,7 +295,7 @@ Para tarefa com repetição (F1.3b): `task_id`, `occurrence_date`, `done_by`, `d
 - **Um lembrete por item e por quem criou.** Cada adulto pode ter o seu aviso de um evento ou tarefa, porque só vê os que criou ou em que é avisado. O `created_by` sai na resposta e no pull, só para leitura: é como o cliente acha o dele.
 - Avisado que não existe mais sai da lista; sem nenhum, a mudança é recusada. Avisado novo precisa ser usuário ativo e poder ver o item.
 - Apagar o evento, a tarefa ou a pessoa de "sobre quem" apaga o lembrete e as marcas dele. Apagar uma pessoa a tira também dos avisados, e o lembrete que fica sem avisado é apagado.
-- `followup_minutes` (reforço de dose) entra na F2.
+- `followup_minutes` (reforço de dose) entra na F2.4: 30 no lembrete de remédio, gravado pela casa; nulo nos outros. Há um lembrete `medication` por remédio, com `id` UUIDv5 de `medication_reminder:<medication_id>` e `linked_kind = medication`.
 - No celular há ainda `scheduled_alarm`, só local: o que foi agendado ou já tocou.
 
 Lembretes `expiry` são criados pela API quando um documento ganha validade, um por documento, sem `created_by` e sem `lead_minutes`: a hora sai da validade e da antecedência. Detalhes em `07-lembretes.md`.
@@ -334,15 +334,15 @@ Lembretes `expiry` são criados pela API quando um documento ganha validade, um 
 
 | Entidade | Campos principais |
 |---|---|
-| `emergency_card` | `person_id` (único), `blood_type` (`A+` a `O-` ou `unknown`), `allergies`, `conditions`, `insurance_document_id`, `emergency_contacts` (até 5; cada item é `{person_id}` ou `{name, phone}`), `without_login`. Vai a todos os adultos, nunca a criança, e não recebe `revoke` por troca de responsável (ADR 0019, 0044). O `id` é UUIDv5 de `emergency_card:<person_id>`, para dois responsáveis que a criam sem rede caiam no mesmo registro (exceção à convenção v7) |
+| `emergency_card` | `person_id` (único), `blood_type` (`A+` a `O-` ou `unknown`), `allergies`, `conditions`, `insurance_document_id`, `emergency_contacts` (até 5; cada item é `{person_id}` ou `{name, phone}`), `without_login`, `medications` (só a casa grava: `name` e `dose` dos remédios em uso, F2.4). Vai a todos os adultos, nunca a criança, e não recebe `revoke` por troca de responsável (ADR 0019, 0044). O `id` é UUIDv5 de `emergency_card:<person_id>`, para dois responsáveis que a criam sem rede caiam no mesmo registro (exceção à convenção v7) |
 | `health_profile` | `person_id` (único), `diet_restrictions`; nas próximas fatias recebe o resto. Só vai a quem vê a saúde da pessoa e recebe `revoke`. O `id` é UUIDv5 de `health_profile:<person_id>` |
 | `health_professional` | `name`, `specialty`, `phone`, `location`, `person_ids` (pessoas a cujo perfil está ligado; ADR 0041). A API e o sync mostram só as pessoas cuja saúde quem pede vê; ao gravar, a casa mantém as ligações que quem grava não vê |
 | `appointment` | `person_id`, `professional_id`, `starts_at`, `reason` (até 200), `notes` (até 4000), `follow_up_of_id` (sem tela na F2), `event_id` (só a casa grava; não sincroniza). Duração fixa de 60 minutos no evento. Id sem repetição entre as tabelas |
 | `exam` | `person_id`, `name` (até 120), `status` (`requested`, `scheduled`, `done`, `result_received`), `requested_by_professional_id`, `appointment_id`, `scheduled_at` (obrigatório em `scheduled`), `requested_on` (data; hoje por padrão, para o chip "pedido há N dias"), `lab`, `event_id` (só a casa grava). Resultado como attachment (`owner_kind = exam`). `person_id` não muda depois de criado |
 | `event` (campos da F2.2) | `health_person_id`, `source_kind` (`appointment` \| `exam` \| `vaccination`) e `source_id`: só a casa grava, só de leitura para os clientes. O evento de saúde é derivado da consulta, do exame agendado ou da vacina pendente e não se edita na agenda. Quem não vê a saúde da pessoa recebe só `title` ("Compromisso · [nome]"), as datas, `timezone`, `participant_ids` e `health_person_id` |
 | `vaccination` | `person_id`, `vaccine`, `dose_label`, `applied_on` (nulo = dose esperada pendente), `due_on` e `calendar_key` (só a casa grava; `calendar_key` nulo = dose avulsa, ADR 0042), `place`, `lot`, `next_due_on` (só avulsa), `event_id` (só a casa; não sincroniza). Uma dose por pessoa e `calendar_key`. O evento tem `source_kind = vaccination`, um por vacina; o aviso é `reminder` `expiry` com `linked_kind = vaccination`, um por dose pendente |
-| `medication` | `person_id`, `name`, `dose`, `times` (horas do dia), `as_needed`, `min_interval_hours` (só "se precisar"), `starts_on`, `ends_on`, `continuous`, `prescribed_by_id`. Receita fica para depois (`modulos/saude.md`) |
-| `dose` (só acréscimo) | `medication_id`, `scheduled_at`, `status` (`taken`, `skipped`, `missed`), `by_user_id`, `at` |
+| `medication` | `person_id`, `name`, `dose`, `times` (horas do dia), `as_needed`, `min_interval_hours` (só "se precisar"), `starts_on`, `ends_on`, `continuous`, `prescribed_by_id`, `ended_at` (só o "Encerrar"). Exatamente um de `ends_on` e `continuous` (encerrado, fica o `ends_on`). Apagar apaga lembrete e doses. Receita fica para depois (`modulos/saude.md`) |
+| `dose` (só acréscimo) | `medication_id`, `scheduled_at`, `status` (`taken`, `skipped`, `missed`), `by_user_id` (nulo no `missed`), `at`. `scheduled_at` é nulo no "se precisar". O celular só grava `taken` e `skipped`, com a hora real (`at`); hora futura vira a da casa. `missed` é só da casa |
 
 ### F2.6 e F2.7: febre, peso e altura (ADR 0043)
 

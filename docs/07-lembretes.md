@@ -81,7 +81,7 @@ O canal "Lembretes" existe desde a F1.5, "Avisos" desde a F1.6 e "Remédios" vem
 
 | Ação | Onde | O que grava |
 |---|---|---|
-| **Tomei** | Dose | Um `dose` com `taken_at` e `reminder_ack` `done` |
+| **Tomei** | Dose | Um `dose` `taken` com a hora real (`at`) e `reminder_ack` `done` |
 | **Feito** | Lembrete comum | `reminder_ack` `done` (e conclui a tarefa, se a origem for tarefa) |
 | **Adiar 10 min** | Dose e lembrete comum | Nada sincroniza. Só agenda de novo neste celular |
 | **Dispensar** | Lembrete comum | `reminder_ack` `dismissed`, só para este usuário |
@@ -93,13 +93,17 @@ O canal "Lembretes" existe desde a F1.5, "Avisos" desde a F1.6 e "Remédios" vem
 O caso que mais importa: criança doente, dois responsáveis, remédio de 6 em 6 horas.
 
 1. Na hora da dose, o alarme toca em **todos os avisados**.
-2. O primeiro que tocar "Tomei" grava a dose. O celular dele sincroniza na hora.
+2. O primeiro que tocar "Tomei" grava a dose (e a marca `done` daquela ocorrência). O celular dele sincroniza na hora.
 3. A API recebe, numera e manda push aos celulares dos outros avisados.
 4. Os outros celulares acordam, puxam a mudança, veem o `done` para aquela ocorrência e **cancelam o alarme e a notificação**. A notificação vira "Tomado às 08:12 · Ana" por 1 h e some.
 5. Se ninguém tocar "Tomei" em **30 minutos** (`followup_minutes`), toca de novo em todos, com o texto "[nome] ainda não tomou o remédio das 08:00".
 6. Depois do reforço, a dose fica como **esquecida** no Hoje e na tela do remédio (estado de erro, ícone e texto), até alguém marcar "Tomei" (com a hora real) ou "Não tomou".
 
-Sem rede, o passo 4 não acontece: o reforço toca mesmo que alguém já tenha dado o remédio. É o comportamento esperado ("melhor tocar a mais"). A tela do reforço mostra "Sem conexão: talvez alguém já tenha dado. Confira antes."
+Sem rede, o passo 4 não acontece: o reforço toca mesmo que alguém já tenha dado o remédio. É o comportamento esperado ("melhor tocar a mais"). A tela do reforço mostra "Sem conexão: talvez alguém já tenha dado. Confira antes." quando o último sync falhou ou o último bom tem mais de 15 minutos.
+
+O reforço é um segundo toque da mesma ocorrência: a chave (`occurrence_at`) é a mesma, e um "Tomei" ou "Não tomou" fecha os dois. Uma ocorrência está fechada se há marca `done` **ou** dose `taken` ou `skipped` naquela chave.
+
+A casa grava `missed` 30 minutos depois do horário sem registro, uma vez só, e avisa por push quem vê a saúde da pessoa.
 
 Dois "Tomei" para a mesma dose: os dois `dose` ficam registrados. A tela mostra o primeiro, e o histórico mostra os dois, para que se perceba se o remédio foi dado duas vezes.
 

@@ -99,6 +99,8 @@ Um termo, um significado. Se um termo mudar aqui, muda no código, nos testes, n
 | **Receita** | `prescription` | Arquivo e validade da receita de um remédio. |
 | **Dose** | `dose` | Um horário de tomar um remédio e o que aconteceu: tomada, pulada ou esquecida. Só se acrescenta. |
 | **Tomei** | `taken` | Ação que registra a dose como tomada e para o alarme em todos os celulares avisados. |
+| **Encerrar remédio** | `ended_at` | Parar um remédio sem apagar o histórico: nenhum horário depois dele toca. |
+| **Dose esquecida** | `missed` | Dose sem "Tomei" nem "Não tomou" 30 minutos depois do horário. |
 | **Reforço** | `dose_followup` | Novo toque para todos os avisados quando uma dose não foi marcada em 30 minutos. |
 | **Histórico de acesso** | `access_log` | Registro de quem abriu (ou baixou para manter offline) qual exame ou arquivo de documento, de qual celular ou da web, e quando. Aparece como "Quem abriu". |
 

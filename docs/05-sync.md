@@ -161,6 +161,8 @@ O servidor só manda a cada celular o que o usuário daquele celular pode ver. A
 - Push dos lembretes: acorda os celulares de quem criou e dos avisados, inclusive dos que saíram. "Dispensar" acorda só os outros celulares de quem dispensou.
 - Teste obrigatório: para cada linha da matriz de permissões, um teste de pull que confirma que o item vai ou não vai.
 
+**Remédios (F2.4).** `medication` e `dose` seguem a regra da saúde. O lembrete de remédio vai aos avisados e a quem vê a saúde da pessoa. O remédio sobe antes do lembrete e das doses. Dose de remédio apagado responde `deleted`. A ficha leva a todos os adultos só nome e dose dos remédios em uso, calculados pela casa (ao gravar o remédio e na virada do dia).
+
 **Vacinas (F2.3).** `vaccination` segue a regra da saúde, como consulta e exame: só o celular de quem vê a pessoa a recebe, com o comprovante; mudar os responsáveis manda `grant` ou `revoke`. O celular não cria dose esperada: só registra a aplicação e doses avulsas. A casa acerta doses, evento e aviso ao gravar a pessoa ou a dose, ao subir e uma vez por dia.
 
 ## Arquivos

@@ -102,6 +102,8 @@ Compartilhar a saúde entre adultos não existe ainda (ADR 0019).
 
 ### Agenda e saúde
 
+O remédio, as doses e o lembrete dele são da saúde da pessoa: só o dono e os responsáveis veem e gravam; os outros recebem `404`. A exceção é a ficha de emergência, que mostra a todos os adultos o nome e a dose dos remédios em uso, e nada mais.
+
 As doses de vacina, o comprovante e o aviso delas são da saúde da pessoa: só o dono e os responsáveis veem, gravam e são avisados; os outros recebem `404`.
 
 Consulta, exame agendado e vacina prevista viram eventos com a etiqueta "saúde" e o campo `health_person_id` preenchido.
