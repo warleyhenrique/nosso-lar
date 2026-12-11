@@ -68,6 +68,7 @@ const ORIGINS: Record<Reminder['origin'], { text: string; icon: IconName }> = {
   manual: { text: '', icon: 'reminder' },
   event: { text: 'da agenda', icon: 'agenda' },
   task: { text: 'da tarefa', icon: 'tasks' },
+  medication: { text: 'do remédio', icon: 'pill' },
 };
 
 /** O aviso de vacina é do tipo `expiry`, como o de validade, mas diz de onde vem. */

@@ -77,12 +77,12 @@ Spec escrita em `modulos/saude.md` (09/12/2026). Decidido: dono e responsáveis 
 | F2.1 | **Perfil, profissionais e ficha de emergência**, com impressão em A4 e ficha sem login | `modulos/saude.md` | Critérios 1 a 10 da F2.1 passam; o Warley abre a ficha do Davi sem conexão | Aguardando teste |
 | F2.2 | **Consultas e exames**, com eventos de saúde mascarados na agenda | `modulos/saude.md` | Critérios 1 a 9 da F2.2 passam | Aguardando teste |
 | F2.3 | **Vacinas**: carteira, calendário nacional, aviso de atraso, impressão | `modulos/saude.md`, ADR 0042 | Critérios 1 a 8 da F2.3 passam e o Warley confere a tabela contra a Instrução Normativa em vigor | Aguardando teste |
-| F2.4 | **Remédios, doses e reforço**; remédio "se precisar" | `modulos/saude.md`, `07-lembretes.md` | Critérios 1 a 10 da F2.4 passam; o alarme toca nos dois celulares em modo avião | Pendente |
+| F2.4 | **Remédios, doses e reforço**; remédio "se precisar" | `modulos/saude.md`, `07-lembretes.md` | Critérios 1 a 10 da F2.4 passam; o alarme toca nos dois celulares em modo avião | Em andamento |
 | F2.5 | **Hoje e tarefa a partir de um aviso** | `modulos/saude.md`, `modulos/hoje.md` | Critérios 1 a 5 da F2.5 passam | Pendente |
 | F2.6 | **Episódio de febre**: medições, alerta de medir a cada X minutos, gráfico com a hora dos remédios, histórico (ADR 0043) | `modulos/saude.md`, `07-lembretes.md` | Critérios 1 a 11 da F2.6 passam; o alarme de medir toca nos dois celulares em modo avião | Pendente |
 | F2.7 | **Peso e altura** de adultos e crianças, registro manual, gráfico e histórico (ADR 0043) | `modulos/saude.md` | Critérios 1 a 7 da F2.7 passam | Pendente |
 
-Uma fatia por vez, na ordem. Com o sim do Warley em 10/12/2026, a F2.3 começou antes de a F2.1 e a F2.2 serem marcadas como prontas. A F2.6 só começa com a F2.4 pronta. A F2.1 pede, antes de codar, o desenho da ficha sem login com o banco cifrado (`modulos/saude.md`, "Pontos para o plano").
+Uma fatia por vez, na ordem. Com o sim do Warley em 10/12/2026, a F2.3 começou antes de a F2.1 e a F2.2 serem marcadas como prontas; em 11/12/2026, do mesmo jeito, a F2.4 começou com a F2.1 a F2.3 em teste. A F2.6 só começa com a F2.4 pronta. A F2.1 pede, antes de codar, o desenho da ficha sem login com o banco cifrado (`modulos/saude.md`, "Pontos para o plano").
 
 ## F3 — Medições e alimentação
 

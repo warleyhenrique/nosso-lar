@@ -17,6 +17,8 @@ import { EVENT_FIELDS, EXCEPTION_FIELDS } from '../permissions/events.js';
 import {
   APPOINTMENT_FIELDS,
   VACCINATION_FIELDS,
+  MEDICATION_FIELDS,
+  DOSE_FIELDS,
   canSeeEmergencyCard,
   canSeeHealth,
   canSeeHealthEvent,
@@ -117,6 +119,8 @@ export async function syncRoutes(app: FastifyInstance, { db, now, contract }: Op
         vaccination: request.compileValidationSchema(
           requestSchema(contract, '/vaccinations/{vaccination_id}', 'patch'),
         ),
+        medication: request.compileValidationSchema(requestSchema(contract, '/medications/{medication_id}', 'patch')),
+        dose: request.compileValidationSchema(requestSchema(contract, '/doses', 'post')),
       };
 
       // Quem vê cada mudança aceita, para o push.
@@ -233,7 +237,10 @@ export async function syncRoutes(app: FastifyInstance, { db, now, contract }: Op
         document: DOCUMENT_FIELDS as readonly string[],
         attachment: ATTACHMENT_FIELDS as readonly string[],
         keep_offline: KEEP_OFFLINE_FIELDS as readonly string[],
-        emergency_card: EMERGENCY_CARD_FIELDS as readonly string[],
+        // `medications` é só de leitura: quem grava é a casa.
+        emergency_card: [...EMERGENCY_CARD_FIELDS, 'medications'] as readonly string[],
+        medication: MEDICATION_FIELDS as readonly string[],
+        dose: DOSE_FIELDS as readonly string[],
         health_profile: HEALTH_PROFILE_FIELDS as readonly string[],
         health_professional: HEALTH_PROFESSIONAL_FIELDS as readonly string[],
         appointment: APPOINTMENT_FIELDS as readonly string[],
@@ -265,7 +272,7 @@ export async function syncRoutes(app: FastifyInstance, { db, now, contract }: Op
       const mine = me.role === 'child' ? await mineOf(db, me.user_id) : null;
       // Quem vê a saúde de quem: carregado uma vez por página, só se ela traz perfil ou profissional.
       const healthEntity = (name: string) =>
-        name === 'health_profile' || name === 'health_professional' || name === 'appointment' || name === 'exam' || name === 'vaccination';
+        name === 'health_profile' || name === 'health_professional' || name === 'appointment' || name === 'exam' || name === 'vaccination' || name === 'medication' || name === 'dose';
       const people = new Map<string, HealthPerson & { name: string; nickname: string | null }>();
       const healthRow = (entry: { entity: string; entity_id: string }) => {
         const row = byId.get(`${entry.entity}:${entry.entity_id}`) as
@@ -273,7 +280,8 @@ export async function syncRoutes(app: FastifyInstance, { db, now, contract }: Op
           | undefined;
         return Boolean(row?.health_person_id || row?.health_owner_person_id);
       };
-      if (entries.some((entry) => healthEntity(entry.entity) || healthRow(entry))) {
+      const reminds = (name: string) => name === 'reminder' || name === 'reminder_ack';
+      if (entries.some((entry) => healthEntity(entry.entity) || reminds(entry.entity) || healthRow(entry))) {
         const rows = await db.query<HealthPerson & { name: string; nickname: string | null }>(
           'select id, guardian_user_ids, name, nickname from person',
         );
@@ -282,6 +290,12 @@ export async function syncRoutes(app: FastifyInstance, { db, now, contract }: Op
       const seesHealthOf = (personId: string) => {
         const person = people.get(personId);
         return Boolean(person) && me.role !== 'child' && canSeeHealth(me, person!);
+      };
+      // O lembrete de remédio e as marcas vão também a quem vê a saúde da pessoa (docs/05-sync.md).
+      const reaches = (reminder: SyncRow & Audienced) => {
+        const { origin, subject_person_id: personId } = reminder as SyncRow &
+          Audienced & { origin?: string; subject_person_id?: string | null };
+        return canSeeReminder(me.user_id, reminder) || (origin === 'medication' && !!personId && seesHealthOf(personId));
       };
       const revoked = (base: { seq: number; entity: string; entity_id: string }) =>
         [{ ...base, op: 'revoke', fields: {}, versions: {} }] as Incoming[];
@@ -313,7 +327,7 @@ export async function syncRoutes(app: FastifyInstance, { db, now, contract }: Op
           return entry.op === 'grant' ? [{ ...base, op: 'revoke', fields: {}, versions: {} }] : [];
         }
         if (entry.entity === 'emergency_card' && entry.op === 'grant' && !row.deleted_at) {
-          entryFields = EMERGENCY_CARD_FIELDS.filter((field) => row.versions[field] !== undefined);
+          entryFields = [...EMERGENCY_CARD_FIELDS, 'medications'].filter((field) => row.versions[field] !== undefined);
         }
         let healthPeopleSeen: string[] | null = null;
         if (healthEntity(entry.entity)) {
@@ -338,7 +352,11 @@ export async function syncRoutes(app: FastifyInstance, { db, now, contract }: Op
                       ? EXAM_FIELDS
                       : entry.entity === 'vaccination'
                         ? [...VACCINATION_FIELDS, 'due_on', 'calendar_key']
-                      : HEALTH_PROFESSIONAL_FIELDS
+                        : entry.entity === 'medication'
+                          ? MEDICATION_FIELDS
+                          : entry.entity === 'dose'
+                            ? DOSE_FIELDS
+                            : HEALTH_PROFESSIONAL_FIELDS
               ) as readonly string[];
               entryFields = all.filter((field) => row.versions[field] !== undefined);
             }
@@ -373,14 +391,14 @@ export async function syncRoutes(app: FastifyInstance, { db, now, contract }: Op
         // Lembrete é de quem criou e dos avisados, adulto ou não. Quem deixa de ver o apaga.
         if (entry.entity === 'reminder' && !row.deleted_at) {
           const moved = entry.op === 'grant' || entry.fields.includes('recipient_user_ids');
-          if (!canSeeReminder(me.user_id, row as SyncRow & Audienced)) {
+          if (!reaches(row as SyncRow & Audienced)) {
             return moved ? [{ ...base, op: 'revoke', fields: {}, versions: {} }] : [];
           }
           if (moved) entryFields = REMINDER_FIELDS.filter((field) => row.versions[field] !== undefined);
         }
         if (entry.entity === 'reminder_ack' && !row.deleted_at) {
           const ack = row as SyncRow & Audienced & { action: string; user_id: string };
-          if (!canSeeReminder(me.user_id, ack)) return [];
+          if (!reaches(ack)) return [];
           if (ack.action === 'dismissed' && ack.user_id !== me.user_id) return [];
           if (entry.op === 'grant') entryFields = ACK_FIELDS.filter((field) => row.versions[field] !== undefined);
         }

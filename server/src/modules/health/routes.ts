@@ -72,9 +72,10 @@ export async function healthRoutes(app: FastifyInstance, { db, now, contract }: 
       updated_at: Date;
       insurance_title: string | null;
       insurance_number: string | null;
+      medications: NonNullable<Card['medications']>;
     }>(
       `select c.id, c.blood_type, c.allergies, c.conditions, c.insurance_document_id, c.emergency_contacts,
-         c.without_login, c.updated_at, d.title as insurance_title, d.number as insurance_number
+         c.without_login, c.medications, c.updated_at, d.title as insurance_title, d.number as insurance_number
        from emergency_card c left join document d on d.id = c.insurance_document_id and d.deleted_at is null
        where c.person_id = $1 and c.deleted_at is null`,
       [personId],
@@ -94,6 +95,7 @@ export async function healthRoutes(app: FastifyInstance, { db, now, contract }: 
       }),
       emergency_contacts: row.emergency_contacts,
       without_login: row.without_login,
+      ...(row.medications.length && { medications: row.medications }),
       updated_at: row.updated_at.toISOString(),
     };
   };
