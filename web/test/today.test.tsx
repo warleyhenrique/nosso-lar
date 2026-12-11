@@ -53,7 +53,7 @@ beforeEach(() => {
   reminders = [laundry];
   events = [];
   people = [ana, bruno];
-  links = { agenda: vi.fn(), tasks: vi.fn(), reminders: vi.fn(), lists: vi.fn(), documents: vi.fn(), add: vi.fn() };
+  links = { agenda: vi.fn(), tasks: vi.fn(), reminders: vi.fn(), lists: vi.fn(), documents: vi.fn(), vaccine: vi.fn(), add: vi.fn() };
   vi.stubGlobal('fetch', async (request: Request) => {
     calls.push(request.clone());
     const path = new URL(request.url).pathname;

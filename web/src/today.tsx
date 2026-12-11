@@ -24,6 +24,8 @@ import { HOME_ZONE } from './agenda-rules';
 import { DayTile, IconTile, LarButton, LarCard, ListRow, MarkButton, Notice, PageHeader, Segmented, Snackbar } from './components';
 import { errorMessage, OFFLINE } from './messages';
 import { Avatar, shownName } from './people';
+import type { VisitTarget } from './visit-rules';
+import { warnedDoses } from './vaccines';
 import type { Line } from './reminder-rules';
 import { wallOf } from './recurrence';
 import { dueText, homeToday, markFields, overdue } from './task-rules';
@@ -51,6 +53,8 @@ export type TodayLinks = {
   reminders: () => void;
   lists: (listId?: string) => void;
   documents: (documentId?: string) => void;
+  /** A dose na carteira de vacinação. */
+  vaccine: (target: VisitTarget) => void;
   add: (kind: AddKind, shoppingListId?: string) => void;
 };
 
@@ -125,15 +129,18 @@ export function TodayScreen({ me, onExpired, links }: { me: Me; onExpired: () =>
           silent = true;
           return null;
         });
-      const [found, status] = await Promise.all([
+      const [found, status, warned] = await Promise.all([
         Promise.all(shopping.map((list) => quiet(listItems(list.id)))),
         isAdmin ? quiet(getServerStatus()) : null,
+        quiet(warnedDoses(reminders.data!)),
       ]);
       if (wanted.current !== mine) return;
       // O que falhar aqui não deixa o Hoje em branco: o resto aparece, com o aviso.
       // Uma lista apagada no meio da busca só sai do cartão.
       const wrong =
-        found.find((result) => result?.error && result.error.error !== 'not_found')?.error ?? status?.error;
+        found.find((result) => result?.error && result.error.error !== 'not_found')?.error ??
+        status?.error ??
+        warned?.problem;
       setData({
         userId: me.user_id,
         users: users.data!,
@@ -147,6 +154,7 @@ export function TodayScreen({ me, onExpired, links }: { me: Me; onExpired: () =>
         acks: acks.data!,
         documents: documents.data!,
         documentTypes: types.data!,
+        vaccinations: warned?.doses ?? [],
         lists: lists.data!,
         items: new Map(shopping.map((list, index) => [list.id, found[index]?.data ?? []])),
       });
@@ -264,8 +272,9 @@ export function TodayScreen({ me, onExpired, links }: { me: Me; onExpired: () =>
     );
 
   function openReminder(line: Line) {
-    const { origin, linked_id: item } = line.reminder;
-    if (origin === 'event') links.agenda(item, line.date);
+    const { origin, linked_id: item, linked_kind: kind, subject_person_id: person } = line.reminder;
+    if (kind === 'vaccination') links.vaccine({ personId: person!, kind: 'vaccination', id: item! });
+    else if (origin === 'event') links.agenda(item, line.date);
     else if (origin === 'task') links.tasks(item);
     else if (origin === 'expiry') links.documents(item);
     else links.reminders();

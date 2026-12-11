@@ -1,7 +1,7 @@
 // Carteira de vacinação na web (F2.3, docs/modulos/saude.md). Sem tela no Stitch: só componentes do kit.
 import { useCallback, useEffect, useState } from 'react';
 import { createVaccination, deleteVaccination, listVaccinations, updateVaccination } from './api';
-import type { ApiError, Person, Vaccination } from './api';
+import type { ApiError, Person, Reminder, Vaccination } from './api';
 import {
   ConfirmDialog,
   FilterChips,
@@ -102,6 +102,8 @@ export function VaccinesTab({
             <div className="flex flex-wrap items-center gap-2">
               <a
                 href={`/saude/${person.id}/vacinas/imprimir`}
+                target="_blank"
+                rel="noreferrer"
                 className={cx('rounded-full px-3 py-2 text-label-lg text-primary hover:bg-surface-container', FOCUS)}
               >
                 Imprimir carteira de vacinação
@@ -325,4 +327,23 @@ function DoseForm({
       )}
     </div>
   );
+}
+
+/**
+ * As doses por trás dos avisos de vacina, para Lembretes e Hoje. As doses são saúde: com a trava
+ * vencida (`locked`), o resto da tela continua.
+ */
+export async function warnedDoses(
+  reminders: Reminder[],
+): Promise<{ doses: Vaccination[]; locked: boolean; problem?: ApiError }> {
+  const ids = reminders.flatMap((one) =>
+    one.linked_kind === 'vaccination' && one.subject_person_id ? [one.subject_person_id] : [],
+  );
+  const cards = await Promise.all([...new Set(ids)].map((personId) => listVaccinations(personId)));
+  return {
+    doses: cards.flatMap((one) => one.data ?? []),
+    locked: cards.some((one) => one.error?.error === 'health_locked'),
+    // Quem deixou de ver a saúde de alguém recebe 404: o aviso só sai da lista.
+    problem: cards.map((one) => one.error).find((one) => one && one.error !== 'health_locked' && one.error !== 'not_found'),
+  };
 }

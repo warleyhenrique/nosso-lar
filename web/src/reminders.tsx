@@ -14,7 +14,6 @@ import {
   listPeople,
   listReminderAcks,
   listReminders,
-  listVaccinations,
   listTaskCompletions,
   listTasks,
   listUsers,
@@ -52,6 +51,7 @@ import type { VisitTarget } from './visit-rules';
 import { documentName, peopleText } from './document-rules';
 import type { Line, ManualDraft, ReminderData } from './reminder-rules';
 import { RepeatFields } from './repeat';
+import { warnedDoses } from './vaccines';
 import { dueText, homeToday, markFields } from './task-rules';
 import { cx, FOCUS } from './ui/cx';
 import { Recipients } from './warn-fields';
@@ -70,7 +70,16 @@ const ORIGINS: Record<Reminder['origin'], { text: string; icon: IconName }> = {
   task: { text: 'da tarefa', icon: 'tasks' },
 };
 
+/** O aviso de vacina é do tipo `expiry`, como o de validade, mas diz de onde vem. */
+const originOf = (reminder: Reminder): { text: string; icon: IconName } =>
+  reminder.linked_kind === 'vaccination' ? { text: 'carteira de vacinação', icon: 'health' } : ORIGINS[reminder.origin];
+
 const myZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone || HOME_ZONE;
+
+function healthUsers(personId: string, data: Data): User[] {
+  const guardians = data.people.find((one) => one.id === personId)?.guardian_user_ids ?? [];
+  return data.users.filter((user) => user.person_id === personId || guardians.includes(user.id));
+}
 
 export function RemindersScreen({
   me,
@@ -156,12 +165,12 @@ export function RemindersScreen({
         types.error;
       if (problem) return fail(problem);
       // As doses são saúde: com a trava vencida, o resto dos lembretes continua.
-      const dosed = reminders.data!.flatMap((one) => (one.linked_kind === 'vaccination' ? [one.subject_person_id!] : []));
-      const cards = await Promise.all([...new Set(dosed)].map((personId) => listVaccinations(personId)));
+      const warned = await warnedDoses(reminders.data!);
       if (wanted.current !== mine) return;
-      setLockedHealth(cards.some((one) => one.error?.error === 'health_locked'));
+      if (warned.problem) return fail(warned.problem);
+      setLockedHealth(warned.locked);
       setData({
-        vaccinations: cards.flatMap((one) => one.data ?? []),
+        vaccinations: warned.doses,
         reminders: reminders.data!,
         acks: acks.data!,
         events: events.data!,
@@ -287,7 +296,7 @@ export function RemindersScreen({
       when,
       person && shownName(person),
       warnsText(one.reminder.recipient_user_ids, userId, data.users, data.people),
-      ORIGINS[one.reminder.origin].text,
+      originOf(one.reminder).text,
       one.status,
     ]
       .filter(Boolean)
@@ -303,7 +312,7 @@ export function RemindersScreen({
             FOCUS,
           )}
         >
-          <IconTile icon={ORIGINS[one.reminder.origin].icon} />
+          <IconTile icon={originOf(one.reminder).icon} />
           {person && <Avatar person={person} size={32} />}
           <span className="flex min-w-0 flex-col">
             <span
@@ -373,7 +382,8 @@ export function RemindersScreen({
             </div>
           )}
           <Recipients
-            users={data.users}
+            // A vacina é saúde: só dá para avisar quem a vê.
+            users={vaccine ? healthUsers(selected.subject_person_id!, data) : data.users}
             people={data.people}
             me={userId}
             chosen={selected.recipient_user_ids}

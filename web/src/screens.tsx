@@ -368,6 +368,7 @@ export function HomeScreen({
     reminders: () => navigate(REMINDERS_PATH),
     lists: openListIn,
     documents: openDocumentIn,
+    vaccine: openVisitIn,
     add: (kind, shoppingListId) => {
       const to = {
         event: AGENDA_PATH,

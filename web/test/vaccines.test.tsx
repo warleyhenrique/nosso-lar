@@ -3,7 +3,9 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { HealthScreen } from '../src/health';
+import type { Me } from '../src/api';
 import { PrintVaccines } from '../src/health-print';
+import { RemindersScreen } from '../src/reminders';
 
 const clara = { id: 'p-clara', name: 'Clara Souza', birth_date: '2017-07-21', lives_here: true, guardian_user_ids: ['u-ana'] };
 const doses = [
@@ -73,5 +75,55 @@ describe('critério 7: impressão', () => {
     expect(within(next).getByText('21/07/2026 (atrasada)')).toBeTruthy();
     expect(screen.getByText('Conferir com o posto ou o pediatra. O Nosso Lar não substitui a carteira oficial.')).toBeTruthy();
     await waitFor(() => expect(window.print).toHaveBeenCalledOnce());
+  });
+});
+
+describe('aviso de vacina', () => {
+  const warning = {
+    id: 'r1',
+    origin: 'expiry',
+    linked_kind: 'vaccination',
+    linked_id: 'd-den',
+    subject_person_id: 'p-clara',
+    timezone: 'America/Sao_Paulo',
+    active: true,
+    recipient_user_ids: ['u-ana'],
+    created_by: 'u-ana',
+  };
+  const answer = (locked: boolean) =>
+    vi.stubGlobal('fetch', async (request: Request) => {
+      const { pathname } = new URL(request.url);
+      if (pathname.endsWith('/reminders')) return Response.json([warning]);
+      if (pathname.endsWith('/people/p-clara/vaccinations'))
+        return locked ? Response.json({ error: 'health_locked' }, { status: 403 }) : Response.json(doses);
+      if (pathname.endsWith('/people')) return Response.json([clara]);
+      return Response.json([]);
+    });
+  const screenOf = (onOpenVisit = vi.fn()) =>
+    render(
+      <RemindersScreen
+        me={{ user_id: 'u-ana', name: 'Ana', role: 'admin' } as Me}
+        onExpired={() => {}}
+        onOpenAgenda={() => {}}
+        onOpenTask={() => {}}
+        onOpenVisit={onOpenVisit}
+      />,
+    );
+
+  it('mostra de quem é, de onde vem, e abre a carteira', async () => {
+    vi.setSystemTime(new Date('2027-07-21T11:00:00Z'));
+    answer(false);
+    const open = vi.fn();
+    screenOf(open);
+    fireEvent.click(await screen.findByRole('button', { name: /Dengue · 1ª dose de Clara hoje/ }));
+    expect(screen.getByText('O dia do aviso vem da carteira de vacinação.')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Abrir a carteira' }));
+    expect(open).toHaveBeenCalledWith({ personId: 'p-clara', kind: 'vaccination', id: 'd-den' });
+  });
+
+  it('com a trava vencida diz como ver', async () => {
+    answer(true);
+    screenOf();
+    expect(await screen.findByText('Confirme sua senha em Saúde para ver os avisos de vacina.')).toBeTruthy();
   });
 });
