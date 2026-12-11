@@ -382,7 +382,7 @@ class HealthScreenSampleTest {
                 MedicationsPage(state, davi, HealthActions(), {}, now)
             }
         }
-        compose.onNodeWithText("Amoxicilina").assertIsDisplayed()
+        compose.onNodeWithText("Amoxicilina 250 mg").assertIsDisplayed()
         png("saude-remedios.png")
         open = true
         compose.onNodeWithText("Dose das 15:00 esquecida").performScrollTo().assertIsDisplayed()
