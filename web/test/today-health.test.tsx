@@ -59,7 +59,7 @@ describe('regras', () => {
   it('um aviso por vacina e exame pedido há mais de 30 dias, com o título certo', () => {
     const data = base();
     const got = healthNotices(data, NOW).map((notice) => {
-      const task = noticeTask(data, notice);
+      const task = noticeTask(data, notice, NOW);
       return { kind: notice.kind, source: notice.sourceId, title: task.title, tagged: task.tagIds.length > 0 };
     });
     expect(got).toEqual(shared.expected.notices);
@@ -68,7 +68,7 @@ describe('regras', () => {
   it('a tarefa leva o aviso de origem e quem cria como quem faz; com tarefa aberta, aponta para ela', () => {
     const data = base();
     const [vaccine] = healthNotices(data, NOW);
-    const fields = draftFields(null, noticeTask(data, vaccine!));
+    const fields = draftFields(null, noticeTask(data, vaccine!, NOW));
     expect(fields).toMatchObject({ source_kind: 'vaccination', source_id: vaccine!.sourceId, assignee_person_id: data.people[0]!.id });
     data.tasks = [{ id: 't1', title: 'x', source_id: vaccine!.sourceId }];
     expect(healthNotices(data, NOW)[0]!.taskId).toBe('t1');
@@ -186,7 +186,7 @@ describe('Hoje na web', () => {
   it('o formulário aberto pelo aviso salva a tarefa ligada a ele', async () => {
     const data = base();
     const [notice] = healthNotices(data, NOW);
-    render(<TasksScreen me={me} onExpired={() => {}} startNew prefill={noticeTask(data, notice!)} />);
+    render(<TasksScreen me={me} onExpired={() => {}} startNew prefill={noticeTask(data, notice!, NOW)} />);
     const form = await screen.findByRole('form', { name: 'Nova tarefa' });
     expect(within(form).getByLabelText<HTMLInputElement>('Título').value).toBe('Dar a dose de BCG de Clara');
     fireEvent.submit(form);

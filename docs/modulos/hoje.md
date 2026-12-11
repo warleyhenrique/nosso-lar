@@ -30,10 +30,10 @@ O Hoje é uma coluna de cartões (`../design/componentes.md`). Cada cartão só 
 | 3 | Agenda de hoje | Eventos de hoje da família, por hora, com os pontos das pessoas. Aniversários do dia no topo. No app, a marca "Agora" vem antes do próximo evento com horário | F1 | Todos |
 | 4 | Tarefas de hoje | Tarefas com prazo hoje, agrupadas por pessoa, com caixa de marcar | F1 | Todos |
 | 5 | Próximas tarefas | Só quando Tarefas de hoje não tem nenhuma aberta: as de prazo de amanhã até daqui a 7 dias, sem repetição, com caixa de marcar | F1 | Todos |
-| 6 | Lembretes de hoje | O que ainda vai tocar hoje para mim, nos dois filtros | F1 | Todos |
-| 7 | Compras | Uma linha por lista de compras com itens para pegar ("Mercado: 4 itens"), com atalho | F1 | Todos |
-| 8 | Próximos dias | Eventos e aniversários de amanhã até daqui a 7 dias, com a placa do dia | F1 | Todos |
-| 9 | Remédios de hoje | Doses de hoje das pessoas cuja saúde eu vejo, com "Tomei" e "Não tomou"; só quando há dose | F2 | Quem vê a saúde |
+| 6 | Remédios de hoje | Doses de hoje das pessoas cuja saúde eu vejo, com "Tomei" e "Não tomou"; só quando há dose | F2 | Quem vê a saúde |
+| 7 | Lembretes de hoje | O que ainda vai tocar hoje para mim, nos dois filtros | F1 | Todos |
+| 8 | Compras | Uma linha por lista de compras com itens para pegar ("Mercado: 4 itens"), com atalho | F1 | Todos |
+| 9 | Próximos dias | Eventos e aniversários de amanhã até daqui a 7 dias, com a placa do dia | F1 | Todos |
 | 10 | Alimentação | Calorias do dia contra a meta | F3 | O próprio |
 
 - Cada cartão mostra no máximo 3 linhas e "Ver tudo", que abre o módulo. Em Tarefas de hoje as 3 linhas são do cartão todo, ordenadas por quem faz, cada uma com o avatar. O cartão Administração mostra todos os seus avisos e não tem "Ver tudo".
@@ -66,14 +66,14 @@ O Hoje é uma coluna de cartões (`../design/componentes.md`). Cada cartão só 
 ### Avisos de saúde (F2.5)
 
 - Vacina atrasada (uma linha por vacina de cada pessoa, a dose pendente mais antiga já vencida) e exame "Pedido" há mais de 30 dias, depois dos documentos e antes das tarefas atrasadas. Ignoram "Só eu".
-- Cada linha tem "Criar tarefa"; com uma tarefa aberta daquele aviso, "Ver tarefa". A tarefa abre preenchida, com quem cria como "Quem faz". O título só diz o que é ("Dar a dose de [vacina] de [pessoa]", "Agendar [exame] de [pessoa]", com a etiqueta "saúde") quando todo adulto ativo vê a saúde da pessoa; senão é "Marcar consulta", sem etiqueta.
+- Cada linha tem "Criar tarefa"; com uma tarefa aberta daquele aviso, "Ver tarefa". A tarefa abre preenchida, com quem cria como "Quem faz". O título só diz o que é ("Dar a dose de [vacina] de [pessoa]", "Agendar [exame] de [pessoa]", com a etiqueta "saúde") quando a pessoa é menor de 18 anos e todo adulto ativo vê a saúde dela; senão é "Marcar consulta", sem etiqueta. Para um adulto o título é sempre neutro.
 - Tocar na linha abre o item em Saúde.
 
 ### Remédios de hoje (F2.5)
 
 - Doses de hoje em ordem de hora, a partir da primeira em aberto ou esquecida (sem nenhuma, as três últimas). Remédio "se precisar" não entra. Ignora "Só eu".
 - A esquecida aparece em destaque ("Dose das 15:00 esquecida"). "Tomei" e "Não tomou" aparecem a partir de 30 minutos antes.
-- No app, o cartão não pede a trava de 15 minutos (como o "Tomei" da notificação); abrir o remédio pede. Com dose ou aviso de saúde à vista, a captura de tela fica bloqueada.
+- No app, o cartão não pede a trava de 15 minutos (como o "Tomei" da notificação); abrir o remédio pede. Com dose, aviso de saúde ou compromisso de saúde à vista, a captura de tela fica bloqueada. Depois de uma marca, os botões do cartão esperam um instante (a próxima dose sobe para o mesmo lugar).
 - Na web, com a trava vencida, o cartão e os avisos de saúde somem e o resto do Hoje fica.
 
 ### Cartão Administração
@@ -111,7 +111,7 @@ O uso do disco é o medido no último backup. No app, sem conexão, o cartão mo
 
 ## Web — Hoje
 
-- É a tela que abre em `/`. Duas colunas em telas largas: à esquerda Avisos, Agenda, Tarefas de hoje e Próximas tarefas; à direita Administração (admin), Lembretes, Compras e Próximos dias.
+- É a tela que abre em `/`. Duas colunas em telas largas: à esquerda Avisos, Agenda, Tarefas de hoje, Próximas tarefas e Remédios de hoje; à direita Administração (admin), Lembretes, Compras e Próximos dias.
 - Mesmos cartões e regras.
 
 ## Estados vazios e de erro

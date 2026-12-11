@@ -31,6 +31,7 @@ import type { DoseState } from './medication-rules';
 import { addDays } from './recurrence';
 import { allDoneToday, currentTasks, draftOf, homeToday, orderTasks } from './task-rules';
 import type { TaskDraft } from './task-rules';
+import { isChildAge } from './health-rules';
 import { pendingDate } from './vaccine-rules';
 import { requestedDays } from './visit-rules';
 
@@ -222,10 +223,11 @@ export function healthNotices(data: TodayData, now: Date): HealthNotice[] {
  * A tarefa que "Criar tarefa" abre. O título só diz o que é quando todo adulto vê a saúde da pessoa:
  * tarefa é de todos os adultos (docs/modulos/saude.md).
  */
-export function noticeTask(data: TodayData, notice: HealthNotice): TaskDraft {
+export function noticeTask(data: TodayData, notice: HealthNotice, now: Date = new Date()): TaskDraft {
   const person = data.people.find((one) => one.id === notice.personId)!;
   const adults = data.users.filter((user) => user.active !== false && user.role !== 'child');
-  const everyone = adults.every(
+  // Para um adulto o título é sempre neutro; o de criança só diz o que é se todo adulto a vê.
+  const everyone = isChildAge(person.birth_date, now) && adults.every(
     (user) => user.person_id === person.id || !!person.guardian_user_ids?.includes(user.id),
   );
   const detailed =

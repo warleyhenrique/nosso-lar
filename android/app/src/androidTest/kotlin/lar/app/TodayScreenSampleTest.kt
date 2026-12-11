@@ -157,7 +157,8 @@ class TodayScreenSampleTest {
         family.copy(
             people =
                 family.people +
-                    row("p-davi", "name" to "Davi Souza").with("guardian_user_ids", "u-ana"),
+                    row("p-davi", "name" to "Davi Souza", "birth_date" to "2020-03-15")
+                        .with("guardian_user_ids", "u-ana"),
             medications =
                 listOf(
                     row("m-amox", "person_id" to "p-davi", "name" to "Amoxicilina", "starts_on" to "2027-06-01")

@@ -2,6 +2,7 @@
 // a linha do link em docs/02-permissoes.md e os cenários 48 a 51 de docs/05-sync.md.
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { updateUser } from '../src/auth/accounts.js';
 import { migrate } from '../src/db/migrate.js';
 import { createTestDb } from './helpers/db.js';
 import { addPerson, addUser, PASSWORD } from './helpers/family.js';
@@ -142,6 +143,26 @@ describe('cenários de sync', () => {
     await brunoPhone.pull();
     expect(link(brunoPhone.rows.get(created.id)?.values)).toEqual([null, null]);
     expect(brunoPhone.rows.get(created.id)?.values.title).toBe('Marcar consulta');
+  });
+
+  it('cenário 51: quem vira criança apaga o link; quem volta a ser adulto recebe de novo', async () => {
+    const own = await exam(p.davi);
+    const bruno = (await database.db.query('select person_id from "user" where id = $1', [house.bruno])).rows[0];
+    const created = await ok('POST', '/tasks', {
+      title: 'Agendar hemograma de Davi',
+      assignee_person_id: bruno.person_id,
+      source_kind: 'exam',
+      source_id: own.id,
+    });
+    await brunoPhone.pull();
+    expect(link(brunoPhone.rows.get(created.id)?.values)).toEqual(['exam', own.id]);
+    await updateUser(database.db, house.bruno, { role: 'child' }, new Date(house.clock.now));
+    await brunoPhone.pull();
+    expect(brunoPhone.rows.get(created.id)?.values.title).toBe('Agendar hemograma de Davi');
+    expect(link(brunoPhone.rows.get(created.id)?.values)).toEqual([null, null]);
+    await updateUser(database.db, house.bruno, { role: 'member' }, new Date(house.clock.now));
+    await brunoPhone.pull();
+    expect(link(brunoPhone.rows.get(created.id)?.values)).toEqual(['exam', own.id]);
   });
 
   it('cenário 49: criada sem rede com o link, entra; se o item sumiu na espera, entra sem ele', async () => {

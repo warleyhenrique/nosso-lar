@@ -35,6 +35,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -206,8 +207,11 @@ internal fun TasksContent(
             jumped()
         }
     }
+    // Um formulário novo já aberto não pode ficar com o texto antigo e o aviso novo.
+    var round by rememberSaveable { mutableIntStateOf(0) }
     LaunchedEffect(startNew) {
         if (startNew) {
+            if (seed != null) round++
             opened = null
             filled = seed?.pack()
             editing = ""
@@ -225,7 +229,7 @@ internal fun TasksContent(
         } else {
             BackHandler { editing = null }
             // Trocar de item com o formulário aberto começa outro, sem herdar os campos.
-            key(id) {
+            key(id, round) {
                 TaskForm(state, task, now, actions, filled?.takeIf { task == null }?.let(::unpackDraft)) {
                     editing = null
                     filled = null

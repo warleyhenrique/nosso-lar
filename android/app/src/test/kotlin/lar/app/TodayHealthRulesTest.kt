@@ -11,6 +11,8 @@ import kotlinx.serialization.json.jsonPrimitive
 import lar.app.health.clock
 import lar.app.sync.LocalRow
 import lar.app.tasks.draftFields
+import lar.app.tasks.pack
+import lar.app.tasks.unpackDraft
 import lar.app.today.TodayData
 import lar.app.today.doseLines
 import lar.app.today.healthNotices
@@ -64,16 +66,29 @@ class TodayHealthRulesTest {
             }
         val found =
             healthNotices(data, now).map { notice ->
-                val task = noticeTask(data, notice)
+                val task = noticeTask(data, notice, now)
                 listOf(notice.kind, notice.sourceId, task.title, task.tagIds.isNotEmpty().toString())
             }
         assertEquals(wanted, found)
     }
 
     @Test
+    fun `sem saúde no celular não há doses nem avisos`() {
+        val none = TodayData(userId = data.userId, users = data.users, people = data.people)
+        assertEquals(emptyList(), doseLines(none, now))
+        assertEquals(emptyList(), healthNotices(none, now))
+    }
+
+    @Test
+    fun `o formulário guardado não perde o aviso de origem`() {
+        val draft = noticeTask(data, healthNotices(data, now).first(), now)
+        assertEquals(draft.source, unpackDraft(draft.pack()).source)
+    }
+
+    @Test
     fun `a tarefa nova leva o aviso de origem e quem cria`() {
         val notice = healthNotices(data, now).first()
-        val fields = draftFields(null, noticeTask(data, notice))
+        val fields = draftFields(null, noticeTask(data, notice, now))
         assertEquals(JsonPrimitive(notice.kind), fields["source_kind"])
         assertEquals(JsonPrimitive(notice.sourceId), fields["source_id"])
         assertEquals(JsonPrimitive(data.people.first().id), fields["assignee_person_id"])

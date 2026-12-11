@@ -31,6 +31,7 @@ import lar.app.lists.archived
 import lar.app.lists.orderLists
 import lar.app.reminders.FROM_DOCUMENT
 import lar.app.reminders.FROM_EVENT
+import lar.app.reminders.FROM_MEDICATION
 import lar.app.reminders.Firing
 import lar.app.tasks.pack
 import lar.app.tasks.unpackDraft
@@ -110,7 +111,7 @@ fun MainScreen(
     AskNotifications(model)
 
     fun openItem(firing: Firing) {
-        if (firing.origin == FROM_DOCUMENT) {
+        if (firing.origin == FROM_DOCUMENT || firing.origin == FROM_MEDICATION) {
             firing.itemId?.let(::showDocument)
         } else if (firing.origin == FROM_EVENT) {
             agendaDay = firing.itemDate?.toString()

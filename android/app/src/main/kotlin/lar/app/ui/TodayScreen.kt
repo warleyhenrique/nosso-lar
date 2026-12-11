@@ -94,6 +94,7 @@ import java.time.ZoneId
 
 private const val MINUTE = 60_000L
 private const val UNDO_TIME = 4_000L
+private const val MARK_PAUSE = 1_500L
 
 const val ADD_EVENT = "event"
 const val ADD_TASK = "task"
@@ -205,7 +206,10 @@ internal fun TodayContent(
     val me = state.users.find { it.id == state.userId }?.text("person_id")
     val name = state.people.find { it.id == me }?.let(::shownName)
     // Nome de remédio ou aviso de saúde à vista: sem captura de tela (docs/06-seguranca.md).
-    if (today.doses.isNotEmpty() || today.alerts.any { it is Alert.Health }) GuardScreen()
+    val healthEvent =
+        today.events.any { it.event.healthPersonId != null } ||
+            today.coming.any { it is Coming.Meeting && it.item.event.healthPersonId != null }
+    if (healthEvent || today.doses.isNotEmpty() || today.alerts.any { it is Alert.Health }) GuardScreen()
 
     Box(Modifier.fillMaxSize()) {
         Refreshable(refreshing, actions.refresh) {
@@ -458,10 +462,18 @@ private fun MedicationsCard(
     today: Today,
     actions: TodayActions,
 ) {
+    // Depois de uma marca a próxima dose sobe para o mesmo lugar: um segundo toque não pode marcá-la.
+    var locked by remember { mutableStateOf(false) }
+    LaunchedEffect(locked) {
+        if (locked) {
+            delay(MARK_PAUSE)
+            locked = false
+        }
+    }
     TodayCard(
         "Remédios de hoje",
         today.doses.take(CARD_LINES).map { line ->
-            @Composable { DoseRow(state, line, actions) }
+            @Composable { DoseRow(state, line, actions, locked) { locked = true } }
         },
         actions.openHealth,
     )
@@ -473,6 +485,8 @@ private fun DoseRow(
     state: HomeState,
     line: DoseLine,
     actions: TodayActions,
+    locked: Boolean,
+    onMark: () -> Unit,
 ) {
     // Um toque só: a linha muda quando o banco responde, e dois toques seriam duas doses.
     var sent by remember(line.key, line.medicationId, line.state) { mutableStateOf(false) }
@@ -525,6 +539,7 @@ private fun DoseRow(
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(LarTheme.spacing.sm)) {
                     val mark = { status: String ->
                         sent = true
+                        onMark()
                         actions.markDose(line.medicationId, line.key, status)
                     }
                     LarButton(
@@ -532,7 +547,7 @@ private fun DoseRow(
                         { mark(TAKEN) },
                         Modifier.semantics { contentDescription = "Tomei: ${line.title} de ${line.person}" },
                         size = LarButtonSize.Sm,
-                        enabled = !sent,
+                        enabled = !sent && !locked,
                     )
                     LarButton(
                         "Não tomou",
@@ -540,7 +555,7 @@ private fun DoseRow(
                         Modifier.semantics { contentDescription = "Não tomou: ${line.title} de ${line.person}" },
                         variant = LarButtonVariant.Ghost,
                         size = LarButtonSize.Sm,
-                        enabled = !sent,
+                        enabled = !sent && !locked,
                     )
                 }
             }

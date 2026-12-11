@@ -26,6 +26,7 @@ import lar.app.health.DoseState
 import lar.app.health.HOME_ZONE
 import lar.app.health.canMark
 import lar.app.health.doseSituation
+import lar.app.health.isChildAge
 import lar.app.health.medicationMoments
 import lar.app.health.medicationTitle
 import lar.app.health.pendingDate
@@ -295,14 +296,17 @@ fun healthNotices(
 fun noticeTask(
     data: TodayData,
     notice: HealthNotice,
+    now: Instant = Instant.now(),
 ): TaskDraft {
     val person = data.people.first { it.id == notice.personId }
     val adults =
         data.users.filter {
             (it.values["active"] as? JsonPrimitive)?.booleanOrNull != false && it.text("role") != "child"
         }
+    // Para um adulto o título é sempre neutro; o de criança só diz o que é se todo adulto a vê.
     val everyone =
-        adults.all { it.text("person_id") == person.id || it.id in person.ids("guardian_user_ids") }
+        isChildAge(person.text("birth_date"), homeNow(now).toLocalDate()) &&
+            adults.all { it.text("person_id") == person.id || it.id in person.ids("guardian_user_ids") }
     val detailed =
         if (notice.kind == "vaccination") {
             "Dar a dose de ${notice.item} de ${shownName(person)}"
@@ -410,6 +414,10 @@ fun todayOf(
             data.people,
             data.documents,
             data.documentTypes,
+            data.vaccinations,
+            data.medications,
+            data.doses,
+            data.users,
         )
     val reminders =
         if (userId == null) {

@@ -117,6 +117,7 @@ export function TodayScreen({ me, onExpired, links }: { me: Me; onExpired: () =>
   /** A tarefa recém-marcada, enquanto dá para desfazer. */
   const [marked, setMarked] = useState<{ task: Task; n: number } | null>(null);
   const marks = useRef(0);
+  const [dosePause, setDosePause] = useState(false);
   /** As que estão sendo gravadas já saem do cartão. */
   const [leaving, setLeaving] = useState<string[]>([]);
   /** A última marcação: "Desfazer" espera ela chegar à casa. */
@@ -276,12 +277,14 @@ export function TodayScreen({ me, onExpired, links }: { me: Me; onExpired: () =>
 
   /** "Tomei" e "Não tomou": olha as doses de agora antes, para não dobrar. */
   function markDose(line: DoseLine, status: 'taken' | 'skipped') {
+    // Depois de uma marca a próxima dose sobe para o mesmo lugar: um segundo clique não pode marcá-la.
+    setDosePause(true);
     void run(`dose:${line.medicationId}:${line.key}`, async () => {
       const fresh = await listDoses(line.medicationId, false);
       if (fresh.error) return fresh.error;
       if (dosesAt(fresh.data, line.medicationId, line.key).some((dose) => dose.status !== 'missed')) return null;
       return createDose({ medication_id: line.medicationId, scheduled_at: line.key, status });
-    });
+    }).finally(() => setTimeout(() => setDosePause(false), 1500));
   }
 
   const today = data && todayOf(data, now, myZone(), onlyMine && !child);
@@ -362,12 +365,13 @@ export function TodayScreen({ me, onExpired, links }: { me: Me; onExpired: () =>
           end={
             line.markable && (
               <span className="flex gap-2">
-                <LarButton size="sm" aria-label={`Tomei: ${line.title} de ${line.person}`} onClick={() => markDose(line, 'taken')}>
+                <LarButton size="sm" disabled={dosePause} aria-label={`Tomei: ${line.title} de ${line.person}`} onClick={() => markDose(line, 'taken')}>
                   Tomei
                 </LarButton>
                 <LarButton
                   size="sm"
                   variant="ghost"
+                  disabled={dosePause}
                   aria-label={`Não tomou: ${line.title} de ${line.person}`}
                   onClick={() => markDose(line, 'skipped')}
                 >
