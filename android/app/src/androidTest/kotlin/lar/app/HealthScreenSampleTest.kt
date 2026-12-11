@@ -63,6 +63,20 @@ private fun person(
     vararg more: Pair<String, JsonElement>,
 ) = row(id, "name" to text(name), "birth_date" to text(born), "color" to text("person-coral"), *more)
 
+private fun dose(
+    id: String,
+    vaccine: String,
+    label: String,
+    vararg fields: Pair<String, String>,
+) = row(
+    id,
+    "person_id" to text("p-davi"),
+    "vaccine" to text(vaccine),
+    "dose_label" to text(label),
+    "calendar_key" to text(id),
+    *fields.map { it.first to text(it.second) }.toTypedArray(),
+)
+
 private val family =
     HomeState(
         people =
@@ -107,6 +121,12 @@ private val family =
                     "title" to text("Plano Saúde Mais"),
                     "number" to text("0099 8877"),
                 ),
+            ),
+        vaccinations =
+            listOf(
+                dose("v-bcg", "BCG", "dose única", "due_on" to "2019-05-01", "applied_on" to "2019-05-02"),
+                dose("v-hpv", "HPV", "dose única", "due_on" to "2020-05-01"),
+                dose("v-d1", "Dengue", "1ª dose", "due_on" to "2029-05-01"),
             ),
         emergencyCards =
             listOf(
@@ -225,6 +245,18 @@ class HealthScreenSampleTest {
         // Sem o perfil: só os campos da ficha.
         compose.onNodeWithText("Editar ficha").assertDoesNotExistCompat()
         compose.onNodeWithText("Tipo sanguíneo").assertIsDisplayed()
+    }
+
+    @Test
+    fun carteiraDeVacinacaoDoDavi() {
+        health()
+        compose.onNodeWithText("Davi").performClick()
+        compose.onNodeWithText("Carteira de vacinação de Davi").performScrollTo().performClick()
+        compose.onNodeWithText("Vacinas de Davi").assertIsDisplayed()
+        png("saude-vacinas.png")
+        compose.onNodeWithText("atrasada").performScrollTo().performClick()
+        compose.onNodeWithText("Registrar aplicação").assertIsDisplayed()
+        png("saude-vacina-registrar.png")
     }
 
     @Test
