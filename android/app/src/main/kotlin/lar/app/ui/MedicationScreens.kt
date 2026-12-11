@@ -446,7 +446,15 @@ internal fun MedicationPage(
                     back()
                 }, variant = LarButtonVariant.Danger)
             },
-        ) { Text("Apaga também as ${doses.size} doses registradas. Para guardar o histórico, use Encerrar.") }
+        ) {
+            val lost =
+                when (doses.size) {
+                    0 -> ""
+                    1 -> "Apaga também 1 dose registrada. "
+                    else -> "Apaga também as ${doses.size} doses registradas. "
+                }
+            Text(lost + "Para guardar o histórico, use Encerrar.")
+        }
     }
     erasing?.let { id ->
         ConfirmDialog(

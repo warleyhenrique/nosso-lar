@@ -6,6 +6,9 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.semantics.SemanticsActions
@@ -23,6 +26,7 @@ import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.io.PlatformTestStorageRegistry
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonPrimitive
 import lar.app.flow.Screen
@@ -41,10 +45,13 @@ import lar.app.ui.EntryActions
 import lar.app.ui.HealthActions
 import lar.app.ui.HealthContent
 import lar.app.ui.LockedContent
+import lar.app.ui.MedicationPage
+import lar.app.ui.MedicationsPage
 import lar.app.ui.theme.LarTheme
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import java.time.Instant
 import java.time.LocalDate
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -340,6 +347,46 @@ class HealthScreenSampleTest {
         png("saude-lista-escuro.png")
         compose.onNodeWithText("Davi").performClick()
         png("saude-perfil-escuro.png")
+    }
+
+    @Test
+    fun remediosDoDavi() {
+        val remedy =
+            row(
+                "r-amox",
+                "person_id" to text("p-davi"),
+                "name" to text("Amoxicilina"),
+                "dose" to text("250 mg"),
+                "times" to JsonArray(listOf(text("08:00"), text("15:00"), text("22:00"))),
+                "starts_on" to text("2027-06-09"),
+                "ends_on" to text("2027-06-16"),
+            )
+        val taken =
+            row(
+                "dose-1",
+                "medication_id" to text("r-amox"),
+                "scheduled_at" to text("2027-06-10T11:00:00Z"),
+                "status" to text("taken"),
+                "at" to text("2027-06-10T11:05:00Z"),
+                "by_user_id" to text("u-bruno"),
+            )
+        val state = family.copy(medications = listOf(remedy), doses = listOf(taken))
+        // 16:00 em São Paulo: a das 15:00 ficou para trás.
+        val now = Instant.parse("2027-06-10T19:00:00Z")
+        var open by mutableStateOf(false)
+        show {
+            val davi = state.people.single { it.id == "p-davi" }
+            if (open) {
+                MedicationPage(state, davi, remedy, HealthActions(), {}, now)
+            } else {
+                MedicationsPage(state, davi, HealthActions(), {}, now)
+            }
+        }
+        compose.onNodeWithText("Amoxicilina").assertIsDisplayed()
+        png("saude-remedios.png")
+        open = true
+        compose.onNodeWithText("Dose das 15:00 esquecida").performScrollTo().assertIsDisplayed()
+        png("saude-remedio-doses.png")
     }
 
     // --- A ficha sem login, na tela de PIN ---------------------------------------------------
