@@ -41,6 +41,9 @@ export async function reminderRoutes(app: FastifyInstance, { db, now, contract }
   const seen = async (userId: string, id: string) =>
     Boolean((await db.query(`select 1 from reminder where ${SEEN} and id = $2`, [userId, id])).rowCount);
 
+  const medication = async (id: string) =>
+    Boolean((await db.query(`select 1 from reminder where id = $1 and origin = 'medication'`, [id])).rowCount);
+
   const read = async (id: string) => {
     const { rows } = await db.query<SyncRow>(`select ${REMINDER_COLUMNS} from reminder where id = $1`, [id]);
     return toReminder(rows[0]!, REMINDER_FIELDS);
@@ -85,7 +88,7 @@ export async function reminderRoutes(app: FastifyInstance, { db, now, contract }
       const { id } = request.params;
       if (!(await seen(request.session!.me.user_id, id))) return notFound(reply);
       // Dado de saúde: os avisados do de remédio mudam na rota do remédio, que pede a trava.
-      if ((await db.query(`select 1 from reminder where id = $1 and origin = 'medication'`, [id])).rowCount) {
+      if (await medication(id)) {
         return reply.code(403).send({ error: 'forbidden' });
       }
       const result = await write(request, { entity: 'reminder', entityId: id, op: 'upsert', fields: request.body });
@@ -135,6 +138,8 @@ export async function reminderRoutes(app: FastifyInstance, { db, now, contract }
       if (asks && !(await seen(request.session!.me.user_id, reminderId))) {
         return notFound(reply);
       }
+      // A dose se marca em `/doses`, que grava a dose e a marca e pede a trava da saúde.
+      if (asks && (await medication(reminderId))) return reply.code(403).send({ error: 'forbidden' });
       const id = uuidv7();
       const result = await write(request, { entity: 'reminder_ack', entityId: id, op: 'upsert', fields: request.body });
       if (result.status === 'rejected') return reply.code(STATUS[result.reason]).send({ error: result.reason });

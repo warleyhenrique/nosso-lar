@@ -195,6 +195,8 @@ describe('o lembrete do remédio', () => {
     const stored = await database.db.query('select active, timezone from reminder where id = $1', [reminder.id]);
     expect(stored.rows[0]).toEqual({ active: true, timezone: 'America/Sao_Paulo' });
     expect((await call('PATCH', `/reminders/${reminder.id}`, { active: false })).statusCode).toBe(403);
+    const ack = { reminder_id: reminder.id, occurrence_at: AT_15, action: 'done' };
+    expect((await call('POST', '/reminder-acks', ack)).statusCode).toBe(403);
   });
 
   it('o desativado fica nos avisados para voltar ao ser reativado', async () => {
@@ -378,6 +380,16 @@ describe('encerrar e apagar', () => {
     });
     expect(await doses(medication.id)).toHaveLength(1);
     expect((await cardOf(p.davi)).medications).toBeUndefined();
+  });
+  it('o "Encerrar" do celular manda só o instante, e vale o dia dele', async () => {
+    const medication = await create({ ...amoxicillin(), ends_on: undefined, continuous: true });
+    await anaPhone.pull();
+    anaPhone.change(medication.id, { ended_at: '2027-06-09T20:00:00.000Z' }, 'medication');
+    expect(await anaPhone.push()).toMatchObject([{ status: 'accepted' }]);
+    expect(await ok('GET', `/medications/${medication.id}`)).toMatchObject({ ends_on: '2027-06-09', continuous: false });
+    anaPhone.change(medication.id, { ended_at: '2027-06-10T11:00:00.000Z' }, 'medication');
+    await anaPhone.push();
+    expect(await ok('GET', `/medications/${medication.id}`)).toMatchObject({ ended_at: '2027-06-09T20:00:00.000Z' });
   });
   it('encerrar um remédio vencido não estende o fim', async () => {
     const medication = await create({ ...amoxicillin(), starts_on: '2027-06-01', ends_on: '2027-06-05' });

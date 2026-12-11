@@ -1511,18 +1511,33 @@ const medicationSpec: Spec = {
   required: ['person_id', 'name', 'times', 'as_needed', 'starts_on', 'continuous'],
   creation: ['person_id', 'name', 'starts_on'],
   defaults: async () => {},
-  prune: async (_client, values, _writer, now) => {
+  prune: async (client, values, _writer, now, entityId) => {
     const adjusted: string[] = [];
     if (Array.isArray(values.times)) {
       const sorted = [...(values.times as string[])].sort();
       if (sorted.join() !== (values.times as string[]).join()) adjusted.push('times');
       values.times = sorted;
     }
+    if (typeof values.ended_at !== 'string') return adjusted;
+    const { rows } = await client.query<{ starts_on: string; ends_on: string | null; ended_at: Date | null }>(
+      'select starts_on::text as starts_on, ends_on::text as ends_on, ended_at from medication where id = $1',
+      [entityId],
+    );
+    const row = rows[0];
+    // Já encerrado: vale o primeiro encerramento.
+    const ended = row?.ended_at;
     // Encerrar é agora ou antes: hora de um celular adiantado vira a da casa.
-    if (typeof values.ended_at === 'string' && Date.parse(values.ended_at) > now.getTime()) {
-      values.ended_at = now.toISOString();
-      adjusted.push('ended_at');
-    }
+    const at = ended ?? new Date(Math.min(Date.parse(values.ended_at), now.getTime()));
+    if (at.toISOString() !== values.ended_at) adjusted.push('ended_at');
+    values.ended_at = at.toISOString();
+    // O fim é o dia em que se encerrou (não o do envio), sem estender o que já acabava antes.
+    const day = homeDate(at);
+    const current = (values.ends_on === undefined ? row?.ends_on : values.ends_on) as string | null | undefined;
+    const start = String(values.starts_on ?? row?.starts_on);
+    const last = current && current < day ? current : day;
+    values.ends_on = ended && row.ends_on ? row.ends_on : start > last ? start : last;
+    values.continuous = false;
+    adjusted.push('ends_on', 'continuous');
     return adjusted;
   },
   check: async (client, entityId, values) => {

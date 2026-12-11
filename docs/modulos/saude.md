@@ -231,7 +231,7 @@ Um por pessoa, criado quando alguém abre a saúde dela pela primeira vez.
 | Nome | Obrigatório, 1 a 60 caracteres |
 | Dose | Texto livre: "250 mg", "5 ml" |
 | Horários | Horas fixas do dia (`times`), ao menos um; vazio se "se precisar". Horários **fixos do relógio**: uma dose dada atrasada não move as seguintes |
-| Se precisar | `as_needed`: sem horário e sem lembrete; opcional `min_interval_hours` |
+| Se precisar | `as_needed`: sem horário e sem toque; opcional `min_interval_hours` |
 | Início e fim | `starts_on`, `ends_on` ou "uso contínuo" (`continuous`); um dos dois |
 | Quem receitou | Profissional ligado à pessoa (opcional) |
 | Avisados | Por padrão os responsáveis da criança, ou só o próprio adulto. Adulto não tem outro adulto como avisado (ADR 0019) |

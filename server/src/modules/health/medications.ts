@@ -245,14 +245,8 @@ export async function medicationRoutes(app: FastifyInstance, { db, now, contract
       if (!id) return notFound(reply);
       const current = await readMedication(id);
       if (current.ended_at) return badRequest(reply);
-      const today = homeDate(now());
-      // O que já tinha acabado fica com o fim que tinha.
-      const last = current.ends_on && current.ends_on < today ? current.ends_on : today;
-      const fields = {
-        ended_at: now().toISOString(),
-        ends_on: current.starts_on > last ? current.starts_on : last,
-        continuous: false,
-      };
+      // O fim e o uso contínuo, quem acerta é a gravação: vale também para o "Encerrar" do celular.
+      const fields = { ended_at: now().toISOString() };
       const reason = await write(request, (_client, apply) =>
         apply({ entity: 'medication', entityId: id, op: 'upsert', fields }),
       );
