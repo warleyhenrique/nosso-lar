@@ -225,7 +225,9 @@ export function visitOf(event: Pick<Event, 'health_person_id' | 'source_kind' | 
     ? { personId: event.health_person_id, kind: event.source_kind, id: event.source_id }
     : null;
 }
-export type VisitTarget = NonNullable<ReturnType<typeof visitOf>>;
+type EventTarget = NonNullable<ReturnType<typeof visitOf>>;
+/** O remédio não tem evento na agenda: quem pede é o lembrete dele. */
+export type VisitTarget = Omit<EventTarget, 'kind'> & { kind: EventTarget['kind'] | 'medication' };
 
 /** Quem pode ser avisado: o adulto, só ele; a criança, os responsáveis dela (ADR 0019). */
 export function healthRecipients(person: Person, users: User[], people: Person[], today: Date): User[] {

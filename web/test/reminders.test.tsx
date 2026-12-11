@@ -34,6 +34,7 @@ type Case = {
   zone?: string;
   from: string;
   to: string;
+  medication?: Record<string, unknown>;
   expected: { key: string; at: string }[];
 };
 // Caminho, não URL: no happy-dom o `new URL` não é de arquivo.
@@ -87,6 +88,7 @@ describe('quando cada lembrete toca', () => {
       completions: (one.completions ?? []).map((fields, n) => ({ id: `c${n}`, task_id: 'item', ...fields }) as never),
       documents: one.document ? [{ id: 'item', person_ids: [ana.id], ...one.document } as never] : [],
       documentTypes: (one.types ?? []) as never,
+      medications: one.medication ? [{ id: 'item', person_id: ana.id, ...one.medication } as never] : [],
       vaccinations: (one.vaccinations ?? []).map((fields, n) => ({ id: n ? `v${n}` : 'item', person_id: ana.id, ...fields }) as never),
     });
     const found = firingsOf(mine, all, one.from, one.to, one.zone ?? 'America/Sao_Paulo');

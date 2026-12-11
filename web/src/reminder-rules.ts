@@ -3,7 +3,9 @@
 import { HOME_ZONE } from './agenda-rules';
 import type {
   DocumentType,
+  Dose,
   Event,
+  Medication,
   Vaccination,
   EventException,
   FamilyDocument,
@@ -17,6 +19,7 @@ import type {
   TaskCompletion,
   User,
 } from './api';
+import { doseState, medicationMoments } from './medication-rules';
 import { pendingDate } from './vaccine-rules';
 import { documentName, expiringText, noticeOf, peopleText } from './document-rules';
 import { shownName } from './people';
@@ -43,13 +46,16 @@ export type ReminderData = {
   documents?: FamilyDocument[];
   /** As doses das pessoas dos avisos de vacina. */
   vaccinations?: Vaccination[];
+  /** Os remédios das pessoas dos lembretes de remédio, e as doses deles. */
+  medications?: Medication[];
+  doses?: Dose[];
   documentTypes?: DocumentType[];
   people?: Person[];
 };
 
 /** Uma ocorrência: `key` é o `occurrence_at`, e `at` a hora em que o celular toca. */
 export type Firing = { reminder: Reminder; key: string; at: string; title: string; date?: string };
-export type Line = Firing & { status?: 'feito' | 'dispensado' };
+export type Line = Firing & { status?: 'feito' | 'dispensado' | 'tomado' | 'não tomou'; missed?: boolean };
 
 export function eventLead(lead: number, allDay: boolean): number {
   if (allDay && lead !== ALL_DAY_MORNING && lead !== ALL_DAY_EVE) {
@@ -173,6 +179,12 @@ function expiryMoments(reminder: Reminder, data: ReminderData): Moment[] {
   });
 }
 
+/** Os horários saem do remédio; sem ele (não se vê, ou foi apagado), nada toca. */
+function remedyMoments(reminder: Reminder, data: ReminderData, from: string, to: string, zone: string): Moment[] {
+  const medication = data.medications?.find((one) => one.id === reminder.linked_id);
+  return medication ? medicationMoments(medication, from, to, zone) : [];
+}
+
 /** As ocorrências de um lembrete que tocam entre `from` e `to`, pausado ou não. */
 export function firingsOf(
   reminder: Reminder,
@@ -188,7 +200,9 @@ export function firingsOf(
         ? taskMoments(reminder, data, to)
         : reminder.origin === 'expiry'
           ? expiryMoments(reminder, data)
-          : manualMoments(reminder, from, to, phoneZone);
+          : reminder.origin === 'medication'
+            ? remedyMoments(reminder, data, from, to, phoneZone)
+            : manualMoments(reminder, from, to, phoneZone);
   const [start, end] = [Date.parse(from), Date.parse(to)];
   return moments
     .filter(({ at }) => Date.parse(at) >= start && Date.parse(at) <= end)
@@ -196,16 +210,29 @@ export function firingsOf(
     .map((moment) => ({ reminder, ...moment }));
 }
 
-/** "Feito" de qualquer um, ou "Dispensar" de quem olha. */
-function statusOf(firing: Firing, acks: ReminderAck[], userId: string): Line['status'] {
-  const mine = acks.filter(
+/** "Feito" de qualquer um, ou "Dispensar" de quem olha. A dose olha também o registro dela. */
+function statusOf(firing: Firing, data: ReminderData, userId: string, now: Date): Pick<Line, 'status' | 'missed'> {
+  if (firing.reminder.origin === 'medication') {
+    const { state } = doseState(
+      data.doses ?? [],
+      data.acks,
+      firing.reminder.linked_id!,
+      firing.reminder.id,
+      firing.key,
+      now,
+    );
+    if (state === 'missed') return { missed: true };
+    if (state === 'open') return {};
+    return { status: state === 'taken' ? 'tomado' : state === 'skipped' ? 'não tomou' : 'feito' };
+  }
+  const mine = data.acks.filter(
     (ack) =>
       ack.reminder_id === firing.reminder.id &&
       Date.parse(ack.occurrence_at) === Date.parse(firing.key) &&
       (ack.action === 'done' || ack.user_id === userId),
   );
-  if (mine.some((ack) => ack.action === 'done')) return 'feito';
-  return mine.length ? 'dispensado' : undefined;
+  if (mine.some((ack) => ack.action === 'done')) return { status: 'feito' };
+  return mine.length ? { status: 'dispensado' } : {};
 }
 
 export type Listing = {
@@ -227,11 +254,12 @@ function lines(
   from: string,
   to: string,
   zone: string,
+  now: Date,
 ): Line[] {
   return shown(data, userId, onlyMine)
     .filter((one) => one.active)
     .flatMap((reminder) => firingsOf(reminder, data, from, to, zone))
-    .map((firing) => ({ ...firing, status: statusOf(firing, data.acks, userId) }))
+    .map((firing) => ({ ...firing, ...statusOf(firing, data, userId, now) }))
     .sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
 }
 
@@ -241,7 +269,7 @@ const endBefore = (date: string, zone: string) => new Date(Date.parse(startOf(da
 export function listing(data: ReminderData, userId: string, now: Date, zone: string, onlyMine: boolean): Listing {
   const today = wallOf(now.toISOString(), zone).date;
   const to = endBefore(addDays(today, 8), zone);
-  const all = lines(data, userId, onlyMine, startOf(today, zone), to, zone);
+  const all = lines(data, userId, onlyMine, startOf(today, zone), to, zone, now);
   const day = (line: Line) => wallOf(line.at, zone).date;
   const here = new Set(all.map((line) => line.reminder.id));
   const far = new Date(Date.parse(to) + 400 * 86_400_000).toISOString();
@@ -266,7 +294,7 @@ export function listing(data: ReminderData, userId: string, now: Date, zone: str
 export function past(data: ReminderData, userId: string, now: Date, zone: string, onlyMine: boolean): Line[] {
   const today = wallOf(now.toISOString(), zone).date;
   const from = startOf(addDays(today, -PAST_DAYS), zone);
-  return lines(data, userId, onlyMine, from, endBefore(today, zone), zone).reverse();
+  return lines(data, userId, onlyMine, from, endBefore(today, zone), zone, now).reverse();
 }
 
 /** O lembrete que este usuário criou para o item. */

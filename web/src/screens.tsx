@@ -425,7 +425,7 @@ export function HomeScreen({
           onOpenVisit={openVisitIn}
         />
       ) : health ? (
-        <HealthScreen key={opened} onExpired={onExpired} openVisit={visit ?? undefined} />
+        <HealthScreen key={opened} me={me.user_id} onExpired={onExpired} openVisit={visit ?? undefined} />
       ) : documents ? (
         <DocumentsScreen key={opened} me={me} onExpired={onExpired} openId={documentId} startNew={creating === 'document'} />
       ) : agenda ? (
