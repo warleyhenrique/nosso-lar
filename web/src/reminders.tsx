@@ -14,6 +14,7 @@ import {
   listPeople,
   listReminderAcks,
   listReminders,
+  listVaccinations,
   listTaskCompletions,
   listTasks,
   listUsers,
@@ -45,7 +46,9 @@ import {
   manualProblem,
   past,
   warnsText,
+  vaccineNotice,
 } from './reminder-rules';
+import type { VisitTarget } from './visit-rules';
 import { documentName, peopleText } from './document-rules';
 import type { Line, ManualDraft, ReminderData } from './reminder-rules';
 import { RepeatFields } from './repeat';
@@ -75,6 +78,7 @@ export function RemindersScreen({
   onOpenAgenda,
   onOpenTask,
   onOpenDocument,
+  onOpenVisit,
   startNew = false,
   openId = '',
 }: {
@@ -87,9 +91,11 @@ export function RemindersScreen({
   onOpenAgenda: (eventId: string, date: string) => void;
   onOpenTask: (taskId: string) => void;
   onOpenDocument?: (documentId: string) => void;
+  onOpenVisit?: (target: VisitTarget) => void;
 }) {
   const [data, setData] = useState<Data | null>(null);
   const [error, setError] = useState('');
+  const [lockedHealth, setLockedHealth] = useState(false);
   const [scope, setScope] = useState('mine');
   const [old, setOld] = useState(false);
   /** O lembrete aberto e a ocorrência tocada. */
@@ -149,7 +155,13 @@ export function RemindersScreen({
         documents.error ??
         types.error;
       if (problem) return fail(problem);
+      // As doses são saúde: com a trava vencida, o resto dos lembretes continua.
+      const dosed = reminders.data!.flatMap((one) => (one.linked_kind === 'vaccination' ? [one.subject_person_id!] : []));
+      const cards = await Promise.all([...new Set(dosed)].map((personId) => listVaccinations(personId)));
+      if (wanted.current !== mine) return;
+      setLockedHealth(cards.some((one) => one.error?.error === 'health_locked'));
       setData({
+        vaccinations: cards.flatMap((one) => one.data ?? []),
         reminders: reminders.data!,
         acks: acks.data!,
         events: events.data!,
@@ -213,6 +225,11 @@ export function RemindersScreen({
 
   const title = (reminder: Reminder) => {
     if (reminder.title) return reminder.title;
+    if (reminder.linked_kind === 'vaccination') {
+      const dose = data.vaccinations?.find((one) => one.id === reminder.linked_id);
+      const person = data.people.find((one) => one.id === reminder.subject_person_id);
+      return dose ? vaccineNotice(dose, person) : 'Vacina';
+    }
     const document = data.documents?.find((one) => one.id === reminder.linked_id);
     if (document) {
       const owners = document.person_ids.flatMap((id) => data.people.find((one) => one.id === id) ?? []);
@@ -330,6 +347,7 @@ export function RemindersScreen({
     if (!selected) return null;
     const manual = selected.origin === 'manual';
     const expiry = selected.origin === 'expiry';
+    const vaccine = selected.linked_kind === 'vaccination';
     const due = line && !line.status && Date.parse(line.at) <= now.getTime();
     return (
       <LarCard padding="lg">
@@ -337,7 +355,9 @@ export function RemindersScreen({
           <h2 className="m-0 font-display text-headline-sm text-on-surface">{title(selected)}</h2>
           {!manual && (
             <p className="m-0 text-body-md text-on-surface-variant">
-              {expiry
+              {vaccine
+                ? 'O dia do aviso vem da carteira de vacinação.'
+                : expiry
                 ? 'O dia do aviso vem da validade do documento.'
                 : `Vem ${ORIGINS[selected.origin].text}. O horário muda lá.`}
             </p>
@@ -371,14 +391,16 @@ export function RemindersScreen({
               <LarButton
                 variant="secondary"
                 onClick={() =>
-                  expiry
+                  vaccine
+                    ? onOpenVisit?.({ personId: selected.subject_person_id!, kind: 'vaccination', id: selected.linked_id! })
+                    : expiry
                     ? onOpenDocument?.(selected.linked_id!)
                     : selected.origin === 'task'
                       ? onOpenTask(selected.linked_id!)
                       : onOpenAgenda(selected.linked_id!, chosen?.date ?? '')
                 }
               >
-                {expiry ? 'Abrir o documento' : selected.origin === 'task' ? 'Abrir em Tarefas' : 'Abrir na Agenda'}
+                {vaccine ? 'Abrir a carteira' : expiry ? 'Abrir o documento' : selected.origin === 'task' ? 'Abrir em Tarefas' : 'Abrir na Agenda'}
               </LarButton>
             )}
             {(selected.recurrence || !manual) && (
@@ -424,6 +446,7 @@ export function RemindersScreen({
   return (
     <>
       <PageHeader title="Lembretes" description={TOP} actions={newButton} />
+      {lockedHealth && <Notice kind="info">Confirme sua senha em Saúde para ver os avisos de vacina.</Notice>}
       {error && <Notice kind="error">{error}</Notice>}
       <div className="flex flex-wrap items-center gap-4">
         <FilterChips

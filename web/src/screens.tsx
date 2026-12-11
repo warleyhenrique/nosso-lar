@@ -7,7 +7,7 @@ import { CommandPalette, LarButton, LarCard, LarCheckbox, LarTextField, Notice }
 import { DOCUMENTS_PATH, DocumentsScreen } from './documents';
 import { HEALTH_PATH, HealthScreen } from './health';
 import type { VisitTarget } from './visit-rules';
-import { PrintCard } from './health-print';
+import { PrintCard, PrintVaccines } from './health-print';
 import { LISTS_PATH, ListsScreen } from './lists';
 import { BrandMark } from './icons';
 import { PrintList } from './list-print';
@@ -181,12 +181,13 @@ const todayKey = () => wallOf(new Date().toISOString(), Intl.DateTimeFormat().re
 
 const PRINT_PATH = /^\/listas\/([0-9a-fA-F-]+)\/imprimir$/;
 const PRINT_CARD_PATH = /^\/saude\/([0-9a-fA-F-]+)\/ficha\/imprimir$/;
+const PRINT_VACCINES_PATH = /^\/saude\/([0-9a-fA-F-]+)\/vacinas\/imprimir$/;
 
 // Um endereço desconhecido vai para o Hoje.
 // Feito na leitura do endereço, e não num efeito, para não desfazer um clique que chegue antes dele.
 function currentPath(): string {
   const path = window.location.pathname;
-  if (path === TODAY_PATH || path === AGENDA_PATH || path === LISTS_PATH || path === TASKS_PATH || path === DEVICES_PATH || path === REMINDERS_PATH || path === DOCUMENTS_PATH || path === HEALTH_PATH || path === SETTINGS_PATH || PRINT_PATH.test(path) || PRINT_CARD_PATH.test(path)) return path;
+  if (path === TODAY_PATH || path === AGENDA_PATH || path === LISTS_PATH || path === TASKS_PATH || path === DEVICES_PATH || path === REMINDERS_PATH || path === DOCUMENTS_PATH || path === HEALTH_PATH || path === SETTINGS_PATH || PRINT_PATH.test(path) || PRINT_CARD_PATH.test(path) || PRINT_VACCINES_PATH.test(path)) return path;
   window.history.replaceState(null, '', TODAY_PATH);
   return TODAY_PATH;
 }
@@ -242,7 +243,7 @@ export function HomeScreen({
   useEffect(() => {
     const press = (event: KeyboardEvent) => {
       if (!(event.ctrlKey || event.metaKey) || event.altKey || event.shiftKey || (event.key.toLowerCase() !== 'k' && event.code !== 'KeyK')) return;
-      if (PRINT_PATH.test(window.location.pathname) || PRINT_CARD_PATH.test(window.location.pathname)) return;
+      if ([PRINT_PATH, PRINT_CARD_PATH, PRINT_VACCINES_PATH].some((one) => one.test(window.location.pathname))) return;
       event.preventDefault();
       if (!document.querySelector('dialog[open]')) setSearching(true);
     };
@@ -264,6 +265,7 @@ export function HomeScreen({
 
   const printing = PRINT_PATH.exec(path)?.[1];
   const printingCard = PRINT_CARD_PATH.exec(path)?.[1];
+  const printingVaccines = PRINT_VACCINES_PATH.exec(path)?.[1];
   const family = path === DEVICES_PATH;
   const tasks = path === TASKS_PATH;
   const agenda = path === AGENDA_PATH;
@@ -299,26 +301,27 @@ export function HomeScreen({
   useEffect(() => {
     if (previous.current === title) return;
     previous.current = title;
-    if (printing || printingCard) return;
+    if (printing || printingCard || printingVaccines) return;
     // Uma tela que já abriu um campo (atalho "adicionar", busca) fica com o foco nele.
     const main = document.querySelector<HTMLElement>('main');
     if (main && main.contains(document.activeElement) && document.activeElement !== main) return;
     main?.querySelector<HTMLElement>('h1')?.focus();
-  }, [title, printing, printingCard]);
+  }, [title, printing, printingCard, printingVaccines]);
 
   // A aba do navegador diz onde se está.
   useLayoutEffect(() => {
     // No papel o título pode sair no cabeçalho: fica só o nome da casa.
-    if (printing || printingCard) return;
+    if (printing || printingCard || printingVaccines) return;
     document.title = `${title} · Nosso Lar`;
     return () => {
       document.title = 'Nosso Lar';
     };
-  }, [title, printing, printingCard]);
+  }, [title, printing, printingCard, printingVaccines]);
 
   // Sem o menu: só o que vai para o papel.
   if (printing) return <PrintList listId={printing} onExpired={onExpired} />;
   if (printingCard) return <PrintCard personId={printingCard} onExpired={onExpired} />;
+  if (printingVaccines) return <PrintVaccines personId={printingVaccines} onExpired={onExpired} />;
 
   /** De um evento de consulta ou exame da agenda para o registro, em Saúde. */
   const openVisitIn = (target: VisitTarget) => {
@@ -418,6 +421,7 @@ export function HomeScreen({
           onOpenAgenda={openEventIn}
           onOpenTask={openTaskIn}
           onOpenDocument={openDocumentIn}
+          onOpenVisit={openVisitIn}
         />
       ) : health ? (
         <HealthScreen key={opened} onExpired={onExpired} openVisit={visit ?? undefined} />

@@ -221,8 +221,7 @@ export function healthEventKind(event: Pick<Event, 'health_person_id' | 'source_
 }
 
 export function visitOf(event: Pick<Event, 'health_person_id' | 'source_kind' | 'source_id'>) {
-  // A carteira de vacinação na web entra na F2.3b: até lá o evento de vacina não tem o que abrir.
-  return event.health_person_id && event.source_kind && event.source_kind !== 'vaccination' && event.source_id
+  return event.health_person_id && event.source_kind && event.source_id
     ? { personId: event.health_person_id, kind: event.source_kind, id: event.source_id }
     : null;
 }

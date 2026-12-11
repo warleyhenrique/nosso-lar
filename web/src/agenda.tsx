@@ -686,7 +686,7 @@ export function AgendaScreen({
             <div className="flex flex-wrap items-center gap-2">
               {target && (
                 <LarButton variant="secondary" onClick={() => onOpenVisit(target)}>
-                  {target.kind === 'exam' ? 'Abrir exame' : 'Abrir consulta'}
+                  {{ exam: 'Abrir exame', appointment: 'Abrir consulta', vaccination: 'Abrir a carteira' }[target.kind]}
                 </LarButton>
               )}
             </div>
