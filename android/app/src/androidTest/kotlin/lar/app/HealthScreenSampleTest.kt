@@ -263,7 +263,7 @@ class HealthScreenSampleTest {
         compose.onNodeWithText("Carteira de vacinação de Davi").performScrollTo().performClick()
         compose.onNodeWithText("Vacinas de Davi").assertIsDisplayed()
         png("saude-vacinas.png")
-        compose.onNodeWithText("atrasada").performScrollTo().performClick()
+        compose.onNodeWithText("atrasada · era para", substring = true).performScrollTo().performClick()
         compose.onNodeWithText("Registrar aplicação").assertIsDisplayed()
         png("saude-vacina-registrar.png")
     }

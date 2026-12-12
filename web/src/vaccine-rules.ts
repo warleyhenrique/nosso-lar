@@ -40,7 +40,7 @@ export function shortDate(date: string, today: string): string {
 const daysUntil = (date: string, today: string) => Math.round((Date.parse(date) - Date.parse(today)) / 86_400_000);
 
 function dateChip(date: string, today: string, prefix: string): VaccineChip {
-  if (date < today) return { status: 'late', tone: 'error', text: `${prefix}atrasada` };
+  if (date < today) return { status: 'late', tone: 'error', text: `${prefix}atrasada · era para ${shortDate(date, today)}` };
   if (date <= addDays(today, SOON_DAYS)) {
     const days = daysUntil(date, today);
     const when = days === 0 ? 'é hoje' : days === 1 ? 'em 1 dia' : `em ${days} dias`;

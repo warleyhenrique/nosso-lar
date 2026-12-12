@@ -182,7 +182,7 @@ Um por pessoa, criado quando alguém abre a saúde dela pela primeira vez.
 | Aplicada | Tem `applied_on` | "aplicada em 21/05" (sucesso) |
 | Prevista | Data esperada no futuro | "prevista para 21/07" |
 | Vence em breve | Até 30 dias para a data esperada | "em 12 dias" (atenção) |
-| Atrasada | Data esperada passou sem aplicação | "atrasada" (erro) |
+| Atrasada | Data esperada passou sem aplicação | "atrasada · era para 21/07" (erro), com a data em que a dose devia ter sido aplicada |
 
 ### Agenda e aviso
 

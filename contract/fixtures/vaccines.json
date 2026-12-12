@@ -15,7 +15,7 @@
     {
       "name": "atrasada",
       "dose": { "calendar_key": "hpv", "due_on": "2027-06-09" },
-      "chips": [{ "status": "late", "text": "atrasada" }]
+      "chips": [{ "status": "late", "text": "atrasada · era para 09/06" }]
     },
     {
       "name": "é hoje",
