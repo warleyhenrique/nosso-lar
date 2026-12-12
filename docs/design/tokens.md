@@ -142,6 +142,16 @@ Grade de 4 px. Valores do pacote: `gutter-xs` 4, `gutter-sm` 8, `gutter-md` 16, 
 | `xl` | 20 | Cartões e painéis principais |
 | `full` | 9999 | Botões, etiquetas, chips, avatares |
 
+### Cantos concêntricos
+
+Uma peça arredondada **encostada no canto** de outra curva em volta do mesmo centro: **raio de dentro = raio de fora − espaço** entre as duas. Vale para toda tela nova, no app e na web.
+
+- O espaço é o padding até o canto; se for diferente em cima e ao lado, vale o menor.
+- O raio de dentro sai sempre da tabela: mínimo `sm` (8); um resultado entre dois valores vai para o de baixo.
+- Se o espaço é igual ou maior que o raio de fora, os cantos não se encontram: a peça fica com o canto normal dela (campo num cartão continua `lg`).
+- Pílulas e círculos (`full`) ficam como estão.
+- Conteúdo sem espaço até a borda (tabela, faixa) é recortado pelo cartão (`overflow-hidden` na web, a `Surface` no app).
+
 ## Sombras e bordas
 
 - Cartão: borda de 1 px `outline-variant` a 60% e sombra `shadow-sm` (`0 1px 2px` a 5%). Diálogo e menu: uma sombra mais funda, sempre quente e suave (`0 8px 24px` a 12% de `shadow`).

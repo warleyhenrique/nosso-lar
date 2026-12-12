@@ -196,7 +196,7 @@ private fun Thumb(
     Box(
         Modifier
             .size(80.dp)
-            .clip(MaterialTheme.shapes.small)
+            .clip(MaterialTheme.shapes.medium)
             .background(MaterialTheme.colorScheme.surfaceContainer),
         contentAlignment = Alignment.Center,
     ) {

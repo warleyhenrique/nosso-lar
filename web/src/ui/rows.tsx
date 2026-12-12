@@ -68,7 +68,7 @@ export function ListPickerItem({
       )}
       {...props}
     >
-      <IconTile icon={icon} tone={selected ? 'primary' : 'neutral'} />
+      <IconTile icon={icon} tone={selected ? 'primary' : 'neutral'} inRow />
       <span className="flex min-w-0 flex-1 flex-col">
         <span className={cx('text-title-md font-display', selected && 'text-primary')}>{title}</span>
         {support && <span className="text-body-sm text-on-surface-variant">{support}</span>}

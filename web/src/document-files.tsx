@@ -238,10 +238,10 @@ export function FileViewer({
 /** A miniatura que a casa faz. Não conta como abertura. */
 export function Thumb({ attachment }: { attachment: Attachment }) {
   const [broken, setBroken] = useState(false);
-  if (broken) return <span className="size-20 shrink-0 rounded-md bg-surface-container" aria-hidden="true" />;
+  if (broken) return <span className="size-20 shrink-0 rounded-sm bg-surface-container" aria-hidden="true" />;
   return (
     <img
-      className="size-20 shrink-0 rounded-md object-cover"
+      className="size-20 shrink-0 rounded-sm object-cover"
       src={attachmentThumbUrl(attachment.id, attachment.blob_id)}
       alt=""
       onError={() => setBroken(true)}
