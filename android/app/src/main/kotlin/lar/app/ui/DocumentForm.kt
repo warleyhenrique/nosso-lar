@@ -14,6 +14,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -228,7 +229,13 @@ internal fun DocumentTypesDialog(
     var editing by rememberSaveable { mutableStateOf<String?>(null) }
     val id = editing
     if (id != null) {
-        TypeForm(state, state.documentTypes.find { it.id == id }, actions) { editing = null }
+        val type = state.documentTypes.find { it.id == id }
+        // Apagado por outro enquanto era editado: volta à lista, em vez de virar "Novo tipo".
+        if (id.isNotEmpty() && type == null) {
+            LaunchedEffect(id) { editing = null }
+        } else {
+            TypeForm(state, type, actions) { editing = null }
+        }
         return
     }
     LarDialog(

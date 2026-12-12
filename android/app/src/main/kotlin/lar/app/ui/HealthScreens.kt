@@ -673,7 +673,8 @@ private fun DietDialog(
     actions: HealthActions,
     close: () -> Unit,
 ) {
-    val before = profile?.text("diet_restrictions").orEmpty()
+    // Como estava ao abrir: o que chegar pelo sync não é desfeito por quem não mexeu.
+    val before = rememberSaveable(person.id) { profile?.text("diet_restrictions").orEmpty() }
     var diet by rememberSaveable { mutableStateOf(before) }
     val discard = rememberDiscard(listOf(diet), close = close)
     if (discard.asking) return

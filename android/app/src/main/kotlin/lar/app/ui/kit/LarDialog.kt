@@ -98,7 +98,13 @@ fun rememberDiscard(
     val now = values.toString()
     val opened = rememberSaveable { now }
     var asking by rememberSaveable { mutableStateOf(false) }
-    val leave = { if (now == opened) close() else asking = true }
+    val leave: () -> Unit = {
+        if (now == opened) {
+            close()
+        } else {
+            asking = true
+        }
+    }
     if (back) BackHandler(onBack = leave)
     if (asking) {
         ConfirmDialog(

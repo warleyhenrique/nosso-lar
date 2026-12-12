@@ -792,7 +792,8 @@ private fun ListEditor(
         val target = if (other.position() == list.position()) other.position() + step * 0.5 else other.position()
         actions.save(list.id, mapOf("position" to JsonPrimitive(target)), LIST)
         actions.save(other.id, mapOf("position" to JsonPrimitive(list.position())), LIST)
-        close()
+        // A ordem já foi gravada; o nome ou o ícone mudado ainda pede a pergunta.
+        discard.leave()
     }
 
     LarDialog(

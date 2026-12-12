@@ -12,6 +12,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -84,7 +85,13 @@ internal fun TagsDialog(
     var editing by rememberSaveable { mutableStateOf<String?>(null) }
     val id = editing
     if (id != null) {
-        TagForm(tags, tags.find { it.id == id }, save, delete) { editing = null }
+        val tag = tags.find { it.id == id }
+        // Apagada por outro enquanto era editada: volta à lista, em vez de virar "Nova etiqueta".
+        if (id.isNotEmpty() && tag == null) {
+            LaunchedEffect(id) { editing = null }
+        } else {
+            TagForm(tags, tag, save, delete) { editing = null }
+        }
         return
     }
     LarDialog(
