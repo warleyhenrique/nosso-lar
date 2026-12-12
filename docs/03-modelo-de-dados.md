@@ -227,7 +227,7 @@ Calculado de `person.birth_date`. Não é gravado. Aparece na agenda como evento
 |---|---|---|
 | `list_id` | id | |
 | `text` | texto | "Leite" |
-| `quantity` | texto | Livre: "2", "1 kg" |
+| `quantity` | texto | Sai com o ADR 0045: a migração junta o valor ao fim de `text` ("Leite 2") e a coluna deixa de ser usada |
 | `checked` | booleano | |
 | `checked_by`, `checked_at` | id de usuário, instante | Preenchidos pela casa ao marcar; nulos ao desmarcar |
 | `requested_by_person_id` | id | Pedido de criança. A casa preenche quando quem cria é criança, e limpa se a pessoa for apagada |
@@ -237,7 +237,7 @@ No servidor há também `text_key`: o texto sem acento, caixa e espaços repetid
 
 ### `list_favorite`
 
-`list_id`, `text`, `quantity`, `use_count`. Ao marcar um item, a casa soma em `use_count` do favorito com o mesmo texto, se existir (ADR 0038). Favoritos aparecem em "sempre compramos", por uso.
+`list_id`, `text`, `use_count` (a `quantity` sai como em `list_item`, ADR 0045). Ao marcar um item, a casa soma em `use_count` do favorito com o mesmo texto, se existir (ADR 0038). Favoritos aparecem em "sempre compramos", por uso.
 
 ## Tarefas
 

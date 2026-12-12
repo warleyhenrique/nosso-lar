@@ -60,7 +60,7 @@ Notas:
 - **Usuários**: o "—" vale para ver login e papel e para mudar qualquer coisa. Todos recebem quais pessoas têm acesso, para mostrar o nome dos responsáveis.
 - **Versão publicada em Ajustes** (F1.8b): só o admin a vê no cartão do servidor, mas o número não é segredo: a rota é de todos, para cada celular saber que há versão nova.
 - **O próprio acesso**: o admin não desativa a si mesmo nem redefine a própria senha por Família (403); pode passar o próprio papel para membro, se houver outro admin.
-- **Pedido**: item cujo `requested_by_person_id` é a pessoa da criança. Ela o cria sem marcar, e nele muda só o texto e a quantidade.
+- **Pedido**: item cujo `requested_by_person_id` é a pessoa da criança. Ela o cria sem marcar, e nele muda só o texto.
 - **Foto de perfil**: troca ou tira quem edita a pessoa; baixa quem vê a pessoa (a criança também); envia a imagem só admin e membro.
 - **Apagar uma pessoa** é só do admin, porque apaga junto tudo o que é dela (`06-seguranca.md`).
 - **Adultos veem os documentos de todos**, inclusive os do outro adulto. A restrição de documentos é só para a criança (ADR 0007). Ter mais de uma pessoa no documento (F1.6c) não muda isso: ver, editar e apagar seguem o papel, e a lista de pessoas só define de quem é, quem é avisado e quem vê o histórico.

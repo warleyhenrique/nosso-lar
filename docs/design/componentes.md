@@ -44,6 +44,7 @@ Para conferir as peças juntas contra o Stitch, rode `pnpm --filter @lar/web dev
 - Pílula. `size`: `md` (44 px) ou `sm` (36 px, só dentro de linha). Ícone opcional à esquerda, 8 px do texto, ao tamanho de 20.
 - Estados: normal, mouse, pressionado (escurece), foco, desligado (50%, sem mouse), carregando (texto "Salvando…").
 - Compose: `Button`, `FilledTonalButton`, `TextButton` com as cores acima.
+- No app, o `primary` de formulário e de folha fica embaixo, na largura toda, com 52 dp de altura (ADR 0045).
 
 ### Botão de ícone — `IconButton`
 
@@ -79,7 +80,7 @@ Círculo de 32, 40 ou 56 px (e 96 no perfil), fundo pastel da pessoa, inicial es
 
 ### Item de lista — `ListRow`, `ListPickerItem`
 
-- `ListRow` (item da lista de compras): 56 px, caixa de marcar, texto (riscado e apagado quando pego), quantidade e "pedido por" em `body-sm`, estrela e botões de editar e apagar à direita (aparecem no mouse e no foco).
+- `ListRow` (item da lista de compras): 56 px, caixa de marcar, texto (riscado e apagado quando pego), "pedido por" em `body-sm`, estrela e botões de editar e apagar à direita (aparecem no mouse e no foco).
 - `ListPickerItem` (a escolha da lista): placa de ícone, nome, "6 para pegar" e, escolhido, fundo `primary-container` suave e barra de 3 px `primary`.
 
 ### Tabela — `Table`, `TableGroup`, `TableRow`, `DescriptionList`
@@ -106,11 +107,11 @@ Círculo de 32, 40 ou 56 px (e 96 no perfil), fundo pastel da pessoa, inicial es
 - `NavItem`: ícone e rótulo, 44 px, canto `md`. Atual: `primary` com `on-primary`. `soon`: texto apagado e `Badge` "em breve", `aria-disabled`, sem link e sem foco.
 - Itens da barra, em ordem: Hoje, Agenda, Listas, Tarefas, Família, Documentos, Saúde, Ajustes. Item sem tela aparece como "em breve".
 - `PageHeader`: título `headline-lg`, uma frase de apoio, "Voltar para ..." quando for subpágina, e ações à direita.
-- App: `BottomBar` com os mesmos itens principais e `AddSheet` (folha que sobe, com uma linha de ícone e nome por opção) para adicionar. A barra é `surface-bright`; o item escolhido tem a pílula `pastel-butter` com o ícone em `on-pastel-butter` e o rótulo em `primary`. Na web, o mesmo "Adicionar" é um botão no alto do Hoje que abre as opções.
+- App: `BottomBar` com os mesmos itens principais e `AddSheet` (folha que sobe, com uma linha de ícone e nome por opção) para adicionar. Formulário de criar no app (Novo evento) também abre como folha (`FormSheet`): alça, título em destaque, campos em linhas com ícone e o botão principal embaixo (ADR 0045). A barra é `surface-bright`; o item escolhido tem a pílula `pastel-butter` com o ícone em `on-pastel-butter` e o rótulo em `primary`. Na web, o mesmo "Adicionar" é um botão no alto do Hoje que abre as opções.
 
 ### Marca — `BrandMark`, `IconTile`
 
-`BrandMark`: a placa da casa (`tokens.md`, Marca). `IconTile`: placa de 40 ou 48 px com o ícone, `tone` `primary` (fundo `primary` a 10%) ou `neutral`. `DayTile`: placa de 44 px com canto `lg` em `surface-container-low`, o dia da semana em `label-sm` e o número em `title-md` (Próximos dias do Hoje); o leitor de tela ouve "sex, 11/06".
+`BrandMark`: a placa da casa (`tokens.md`, Marca). `IconTile`: placa de 40 ou 48 px com o ícone, `tone` `primary` (fundo `primary` a 10%) ou `neutral`, ou `module` (fundo e ícone no par pastel do módulo, ADR 0045). `ModuleTile`: cartão pequeno da grade "Módulos" do Hoje, com o `IconTile` do módulo, o nome em `label-lg` e a contagem em `label-md`. `ProgressBar`: barra fina de 6 dp em `surface-container` com a parte feita em `accent`, sempre ao lado de um texto que diga o mesmo (contagem das Listas). `DayTile`: placa de 44 px com canto `lg` em `surface-container-low`, o dia da semana em `label-sm` e o número em `title-md` (Próximos dias do Hoje); o leitor de tela ouve "sex, 11/06".
 
 ## No app (Compose)
 

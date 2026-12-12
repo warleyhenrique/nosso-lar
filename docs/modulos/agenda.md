@@ -1,7 +1,7 @@
 # Agenda
 
 - **Fase:** F1, em duas fatias: **F1.4a** (eventos, repetição com exceções, etiquetas) e **F1.4b** (aniversários, Semana na web, próximos eventos na tela Pessoa)
-- **Decisões:** ADR 0005, 0009, 0013, 0019 (mascaramento, a partir da F2)
+- **Decisões:** ADR 0005, 0009, 0013, 0019 (mascaramento, a partir da F2), 0045 (Novo evento em folha)
 - **Modelo:** `event`, `event_exception`, `tag`, aniversário calculado (`../03-modelo-de-dados.md`)
 - **Permissões:** linhas "Agenda: eventos" e "Etiquetas" de `../02-permissoes.md`
 - **Telas:** web [Agenda](../design/stitch/agenda.html). A Agenda do app e a Semana derivam dela, da web e do kit do app; o Warley confere pelas imagens do CI. A tela do Stitch é referência de disposição: valem os termos e regras daqui (a semana começa na segunda; é "evento", não "compromisso"; não há etiqueta "Família"; "avisar antes" é da F1.5)
@@ -88,8 +88,12 @@ Valem para eventos e tarefas. Admin e membro criam, renomeiam, mudam a cor e apa
 
 ### App — Novo evento
 
-- Título em destaque, depois: dia todo, data e hora, repetição, participantes (avatares para tocar), etiquetas, local, notas. "Avisar antes" (com quem é avisado) entra na F1.5.
-- Um só botão principal: "Salvar".
+- Abre numa folha que sobe sobre a Agenda (ADR 0045), com a alça no alto e o botão de fechar à direita.
+- No alto, o ícone da Agenda no quadrado `pastel-sky` e o título em destaque (`headline-md`, com o exemplo "Ex.: natação da Clara" enquanto vazio). Embaixo, as etiquetas em chips.
+- Cartão "Quando": dia todo (interruptor), data e hora, repetição e "Avisar antes" (com quem é avisado, F1.5), uma linha de 48 dp por campo, cada uma com o ícone no quadrado pastel e o valor à direita.
+- "Quem": os avatares para tocar, com "Todos" primeiro; o escolhido ganha o anel mais grosso e a marca de escolhido.
+- "Local e notas (opcional)" numa linha só, que abre os dois campos.
+- Um só botão principal: "Salvar", embaixo, na largura toda.
 - Fechar o formulário com mudança pergunta antes (`../design/componentes.md`, "Descartar mudanças").
 
 ### Web — Agenda e Semana

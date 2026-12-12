@@ -1,7 +1,7 @@
 # Hoje
 
 - **Fase:** F1 (cartões da casa); cartões de saúde na F2 e de alimentação na F3
-- **Decisões:** ADR 0030 (Hoje feito de cartões), 0015 e 0022 (avisos do admin), 0029 (versão nova do app)
+- **Decisões:** ADR 0030 (Hoje feito de cartões), 0045 (frase de situação, "A seguir" e grade de módulos), 0015 e 0022 (avisos do admin), 0029 (versão nova do app)
 - **Permissões:** linha "Hoje" de `../02-permissoes.md`. Cada cartão mostra só o que o usuário pode ver.
 - **Telas:** web [Hoje](../design/stitch/hoje.html). O app é derivado da web e do kit; a versão da criança é pedida ao Stitch na F4
 
@@ -50,6 +50,8 @@ O Hoje é uma coluna de cartões (`../design/componentes.md`). Cada cartão só 
 | Próximos dias | "Semana livre por enquanto." | não tem |
 
 - A saudação no topo muda com a hora: "Bom dia, Ana" (das 05:00 às 11:59), "Boa tarde, Ana" (das 12:00 às 17:59) e "Boa noite, Ana" (das 18:00 às 04:59), com a data ("Quinta, 10 de junho"). O dia e a hora são os do fuso da casa.
+- Embaixo da saudação, a frase de situação com o que ainda falta hoje (eventos que não passaram, tarefas abertas com prazo hoje e lembretes que ainda vão tocar, no filtro escolhido): "4 coisas pra hoje.", "1 coisa pra hoje." ou "Nada pra hoje." (ADR 0045).
+- No app, o próximo item de hoje que ainda vai acontecer (evento com horário ou lembrete) aparece em destaque antes dos cartões, num cartão "A seguir" na cor pastel do módulo, com a hora ("A seguir, às 20:00"), o título e de quem é. Tocar abre o item. Sem nada mais hoje, o cartão não aparece.
 - Filtro "Só eu / Família" no topo (padrão Família). A escolha fica guardada no aparelho (no navegador, na web). "Só eu" mostra só o que é meu:
   - eventos em que sou participante, direto ou por grupo, e os da família toda (sem participantes, `agenda.md`); o aniversário, só se for o meu;
   - tarefas em que sou **quem faz**, direto ou por grupo;
@@ -92,6 +94,11 @@ Os avisos e os limites são os de `../08-operacao.md` ("Acompanhar"). Quem decid
 | Teste de restauração há mais de 100 dias, ou nunca feito | "O teste de restauração está atrasado" |
 
 O uso do disco é o medido no último backup. No app, sem conexão, o cartão mostra a última situação recebida, com a hora ("Situação de hoje, 07:40").
+
+### Módulos (ADR 0045)
+
+- Depois dos cartões, no app, a grade "Módulos", três por linha: Saúde, Documentos, Lembretes, Família, Busca e Ajustes, cada um com o ícone no quadrado pastel do módulo (`../design/tokens.md`) e uma contagem curta ("1 consulta", "12 guardados", "3 hoje", "4 pessoas"). Agenda, Listas e Tarefas não entram, porque estão na barra de baixo.
+- Só aparecem os módulos que existem na fase e que o usuário pode ver; a contagem de Saúde segue a regra de quem vê a saúde (`../02-permissoes.md`). Tocar abre o módulo.
 
 ### Ações no Hoje
 
