@@ -1,6 +1,6 @@
 # 0045. Ideias de usabilidade do One Roof, no visual do Nosso Lar
 
-- **Status:** proposta (vira aceita quando o Warley mesclar o PR)
+- **Status:** aceita
 - **Data:** 12/12/2026
 - **Origem:** Warley, 12/12/2026. Ele achou o One Roof (outro app de organização da família) mais fácil e mais bonito de usar, pediu uma comparação e mockups de três telas (Hoje, Listas e Novo evento) e ajustou os mockups: módulos em grade abaixo da lista do dia e listas sem quantidade.
 
