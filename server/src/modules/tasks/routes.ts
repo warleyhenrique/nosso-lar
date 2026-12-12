@@ -5,8 +5,17 @@ import { transaction } from '../../db/pool.js';
 import type { Db } from '../../db/pool.js';
 import { uuidv7 } from '../../db/uuid.js';
 import { TAG_FIELDS } from '../../permissions/tags.js';
-import { canManageTasks, canSeeTask, COMPLETION_FIELDS, TASK_FIELDS } from '../../permissions/tasks.js';
+import { canSeeHealth } from '../../permissions/health.js';
+import type { HealthPerson } from '../../permissions/health.js';
+import {
+  canManageTasks,
+  canSeeTask,
+  COMPLETION_FIELDS,
+  TASK_FIELDS,
+  TASK_SOURCE_FIELDS,
+} from '../../permissions/tasks.js';
 import type { Assignee } from '../../permissions/tasks.js';
+import type { Me } from '../../auth/session.js';
 import { applyChange } from '../../sync/apply.js';
 import type { EntityChange } from '../../sync/apply.js';
 import {
@@ -45,9 +54,25 @@ export async function taskRoutes(app: FastifyInstance, { db, now, contract }: Op
     return result;
   };
 
-  const read = async (id: string) => {
-    const { rows } = await db.query<SyncRow>(`select ${TASK_COLUMNS} from task where id = $1`, [id]);
-    return toTask(rows[0]!, TASK_FIELDS);
+  type TaskRow = SyncRow & Assignee & { health_person_id: string | null };
+
+  /** O link com o aviso de saúde só vai a quem vê a saúde da pessoa (docs/02-permissoes.md). */
+  const present = async (me: Me, rows: TaskRow[]) => {
+    const linked = rows.flatMap((row) => (row.health_person_id ? [row.health_person_id] : []));
+    const people =
+      me.role === 'child' || !linked.length
+        ? []
+        : (await db.query<HealthPerson>('select id, guardian_user_ids from person where id = any($1::uuid[])', [linked]))
+            .rows;
+    const seen = new Set(people.filter((person) => canSeeHealth(me, person)).map((person) => person.id));
+    return rows.map((row) =>
+      toTask(row, seen.has(row.health_person_id ?? '') ? [...TASK_FIELDS, ...TASK_SOURCE_FIELDS] : TASK_FIELDS),
+    );
+  };
+
+  const read = async (me: Me, id: string) => {
+    const { rows } = await db.query<TaskRow>(`select ${TASK_COLUMNS} from task where id = $1`, [id]);
+    return (await present(me, rows))[0]!;
   };
 
   /** A tarefa, se existe e quem pede pode vê-la (apagada também, para a resposta ser `deleted`). */
@@ -79,11 +104,14 @@ export async function taskRoutes(app: FastifyInstance, { db, now, contract }: Op
     async (request) => {
       const { me } = request.actor!;
       const mine = me.role === 'child' ? await mineOf(db, me.user_id) : null;
-      const { rows } = await db.query<SyncRow & Assignee>(
+      const { rows } = await db.query<TaskRow>(
         `select ${TASK_COLUMNS} from task where deleted_at is null
          order by task.due_date nulls last, task.due_time nulls last, lower(title), id`,
       );
-      return rows.filter((row) => !mine || canSeeTask(me, row, mine)).map((row) => toTask(row, TASK_FIELDS));
+      return present(
+        me,
+        rows.filter((row) => !mine || canSeeTask(me, row, mine)),
+      );
     },
   );
 
@@ -150,7 +178,7 @@ export async function taskRoutes(app: FastifyInstance, { db, now, contract }: Op
       const id = uuidv7();
       const result = await write(request, { entity: 'task', entityId: id, op: 'upsert', fields: request.body });
       if (result.status === 'rejected') return reply.code(STATUS[result.reason]).send({ error: result.reason });
-      return reply.code(201).send(await read(id));
+      return reply.code(201).send(await read(request.session!.me, id));
     },
   );
 
@@ -172,7 +200,7 @@ export async function taskRoutes(app: FastifyInstance, { db, now, contract }: Op
       if (!(await known(request, id))) return notFound(reply);
       const result = await write(request, { entity: 'task', entityId: id, op: 'upsert', fields: request.body });
       if (result.status === 'rejected') return reply.code(STATUS[result.reason]).send({ error: result.reason });
-      return read(id);
+      return read(request.session!.me, id);
     },
   );
 

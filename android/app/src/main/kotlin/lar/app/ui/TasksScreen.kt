@@ -35,6 +35,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -145,6 +146,8 @@ internal fun TasksScreen(
     /** O Hoje pediu um formulário novo; `started` avisa que já abriu. */
     startNew: Boolean = false,
     started: () -> Unit = {},
+    /** A tarefa nova já preenchida por um aviso de saúde do Hoje. */
+    seed: TaskDraft? = null,
 ) {
     val actions =
         remember(model) {
@@ -166,7 +169,7 @@ internal fun TasksScreen(
             delay(MINUTE)
         }
     }
-    TasksContent(state, refreshing, now, actions, jumpTo, jumped, startNew, started)
+    TasksContent(state, refreshing, now, actions, jumpTo, jumped, startNew, started, seed)
 }
 
 @Composable
@@ -179,7 +182,10 @@ internal fun TasksContent(
     jumped: () -> Unit = {},
     startNew: Boolean = false,
     started: () -> Unit = {},
+    seed: TaskDraft? = null,
 ) {
+    // O preenchimento do aviso, guardado enquanto o formulário novo estiver aberto.
+    var filled by rememberSaveable { mutableStateOf<ArrayList<String>?>(null) }
     // Nulo: a lista. Vazio: tarefa nova.
     var editing by rememberSaveable { mutableStateOf<String?>(null) }
     var opened by rememberSaveable { mutableStateOf<String?>(null) }
@@ -201,9 +207,13 @@ internal fun TasksContent(
             jumped()
         }
     }
+    // Um formulário novo já aberto não pode ficar com o texto antigo e o aviso novo.
+    var round by rememberSaveable { mutableIntStateOf(0) }
     LaunchedEffect(startNew) {
         if (startNew) {
+            if (seed != null) round++
             opened = null
+            filled = seed?.pack()
             editing = ""
             started()
         }
@@ -219,8 +229,11 @@ internal fun TasksContent(
         } else {
             BackHandler { editing = null }
             // Trocar de item com o formulário aberto começa outro, sem herdar os campos.
-            key(id) {
-                TaskForm(state, task, now, actions) { editing = null }
+            key(id, round) {
+                TaskForm(state, task, now, actions, filled?.takeIf { task == null }?.let(::unpackDraft)) {
+                    editing = null
+                    filled = null
+                }
             }
         }
         return
@@ -228,7 +241,10 @@ internal fun TasksContent(
 
     // A que repete aparece com o prazo na ocorrência aberta.
     val current = currentTasks(state.tasks, state.completions)
-    TaskList(state, current, view, refreshing, now, actions, open = { opened = it }) { editing = "" }
+    TaskList(state, current, view, refreshing, now, actions, open = { opened = it }) {
+        filled = null
+        editing = ""
+    }
 
     // Sem ocorrência aberta ela sai da lista, mas ainda abre por "Feitas".
     val shown = current.find { it.id == opened } ?: state.tasks.find { it.id == opened }
@@ -682,6 +698,14 @@ private fun TaskDetail(
                 }
             }
             task.text("notes")?.let { Text(it) }
+            // Só chega a quem vê a saúde da pessoa (docs/02-permissoes.md).
+            if (task.text("source_id") != null) {
+                Text(
+                    "Criada a partir de um aviso de saúde",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
             if (task.done() && rule == null) {
                 Text(doneByText(userName(state, task.text("done_by"))))
                 if (canUnmark(task, state.role, state.userId, now)) {
@@ -720,6 +744,7 @@ private fun TaskForm(
     task: LocalRow?,
     now: Instant,
     actions: TaskActions,
+    seed: TaskDraft? = null,
     close: () -> Unit,
 ) {
     // Como a tarefa estava ao abrir: só o que a pessoa mudar é gravado.
@@ -727,7 +752,7 @@ private fun TaskForm(
     // Lista vazia: tarefa nova, porque o que se guarda não pode ser nulo.
     val packed = rememberSaveable { task?.let { draftOf(it).pack() } ?: ArrayList() }
     val before = if (packed.isEmpty()) null else unpackDraft(packed)
-    val start = before ?: TaskDraft()
+    val start = before ?: seed ?: TaskDraft()
     var title by rememberSaveable { mutableStateOf(start.title) }
     var notes by rememberSaveable { mutableStateOf(start.notes) }
     var personId by rememberSaveable { mutableStateOf(start.personId) }
@@ -760,7 +785,7 @@ private fun TaskForm(
     }
 
     fun saveTask() {
-        val after = TaskDraft(title, notes, personId, groupId, day, hour, chosen, rule)
+        val after = TaskDraft(title, notes, personId, groupId, day, hour, chosen, rule, seed?.source)
         val fields = draftFields(before, after, today)
         val saved = if (fields.isEmpty()) null else Operation(TASK, task?.id, fields)
         val warning = warnOperation(own, FROM_TASK, task?.id ?: NEW_EVENT, lead, warn.recipients(usual))

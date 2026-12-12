@@ -4,8 +4,12 @@ import type {
   EventException,
   FamilyDocument,
   DocumentType,
+  Dose,
+  Exam,
   Group,
   List,
+  Medication,
+  Tag,
   ListItem,
   Person,
   Reminder,
@@ -22,8 +26,14 @@ import { documentName, expiring, expiringText, peopleText } from './document-rul
 import { shownName } from './people';
 import { listing } from './reminder-rules';
 import type { Line } from './reminder-rules';
+import { canMark, doseState, medicationMoments, medicationTitle } from './medication-rules';
+import type { DoseState } from './medication-rules';
 import { addDays } from './recurrence';
-import { allDoneToday, currentTasks, homeToday, orderTasks } from './task-rules';
+import { allDoneToday, currentTasks, draftOf, homeToday, orderTasks } from './task-rules';
+import type { TaskDraft } from './task-rules';
+import { isChildAge } from './health-rules';
+import { pendingDate } from './vaccine-rules';
+import { requestedDays } from './visit-rules';
 
 /** Quantas linhas um cartão mostra antes de "Ver tudo". */
 export const CARD_LINES = 3;
@@ -41,15 +51,47 @@ export type TodayData = {
   acks: ReminderAck[];
   documents: FamilyDocument[];
   documentTypes: DocumentType[];
-  /** As doses por trás dos avisos de vacina. */
+  /** A saúde das pessoas que quem olha vê (`canSeeHealth`); vazio com a trava vencida. */
   vaccinations?: Vaccination[];
+  exams?: Exam[];
+  medications?: Medication[];
+  doses?: Dose[];
+  tags?: Tag[];
   lists: List[];
   /** Os itens das listas de compras. */
   items: Map<string, ListItem[]>;
 };
 
-/** Uma linha de Avisos: um documento vencendo ou uma tarefa atrasada. */
-export type Alert = { kind: 'expiring'; documentId: string; text: string } | { kind: 'late'; task: Task };
+/** Vacina atrasada ou exame pedido há mais de 30 dias. `taskId` é a tarefa aberta já criada dele. */
+export type HealthNotice = {
+  kind: 'vaccination' | 'exam';
+  personId: string;
+  sourceId: string;
+  /** O nome da vacina ou do exame. */
+  item: string;
+  text: string;
+  taskId?: string;
+};
+
+/** Uma linha de Avisos: um documento vencendo, um aviso de saúde ou uma tarefa atrasada. */
+export type Alert =
+  | { kind: 'expiring'; documentId: string; text: string }
+  | HealthNotice
+  | { kind: 'late'; task: Task };
+
+/** Uma dose de hoje no cartão "Remédios de hoje". */
+export type DoseLine = {
+  medicationId: string;
+  personId: string;
+  /** A hora da casa, que é a chave da dose. */
+  key: string;
+  title: string;
+  person: string;
+  state: DoseState;
+  taken: Dose[];
+  /** "Tomei" e "Não tomou" a partir de 30 min antes. */
+  markable: boolean;
+};
 
 export type ShoppingLine = { listId: string; text: string };
 
@@ -73,6 +115,8 @@ export type Today = {
   nextTasks: Task[];
   reminders: Line[];
   shopping: ShoppingLine[];
+  /** As doses de hoje, a partir da primeira em aberto ou esquecida. */
+  doses: DoseLine[];
   /** De amanhã até daqui a 7 dias. */
   coming: Coming[];
 };
@@ -93,6 +137,111 @@ function expiringAlert(document: FamilyDocument, data: TodayData, me: string | u
   const days = Math.round((Date.parse(document.expires_on!) - Date.parse(today)) / 86_400_000);
   const rest = days < 0 ? 'venceu' : expiringText(days);
   return { kind: 'expiring', documentId: document.id, text: `${subject} ${rest}` };
+}
+
+/** As doses de hoje, em ordem de hora. Ignora "Só eu": esconder a dose de uma criança é perigoso. */
+export function doseLines(data: TodayData, now: Date, zone: string): DoseLine[] {
+  const today = homeToday(now);
+  const doses = data.doses ?? [];
+  const lines = (data.medications ?? []).flatMap((medication): DoseLine[] => {
+    const person = data.people.find((one) => one.id === medication.person_id);
+    if (!person) return [];
+    const reminder = data.reminders.find(
+      (one) => one.origin === 'medication' && one.linked_id === medication.id,
+    );
+    return medicationMoments(medication, now.toISOString(), now.toISOString(), zone)
+      .filter((moment) => moment.date === today)
+      .map((moment) => {
+        const { state, taken } = doseState(doses, data.acks, medication.id, reminder?.id, moment.key, now);
+        return {
+          medicationId: medication.id,
+          personId: person.id,
+          key: moment.key,
+          title: medicationTitle(medication),
+          person: shownName(person),
+          state,
+          taken,
+          markable: (state === 'open' || state === 'missed') && canMark(moment.key, now),
+        };
+      });
+  });
+  lines.sort((a, b) => a.key.localeCompare(b.key) || a.person.localeCompare(b.person, 'pt-BR'));
+  const first = lines.findIndex((line) => line.state === 'open' || line.state === 'missed');
+  return first < 0 ? lines.slice(-CARD_LINES) : lines.slice(first);
+}
+
+/** Os avisos de saúde, calculados do que quem olha já pode ver. */
+export function healthNotices(data: TodayData, now: Date): HealthNotice[] {
+  const today = homeToday(now);
+  const name = (id: string) => data.people.find((one) => one.id === id);
+  const open = (id: string) => data.tasks.find((task) => !task.done_at && task.source_id === id)?.id;
+  const vaccinations = data.vaccinations ?? [];
+  // Uma linha por vacina de cada pessoa: a dose pendente mais antiga já vencida.
+  const late = new Map<string, { dose: Vaccination; date: string }>();
+  for (const dose of vaccinations) {
+    const date = pendingDate(dose, vaccinations);
+    if (!date || date >= today) continue;
+    const key = `${dose.person_id}:${dose.vaccine.toLowerCase()}`;
+    const current = late.get(key);
+    if (!current || date < current.date) late.set(key, { dose, date });
+  }
+  const doses = [...late.values()]
+    .sort((a, b) => a.date.localeCompare(b.date) || a.dose.vaccine.localeCompare(b.dose.vaccine, 'pt-BR'))
+    .flatMap(({ dose }): HealthNotice[] => {
+      const person = name(dose.person_id);
+      if (!person) return [];
+      return [
+        {
+          kind: 'vaccination',
+          personId: person.id,
+          sourceId: dose.id,
+          item: dose.vaccine,
+          text: `Vacina ${dose.vaccine} de ${shownName(person)} atrasada`,
+          taskId: open(dose.id),
+        },
+      ];
+    });
+  const exams = (data.exams ?? []).flatMap((exam): HealthNotice[] => {
+    const days = requestedDays(exam, now);
+    const person = name(exam.person_id);
+    if (days === null || !person) return [];
+    return [
+      {
+        kind: 'exam',
+        personId: person.id,
+        sourceId: exam.id,
+        item: exam.name,
+        text: `Exame ${exam.name} de ${shownName(person)} pedido há ${days} dias`,
+        taskId: open(exam.id),
+      },
+    ];
+  });
+  return [...doses, ...exams];
+}
+
+/**
+ * A tarefa que "Criar tarefa" abre. O título só diz o que é quando todo adulto vê a saúde da pessoa:
+ * tarefa é de todos os adultos (docs/modulos/saude.md).
+ */
+export function noticeTask(data: TodayData, notice: HealthNotice, now: Date = new Date()): TaskDraft {
+  const person = data.people.find((one) => one.id === notice.personId)!;
+  const adults = data.users.filter((user) => user.active !== false && user.role !== 'child');
+  // Para um adulto o título é sempre neutro; o de criança só diz o que é se todo adulto a vê.
+  const everyone = isChildAge(person.birth_date, now) && adults.every(
+    (user) => user.person_id === person.id || !!person.guardian_user_ids?.includes(user.id),
+  );
+  const detailed =
+    notice.kind === 'vaccination'
+      ? `Dar a dose de ${notice.item} de ${shownName(person)}`
+      : `Agendar ${notice.item} de ${shownName(person)}`;
+  const tag = data.tags?.find((one) => one.name === 'saúde')?.id;
+  return {
+    ...draftOf(),
+    title: everyone ? detailed.slice(0, 120).trim() : 'Marcar consulta',
+    tagIds: everyone && tag ? [tag] : [],
+    personId: data.users.find((user) => user.id === data.userId)?.person_id ?? '',
+    source: { kind: notice.kind, id: notice.sourceId },
+  };
 }
 
 export function todayOf(data: TodayData, now: Date, zone: string, onlyMine: boolean): Today {
@@ -164,7 +313,8 @@ export function todayOf(data: TodayData, now: Date, zone: string, onlyMine: bool
     });
 
   return {
-    alerts: [...papers, ...late],
+    alerts: [...papers, ...healthNotices(data, now), ...late],
+    doses: doseLines(data, now, zone),
     birthdays: day!.birthdays.filter(myBirthday),
     events: day!.items.filter((one) => myEvent(one.event)),
     // A ordenação é estável: dentro de cada um, vale a ordem pela hora.

@@ -237,6 +237,8 @@ export type TaskDraft = {
   tagIds: string[];
   /** Só vale com data. */
   repeat: Recurrence | null;
+  /** O aviso de saúde de onde a tarefa nasce; só vai na criação. */
+  source?: { kind: 'vaccination' | 'exam'; id: string };
 };
 
 const EMPTY: TaskDraft = {
@@ -296,6 +298,10 @@ export function draftFields(before: TaskDraft | null, after: TaskDraft, today = 
   if ([...after.tagIds].sort().join() !== [...old.tagIds].sort().join()) fields.tag_ids = after.tagIds;
   // Numa tarefa nova, o que está vazio não vai.
   if (before) return fields;
+  if (after.source) {
+    fields.source_kind = after.source.kind;
+    fields.source_id = after.source.id;
+  }
   return Object.fromEntries(Object.entries(fields).filter(([, value]) => value !== null)) as TaskFields;
 }
 

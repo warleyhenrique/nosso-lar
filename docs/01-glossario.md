@@ -54,6 +54,8 @@ Um termo, um significado. Se um termo mudar aqui, muda no código, nos testes, n
 | **Ocorrência aberta** | `open_occurrence` | A primeira ocorrência de uma tarefa com repetição, desde o prazo, ainda sem conclusão. É a que a tela mostra. |
 | **Exceção** | `exception` | Ocorrência mudada ou cancelada só naquela data ("Só este"). |
 | **Etiqueta** | `tag` | Marcador livre em evento ou tarefa ("escola", "saúde", "casa"). Serve para filtrar. Escola é uma etiqueta, não um módulo (ADR 0005). |
+| **Aviso de saúde** | `health_notice` | Linha calculada no Hoje: vacina atrasada ou exame pedido há mais de 30 dias. Não é gravada e dela se pode criar uma tarefa. |
+| **Aviso de origem** | `source_kind`, `source_id` | A vacina ou o exame de onde uma tarefa foi criada. Só o recebe quem vê a saúde da pessoa. Não é a origem da medição (`source`) nem a do lembrete (`origin`). |
 | **Lista** | `list` | Coleção de itens para marcar: compras, farmácia, presentes, mala de viagem. Não guarda tarefas (ADR 0011). |
 | **Item** | `list_item` | Uma linha de uma lista, que se marca e desmarca. |
 | **Pego** | `checked` | Item já marcado na lista. Fica na seção "Pegos". |

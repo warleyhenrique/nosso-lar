@@ -254,6 +254,7 @@ No servidor há também `text_key`: o texto sem acento, caixa e espaços repetid
 | `tag_ids` | ids | não | |
 | `recurrence` | objeto | não | Mesmo formato do evento. Base: `due_date` |
 | `done_at`, `done_by` | instante, id | não | Para tarefa sem repetição. Preenchidos pela casa |
+| `source_kind`, `source_id` | `vaccination` \| `exam`, id | não | Aviso de origem (F2.5). Em par, só na criação; sem o item, ou sem quem grava ver a saúde da pessoa, a casa grava nulo. A casa guarda também de quem é a saúde, que não sincroniza |
 
 - **Quem faz** vai sempre em par: quem muda manda os dois campos, um deles nulo. Se chegar só um, a casa anula o outro. A linha com os dois é recusada.
 - `due_time` só existe com `due_date`, e `recurrence` exige `due_date`. Anular o prazo anula a hora e a repetição.

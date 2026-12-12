@@ -1,9 +1,16 @@
 import type { ReactNode } from 'react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
+  createDose,
   createTaskCompletion,
   deleteTaskCompletion,
   getServerStatus,
+  listDoses,
+  listExams,
+  listHealthPeople,
+  listMedications,
+  listTags,
+  listVaccinations,
   listDocuments,
   listDocumentTypes,
   listEventExceptions,
@@ -19,18 +26,19 @@ import {
   listUsers,
   updateTask,
 } from './api';
-import type { ApiError, Me, Task } from './api';
+import type { ApiError, Dose, Exam, Me, Medication, Task, Vaccination } from './api';
 import { HOME_ZONE } from './agenda-rules';
 import { DayTile, IconTile, LarButton, LarCard, ListRow, MarkButton, Notice, PageHeader, Segmented, Snackbar } from './components';
 import { errorMessage, OFFLINE } from './messages';
 import { Avatar, shownName } from './people';
 import type { VisitTarget } from './visit-rules';
-import { warnedDoses } from './vaccines';
 import type { Line } from './reminder-rules';
 import { wallOf } from './recurrence';
 import { dueText, homeToday, markFields, overdue } from './task-rules';
-import { adminText, CARD_LINES, greeting, longDate, nothingToday, shortDay, todayOf } from './today-rules';
-import type { Alert, Coming, TodayData } from './today-rules';
+import type { TaskDraft } from './task-rules';
+import { dosesAt, doubleText } from './medication-rules';
+import { adminText, CARD_LINES, greeting, longDate, nothingToday, noticeTask, shortDay, todayOf } from './today-rules';
+import type { Alert, Coming, DoseLine, HealthNotice, TodayData } from './today-rules';
 import { cx, FOCUS } from './ui/cx';
 
 /** A escolha "Só eu / Família" fica guardada no navegador. */
@@ -53,10 +61,41 @@ export type TodayLinks = {
   reminders: () => void;
   lists: (listId?: string) => void;
   documents: (documentId?: string) => void;
-  /** A dose na carteira de vacinação. */
+  /** A dose na carteira de vacinação, ou o remédio, em Saúde. */
   vaccine: (target: VisitTarget) => void;
+  health: () => void;
+  /** A tarefa nova já preenchida a partir de um aviso de saúde. */
+  taskFrom: (prefill: TaskDraft) => void;
   add: (kind: AddKind, shoppingListId?: string) => void;
 };
+
+/**
+ * A saúde de quem quem olha vê. É a leitura que a tela faz sozinha: não renova a trava. Com a trava
+ * vencida, nada de saúde aparece.
+ */
+async function loadHealth() {
+  const nothing = { vaccinations: [] as Vaccination[], exams: [] as Exam[], medications: [] as Medication[], doses: [] as Dose[] };
+  const people = await listHealthPeople(true);
+  if (people.error) return { ...nothing, problem: people.error.error === 'health_locked' ? undefined : people.error };
+  const ids = (people.data ?? []).filter((one) => one.access === 'full').map((one) => one.person_id);
+  const [vaccines, exams, medications] = await Promise.all([
+    Promise.all(ids.map((id) => listVaccinations(id, true))),
+    Promise.all(ids.map((id) => listExams(id, true))),
+    Promise.all(ids.map((id) => listMedications(id, true))),
+  ]);
+  const found = medications.flatMap((one) => one.data ?? []);
+  const doses = await Promise.all(found.map((one) => listDoses(one.id, true)));
+  const errors = [...vaccines, ...exams, ...medications, ...doses].flatMap((one) => one.error ?? []);
+  if (errors.some((one) => one.error === 'health_locked')) return { ...nothing, problem: undefined };
+  return {
+    vaccinations: vaccines.flatMap((one) => one.data ?? []),
+    exams: exams.flatMap((one) => one.data ?? []),
+    medications: found,
+    doses: doses.flatMap((one) => one.data ?? []),
+    // Quem deixou de ver a saúde de alguém recebe 404: a linha só some.
+    problem: errors.find((one) => one.error !== 'not_found'),
+  };
+}
 
 /** A hora, atualizada a cada virada de minuto. Só refaz as contas: buscar de novo seguraria a sessão aberta. */
 function useNow(): Date {
@@ -78,6 +117,7 @@ export function TodayScreen({ me, onExpired, links }: { me: Me; onExpired: () =>
   /** A tarefa recém-marcada, enquanto dá para desfazer. */
   const [marked, setMarked] = useState<{ task: Task; n: number } | null>(null);
   const marks = useRef(0);
+  const [dosePause, setDosePause] = useState(false);
   /** As que estão sendo gravadas já saem do cartão. */
   const [leaving, setLeaving] = useState<string[]>([]);
   /** A última marcação: "Desfazer" espera ela chegar à casa. */
@@ -129,10 +169,11 @@ export function TodayScreen({ me, onExpired, links }: { me: Me; onExpired: () =>
           silent = true;
           return null;
         });
-      const [found, status, warned] = await Promise.all([
+      const [found, status, health, tags] = await Promise.all([
         Promise.all(shopping.map((list) => quiet(listItems(list.id)))),
         isAdmin ? quiet(getServerStatus()) : null,
-        quiet(warnedDoses(reminders.data!)),
+        child ? null : quiet(loadHealth()),
+        child ? null : quiet(listTags()),
       ]);
       if (wanted.current !== mine) return;
       // O que falhar aqui não deixa o Hoje em branco: o resto aparece, com o aviso.
@@ -140,7 +181,8 @@ export function TodayScreen({ me, onExpired, links }: { me: Me; onExpired: () =>
       const wrong =
         found.find((result) => result?.error && result.error.error !== 'not_found')?.error ??
         status?.error ??
-        warned?.problem;
+        health?.problem ??
+        tags?.error;
       setData({
         userId: me.user_id,
         users: users.data!,
@@ -154,7 +196,11 @@ export function TodayScreen({ me, onExpired, links }: { me: Me; onExpired: () =>
         acks: acks.data!,
         documents: documents.data!,
         documentTypes: types.data!,
-        vaccinations: warned?.doses ?? [],
+        vaccinations: health?.vaccinations ?? [],
+        exams: health?.exams ?? [],
+        medications: health?.medications ?? [],
+        doses: health?.doses ?? [],
+        tags: tags?.data ?? [],
         lists: lists.data!,
         items: new Map(shopping.map((list, index) => [list.id, found[index]?.data ?? []])),
       });
@@ -165,7 +211,7 @@ export function TodayScreen({ me, onExpired, links }: { me: Me; onExpired: () =>
     } catch {
       setError(OFFLINE);
     }
-  }, [fail, isAdmin, me.user_id]);
+  }, [child, fail, isAdmin, me.user_id]);
 
   useEffect(() => {
     void load();
@@ -229,6 +275,18 @@ export function TodayScreen({ me, onExpired, links }: { me: Me; onExpired: () =>
     });
   }
 
+  /** "Tomei" e "Não tomou": olha as doses de agora antes, para não dobrar. */
+  function markDose(line: DoseLine, status: 'taken' | 'skipped') {
+    // Depois de uma marca a próxima dose sobe para o mesmo lugar: um segundo clique não pode marcá-la.
+    setDosePause(true);
+    void run(`dose:${line.medicationId}:${line.key}`, async () => {
+      const fresh = await listDoses(line.medicationId, false);
+      if (fresh.error) return fresh.error;
+      if (dosesAt(fresh.data, line.medicationId, line.key).some((dose) => dose.status !== 'missed')) return null;
+      return createDose({ medication_id: line.medicationId, scheduled_at: line.key, status });
+    }).finally(() => setTimeout(() => setDosePause(false), 1500));
+  }
+
   const today = data && todayOf(data, now, myZone(), onlyMine && !child);
   const myPerson = data?.people.find((person) => person.id === me.person_id);
 
@@ -248,8 +306,90 @@ export function TodayScreen({ me, onExpired, links }: { me: Me; onExpired: () =>
     return one ? shownName(one) : data?.groups.find((group) => group.id === task.assignee_group_id)?.name;
   };
 
+  const noticeRow = (notice: HealthNotice) => (
+    <ListRow
+      key={notice.sourceId}
+      start={<IconTile icon="health" tone="neutral" />}
+      title={
+        <RowLink onClick={() => links.vaccine({ personId: notice.personId, kind: notice.kind, id: notice.sourceId })}>
+          {notice.text}
+        </RowLink>
+      }
+      end={
+        notice.taskId ? (
+          <LarButton variant="ghost" aria-label={`Ver tarefa: ${notice.text}`} onClick={() => links.tasks(notice.taskId)}>
+            Ver tarefa
+          </LarButton>
+        ) : (
+          <LarButton
+            variant="ghost"
+            aria-label={`Criar tarefa: ${notice.text}`}
+            onClick={() => links.taskFrom(noticeTask(data!, notice))}
+          >
+            Criar tarefa
+          </LarButton>
+        )
+      }
+    />
+  );
+
+  const doseRow = (line: DoseLine) => {
+    const clock = wallOf(line.key, HOME_ZONE).time;
+    const nameOf = (userId: string | undefined) => {
+      const user = data?.users.find((one) => one.id === userId);
+      const one = user && person(user.person_id);
+      return one ? shownName(one) : 'alguém';
+    };
+    const said = {
+      taken: line.taken[0] ? `Tomada às ${wallOf(line.taken[0].at, HOME_ZONE).time} por ${nameOf(line.taken[0].by_user_id)}` : 'Tomada',
+      skipped: 'Não tomou',
+      done: 'Feita',
+      missed: `Dose das ${clock} esquecida`,
+      open: 'Por tomar',
+    }[line.state];
+    const double = doubleText(line.key, line.taken, nameOf);
+    return (
+      <div key={`${line.medicationId}:${line.key}`}>
+        <ListRow
+          start={<IconTile icon={line.state === 'missed' ? 'attention' : 'health'} tone="neutral" />}
+          title={
+            <RowLink
+              onClick={() => links.vaccine({ personId: line.personId, kind: 'medication', id: line.medicationId })}
+            >
+              {`${clock} ${line.title}`}
+            </RowLink>
+          }
+          support={
+            <span className={line.state === 'missed' ? 'text-error' : undefined}>{`${line.person} · ${said}`}</span>
+          }
+          end={
+            line.markable && (
+              <span className="flex gap-2">
+                <LarButton size="sm" disabled={dosePause} aria-label={`Tomei: ${line.title} de ${line.person}`} onClick={() => markDose(line, 'taken')}>
+                  Tomei
+                </LarButton>
+                <LarButton
+                  size="sm"
+                  variant="ghost"
+                  disabled={dosePause}
+                  aria-label={`Não tomou: ${line.title} de ${line.person}`}
+                  onClick={() => markDose(line, 'skipped')}
+                >
+                  Não tomou
+                </LarButton>
+              </span>
+            )
+          }
+        />
+        {double && <Notice kind="attention">{double}</Notice>}
+      </div>
+    );
+  };
+
   const alertRow = (alert: Alert) =>
-    alert.kind === 'expiring' ? (
+    'sourceId' in alert ? (
+      noticeRow(alert)
+    ) : alert.kind === 'expiring' ? (
       <ListRow
         key={alert.documentId}
         start={<IconTile icon="document" tone="neutral" />}
@@ -385,7 +525,11 @@ export function TodayScreen({ me, onExpired, links }: { me: Me; onExpired: () =>
             order="order-1"
             title="Avisos"
             lines={today.alerts.slice(0, CARD_LINES).map(alertRow)}
-            all={hidden && (() => (hidden.kind === 'late' ? links.tasks() : links.documents()))}
+            all={
+              hidden &&
+              (() =>
+                hidden.kind === 'late' ? links.tasks() : hidden.kind === 'expiring' ? links.documents() : links.health())
+            }
           />
           <TodayCard
             order="order-3"
@@ -411,6 +555,12 @@ export function TodayScreen({ me, onExpired, links }: { me: Me; onExpired: () =>
             lines={nextTasks
               .slice(0, CARD_LINES)
               .map((task) => taskRow(task, dueText(task.due_date!, task.due_time, now)))}
+          />
+          <TodayCard
+            order="order-5"
+            title="Remédios de hoje"
+            all={links.health}
+            lines={today.doses.slice(0, CARD_LINES).map(doseRow)}
           />
         </div>
         <div className={COLUMN}>

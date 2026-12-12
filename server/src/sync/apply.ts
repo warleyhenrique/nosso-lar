@@ -55,6 +55,7 @@ import {
   canWriteCompletion,
   COMPLETION_FIELDS,
   TASK_FIELDS,
+  TASK_SOURCE_FIELDS,
 } from '../permissions/tasks.js';
 import { USER_FIELDS } from '../permissions/users.js';
 import { assigneeOf, childrenOf, homeDate, mineOf } from './tasks.js';
@@ -240,6 +241,17 @@ async function seenPeople(client: pg.PoolClient, writer: Writer, ids?: string[])
   return new Set(people.filter((person) => canSeeHealth(actor, person)).map((person) => person.id));
 }
 
+/** De quem é a saúde do aviso de origem de uma tarefa. `null`: não existe ou quem grava não a vê. */
+async function sourcePerson(client: pg.PoolClient, writer: Writer, kind: string, id: string): Promise<string | null> {
+  if (writer.role === 'child' || (kind !== 'vaccination' && kind !== 'exam')) return null;
+  const { rows } = await client.query<{ person_id: string }>(
+    `select person_id from ${kind} where id = $1 and deleted_at is null`,
+    [id],
+  );
+  const personId = rows[0]?.person_id;
+  return personId && (await seenPeople(client, writer, [personId])).has(personId) ? personId : null;
+}
+
 /** Os usuários adultos que veem a saúde de alguma das pessoas: o dono e os responsáveis. */
 async function healthAudience(client: pg.PoolClient, personIds: string[]): Promise<string[]> {
   if (!personIds.length) return [];
@@ -321,8 +333,12 @@ async function grantHealth(client: pg.PoolClient, writer: Writer, personId: stri
 
 /** Consultas, exames, os anexos deles e os eventos de saúde da pessoa: cada celular refaz o que vê. */
 async function grantVisits(client: pg.PoolClient, writer: Writer, personId: string, now: Date): Promise<void> {
-  const { rows } = await client.query<{ entity: 'appointment' | 'exam' | 'vaccination' | 'event' | 'attachment'; id: string }>(
+  const { rows } = await client.query<{
+    entity: 'appointment' | 'exam' | 'vaccination' | 'event' | 'attachment' | 'task';
+    id: string;
+  }>(
     `select 'appointment' as entity, id from appointment where person_id = $1 and deleted_at is null
+     union all select 'task', id from task where health_person_id = $1 and deleted_at is null
      union all select 'exam', id from exam where person_id = $1 and deleted_at is null
      union all select 'vaccination', id from vaccination where person_id = $1 and deleted_at is null
      union all select 'event', id from event where health_person_id = $1 and deleted_at is null
@@ -385,6 +401,20 @@ async function forgetHealth(client: pg.PoolClient, writer: Writer, personId: str
     [personId],
   );
   for (const { id } of medications.rows) await erase(client, writer, 'medication', id, now);
+  // A tarefa criada de um aviso fica; perde o link com o que sumiu.
+  const linked = await client.query<{ id: string }>(
+    'select id from task where health_person_id = $1 and deleted_at is null order by id',
+    [personId],
+  );
+  for (const { id } of linked.rows) {
+    const seq = await record(client, writer, 'task', id, 'upsert', ['source_kind', 'source_id'], now);
+    await client.query(
+      `update task set source_kind = null, source_id = null, health_person_id = null,
+         versions = versions || jsonb_build_object('source_kind', $2::bigint, 'source_id', $2::bigint), updated_at = $3
+       where id = $1`,
+      [id, seq, now],
+    );
+  }
   const professionals = await client.query<{ id: string; alone: boolean }>(
     `select id, cardinality(person_ids) = 1 as alone from health_professional
      where $1::uuid = any(person_ids) and deleted_at is null order by id`,
@@ -444,7 +474,15 @@ export async function grantAllHealth(client: pg.PoolClient, now: Date): Promise<
   await lockSync(client);
   const none = { userId: null, deviceId: null };
   const { rows } = await client.query<{
-    entity: 'emergency_card' | 'health_profile' | 'health_professional' | 'appointment' | 'exam' | 'vaccination' | 'event';
+    entity:
+      | 'emergency_card'
+      | 'health_profile'
+      | 'health_professional'
+      | 'appointment'
+      | 'exam'
+      | 'vaccination'
+      | 'event'
+      | 'task';
     id: string;
   }>(
     `select 'emergency_card' as entity, id from emergency_card where deleted_at is null
@@ -453,7 +491,8 @@ export async function grantAllHealth(client: pg.PoolClient, now: Date): Promise<
      union all select 'appointment', id from appointment where deleted_at is null
      union all select 'exam', id from exam where deleted_at is null
      union all select 'vaccination', id from vaccination where deleted_at is null
-     union all select 'event', id from event where health_person_id is not null and deleted_at is null`,
+     union all select 'event', id from event where health_person_id is not null and deleted_at is null
+     union all select 'task', id from task where health_person_id is not null and deleted_at is null`,
   );
   for (const { entity, id } of rows) await record(client, none, entity, id, 'grant', [], now);
   const files = await client.query<{ id: string }>(
@@ -1953,7 +1992,7 @@ const SPECS: Record<EntityName, Spec> = {
   },
   task: {
     table: 'task',
-    fields: TASK_FIELDS,
+    fields: [...TASK_FIELDS, ...TASK_SOURCE_FIELDS],
     // Quem decide é o `authorize`: a criança marca as que vê.
     canWrite: () => true,
     canDelete: canManageTasks,
@@ -2005,6 +2044,21 @@ const SPECS: Record<EntityName, Spec> = {
         if (!isDeepStrictEqual(kept, rule)) set('recurrence', kept);
       }
       await keepAlive(client, values, 'tag_ids', 'tag', set);
+      // De quem é a saúde quem diz é a casa, nunca o cliente.
+      delete values.health_person_id;
+      // O link com o aviso só entra na criação (`check` recusa depois). Sem item ou sem ver a saúde
+      // da pessoa, a tarefa entra sem ele: o que foi criado sem rede não se perde.
+      if (values.source_kind != null && values.source_id != null) {
+        const { rowCount } = await client.query('select 1 from task where id = $1', [entityId]);
+        if (!rowCount) {
+          const personId = await sourcePerson(client, writer, String(values.source_kind), String(values.source_id));
+          if (personId) values.health_person_id = personId;
+          else {
+            set('source_kind', null);
+            set('source_id', null);
+          }
+        }
+      }
       // Quem marcou e quando é a casa que diz. Marcar o que já está feito não troca quem fez.
       if (values.done_at !== undefined) {
         const { rows } = await client.query<{ done_at: Date | null; done_by: string | null }>(
@@ -2041,6 +2095,8 @@ const SPECS: Record<EntityName, Spec> = {
         [entityId],
       );
       const row = rows[0];
+      if (row && (values.source_kind !== undefined || values.source_id !== undefined)) return false;
+      if ((values.source_kind == null) !== (values.source_id == null)) return false;
       const after = (field: 'assignee_person_id' | 'assignee_group_id' | 'due_date' | 'due_time') =>
         values[field] === undefined ? (row?.[field] ?? null) : values[field];
       if (after('assignee_person_id') && after('assignee_group_id')) return false;
@@ -2064,9 +2120,12 @@ const SPECS: Record<EntityName, Spec> = {
       }
       return true;
     },
+    derived: (values): Record<string, string> =>
+      typeof values.health_person_id === 'string' ? { health_person_id: values.health_person_id } : {},
     canBeDeleted: async () => true,
     blank: `title = '', notes = null, assignee_person_id = null, assignee_group_id = null, due_date = null,
-      due_time = null, tag_ids = '{}', done_at = null, done_by = null, recurrence = null`,
+      due_time = null, tag_ids = '{}', done_at = null, done_by = null, recurrence = null,
+      source_kind = null, source_id = null, health_person_id = null`,
     // As conclusões vão junto, cada uma com a própria marca.
     afterDelete: async (client, writer, entityId, now) => {
       const { rows } = await client.query<{ id: string }>(

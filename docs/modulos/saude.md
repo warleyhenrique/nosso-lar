@@ -303,7 +303,9 @@ O cartão "Remédios em uso" da ficha de emergência mostra os remédios (inclus
 
 ### Telas
 
-Cartão no Hoje e botão no aviso; sem tela nova.
+Cartão no Hoje e botão no aviso; sem tela nova. Os detalhes de cada um estão em `hoje.md`.
+
+Decisões de 11/12/2026: o aviso de origem da tarefa é sempre gravado e a casa o esconde de quem não vê aquela saúde; o cartão de remédios do app não pede a trava, abrir o remédio pede, e a captura de tela fica bloqueada com linha de saúde à vista; na web o cartão some com a trava vencida.
 
 ### Critérios de aceite
 

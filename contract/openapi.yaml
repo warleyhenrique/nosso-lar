@@ -2354,6 +2354,13 @@ paths:
       security:
         - webSession: []
         - deviceToken: []
+      parameters:
+        - name: renew
+          in: query
+          required: false
+          description: '`false` na leitura que a tela faz sozinha: obedece à trava da saúde sem renovar o prazo.'
+          schema:
+            type: boolean
       responses:
         '200':
           description: As pessoas.
@@ -2828,6 +2835,12 @@ paths:
         - webSession: []
         - deviceToken: []
       parameters:
+        - name: renew
+          in: query
+          required: false
+          description: '`false` na leitura que a tela faz sozinha: obedece à trava da saúde sem renovar o prazo.'
+          schema:
+            type: boolean
         - name: person_id
           in: path
           required: true
@@ -4556,6 +4569,14 @@ components:
           format: uuid
         recurrence:
           $ref: '#/components/schemas/Recurrence'
+        source_kind: &task_source_kind
+          type: string
+          enum: [vaccination, exam]
+          description: O aviso de saúde que originou a tarefa. Só vem a quem vê a saúde da pessoa.
+        source_id: &task_source_id
+          type: string
+          format: uuid
+          description: A vacina ou o exame do aviso de origem.
     TaskFields:
       type: object
       additionalProperties: false
@@ -4613,6 +4634,15 @@ components:
           additionalProperties: false
           required: [freq, interval]
           properties: *recurrence_properties
+        # Só na criação. Sem ver a saúde da pessoa, ou sem o item, a tarefa entra sem o link.
+        source_kind:
+          type: string
+          nullable: true
+          enum: [vaccination, exam, null]
+        source_id:
+          type: string
+          nullable: true
+          format: uuid
     TaskCreate:
       type: object
       additionalProperties: false
@@ -4649,6 +4679,8 @@ components:
             format: uuid
         recurrence:
           $ref: '#/components/schemas/Recurrence'
+        source_kind: *task_source_kind
+        source_id: *task_source_id
     Event:
       type: object
       additionalProperties: false

@@ -171,3 +171,25 @@ it('a 0015 passa a pessoa de cada documento para a lista e leva o campo aos celu
     await other.drop();
   }
 });
+
+it('a 0020 só acrescenta o aviso de origem: a tarefa antiga continua como estava', async () => {
+  const other = await createTestDb();
+  try {
+    const names = (await readdir(new URL('../src/db/migrations/', import.meta.url))).sort();
+    for (const name of names.filter((name) => name < '0020')) await other.db.query(await sql(name));
+    const id = '019c0000-0000-7000-8000-0000000000c1';
+    await other.db.query(
+      `insert into task (id, title, versions, created_at, updated_at) values ($1, 'Levar o lixo', '{"title": 1}', now(), now())`,
+      [id],
+    );
+    await other.db.query(await sql('0020_task_source.sql'));
+    const { rows } = await other.db.query('select title, versions, source_kind, source_id, health_person_id from task');
+    expect(rows).toEqual([
+      { title: 'Levar o lixo', versions: { title: 1 }, source_kind: null, source_id: null, health_person_id: null },
+    ]);
+    // Um sem o outro não passa.
+    await expect(other.db.query(`update task set source_kind = 'exam'`)).rejects.toThrow();
+  } finally {
+    await other.drop();
+  }
+});
