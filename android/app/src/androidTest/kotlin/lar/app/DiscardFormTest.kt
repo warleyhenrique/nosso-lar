@@ -90,7 +90,8 @@ class DiscardFormTest {
     private fun field(label: String) = compose.onNode(hasSetTextAction() and hasText(label))
 
     private fun back() {
-        compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
+        // Só depois de a tela se redesenhar, para o voltar já saber do que foi digitado.
+        compose.runOnIdle { compose.activity.onBackPressedDispatcher.onBackPressed() }
         compose.waitForIdle()
     }
 
