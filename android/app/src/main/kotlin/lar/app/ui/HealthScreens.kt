@@ -76,6 +76,7 @@ import lar.app.ui.kit.ListRow
 import lar.app.ui.kit.Notice
 import lar.app.ui.kit.NoticeTone
 import lar.app.ui.kit.heading
+import lar.app.ui.kit.rememberDiscard
 import lar.app.ui.theme.LarIcon
 import lar.app.ui.theme.LarTheme
 import java.time.LocalDate
@@ -672,11 +673,14 @@ private fun DietDialog(
     actions: HealthActions,
     close: () -> Unit,
 ) {
-    val before = profile?.text("diet_restrictions").orEmpty()
+    // Como estava ao abrir: o que chegar pelo sync não é desfeito por quem não mexeu.
+    val before = rememberSaveable(person.id) { profile?.text("diet_restrictions").orEmpty() }
     var diet by rememberSaveable { mutableStateOf(before) }
+    val discard = rememberDiscard(listOf(diet), close = close)
+    if (discard.asking) return
     LarDialog(
         title = "Restrições alimentares",
-        onDismiss = close,
+        onDismiss = discard.leave,
         confirm = {
             LarButton("Salvar", {
                 val fields = profileFields(person.id, before, diet)
@@ -684,7 +688,7 @@ private fun DietDialog(
                 close()
             })
         },
-        dismiss = { LarButton("Cancelar", close, variant = LarButtonVariant.Ghost) },
+        dismiss = { LarButton("Cancelar", discard.leave, variant = LarButtonVariant.Ghost) },
     ) {
         LarTextField(
             value = diet,

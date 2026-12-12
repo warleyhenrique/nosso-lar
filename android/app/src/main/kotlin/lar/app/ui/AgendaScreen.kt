@@ -1,6 +1,5 @@
 package lar.app.ui
 
-import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -258,7 +257,6 @@ internal fun AgendaContent(
         if (key.isNotEmpty() && event == null) {
             LaunchedEffect(key) { editing = null }
         } else {
-            BackHandler { editing = null }
             val date = if (event == null) day else keyDate(key)
             val before =
                 if (event == null) {

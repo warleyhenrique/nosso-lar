@@ -1,5 +1,6 @@
 package lar.app.ui.kit
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -9,6 +10,10 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import lar.app.ui.theme.LarTheme
@@ -63,11 +68,56 @@ fun ConfirmDialog(
     action: String,
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
+    dismissLabel: String = "Cancelar",
 ) {
     LarDialog(
         title = title,
         onDismiss = onDismiss,
         confirm = { LarButton(action, onConfirm, variant = LarButtonVariant.Danger) },
-        dismiss = { LarButton("Cancelar", onDismiss, variant = LarButtonVariant.Ghost) },
+        dismiss = { LarButton(dismissLabel, onDismiss, variant = LarButtonVariant.Ghost) },
     ) { Text(text) }
+}
+
+class Discard(
+    /** Vai no lugar do fechar: no "Cancelar", no voltar e no toque fora. */
+    val leave: () -> Unit,
+    /** A pergunta está na tela: a janela do formulário sai de cena enquanto isso. */
+    val asking: Boolean,
+)
+
+/**
+ * Pergunta antes de jogar fora o que foi mudado num formulário. `values` são os campos como estão; os de
+ * quando ele abriu ficam guardados. `back` é para a tela cheia: na janela, o voltar já chega pelo `onDismiss`.
+ */
+@Composable
+fun rememberDiscard(
+    values: List<Any?>,
+    back: Boolean = false,
+    close: () -> Unit,
+): Discard {
+    val now = values.toString()
+    val opened = rememberSaveable { now }
+    var asking by rememberSaveable { mutableStateOf(false) }
+    val leave: () -> Unit = {
+        if (now == opened) {
+            close()
+        } else {
+            asking = true
+        }
+    }
+    if (back) BackHandler(onBack = leave)
+    if (asking) {
+        ConfirmDialog(
+            title = "Descartar as mudanças?",
+            text = "O que você mudou aqui não será salvo.",
+            action = "Descartar",
+            onConfirm = {
+                asking = false
+                close()
+            },
+            onDismiss = { asking = false },
+            dismissLabel = "Continuar editando",
+        )
+    }
+    return Discard(leave, asking)
 }

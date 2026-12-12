@@ -215,7 +215,6 @@ internal fun DocumentsContent(
         if (id.isNotEmpty() && row == null) {
             LaunchedEffect(id) { editing = null }
         } else {
-            BackHandler { editing = null }
             // Trocar de item com o formulário aberto começa outro, sem herdar os campos.
             key(id) {
                 DocumentForm(state, row, person, today, actions) { editing = null }

@@ -95,7 +95,9 @@ Círculo de 32, 40 ou 56 px (e 96 no perfil), fundo pastel da pessoa, inicial es
 - `Notice`: faixa com ícone, texto e ação opcional; tons `info`, `warning`, `error`, `success`. Erro de campo e de tela têm `role="alert"`.
 - `Snackbar`: `inverse-surface`, 4 s, com "Desfazer". Apagar item, "Limpar pegos" e desfazer seguem a spec de Listas.
 - `EmptyState`: ícone de 48 px em `on-surface-variant`, frase que diz o que falta e o próximo passo.
-- `ConfirmDialog`: sobre `scrim`, cartão `xl`, ícone opcional, título, texto, "Cancelar" (ghost) e a ação. Foco preso e `Esc` fecha. Só para o que não tem "Desfazer" (apagar pessoa).
+- `ConfirmDialog`: sobre `scrim`, cartão `xl`, ícone opcional, título, texto, "Cancelar" (ghost) e a ação. Foco preso e `Esc` fecha. Só para o que não tem "Desfazer" (apagar pessoa, descartar mudanças).
+- **Descartar mudanças (app):** nos formulários de tarefa, evento, documento e lembrete e nas janelas de item, lista, etiqueta, tipo de documento e restrições alimentares, "Cancelar", o voltar do celular e, nas janelas, o toque fora fecham direto quando nada mudou. Com mudança, aparece "Descartar as mudanças?", com "Continuar editando" e "Descartar" (vermelho). Se outra pessoa apaga o que está sendo editado, fecha sem perguntar. O que se cria de dentro do formulário (etiqueta, tipo de documento) já está salvo e não volta atrás.
+- Critério: dado um formulário aberto e alterado, quando a pessoa volta, então o app pergunta antes de fechar; sem alteração, fecha direto.
 - Nas janelas do app (detalhe de evento, tarefa e lembrete; editar etiqueta, tipo de documento e lista), o que apaga fica na linha dos botões, à esquerda; fechar e a ação principal, à direita.
 
 ### Navegação — `Shell`, `NavItem`, `PageHeader`

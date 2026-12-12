@@ -12,6 +12,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -37,6 +38,7 @@ import lar.app.ui.kit.LarDialog
 import lar.app.ui.kit.LarFilterChip
 import lar.app.ui.kit.LarTextField
 import lar.app.ui.kit.Notice
+import lar.app.ui.kit.rememberDiscard
 import lar.app.ui.theme.LarTheme
 import lar.app.ui.theme.PersonColors
 
@@ -83,7 +85,13 @@ internal fun TagsDialog(
     var editing by rememberSaveable { mutableStateOf<String?>(null) }
     val id = editing
     if (id != null) {
-        TagForm(tags, tags.find { it.id == id }, save, delete) { editing = null }
+        val tag = tags.find { it.id == id }
+        // Apagada por outro enquanto era editada: volta à lista, em vez de virar "Nova etiqueta".
+        if (id.isNotEmpty() && tag == null) {
+            LaunchedEffect(id) { editing = null }
+        } else {
+            TagForm(tags, tag, save, delete) { editing = null }
+        }
         return
     }
     LarDialog(
@@ -121,6 +129,8 @@ private fun TagForm(
     var color by rememberSaveable { mutableStateOf(tag?.text("color") ?: "pastel-sky") }
     var tried by rememberSaveable { mutableStateOf(false) }
     var removing by rememberSaveable { mutableStateOf(false) }
+    val discard = rememberDiscard(listOf(name, color), close = close)
+    if (discard.asking) return
     if (removing && tag != null) {
         ConfirmDialog(
             title = "Apagar “${tag.text("name").orEmpty()}”?",
@@ -138,7 +148,7 @@ private fun TagForm(
     val palette = LarTheme.colors
     LarDialog(
         title = if (tag == null) "Nova etiqueta" else "Mudar etiqueta",
-        onDismiss = close,
+        onDismiss = discard.leave,
         confirm = {
             LarButton("Salvar", {
                 if (problem == null) {
@@ -149,7 +159,7 @@ private fun TagForm(
                 }
             })
         },
-        dismiss = { LarButton("Cancelar", close, variant = LarButtonVariant.Ghost) },
+        dismiss = { LarButton("Cancelar", discard.leave, variant = LarButtonVariant.Ghost) },
         delete =
             if (tag != null && !fixed) {
                 { LarButton("Apagar", { removing = true }, variant = LarButtonVariant.Danger) }

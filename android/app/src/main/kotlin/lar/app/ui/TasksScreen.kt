@@ -1,6 +1,5 @@
 package lar.app.ui
 
-import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -110,6 +109,7 @@ import lar.app.ui.kit.ListRow
 import lar.app.ui.kit.Notice
 import lar.app.ui.kit.NoticeTone
 import lar.app.ui.kit.heading
+import lar.app.ui.kit.rememberDiscard
 import lar.app.ui.theme.LarIcon
 import lar.app.ui.theme.LarTheme
 import java.time.Instant
@@ -227,7 +227,6 @@ internal fun TasksContent(
         if (id.isNotEmpty() && task == null) {
             LaunchedEffect(id) { editing = null }
         } else {
-            BackHandler { editing = null }
             // Trocar de item com o formulário aberto começa outro, sem herdar os campos.
             key(id, round) {
                 TaskForm(state, task, now, actions, filled?.takeIf { task == null }?.let(::unpackDraft)) {
@@ -775,6 +774,12 @@ private fun TaskForm(
     val usual =
         taskRecipients(state.userId.orEmpty(), personId, groupId, state.people, state.groups, state.users)
             .filter { it.isNotEmpty() }
+    val discard =
+        rememberDiscard(
+            listOf(title, notes, personId, groupId, date, time, tags, repeat.snapshot(), warn.lead, warn.chosen),
+            back = true,
+            close = close,
+        )
 
     fun assign(
         person: String?,
@@ -882,7 +887,7 @@ private fun TaskForm(
                 modifier = Modifier.weight(1f),
                 enabled = title.isNotBlank() && problem == null,
             )
-            LarButton("Cancelar", close, modifier = Modifier.weight(1f), variant = LarButtonVariant.Ghost)
+            LarButton("Cancelar", discard.leave, Modifier.weight(1f), variant = LarButtonVariant.Ghost)
         }
     }
 

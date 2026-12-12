@@ -116,6 +116,7 @@ import lar.app.ui.kit.Notice
 import lar.app.ui.kit.NoticeTone
 import lar.app.ui.kit.ghostEdge
 import lar.app.ui.kit.heading
+import lar.app.ui.kit.rememberDiscard
 import lar.app.ui.theme.LarIcon
 import lar.app.ui.theme.LarTheme
 import kotlin.math.roundToInt
@@ -352,7 +353,8 @@ private fun Items(
     var text by rememberSaveable { mutableStateOf("") }
     var quantity by rememberSaveable { mutableStateOf("") }
     var duplicate by remember { mutableStateOf<Duplicate?>(null) }
-    var editing by remember { mutableStateOf<LocalRow?>(null) }
+    // Só o id: a janela continua depois de girar a tela.
+    var editing by rememberSaveable { mutableStateOf<String?>(null) }
     val open = orderOpen(items)
     val checked = orderChecked(items)
     val child = isChild(state.role)
@@ -434,7 +436,7 @@ private fun Items(
                 key(item.id) {
                     // A ordem é dos adultos.
                     val drag: ((Int) -> Unit)? = if (child) null else { steps -> move(item.id, steps) }
-                    ItemRow(state, actions, opened, item, { editing = item }, drag, index < open.lastIndex)
+                    ItemRow(state, actions, opened, item, { editing = item.id }, drag, index < open.lastIndex)
                 }
             }
         }
@@ -497,7 +499,7 @@ private fun Items(
                                     actions,
                                     opened,
                                     item,
-                                    { editing = item },
+                                    { editing = item.id },
                                     null,
                                     index < checked.lastIndex,
                                 )
@@ -536,7 +538,8 @@ private fun Items(
             },
         ) { if (canSum) Text("Somar a quantidade?") }
     }
-    editing?.let { item -> ItemEditor(item, actions) { editing = null } }
+    // Apagado por outro enquanto era editado, a janela fecha.
+    items.find { it.id == editing }?.let { item -> ItemEditor(item, actions) { editing = null } }
 }
 
 /** `move` nulo: sem alça de arrastar (os pegos têm a ordem da marcação). */
@@ -712,19 +715,24 @@ private fun ItemEditor(
     actions: ListActions,
     close: () -> Unit,
 ) {
-    var text by remember(item.id) { mutableStateOf(item.text("text").orEmpty()) }
-    var quantity by remember(item.id) { mutableStateOf(item.text("quantity").orEmpty()) }
+    // Como estava ao abrir: só o que a pessoa mudar é gravado.
+    val textBefore = rememberSaveable(item.id) { item.text("text").orEmpty() }
+    val quantityBefore = rememberSaveable(item.id) { item.text("quantity").orEmpty() }
+    var text by rememberSaveable(item.id) { mutableStateOf(textBefore) }
+    var quantity by rememberSaveable(item.id) { mutableStateOf(quantityBefore) }
+    val discard = rememberDiscard(listOf(text, quantity), close = close)
+    if (discard.asking) return
     LarDialog(
         title = "Editar item",
-        onDismiss = close,
+        onDismiss = discard.leave,
         confirm = {
             LarButton(
                 "Salvar",
                 {
                     // Só o que mudou, para não passar por cima do que outro mudou em outro campo.
                     val fields = mutableMapOf<String, JsonElement>()
-                    if (text.trim() != item.text("text")) fields["text"] = JsonPrimitive(text.trim())
-                    if (quantity.trim() != item.text("quantity").orEmpty()) {
+                    if (text.trim() != textBefore) fields["text"] = JsonPrimitive(text.trim())
+                    if (quantity.trim() != quantityBefore) {
                         fields["quantity"] =
                             if (quantity.isBlank()) JsonNull else JsonPrimitive(quantity.trim())
                     }
@@ -734,7 +742,7 @@ private fun ItemEditor(
                 enabled = text.isNotBlank(),
             )
         },
-        dismiss = { LarButton("Cancelar", close, variant = LarButtonVariant.Ghost) },
+        dismiss = { LarButton("Cancelar", discard.leave, variant = LarButtonVariant.Ghost) },
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(LarTheme.spacing.sm)) {
             LarTextField(text, { text = it.take(120) }, "Item")
@@ -752,11 +760,14 @@ private fun ListEditor(
 ) {
     val active = lists.filterNot { it.archived() }
     // Como a lista estava ao abrir: só o que a pessoa mudar é gravado.
-    val opened = remember(list?.id) { list }
-    var name by remember(list?.id) { mutableStateOf(list?.text("name").orEmpty()) }
-    var icon by remember(list?.id) { mutableStateOf(list?.text("icon") ?: "list") }
-    var kind by remember(list?.id) { mutableStateOf("shopping") }
+    val nameBefore = rememberSaveable(list?.id) { list?.text("name").orEmpty() }
+    val iconBefore = rememberSaveable(list?.id) { list?.text("icon").orEmpty() }
+    var name by rememberSaveable(list?.id) { mutableStateOf(nameBefore) }
+    var icon by rememberSaveable(list?.id) { mutableStateOf(iconBefore.ifEmpty { "list" }) }
+    var kind by rememberSaveable(list?.id) { mutableStateOf("shopping") }
     var confirming by remember { mutableStateOf(false) }
+    val discard = rememberDiscard(listOf(name, icon, kind), close = close)
+    if (discard.asking) return
 
     if (confirming && list != null) {
         ConfirmDialog(
@@ -781,19 +792,20 @@ private fun ListEditor(
         val target = if (other.position() == list.position()) other.position() + step * 0.5 else other.position()
         actions.save(list.id, mapOf("position" to JsonPrimitive(target)), LIST)
         actions.save(other.id, mapOf("position" to JsonPrimitive(list.position())), LIST)
-        close()
+        // A ordem já foi gravada; o nome ou o ícone mudado ainda pede a pergunta.
+        discard.leave()
     }
 
     LarDialog(
         title = if (list == null) "Nova lista" else "Editar lista",
-        onDismiss = close,
+        onDismiss = discard.leave,
         confirm = {
             LarButton(
                 "Salvar",
                 {
                     val fields = mutableMapOf<String, JsonElement>()
-                    if (name.trim() != opened?.text("name")) fields["name"] = JsonPrimitive(name.trim())
-                    if (icon != opened?.text("icon")) fields["icon"] = JsonPrimitive(icon)
+                    if (name.trim() != nameBefore) fields["name"] = JsonPrimitive(name.trim())
+                    if (icon != iconBefore) fields["icon"] = JsonPrimitive(icon)
                     if (list == null) {
                         fields["kind"] = JsonPrimitive(kind)
                         // Conta as arquivadas, para não empatar quando uma voltar.
@@ -806,7 +818,7 @@ private fun ListEditor(
                 enabled = name.isNotBlank(),
             )
         },
-        dismiss = { LarButton("Cancelar", close, variant = LarButtonVariant.Ghost) },
+        dismiss = { LarButton("Cancelar", discard.leave, variant = LarButtonVariant.Ghost) },
         delete =
             if (list == null) {
                 null

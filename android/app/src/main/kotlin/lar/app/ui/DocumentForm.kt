@@ -14,6 +14,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -53,6 +54,7 @@ import lar.app.ui.kit.LarTextField
 import lar.app.ui.kit.ListRow
 import lar.app.ui.kit.Notice
 import lar.app.ui.kit.heading
+import lar.app.ui.kit.rememberDiscard
 import lar.app.ui.theme.LarTheme
 import java.time.LocalDate
 
@@ -95,6 +97,12 @@ internal fun DocumentForm(
             notes,
         )
     val problem = documentProblem(draft)
+    val discard =
+        rememberDiscard(
+            listOf(owners, type, title, number, issued, expires, notice, notes, files),
+            back = true,
+            close = close,
+        )
 
     DocumentColumn {
         Text(
@@ -181,7 +189,7 @@ internal fun DocumentForm(
                     tried = true
                 }
             })
-            LarButton("Cancelar", close, variant = LarButtonVariant.Ghost)
+            LarButton("Cancelar", discard.leave, variant = LarButtonVariant.Ghost)
         }
     }
     if (types) DocumentTypesDialog(state, actions) { types = false }
@@ -221,7 +229,13 @@ internal fun DocumentTypesDialog(
     var editing by rememberSaveable { mutableStateOf<String?>(null) }
     val id = editing
     if (id != null) {
-        TypeForm(state, state.documentTypes.find { it.id == id }, actions) { editing = null }
+        val type = state.documentTypes.find { it.id == id }
+        // Apagado por outro enquanto era editado: volta à lista, em vez de virar "Novo tipo".
+        if (id.isNotEmpty() && type == null) {
+            LaunchedEffect(id) { editing = null }
+        } else {
+            TypeForm(state, type, actions) { editing = null }
+        }
         return
     }
     LarDialog(
@@ -255,6 +269,8 @@ private fun TypeForm(
     var removing by rememberSaveable { mutableStateOf(false) }
     val fixed = type?.builtinType() == true
     val used = type != null && state.documents.any { it.text("type_id") == type.id }
+    val discard = rememberDiscard(listOf(name, notice), close = close)
+    if (discard.asking) return
     if (removing && type != null) {
         ConfirmDialog(
             title = "Apagar “${type.text("name").orEmpty()}”?",
@@ -272,7 +288,7 @@ private fun TypeForm(
     val removable = type != null && !fixed && state.role == "admin"
     LarDialog(
         title = if (type == null) "Novo tipo" else "Mudar tipo",
-        onDismiss = close,
+        onDismiss = discard.leave,
         confirm = {
             LarButton("Salvar", {
                 if (problem == null) {
@@ -283,7 +299,7 @@ private fun TypeForm(
                 }
             })
         },
-        dismiss = { LarButton("Cancelar", close, variant = LarButtonVariant.Ghost) },
+        dismiss = { LarButton("Cancelar", discard.leave, variant = LarButtonVariant.Ghost) },
         delete =
             if (removable && !used) {
                 { LarButton("Apagar", { removing = true }, variant = LarButtonVariant.Danger) }

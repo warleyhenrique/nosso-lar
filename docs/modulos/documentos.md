@@ -78,6 +78,7 @@ Guardar os documentos de cada pessoa, ou de várias (a certidão de casamento, o
 - No topo, um cartão "Vencendo" com os que estão dentro do aviso ou vencidos, se houver.
 - Filtro por pessoa (chips). Busca pelo tipo, título ou número.
 - (+) "Novo documento": escolher as pessoas (chips; "Toda a família" marca as pessoas cadastradas agora), tipo, tirar foto ou escolher arquivo, depois os dados.
+- Fechar o formulário ou a janela de tipo com mudança pergunta antes (`../design/componentes.md`, "Descartar mudanças").
 
 ### App — Documento
 

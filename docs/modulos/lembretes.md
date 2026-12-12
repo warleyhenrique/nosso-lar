@@ -42,6 +42,7 @@ Que o aviso toque no celular certo, na hora certa, mesmo sem internet. E que dê
 - O app pede a permissão de notificação ao abrir. O toque numa notificação abre Lembretes.
 - Filtro "Só os meus" (padrão) e "Todos que posso ver".
 - (+) "Novo lembrete".
+- Fechar o formulário com mudança pergunta antes (`../design/componentes.md`, "Descartar mudanças").
 - Em Ajustes > Lembretes: estado dos canais de notificação do Android e da permissão de alarme exato, com o atalho para corrigir (`../07-lembretes.md`).
 
 ### App — menu Mais

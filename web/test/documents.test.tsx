@@ -108,6 +108,12 @@ describe('tela Documentos', () => {
 
   const show = () => render(<DocumentsScreen me={me} onExpired={() => {}} />);
 
+  it('o cabeçalho que ordena tem área de toque de 44 px', async () => {
+    show();
+    const sort = await screen.findByRole('button', { name: 'Validade' });
+    expect(sort.className).toContain('before:-inset-1');
+  });
+
   it('a CNH da Ana aparece em "Vencendo" com 40 dias', async () => {
     show();
     const urgent = await screen.findByRole('region', { name: 'Vencendo' });

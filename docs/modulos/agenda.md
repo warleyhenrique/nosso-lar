@@ -90,6 +90,7 @@ Valem para eventos e tarefas. Admin e membro criam, renomeiam, mudam a cor e apa
 
 - Título em destaque, depois: dia todo, data e hora, repetição, participantes (avatares para tocar), etiquetas, local, notas. "Avisar antes" (com quem é avisado) entra na F1.5.
 - Um só botão principal: "Salvar".
+- Fechar o formulário com mudança pergunta antes (`../design/componentes.md`, "Descartar mudanças").
 
 ### Web — Agenda e Semana
 
