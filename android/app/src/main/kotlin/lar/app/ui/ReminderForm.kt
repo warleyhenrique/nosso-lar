@@ -36,6 +36,7 @@ import lar.app.ui.kit.LarFilterChip
 import lar.app.ui.kit.LarTextField
 import lar.app.ui.kit.Notice
 import lar.app.ui.kit.heading
+import lar.app.ui.kit.rememberDiscard
 import lar.app.ui.theme.LarTheme
 import java.time.Instant
 import java.time.LocalDate
@@ -66,6 +67,12 @@ internal fun ReminderForm(
     val chosen = recipients.split(",").filter { it.isNotEmpty() }
     val draft = ManualDraft(title, subject, day, hour, repeat.rule(), chosen)
     val problem = manualProblem(before, draft, now)
+    val discard =
+        rememberDiscard(
+            listOf(title, subject, date, time, recipients, repeat.snapshot()),
+            back = true,
+            close = cancel,
+        )
 
     Column(
         Modifier
@@ -116,7 +123,7 @@ internal fun ReminderForm(
         if (problem != null && (tried || title.isNotBlank())) Notice(problem)
         Row(horizontalArrangement = Arrangement.spacedBy(LarTheme.spacing.sm)) {
             LarButton("Salvar", { if (problem == null) save(draft) else tried = true })
-            LarButton("Cancelar", cancel, variant = LarButtonVariant.Ghost)
+            LarButton("Cancelar", discard.leave, variant = LarButtonVariant.Ghost)
         }
     }
 

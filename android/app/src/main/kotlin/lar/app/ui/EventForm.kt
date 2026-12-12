@@ -62,6 +62,7 @@ import lar.app.ui.kit.LarFilterChip
 import lar.app.ui.kit.LarTextField
 import lar.app.ui.kit.Notice
 import lar.app.ui.kit.heading
+import lar.app.ui.kit.rememberDiscard
 import lar.app.ui.theme.LarIcon
 import lar.app.ui.theme.LarTheme
 import java.time.Instant
@@ -102,6 +103,13 @@ internal fun EventForm(
     val lead = warn.lead?.let { eventLead(it, draft.allDay) }
     val usual =
         eventRecipients(state.userId.orEmpty(), draft.participantIds, state.users).filter { it.isNotEmpty() }
+    // A repetição vem do seletor, não do rascunho.
+    val discard =
+        rememberDiscard(
+            listOf(draft.copy(repeat = null), repeat.snapshot(), warn.lead, warn.chosen),
+            back = true,
+            close = cancel,
+        )
 
     Column(
         Modifier
@@ -216,7 +224,7 @@ internal fun EventForm(
             LarButton("Salvar", {
                 if (problem == null) save(opened, result, Warn(lead, warn.recipients(usual))) else tried = true
             })
-            LarButton("Cancelar", cancel, variant = LarButtonVariant.Ghost)
+            LarButton("Cancelar", discard.leave, variant = LarButtonVariant.Ghost)
         }
     }
 

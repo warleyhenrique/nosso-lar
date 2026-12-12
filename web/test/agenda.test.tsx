@@ -66,6 +66,15 @@ const open = async () => {
 const sent = (method: string) => calls.filter((call) => call.method === method);
 
 describe('Agenda na web', () => {
+  it('o dia no mês e o cabeçalho da semana têm área de toque de 44 px', async () => {
+    render(<AgendaScreen onExpired={() => {}} />);
+    await screen.findByRole('heading', { name: 'Agenda' });
+    const days = () => screen.getAllByRole('button', { name: /Novo evento em/ });
+    for (const day of days()) expect(day.className).toContain('before:-inset-1');
+    fireEvent.click(screen.getByRole('button', { name: 'Semana' }));
+    for (const day of days()) expect(day.className).toContain('before:-inset-1');
+  });
+
   it('a semana mostra a natação na quarta e na sexta', async () => {
     await open();
     expect(screen.getByRole('button', { name: 'Natação da Clara, quarta, 09/06' })).toBeTruthy();

@@ -37,6 +37,7 @@ import lar.app.ui.kit.LarDialog
 import lar.app.ui.kit.LarFilterChip
 import lar.app.ui.kit.LarTextField
 import lar.app.ui.kit.Notice
+import lar.app.ui.kit.rememberDiscard
 import lar.app.ui.theme.LarTheme
 import lar.app.ui.theme.PersonColors
 
@@ -121,6 +122,8 @@ private fun TagForm(
     var color by rememberSaveable { mutableStateOf(tag?.text("color") ?: "pastel-sky") }
     var tried by rememberSaveable { mutableStateOf(false) }
     var removing by rememberSaveable { mutableStateOf(false) }
+    val discard = rememberDiscard(listOf(name, color), close = close)
+    if (discard.asking) return
     if (removing && tag != null) {
         ConfirmDialog(
             title = "Apagar “${tag.text("name").orEmpty()}”?",
@@ -138,7 +141,7 @@ private fun TagForm(
     val palette = LarTheme.colors
     LarDialog(
         title = if (tag == null) "Nova etiqueta" else "Mudar etiqueta",
-        onDismiss = close,
+        onDismiss = discard.leave,
         confirm = {
             LarButton("Salvar", {
                 if (problem == null) {
@@ -149,7 +152,7 @@ private fun TagForm(
                 }
             })
         },
-        dismiss = { LarButton("Cancelar", close, variant = LarButtonVariant.Ghost) },
+        dismiss = { LarButton("Cancelar", discard.leave, variant = LarButtonVariant.Ghost) },
         delete =
             if (tag != null && !fixed) {
                 { LarButton("Apagar", { removing = true }, variant = LarButtonVariant.Danger) }

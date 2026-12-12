@@ -86,6 +86,9 @@ internal class RepeatState(
                 .map(DayOfWeek::of)
                 .toSet()
 
+    /** O que está no seletor, para saber se a pessoa mexeu. */
+    fun snapshot(): List<Any?> = listOf(freq, custom, interval, days, end, until, count)
+
     fun clear() {
         freq = null
         custom = false

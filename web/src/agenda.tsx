@@ -91,7 +91,7 @@ import { RepeatFields } from './repeat';
 import { TagsPanel } from './tags';
 import { dueText, homeToday, markedText, repeatDetail, weekOccurrences } from './task-rules';
 import type { WeekTask } from './task-rules';
-import { cx, FOCUS } from './ui/cx';
+import { cx, FOCUS, HIT } from './ui/cx';
 import { personColor } from './ui/person';
 import { applyWarn, useWarn, WarnFields } from './warn-fields';
 import { healthEventKind, healthRecipients, visitOf } from './visit-rules';
@@ -485,6 +485,7 @@ export function AgendaScreen({
               aria-current={date === today ? 'date' : undefined}
               onClick={() => setPanel({ kind: 'new', date })}
               className={cx(
+                HIT,
                 'size-9 cursor-pointer self-start rounded-full text-label-lg',
                 date === today ? 'bg-primary text-on-primary' : 'text-on-surface hover:bg-surface-container',
                 FOCUS,
@@ -526,6 +527,7 @@ export function AgendaScreen({
                   aria-current={date === today ? 'date' : undefined}
                   onClick={() => setPanel({ kind: 'new', date })}
                   className={cx(
+                    HIT,
                     'min-h-9 cursor-pointer rounded-full px-3 py-1 text-label-lg',
                     date === today ? 'bg-primary text-on-primary' : 'text-on-surface hover:bg-surface-container',
                     FOCUS,

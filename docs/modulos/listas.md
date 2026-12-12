@@ -71,6 +71,7 @@ Lista não é tarefa (ADR 0011): o que tem responsável e prazo é tarefa (`tare
 - Itens abertos num cartão: caixa de marcar, nome, uma linha com quantidade, quem marcou e "pedido por" (com o avatar, no pedido de criança), a estrela cheia no favorito e a alça de arrastar. A estrela só mostra; não se toca.
 - "Sempre compramos" (chips com +), depois "Pegos (N)", recolhido, com "Limpar pegos" para os adultos.
 - Toque longo no item: editar, quantidade, favoritar, apagar.
+- Fechar a janela do item ou da lista com mudança pergunta antes (`../design/componentes.md`, "Descartar mudanças").
 - Embaixo, a barra com Hoje, Agenda, Listas, Tarefas e Mais; Hoje, Agenda e Tarefas aparecem "em breve".
 
 ### Web — Listas

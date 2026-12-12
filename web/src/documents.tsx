@@ -59,7 +59,7 @@ import { AccessLog, DocumentFiles, DropArea, PeopleChoice, RenewPanel } from './
 import { errorMessage, OFFLINE } from './messages';
 import { Avatar, shownName } from './people';
 import { homeToday } from './task-rules';
-import { cx, FOCUS } from './ui/cx';
+import { cx, FOCUS, HIT } from './ui/cx';
 
 export const DOCUMENTS_PATH = '/documentos';
 
@@ -230,7 +230,7 @@ export function DocumentsScreen({
     <Th aria-sort={sort.key === key ? (sort.descending ? 'descending' : 'ascending') : undefined}>
       <button
         type="button"
-        className={cx('min-h-9 cursor-pointer rounded-sm text-label-md', FOCUS)}
+        className={cx(HIT, 'min-h-9 cursor-pointer rounded-sm text-label-md', FOCUS)}
         onClick={() => setSort({ key, descending: sort.key === key && !sort.descending })}
       >
         {label}

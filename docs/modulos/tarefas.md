@@ -83,6 +83,7 @@ Saber o que precisa ser feito em casa, por quem e até quando, inclusive o que s
 - Linha: caixa de marcar, título, quem faz (avatar), prazo (vermelho com ícone se atrasada), ícone e texto da repetição.
 - Detalhe: linha "Repetição" e, para adulto, "Pular esta".
 - (+) "Nova tarefa": título primeiro, o resto opcional embaixo.
+- Fechar o formulário com mudança pergunta antes (`../design/componentes.md`, "Descartar mudanças").
 
 ### Web — Tarefas e Semana
 
