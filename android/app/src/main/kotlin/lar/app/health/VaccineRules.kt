@@ -67,7 +67,10 @@ private fun dateChip(
     today: LocalDate,
     prefix: String,
 ): VaccineChip {
-    if (date < today) return VaccineChip(VaccineStatus.Late, VaccineTone.Error, "${prefix}atrasada")
+    if (date < today) {
+        val text = "${prefix}atrasada · era para ${shortDate(date, today)}"
+        return VaccineChip(VaccineStatus.Late, VaccineTone.Error, text)
+    }
     val days = ChronoUnit.DAYS.between(today, date)
     if (days <= SOON_DAYS) {
         val soon =

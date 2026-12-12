@@ -15,7 +15,20 @@
     {
       "name": "atrasada",
       "dose": { "calendar_key": "hpv", "due_on": "2027-06-09" },
-      "chips": [{ "status": "late", "text": "atrasada" }]
+      "chips": [{ "status": "late", "text": "atrasada · era para 09/06" }]
+    },
+    {
+      "name": "atrasada de outro ano",
+      "dose": { "calendar_key": "hpv", "due_on": "2026-07-21" },
+      "chips": [{ "status": "late", "text": "atrasada · era para 21/07/2026" }]
+    },
+    {
+      "name": "avulsa com a próxima vencida",
+      "dose": { "applied_on": "2026-05-01", "next_due_on": "2027-05-01" },
+      "chips": [
+        { "status": "applied", "text": "aplicada em 01/05/2026" },
+        { "status": "late", "text": "próxima: atrasada · era para 01/05" }
+      ]
     },
     {
       "name": "é hoje",

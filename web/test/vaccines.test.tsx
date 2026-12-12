@@ -51,14 +51,14 @@ async function openTab() {
 describe('carteira', () => {
   it('mostra as situações e filtra as atrasadas', async () => {
     const table = await openTab();
-    for (const text of ['aplicada em 22/07/2017', 'atrasada', 'prevista para 21/07']) expect(within(table).getByText(text)).toBeTruthy();
+    for (const text of ['aplicada em 22/07/2017', /^atrasada · era para \d\d\/\d\d/, 'prevista para 21/07']) expect(within(table).getByText(text)).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Atrasadas' }));
     expect(screen.queryByText('Dengue')).toBeNull();
     expect(screen.getByText('HPV')).toBeTruthy();
   });
   it('registrar a aplicação grava o dia de hoje e o local', async () => {
     const table = await openTab();
-    fireEvent.click(within(table).getByText('atrasada'));
+    fireEvent.click(within(table).getByText(/^atrasada · era para/));
     const form = await screen.findByRole('form', { name: 'Registrar aplicação' });
     fireEvent.change(within(form).getByLabelText('Local'), { target: { value: 'Posto' } });
     fireEvent.click(within(form).getByRole('button', { name: 'Salvar' }));
