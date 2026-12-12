@@ -30,16 +30,20 @@ export function IconTile({
   icon,
   size = 40,
   tone = 'primary',
+  inRow = false,
 }: {
   icon: IconName;
   size?: 40 | 48;
   tone?: 'primary' | 'neutral';
+  /** Dentro de uma linha `md`: o canto `sm`, concêntrico com o dela (docs/design/tokens.md, Cantos). */
+  inRow?: boolean;
 }) {
   return (
     <span
       className={cx(
         'inline-flex shrink-0 items-center justify-center',
-        size === 40 ? 'size-10 rounded-lg' : 'size-12 rounded-xl',
+        size === 40 ? 'size-10' : 'size-12',
+        inRow ? 'rounded-sm' : size === 40 ? 'rounded-lg' : 'rounded-xl',
         tone === 'primary' ? 'bg-primary/10 text-primary' : 'bg-surface-container text-on-surface-variant',
       )}
       aria-hidden="true"

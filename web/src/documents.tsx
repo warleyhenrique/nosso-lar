@@ -455,7 +455,7 @@ export function DocumentsScreen({
                   </LarCard>
                 </section>
               )}
-              <LarCard padding="none">
+              <LarCard padding="none" className="overflow-hidden">
                 <Table
                   label="Documentos"
                   head={
