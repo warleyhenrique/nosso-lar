@@ -645,7 +645,7 @@ Sem migração. Atualizar primeiro o servidor e depois instalar o APK novo pelo 
 
 ## Teste da F1.9b
 
-Tem migração (0021): a quantidade guardada em itens e favoritos vai para o fim do texto ("Leite" e "2" viram "Leite 2") e a coluna fica vazia. Antes de atualizar, rodar o backup à mão. O servidor vai primeiro; o APK anterior continua sincronizando (a casa junta ao texto a quantidade que ele mandar), e o novo vem pelo aviso do próprio app.
+Tem migração (0021): a quantidade guardada em itens e favoritos vai para o fim do texto ("Leite" e "2" viram "Leite 2") e a coluna fica vazia. Se um favorito ficar com o mesmo texto de outro ("Leite" com "2" e "Leite 2"), os dois viram um só, com o uso somado; o script de volta separa de novo. Antes de atualizar, abrir o app em todos os celulares com internet, até nenhum ter mudança esperando (uma quantidade mudada no celular e ainda não enviada pode chegar à casa depois da migração e ir duas vezes para o texto), e rodar o backup à mão. O servidor vai primeiro; o APK anterior continua sincronizando (a casa junta ao texto a quantidade que ele mandar), e o novo vem pelo aviso do próprio app.
 
 | # | Fazer | Esperado |
 |---|---|---|
@@ -671,7 +671,7 @@ cd /opt/lar && git checkout <commit anterior à F1.9b>
 cd infra && docker compose build && docker compose up -d
 ```
 
-O script volta o texto e a quantidade dos itens e favoritos que ninguém mudou depois da migração, e a mudança vai aos celulares. O que foi mudado depois fica como está, com a quantidade no texto. Um favorito que a migração juntou a outro de mesmo texto ("Leite" com "2" e "Leite 2") continua juntado, com o uso somado. No fim, o script apaga a `list_quantity_backup` e tira a 0021 de `schema_migration`: subir a versão nova outra vez roda a migração de novo. O APK novo funciona com o servidor anterior (ele só deixa de mandar a quantidade).
+O script volta o texto e a quantidade dos itens e favoritos que ninguém mudou depois da migração, e a mudança vai aos celulares. O que foi mudado depois fica como está, com a quantidade no texto. Um favorito que a migração juntou a outro de mesmo texto ("Leite" com "2" e "Leite 2") volta, com o uso que tinha, e esse uso sai do outro; só não volta se, depois da migração, alguém criou um favorito com o texto dele. No fim, o script apaga a `list_quantity_backup` e tira a 0021 de `schema_migration`: subir a versão nova outra vez roda a migração de novo. O APK novo funciona com o servidor anterior (ele só deixa de mandar a quantidade).
 
 Um texto de 120 caracteres com quantidade fica maior que 120 depois da migração; a casa aceita, e só ao editar o item o limite volta a valer.
 

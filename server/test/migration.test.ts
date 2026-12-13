@@ -274,15 +274,17 @@ it('a 0021 junta a quantidade ao texto sem perder nada, e o script de volta desf
     ]);
     // O de antes fica guardado.
     const backup = (await db.query(
-      'select entity, id, text, quantity, use_count, merged_into from list_quantity_backup order by id',
+      'select entity, id, text, text_key, quantity, use_count, merged_into from list_quantity_backup order by id',
     )).rows;
+    const kept = (entity: string, n: number, text: string, key: string, quantity: string, uses: number | null) =>
+      ({ entity, id: id(n), text, text_key: key, quantity, use_count: uses, merged_into: n === 11 ? id(12) : null });
     expect(backup).toEqual([
-      { entity: 'list_item', id: id(1), text: 'Leite', quantity: '2', use_count: null, merged_into: null },
-      { entity: 'list_item', id: id(3), text: 'Café', quantity: '500 g', use_count: null, merged_into: null },
-      { entity: 'list_favorite', id: id(11), text: 'Leite', quantity: '2', use_count: 3, merged_into: id(12) },
-      { entity: 'list_favorite', id: id(13), text: 'Ovos', quantity: '12', use_count: 5, merged_into: null },
-      { entity: 'list_favorite', id: id(15), text: 'Mel', quantity: 'pote', use_count: 0, merged_into: null },
-      { entity: 'list_favorite', id: id(16), text: 'Mel pote', quantity: '2', use_count: 0, merged_into: null },
+      kept('list_item', 1, 'Leite', 'leite', '2', null),
+      kept('list_item', 3, 'Café', 'cafe', '500 g', null),
+      kept('list_favorite', 11, 'Leite', 'leite', '2', 3),
+      kept('list_favorite', 13, 'Ovos', 'ovos', '12', 5),
+      kept('list_favorite', 15, 'Mel', 'mel', 'pote', 0),
+      kept('list_favorite', 16, 'Mel pote', 'mel pote', '2', 0),
     ]);
 
     // Depois da migração, alguém muda o café e cria um favorito "Ovos".
@@ -292,6 +294,7 @@ it('a 0021 junta a quantidade ao texto sem perder nada, e o script de volta desf
     // Como o `migrate` deixaria a casa.
     await db.query('create table schema_migration (name text primary key, applied_at timestamptz not null default now())');
     await db.query(`insert into schema_migration (name) values ('0021_list_quantity.sql')`);
+    const before = (await db.query('select max(seq)::int as seq from change_log')).rows[0].seq as number;
     await db.query(await readFile(new URL('../scripts/revert-0021-list-quantity.sql', import.meta.url), 'utf8'));
 
     expect(await items()).toMatchObject([
@@ -302,8 +305,9 @@ it('a 0021 junta a quantidade ao texto sem perder nada, e o script de volta desf
       { text: 'Banana', quantity: '6' },
     ]);
     expect(await favorites()).toMatchObject([
-      { id: id(11), deleted: true },
-      { id: id(12), text: 'Leite 2', use_count: 4 },
+      // O juntado volta, com o uso de antes, que sai do outro.
+      { id: id(11), text: 'Leite', text_key: 'leite', quantity: '2', use_count: 3, deleted: false },
+      { id: id(12), text: 'Leite 2', use_count: 1, deleted: false },
       // "Ovos" já é de outro: voltar seria um repetido.
       { id: id(13), text: 'Ovos 12', quantity: null },
       { id: id(14), text: 'Arroz' },
@@ -311,12 +315,27 @@ it('a 0021 junta a quantidade ao texto sem perder nada, e o script de volta desf
       { id: id(16), text: 'Mel pote', text_key: 'mel pote', quantity: '2' },
       { id: id(17), text: 'Ovos', quantity: null },
     ]);
+    // Só o que voltou vai aos celulares, uma mudança para cada um.
     const reverted = (await db.query(
-      `select entity_id, fields from change_log where op = 'upsert' and fields = array['text', 'quantity']
-       and entity_id = any($1) order by seq desc limit 3`,
-      [[id(1), id(15), id(16)]],
+      `select seq::int as seq, entity, entity_id, op, fields from change_log where seq > $1 order by entity, entity_id`,
+      [before],
     )).rows;
-    expect(reverted).toHaveLength(3);
+    expect(reverted.map(({ entity, entity_id, op, fields }) => [entity, entity_id, op, [...fields].sort()])).toEqual([
+      ['list_favorite', id(11), 'upsert', ['list_id', 'quantity', 'text', 'use_count']],
+      ['list_favorite', id(12), 'upsert', ['use_count']],
+      ['list_favorite', id(15), 'upsert', ['quantity', 'text']],
+      ['list_favorite', id(16), 'upsert', ['quantity', 'text']],
+      ['list_item', id(1), 'upsert', ['quantity', 'text']],
+    ]);
+    const versions = async (table: string, n: number) =>
+      (await db.query(`select versions from ${table} where id = $1`, [id(n)])).rows[0].versions;
+    const seqOf = (n: number) => reverted.find((row) => row.entity_id === id(n)).seq;
+    expect(await versions('list_item', 1)).toEqual({ text: seqOf(1), quantity: seqOf(1) });
+    expect(await versions('list_favorite', 11)).toMatchObject({
+      list_id: seqOf(11), text: seqOf(11), quantity: seqOf(11), use_count: seqOf(11),
+    });
+    expect(await versions('list_favorite', 12)).toMatchObject({ use_count: seqOf(12) });
+    expect(await versions('list_favorite', 16)).toMatchObject({ text: seqOf(16), quantity: seqOf(16) });
     expect((await db.query(`select to_regclass('list_quantity_backup') as backup`)).rows).toEqual([{ backup: null }]);
     expect((await db.query('select name from schema_migration')).rows).toEqual([]);
 

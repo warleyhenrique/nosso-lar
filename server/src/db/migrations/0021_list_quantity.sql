@@ -7,9 +7,11 @@ create table list_quantity_backup (
   entity text not null check (entity in ('list_item', 'list_favorite')),
   id uuid not null,
   text text not null,
+  text_key text not null,
   quantity text not null,
   use_count integer,
-  -- Favorito que ficou com o mesmo texto de outro: foi juntado nele (o uso somado) e apagado.
+  -- Favorito que ficou com o mesmo texto de outro: foi juntado nele (o uso somado) e apagado. O script
+  -- de volta o traz de novo.
   merged_into uuid,
   migrated_at timestamptz not null default now(),
   primary key (entity, id)
@@ -25,8 +27,8 @@ create or replace function pg_temp.key_with_quantity(body_key text, amount text)
 $$;
 
 -- Itens: não há dois iguais no banco que impeçam, então todos mudam.
-insert into list_quantity_backup (entity, id, text, quantity)
-select 'list_item', id, text, quantity from list_item where deleted_at is null and quantity is not null;
+insert into list_quantity_backup (entity, id, text, text_key, quantity)
+select 'list_item', id, text, text_key, quantity from list_item where deleted_at is null and quantity is not null;
 
 update list_item i
 set text = pg_temp.with_quantity(i.text, i.quantity),
@@ -46,8 +48,8 @@ update list_item i set versions = i.versions || jsonb_build_object('text', g.seq
 from logged g where g.entity_id = i.id;
 
 -- Favoritos: um por texto em cada lista (índice `list_favorite_text`).
-insert into list_quantity_backup (entity, id, text, quantity, use_count)
-select 'list_favorite', id, text, quantity, use_count
+insert into list_quantity_backup (entity, id, text, text_key, quantity, use_count)
+select 'list_favorite', id, text, text_key, quantity, use_count
 from list_favorite where deleted_at is null and quantity is not null;
 
 create temporary table favorite_fold on commit drop as
