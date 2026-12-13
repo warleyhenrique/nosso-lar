@@ -8,13 +8,20 @@ import lar.app.tasks.toJson
 import lar.app.today.AdminAlert
 import lar.app.today.Alert
 import lar.app.today.Coming
+import lar.app.today.HomeModule
+import lar.app.today.NextUp
 import lar.app.today.TodayData
 import lar.app.today.adminText
 import lar.app.today.greeting
+import lar.app.today.homeModules
+import lar.app.today.leftToday
 import lar.app.today.longDate
+import lar.app.today.nextOwner
+import lar.app.today.nextUp
 import lar.app.today.nothingToday
 import lar.app.today.packAlerts
 import lar.app.today.shortDay
+import lar.app.today.situationText
 import lar.app.today.todayOf
 import lar.app.today.unpackAlerts
 import java.time.Instant
@@ -22,6 +29,7 @@ import java.time.LocalDate
 import java.time.ZoneId
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertIs
 import kotlin.test.assertNull
 
 // Os critérios de docs/modulos/hoje.md, com os mesmos casos da web (today-rules.test.ts).
@@ -294,5 +302,97 @@ class TodayRulesTest {
         // Um aviso que este app não conhece não vira linha.
         assertNull(adminText(AdminAlert("algo_novo")))
         assertEquals(emptyList(), unpackAlerts("não é JSON"))
+    }
+
+    // ADR 0045: a frase de situação, o "A seguir" e a grade de módulos.
+
+    @Test
+    fun `a frase conta o que ainda falta hoje`() {
+        // Quinta, 09:00: o lixo do Bruno e a roupa das 20:00.
+        val thursday = todayOf(bruno, THURSDAY, ZONE, onlyMine = false)
+        assertEquals("2 coisas pra hoje.", situationText(leftToday(thursday, THURSDAY)))
+        // Sexta, 17:00: a natação (16:30 às 17:30) ainda está acontecendo; a reunião é às 19:00.
+        val five = Instant.parse("2027-06-11T20:00:00Z")
+        val friday = todayOf(house, five, ZONE, onlyMine = false)
+        assertEquals(listOf("Natação da Clara", "Reunião de pais"), friday.events.map { it.instance.title })
+        assertEquals(3, leftToday(friday, five))
+        // Às 19:30 a natação já acabou e a reunião (19:00 às 20:00), não.
+        val late = Instant.parse("2027-06-11T22:30:00Z")
+        assertEquals(2, leftToday(todayOf(house, late, ZONE, onlyMine = false), late))
+    }
+
+    @Test
+    fun `frase de situacao`() {
+        assertEquals("Nada pra hoje.", situationText(0))
+        assertEquals("1 coisa pra hoje.", situationText(1))
+        assertEquals("4 coisas pra hoje.", situationText(4))
+    }
+
+    @Test
+    fun `a seguir e o lembrete ou o evento mais perto que ainda nao comecou`() {
+        val thursday = todayOf(bruno, THURSDAY, ZONE, onlyMine = false)
+        val ring = assertIs<NextUp.Ring>(nextUp(thursday, THURSDAY))
+        assertEquals("Tirar a roupa da máquina", ring.line.firing.title)
+        assertEquals(Instant.parse("2027-06-10T23:00:00Z"), ring.at)
+
+        val friday = todayOf(house, FRIDAY, ZONE, onlyMine = false)
+        val swim = assertIs<NextUp.Meeting>(nextUp(friday, FRIDAY))
+        assertEquals("Natação da Clara", swim.item.instance.title)
+        assertEquals("Clara", nextOwner(swim, house))
+        // Com a natação começada, o próximo é a reunião, dos pais.
+        val five = Instant.parse("2027-06-11T20:00:00Z")
+        val meeting = assertIs<NextUp.Meeting>(nextUp(todayOf(house, five, ZONE, onlyMine = false), five))
+        assertEquals("Reunião de pais", meeting.item.instance.title)
+        assertEquals("pais", nextOwner(meeting, house))
+    }
+
+    @Test
+    fun `sem nada mais hoje, nao ha a seguir`() {
+        val night = Instant.parse("2027-06-11T22:30:00Z")
+        val friday = todayOf(house, night, ZONE, onlyMine = false)
+        // A reunião começou às 19:00: ainda conta na frase, mas não é "a seguir".
+        assertNull(nextUp(friday, night))
+        val nobody = house.copy(events = listOf(house.events.last().let { it.copy(values = it.values - "group_ids") }))
+        val alone = assertIs<NextUp.Meeting>(nextUp(todayOf(nobody, FRIDAY, ZONE, onlyMine = false), FRIDAY))
+        assertEquals("Família toda", nextOwner(alone, nobody))
+    }
+
+    @Test
+    fun `a grade mostra os modulos com a contagem curta`() {
+        val appointment =
+            row("a-dentista", "person_id" to "p-clara", "starts_at" to "2027-06-15T13:00:00Z")
+        val past = row("a-velha", "person_id" to "p-clara", "starts_at" to "2027-05-01T13:00:00Z")
+        val data = bruno.copy(appointments = listOf(appointment, past))
+        val thursday = todayOf(data, THURSDAY, ZONE, onlyMine = false)
+        val grid = homeModules(data, thursday, THURSDAY, child = false)
+        assertEquals(
+            listOf(
+                HomeModule.Health to "1 consulta",
+                HomeModule.Documents to "1 guardado",
+                HomeModule.Reminders to "1 hoje",
+                HomeModule.Family to "3 pessoas",
+                HomeModule.Settings to null,
+            ),
+            grid.map { it.module to it.count },
+        )
+        val empty = TodayData(userId = "u-ana")
+        assertEquals(
+            listOf("Nada marcado", "Nenhum", "Nada hoje", "Ninguém", null),
+            homeModules(empty, todayOf(empty, THURSDAY, ZONE, onlyMine = false), THURSDAY, child = false)
+                .map { it.count },
+        )
+        // A criança não vê Saúde nem Documentos, como no "Mais".
+        assertEquals(
+            listOf(HomeModule.Reminders, HomeModule.Family, HomeModule.Settings),
+            homeModules(data, thursday, THURSDAY, child = true).map { it.module },
+        )
+    }
+
+    @Test
+    fun `familia conta so quem mora na casa`() {
+        val away = localRow("p-vo", "name" to text("Vó Lúcia"), "lives_here" to JsonPrimitive(false))
+        val data = house.copy(people = house.people + away)
+        val family = homeModules(data, todayOf(data, THURSDAY, ZONE, onlyMine = false), THURSDAY, child = false)
+        assertEquals("3 pessoas", family.single { it.module == HomeModule.Family }.count)
     }
 }

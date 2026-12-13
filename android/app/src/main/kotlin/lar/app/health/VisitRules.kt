@@ -65,6 +65,12 @@ fun splitAppointments(
     )
 }
 
+/** Quantas consultas ainda vão acontecer, de todas as pessoas que vieram. */
+fun upcomingAppointments(
+    rows: List<LocalRow>,
+    now: Instant,
+): Int = rows.count { (it.startsAt() ?: Instant.MIN) >= now }
+
 /** Os exames de uma pessoa por estado, na ordem do fluxo, sem grupo vazio. */
 fun examGroups(
     rows: List<LocalRow>,

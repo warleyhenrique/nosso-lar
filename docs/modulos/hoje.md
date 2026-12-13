@@ -50,8 +50,8 @@ O Hoje é uma coluna de cartões (`../design/componentes.md`). Cada cartão só 
 | Próximos dias | "Semana livre por enquanto." | não tem |
 
 - A saudação no topo muda com a hora: "Bom dia, Ana" (das 05:00 às 11:59), "Boa tarde, Ana" (das 12:00 às 17:59) e "Boa noite, Ana" (das 18:00 às 04:59), com a data ("Quinta, 10 de junho"). O dia e a hora são os do fuso da casa.
-- Embaixo da saudação, a frase de situação com o que ainda falta hoje (eventos que não passaram, tarefas abertas com prazo hoje e lembretes que ainda vão tocar, no filtro escolhido): "4 coisas pra hoje.", "1 coisa pra hoje." ou "Nada pra hoje." (ADR 0045).
-- No app, o próximo item de hoje que ainda vai acontecer (evento com horário ou lembrete) aparece em destaque antes dos cartões, num cartão "A seguir" na cor pastel do módulo, com a hora ("A seguir, às 20:00"), o título e de quem é. Tocar abre o item. Sem nada mais hoje, o cartão não aparece.
+- Embaixo da saudação, a frase de situação com o que ainda falta hoje (eventos que não passaram, tarefas abertas com prazo hoje e lembretes que ainda vão tocar, no filtro escolhido): "4 coisas pra hoje.", "1 coisa pra hoje." ou "Nada pra hoje." (ADR 0045). O evento que está acontecendo ainda conta; o de dia todo conta o dia inteiro. Aniversários e tarefas atrasadas não contam: têm o cartão e o aviso deles. Enquanto os dados chegam no primeiro sync, a frase não aparece.
+- No app, o próximo item de hoje que ainda vai acontecer (evento com horário ou lembrete) aparece em destaque antes dos cartões, num cartão "A seguir" na cor pastel do módulo, com a hora ("A seguir, às 20:00"), o título e de quem é. O evento é `pastel-sky` e o lembrete, `pastel-lavender`; como o cartão já é pastel, o ícone vai solto. "De quem é": os participantes, senão os grupos, senão "Família toda"; no lembrete, a pessoa dele, quando tem. No empate de hora, o evento vem primeiro. Tocar abre o mesmo que a linha dele no cartão. Sem nada mais hoje, o cartão não aparece.
 - Filtro "Só eu / Família" no topo (padrão Família). A escolha fica guardada no aparelho (no navegador, na web). "Só eu" mostra só o que é meu:
   - eventos em que sou participante, direto ou por grupo, e os da família toda (sem participantes, `agenda.md`); o aniversário, só se for o meu;
   - tarefas em que sou **quem faz**, direto ou por grupo;
@@ -99,6 +99,10 @@ O uso do disco é o medido no último backup. No app, sem conexão, o cartão mo
 
 - Depois dos cartões, no app, a grade "Módulos", três por linha: Saúde, Documentos, Lembretes, Família, Busca e Ajustes, cada um com o ícone no quadrado pastel do módulo (`../design/tokens.md`) e uma contagem curta ("1 consulta", "12 guardados", "3 hoje", "4 pessoas"). Agenda, Listas e Tarefas não entram, porque estão na barra de baixo.
 - Só aparecem os módulos que existem na fase e que o usuário pode ver; a contagem de Saúde segue a regra de quem vê a saúde (`../02-permissoes.md`). Tocar abre o módulo.
+- Busca só existe na web (Ctrl K), então a grade do app tem cinco: Saúde, Documentos, Lembretes, Família e Ajustes. A criança vê Lembretes, Família e Ajustes, como no "Mais".
+- Família e Ajustes não têm cor de módulo: o quadrado é o `primary` a 10%.
+- As contagens: Saúde, as consultas que ainda vão acontecer ("1 consulta", "Nada marcado"); Documentos, os guardados ("12 guardados", "Nenhum"); Lembretes, os que ainda tocam hoje para o usuário ("3 hoje", "Nada hoje"); Família, quem mora na casa ("4 pessoas"). Ajustes não conta nada.
+- Na web, os ícones das linhas dos cartões do Hoje ganham o quadrado pastel do módulo (Saúde, Documentos, Lembretes e Compras).
 
 ### Ações no Hoje
 

@@ -160,6 +160,7 @@ fun MainScreen(
                 tab = "agenda"
             },
             openReminders = { openMore("reminders") },
+            openModule = ::openMore,
             openReminderItem = ::openItem,
             openList = {
                 it?.let(model::openList)

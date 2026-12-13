@@ -79,6 +79,10 @@ Um termo, um significado. Se um termo mudar aqui, muda no código, nos testes, n
 | **Antecedência** | `lead_minutes` | Quanto antes do evento ou do prazo o lembrete toca. |
 | **Hoje** | `today` | Tela inicial do app e da web: o dia do usuário, em cartões. Cada módulo fornece o seu cartão, que só aparece quando o módulo existe. |
 | **Cartão** | `card` | Bloco da tela Hoje com o resumo de um módulo. |
+| **Frase de situação** | `situationText` | Frase curta embaixo do título de uma tela que conta como as coisas estão: "4 coisas pra hoje." no Hoje (ADR 0045). |
+| **A seguir** | `NextUp` | Cartão do Hoje, no app, com o próximo evento com horário ou lembrete de hoje que ainda não começou (ADR 0045). |
+| **Grade de módulos** | `HomeModule` | Os módulos fora da barra de baixo, em quadrados com uma contagem curta, depois dos cartões do Hoje no app (ADR 0045). |
+| **Folha** | `FormSheet` | Formulário de criar ou editar que sobe de baixo sobre a tela, com o botão principal embaixo (ADR 0045). |
 
 ## Saúde (fase 2)
 

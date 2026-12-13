@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { DocumentType, FamilyDocument, Group, Person, Reminder, Task, User } from '../src/api';
-import { adminText, greeting, longDate, nothingToday, todayOf } from '../src/today-rules';
+import { adminText, greeting, leftToday, longDate, nothingToday, situationText, todayOf } from '../src/today-rules';
 import type { TodayData } from '../src/today-rules';
 
 const id = (n: number) => `019c0000-0000-7000-8000-00000000f${String(n).padStart(3, '0')}`;
@@ -219,5 +219,36 @@ describe('os textos', () => {
     expect(adminText({ kind: 'backup_stale', since: '2027-06-08T05:00:00Z' })).toBe('O backup não roda desde 08/06');
     expect(adminText({ kind: 'disk_high', pct: 82 })).toBe('Disco do servidor em 82%');
     expect(adminText({ kind: 'novo' as 'disk_high' })).toBeUndefined();
+  });
+});
+
+describe('a frase de situação (ADR 0045)', () => {
+  it('diz quanto ainda falta hoje', () => {
+    expect(situationText(0)).toBe('Nada pra hoje.');
+    expect(situationText(1)).toBe('1 coisa pra hoje.');
+    expect(situationText(4)).toBe('4 coisas pra hoje.');
+  });
+
+  it('conta o evento que não acabou, as tarefas de hoje e os lembretes que vão tocar', () => {
+    const at = (n: number, title: string, start: string, end: string) => ({
+      id: id(n),
+      title,
+      all_day: false,
+      starts_at: start,
+      ends_at: end,
+      timezone: ZONE,
+    });
+    const events = [
+      // 09:00 às 10:00: já passou ao meio-dia.
+      at(70, 'Café com a escola', '2027-06-10T12:00:00Z', '2027-06-10T13:00:00Z'),
+      // 11:30 às 12:30: está acontecendo.
+      at(71, 'Dentista', '2027-06-10T14:30:00Z', '2027-06-10T15:30:00Z'),
+      at(72, 'Reunião de pais', '2027-06-10T22:00:00Z', '2027-06-10T23:00:00Z'),
+    ] as TodayData['events'];
+    const today = todayOf(data(brunoUser.id, { events }), NOW, ZONE, false);
+    expect(today.events).toHaveLength(3);
+    // Dois eventos e as duas tarefas de hoje; o lembrete do documento não é do Bruno.
+    expect(leftToday(today, NOW)).toBe(4);
+    expect(situationText(leftToday(today, NOW))).toBe('4 coisas pra hoje.');
   });
 });

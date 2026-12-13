@@ -6,14 +6,20 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -57,14 +63,22 @@ import lar.app.today.CARD_LINES
 import lar.app.today.Coming
 import lar.app.today.DoseLine
 import lar.app.today.HealthNotice
+import lar.app.today.HomeModule
+import lar.app.today.ModuleEntry
+import lar.app.today.NextUp
 import lar.app.today.Today
 import lar.app.today.TodayData
 import lar.app.today.adminText
 import lar.app.today.greeting
+import lar.app.today.homeModules
+import lar.app.today.leftToday
 import lar.app.today.longDate
+import lar.app.today.nextOwner
+import lar.app.today.nextUp
 import lar.app.today.nothingToday
 import lar.app.today.noticeTask
 import lar.app.today.shortDay
+import lar.app.today.situationText
 import lar.app.today.statusAge
 import lar.app.today.todayOf
 import lar.app.today.unpackAlerts
@@ -81,11 +95,13 @@ import lar.app.ui.kit.LarIconButton
 import lar.app.ui.kit.LarIconTone
 import lar.app.ui.kit.LarSnackbar
 import lar.app.ui.kit.ListRow
+import lar.app.ui.kit.ModuleTile
 import lar.app.ui.kit.Notice
 import lar.app.ui.kit.NoticeTone
 import lar.app.ui.kit.ghostEdge
 import lar.app.ui.kit.heading
 import lar.app.ui.theme.LarIcon
+import lar.app.ui.theme.LarModule
 import lar.app.ui.theme.LarTheme
 import lar.app.update.UpdateStatus
 import lar.app.update.Updater
@@ -138,6 +154,8 @@ internal class TodayActions(
     val openHealth: () -> Unit = {},
     /** Baixa e instala a versão nova do app. */
     val update: () -> Unit = {},
+    /** Abre um módulo da grade, pela chave da tela em "Mais" ("health", "documents"...). */
+    val openModule: (String) -> Unit = {},
 )
 
 internal fun HomeState.todayData() =
@@ -160,6 +178,7 @@ internal fun HomeState.todayData() =
         exams = exams,
         medications = medications,
         doses = doses,
+        appointments = appointments,
         tags = tags,
         update = update != null,
     )
@@ -190,7 +209,8 @@ internal fun TodayContent(
     actions: TodayActions,
     health: AlarmHealth,
 ) {
-    val today = todayOf(state.todayData(), now, zone, state.todayOnlyMine)
+    val data = state.todayData()
+    val today = todayOf(data, now, zone, state.todayOnlyMine)
     val admin =
         if (state.role == "admin") unpackAlerts(state.serverStatus).mapNotNull(::adminText) else emptyList()
     val child = isChild(state.role)
@@ -225,6 +245,14 @@ internal fun TodayContent(
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
+                        // A frase de situação (ADR 0045); enquanto os dados chegam, ela não diz que não há nada.
+                        if (!state.firstSync) {
+                            Text(
+                                situationText(leftToday(today, now)),
+                                Modifier.padding(top = LarTheme.spacing.xs),
+                                style = MaterialTheme.typography.titleMedium,
+                            )
+                        }
                     }
                     if (!child) {
                         LarIconButton(R.drawable.ms_add, "Adicionar", { adding = true }, tone = LarIconTone.Primary)
@@ -244,6 +272,7 @@ internal fun TodayContent(
                     actions.done(task)
                     marked = task
                 }
+                nextUp(today, now)?.let { NextCard(it, data, now, zone, actions) }
                 AlertsCard(state, today, now, actions)
                 AdminCard(admin, state, now)
                 AgendaCard(state, today, now, zone, actions)
@@ -253,6 +282,7 @@ internal fun TodayContent(
                 RemindersCard(state, today, zone, actions)
                 ShoppingCard(state, today, actions)
                 ComingCard(state, today, now, actions)
+                ModulesGrid(homeModules(data, today, now, child), actions.openModule)
             }
         }
         marked?.let { task ->
@@ -791,6 +821,108 @@ private fun ComingCard(
         Empty("Semana livre por enquanto."),
     )
 }
+
+/**
+ * "A seguir": o próximo evento com horário ou lembrete de hoje, no pastel do módulo (ADR 0045). O toque abre o
+ * mesmo que a linha dele no cartão.
+ */
+@Composable
+private fun NextCard(
+    next: NextUp,
+    data: TodayData,
+    now: Instant,
+    zone: ZoneId,
+    actions: TodayActions,
+) {
+    val module = if (next is NextUp.Meeting) LarModule.Agenda else LarModule.Reminders
+    val (container, content) = LarTheme.colors.module(module)
+    val title =
+        when (next) {
+            is NextUp.Meeting -> next.item.instance.title
+            is NextUp.Ring -> next.line.firing.title
+        }
+    val open = {
+        when (next) {
+            is NextUp.Meeting ->
+                actions.openAgenda(
+                    homeNow(now).toLocalDate().toString(),
+                    "${next.item.event.id}|${next.item.instance.date}",
+                )
+            is NextUp.Ring -> {
+                val firing = next.line.firing
+                if (firing.origin == MANUAL) actions.openReminders() else actions.openReminderItem(firing)
+            }
+        }
+    }
+    Surface(
+        Modifier.fillMaxWidth(),
+        shape = MaterialTheme.shapes.extraLarge,
+        color = container,
+        contentColor = content,
+    ) {
+        Row(
+            Modifier
+                .clickable(role = Role.Button, onClick = open)
+                .padding(LarTheme.spacing.md),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(LarTheme.spacing.md),
+        ) {
+            val icon = if (next is NextUp.Meeting) R.drawable.ms_calendar_month else R.drawable.ms_notifications
+            // O cartão já é o pastel do módulo: o ícone vai solto, sem outro quadrado da mesma cor.
+            LarIcon(icon, null, Modifier.size(28.dp))
+            Column(Modifier.weight(1f)) {
+                Text(
+                    "A seguir, às ${clock(next.at.atZone(zone).toLocalTime())}",
+                    style = MaterialTheme.typography.labelLarge,
+                )
+                Text(title, style = MaterialTheme.typography.titleMedium)
+                nextOwner(next, data)?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
+            }
+            LarIcon(R.drawable.ms_chevron_right, null)
+        }
+    }
+}
+
+/** A grade "Módulos", embaixo da lista do dia: três por linha, cada um com a sua contagem (ADR 0045). */
+@Composable
+private fun ModulesGrid(
+    modules: List<ModuleEntry>,
+    open: (String) -> Unit,
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(LarTheme.spacing.sm)) {
+        Text("Módulos", Modifier.heading(), style = MaterialTheme.typography.titleMedium)
+        modules.chunked(MODULES_PER_ROW).forEach { row ->
+            // Todos da linha com a mesma altura, mesmo o Ajustes, que não tem contagem.
+            Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(LarTheme.spacing.sm)) {
+                row.forEach { entry ->
+                    val (icon, module) = moduleLook(entry.module)
+                    ModuleTile(
+                        icon,
+                        entry.module.label,
+                        entry.count,
+                        { open(entry.module.key) },
+                        Modifier.weight(1f).fillMaxHeight(),
+                        module,
+                    )
+                }
+                // A última linha mantém a largura das outras.
+                repeat(MODULES_PER_ROW - row.size) { Spacer(Modifier.weight(1f)) }
+            }
+        }
+    }
+}
+
+private const val MODULES_PER_ROW = 3
+
+/** O ícone e o pastel de cada módulo; Família e Ajustes não têm cor de módulo. */
+private fun moduleLook(module: HomeModule): Pair<Int, LarModule?> =
+    when (module) {
+        HomeModule.Health -> R.drawable.ms_favorite to LarModule.Health
+        HomeModule.Documents -> R.drawable.ms_description to LarModule.Documents
+        HomeModule.Reminders -> R.drawable.ms_notifications to LarModule.Reminders
+        HomeModule.Family -> R.drawable.ms_group to null
+        HomeModule.Settings -> R.drawable.ms_settings to null
+    }
 
 @Composable
 private fun RemindersCard(

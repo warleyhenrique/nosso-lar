@@ -90,8 +90,10 @@ internal fun WarnPicker(
     /** A escolha já ajustada ao tipo do item. */
     lead: Int?,
     usual: List<String>,
+    /** Na folha, o nome já está na linha que abre o seletor. */
+    showLabel: Boolean = true,
 ) {
-    Text(label, style = MaterialTheme.typography.labelLarge)
+    if (showLabel) Text(label, style = MaterialTheme.typography.labelLarge)
     FlowRow(horizontalArrangement = Arrangement.spacedBy(LarTheme.spacing.sm)) {
         LarFilterChip("Não avisar", lead == null, { warn.lead = null })
         options.forEach { (minutes, text) -> LarFilterChip(text, lead == minutes, { warn.lead = minutes }) }

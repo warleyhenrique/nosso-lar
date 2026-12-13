@@ -66,8 +66,9 @@ internal fun Avatar(
     letter: String,
     photo: String? = null,
     size: Dp = 64.dp,
+    chosen: Boolean = false,
 ) {
-    PersonAvatar(letter = letter, color = color, photo = photoImage(photo), size = size)
+    PersonAvatar(letter = letter, color = color, photo = photoImage(photo), size = size, chosen = chosen)
 }
 
 /** Câmera ou galeria, recorte e "Remover foto". */

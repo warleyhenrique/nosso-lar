@@ -37,7 +37,18 @@ import { wallOf } from './recurrence';
 import { dueText, homeToday, markFields, overdue } from './task-rules';
 import type { TaskDraft } from './task-rules';
 import { dosesAt, doubleText } from './medication-rules';
-import { adminText, CARD_LINES, greeting, longDate, nothingToday, noticeTask, shortDay, todayOf } from './today-rules';
+import {
+  adminText,
+  CARD_LINES,
+  greeting,
+  leftToday,
+  longDate,
+  nothingToday,
+  noticeTask,
+  shortDay,
+  situationText,
+  todayOf,
+} from './today-rules';
 import type { Alert, Coming, DoseLine, HealthNotice, TodayData } from './today-rules';
 import { cx, FOCUS } from './ui/cx';
 
@@ -309,7 +320,7 @@ export function TodayScreen({ me, onExpired, links }: { me: Me; onExpired: () =>
   const noticeRow = (notice: HealthNotice) => (
     <ListRow
       key={notice.sourceId}
-      start={<IconTile icon="health" tone="neutral" />}
+      start={<IconTile icon="health" tone="module" module="health" />}
       title={
         <RowLink onClick={() => links.vaccine({ personId: notice.personId, kind: notice.kind, id: notice.sourceId })}>
           {notice.text}
@@ -351,7 +362,7 @@ export function TodayScreen({ me, onExpired, links }: { me: Me; onExpired: () =>
     return (
       <div key={`${line.medicationId}:${line.key}`}>
         <ListRow
-          start={<IconTile icon={line.state === 'missed' ? 'attention' : 'health'} tone="neutral" />}
+          start={<IconTile icon={line.state === 'missed' ? 'attention' : 'health'} tone="module" module="health" />}
           title={
             <RowLink
               onClick={() => links.vaccine({ personId: line.personId, kind: 'medication', id: line.medicationId })}
@@ -392,7 +403,7 @@ export function TodayScreen({ me, onExpired, links }: { me: Me; onExpired: () =>
     ) : alert.kind === 'expiring' ? (
       <ListRow
         key={alert.documentId}
-        start={<IconTile icon="document" tone="neutral" />}
+        start={<IconTile icon="document" tone="module" module="documents" />}
         title={<RowLink onClick={() => links.documents(alert.documentId)}>{alert.text}</RowLink>}
         end={
           <LarButton variant="ghost" aria-label={`Ver: ${alert.text}`} onClick={() => links.documents(alert.documentId)}>
@@ -578,7 +589,7 @@ export function TodayScreen({ me, onExpired, links }: { me: Me; onExpired: () =>
             lines={today.reminders.slice(0, CARD_LINES).map((line) => (
               <ListRow
                 key={`${line.reminder.id}:${line.key}`}
-                start={<IconTile icon="reminder" tone="neutral" />}
+                start={<IconTile icon="reminder" tone="module" module="reminders" />}
                 title={<RowLink onClick={() => openReminder(line)}>{line.title}</RowLink>}
                 support={wallOf(line.at, myZone()).time}
               />
@@ -592,7 +603,7 @@ export function TodayScreen({ me, onExpired, links }: { me: Me; onExpired: () =>
             lines={today.shopping.slice(0, CARD_LINES).map((line) => (
               <ListRow
                 key={line.listId}
-                start={<IconTile icon="shopping" tone="neutral" />}
+                start={<IconTile icon="shopping" tone="module" module="shopping" />}
                 title={<RowLink onClick={() => links.lists(line.listId)}>{line.text}</RowLink>}
               />
             ))}
@@ -615,6 +626,7 @@ export function TodayScreen({ me, onExpired, links }: { me: Me; onExpired: () =>
       <PageHeader
         title={greeting(now, myPerson ? shownName(myPerson) : me.name)}
         description={longDate(now)}
+        summary={today ? situationText(leftToday(today, now)) : undefined}
         actions={
           !child && (
             <>

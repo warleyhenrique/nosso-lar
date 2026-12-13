@@ -96,6 +96,9 @@ class PersonColors(
     val ring: Color,
 )
 
+/** Os módulos que têm cor fixa (ADR 0045, docs/design/tokens.md). */
+enum class LarModule { Shopping, Agenda, Tasks, Documents, Health, Reminders }
+
 /** O que o Material 3 não conhece: estados, pastéis, a luz âmbar e as cores das pessoas. */
 @Immutable
 class LarColors(
@@ -132,6 +135,16 @@ class LarColors(
             "pastel-peach" -> pastelPeach to onPastelPeach
             "pastel-lavender" -> pastelLavender to onPastelLavender
             else -> pastelButter to onPastelButter
+        }
+
+    /** Fundo e ícone do quadradinho de um módulo: a cor pastel fixa dele (ADR 0045). */
+    fun module(module: LarModule): Pair<Color, Color> =
+        when (module) {
+            LarModule.Shopping -> pastelButter to onPastelButter
+            LarModule.Agenda -> pastelSky to onPastelSky
+            LarModule.Tasks -> pastelSage to onPastelSage
+            LarModule.Documents -> pastelPeach to onPastelPeach
+            LarModule.Health, LarModule.Reminders -> pastelLavender to onPastelLavender
         }
 
     /** Token de `person.color`; o que não for conhecido cai em `person.1`. */

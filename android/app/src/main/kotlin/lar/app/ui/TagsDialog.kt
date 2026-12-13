@@ -53,10 +53,12 @@ internal fun TagSelector(
     chosen: List<String>,
     save: (String?, Map<String, JsonElement>, String) -> Unit,
     delete: (String, String) -> Unit,
+    /** Na folha, as etiquetas vêm logo embaixo do título, sem o nome. */
+    showLabel: Boolean = true,
     choose: (List<String>) -> Unit,
 ) {
     var editing by rememberSaveable { mutableStateOf(false) }
-    Text("Etiquetas", style = MaterialTheme.typography.labelLarge)
+    if (showLabel) Text("Etiquetas", style = MaterialTheme.typography.labelLarge)
     FlowRow(horizontalArrangement = Arrangement.spacedBy(LarTheme.spacing.sm)) {
         state.tags.forEach { tag ->
             val on = tag.id in chosen
