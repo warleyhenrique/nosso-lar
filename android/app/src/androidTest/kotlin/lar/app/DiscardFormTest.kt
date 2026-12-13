@@ -1,5 +1,6 @@
 package lar.app
 
+import android.view.KeyEvent
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -12,6 +13,7 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.longClick
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -19,9 +21,12 @@ import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
 import kotlinx.serialization.json.JsonPrimitive
+import lar.app.agenda.EventDraft
 import lar.app.reminders.ManualDraft
 import lar.app.sync.LocalRow
+import lar.app.ui.EventForm
 import lar.app.ui.ListActions
 import lar.app.ui.ListsContent
 import lar.app.ui.ReminderForm
@@ -34,6 +39,7 @@ import org.junit.runner.RunWith
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalTime
+import java.time.ZoneId
 import kotlin.test.assertEquals
 
 private const val ASKS = "Descartar as mudanças?"
@@ -131,6 +137,70 @@ class DiscardFormTest {
         back()
         compose.onNodeWithText(ASKS).assertExists()
         closedTimes(0)
+    }
+
+    /** A folha do evento (ADR 0045): o fechar pergunta só se algo mudou. */
+    @Test
+    fun folhaDoEventoPerguntaSeMudou() {
+        show {
+            EventForm(
+                state = state,
+                title = "Novo evento",
+                before = EventDraft(startDate = LocalDate.of(2027, 6, 11)),
+                zone = ZoneId.of("America/Sao_Paulo"),
+                saveTag = { _, _, _ -> },
+                deleteTag = { _, _ -> },
+                save = { _, _, _ -> },
+                cancel = { closed++ },
+            )
+        }
+        tapIcon("Fechar")
+        compose.onNodeWithText(ASKS).assertDoesNotExist()
+        closedTimes(1)
+        compose.onNodeWithContentDescription("Título").performTextInput("Natação")
+        tapIcon("Fechar")
+        compose.onNodeWithText(ASKS).assertExists()
+        closedTimes(1)
+        tap("Continuar editando")
+        compose.onNodeWithContentDescription("Título").assert(hasText("Natação"))
+        tapIcon("Fechar")
+        tap("Descartar")
+        closedTimes(2)
+    }
+
+    /**
+     * O voltar da folha (ADR 0045). A folha é uma janela própria, então o voltar vai como a tecla do aparelho,
+     * e não pelo dispatcher da activity. "Dia todo" muda o evento sem abrir o teclado, que comeria o voltar.
+     */
+    @Test
+    fun folhaDoEventoVoltarPerguntaSeMudou() {
+        show {
+            EventForm(
+                state = state,
+                title = "Novo evento",
+                before = EventDraft(startDate = LocalDate.of(2027, 6, 11)),
+                zone = ZoneId.of("America/Sao_Paulo"),
+                saveTag = { _, _, _ -> },
+                deleteTag = { _, _ -> },
+                save = { _, _, _ -> },
+                cancel = { closed++ },
+            )
+        }
+        deviceBack()
+        compose.onNodeWithText(ASKS).assertDoesNotExist()
+        closedTimes(1)
+        tap("Dia todo")
+        deviceBack()
+        compose.onNodeWithText(ASKS).assertExists()
+        closedTimes(1)
+    }
+
+    private fun tapIcon(label: String) = compose.onNodeWithContentDescription(label).performClick()
+
+    private fun deviceBack() {
+        compose.waitForIdle()
+        InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
+        compose.waitForIdle()
     }
 
     @Test

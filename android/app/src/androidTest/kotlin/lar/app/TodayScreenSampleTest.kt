@@ -138,6 +138,9 @@ class TodayScreenSampleTest {
         val undone = mutableListOf<String>()
         show(family, TodayActions(undo = { undone += it.id }))
         compose.onNodeWithText("Bom dia, Ana").assertIsDisplayed()
+        // A reunião das 19:00, o lixo do Bruno e a touca das 16:30 (ADR 0045).
+        compose.onNodeWithText("3 coisas pra hoje.").assertIsDisplayed()
+        compose.onNodeWithText("A seguir, às 16:30").assertIsDisplayed()
         compose.onNodeWithText("Sua CNH vence em 40 dias").assertIsDisplayed()
         compose.onNodeWithText("O backup de hoje falhou").assertIsDisplayed()
         compose.onNodeWithText("Agora").performScrollTo().assertIsDisplayed()
@@ -258,6 +261,8 @@ class TodayScreenSampleTest {
         val chosen = mutableListOf<String>()
         show(quiet, TodayActions(add = { chosen += it }))
         compose.onNodeWithText("Nada para hoje. Aproveite a manhã.").assertIsDisplayed()
+        compose.onNodeWithText("Nada pra hoje.").assertIsDisplayed()
+        compose.onNodeWithText("A seguir", substring = true).assertDoesNotExist()
         compose.onNodeWithText("Nenhuma tarefa para hoje.").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("Bom dia, Ana").performScrollTo()
         png("hoje-vazio.png")
@@ -300,8 +305,43 @@ class TodayScreenSampleTest {
     }
 
     @Test
+    fun modulosETocar() {
+        val opened = mutableListOf<String>()
+        show(family, TodayActions(openModule = { opened += it }))
+        // A grade é a última coisa da tela: rolar até a última linha mostra a grade toda.
+        compose.onNodeWithText("Ajustes").performScrollTo()
+        compose.onNodeWithText("Módulos").assertIsDisplayed()
+        compose.onNodeWithText("1 guardado").assertIsDisplayed()
+        compose.onNodeWithText("2 pessoas").assertIsDisplayed()
+        compose.onNodeWithText("Nada marcado").assertIsDisplayed()
+        png("hoje-modulos.png")
+        compose.onNodeWithText("Documentos").performClick()
+        compose.onNodeWithText("Ajustes").performClick()
+        assertEquals(listOf("documents", "settings"), opened)
+    }
+
+    @Test
+    fun aSeguirAbreOLembrete() {
+        var reminders = 0
+        show(family, TodayActions(openReminders = { reminders++ }))
+        compose.onNodeWithText("A seguir, às 16:30").performClick()
+        compose.runOnIdle { assertEquals(1, reminders) }
+    }
+
+    @Test
+    fun aCriancaVeSoOsModulosDela() {
+        show(quiet.copy(role = "child"))
+        compose.onNodeWithText("Módulos").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Lembretes").assertExists()
+        compose.onNodeWithText("Saúde").assertDoesNotExist()
+        compose.onNodeWithText("Documentos").assertDoesNotExist()
+    }
+
+    @Test
     fun noPrimeiroSyncNaoHaCartoes() {
         show(quiet.copy(firstSync = true))
+        compose.onNodeWithText("Nada pra hoje.").assertDoesNotExist()
+        compose.onNodeWithText("Módulos").assertDoesNotExist()
         compose.onNodeWithText("Agenda de hoje").assertDoesNotExist()
         compose.onNodeWithText("Nenhuma tarefa para hoje.").assertDoesNotExist()
     }

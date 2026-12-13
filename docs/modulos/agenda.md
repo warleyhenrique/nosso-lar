@@ -88,13 +88,13 @@ Valem para eventos e tarefas. Admin e membro criam, renomeiam, mudam a cor e apa
 
 ### App — Novo evento
 
-- Abre numa folha que sobe sobre a Agenda (ADR 0045), com a alça no alto e o botão de fechar à direita.
+- Abre numa folha que sobe sobre a Agenda (ADR 0045), com a alça no alto e o botão de fechar à direita. "Editar evento" usa a mesma folha.
 - No alto, o ícone da Agenda no quadrado `pastel-sky` e o título em destaque (`headline-md`, com o exemplo "Ex.: natação da Clara" enquanto vazio). Embaixo, as etiquetas em chips.
 - Cartão "Quando": dia todo (interruptor), data e hora, repetição e "Avisar antes" (com quem é avisado, F1.5), uma linha de 48 dp por campo, cada uma com o ícone no quadrado pastel e o valor à direita.
 - "Quem": os avatares para tocar, com "Todos" primeiro; o escolhido ganha o anel mais grosso e a marca de escolhido.
-- "Local e notas (opcional)" numa linha só, que abre os dois campos.
+- "Local e notas (opcional)" numa linha só, que abre os dois campos. Se o evento já tem local ou notas, abre aberta.
 - Um só botão principal: "Salvar", embaixo, na largura toda.
-- Fechar o formulário com mudança pergunta antes (`../design/componentes.md`, "Descartar mudanças").
+- Fechar o formulário com mudança pergunta antes (`../design/componentes.md`, "Descartar mudanças"): no fechar, no voltar, ao puxar a folha para baixo e ao tocar fora dela.
 
 ### Web — Agenda e Semana
 

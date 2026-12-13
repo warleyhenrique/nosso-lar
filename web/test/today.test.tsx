@@ -100,6 +100,8 @@ describe('Hoje', () => {
     open(brunoMe);
     expect(await screen.findByRole('heading', { name: 'Boa tarde, Bruno' })).toBeTruthy();
     expect(within(await card('Tarefas de hoje')).getByText('Levar o lixo reciclável')).toBeTruthy();
+    // A frase de situação (ADR 0045): o lixo e a roupa das 20:00.
+    expect(screen.getByText('2 coisas pra hoje.')).toBeTruthy();
     const later = await card('Lembretes de hoje');
     expect(within(later).getByText('Tirar a roupa da máquina')).toBeTruthy();
     expect(within(later).getByText('20:00')).toBeTruthy();
@@ -158,6 +160,7 @@ describe('Hoje', () => {
     open(brunoMe);
     const agenda = await card('Agenda de hoje');
     expect(within(agenda).getByText('Nada para hoje. Aproveite a tarde.')).toBeTruthy();
+    expect(screen.getByText('Nada pra hoje.')).toBeTruthy();
     expect(within(agenda).queryByRole('button', { name: /Ver tudo/ })).toBeNull();
     expect(within(await card('Tarefas de hoje')).getByText('Nenhuma tarefa para hoje.')).toBeTruthy();
     expect(within(await card('Lembretes de hoje')).getByText('Nenhum lembrete para hoje.')).toBeTruthy();

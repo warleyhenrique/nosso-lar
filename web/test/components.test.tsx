@@ -2,7 +2,17 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Icon } from '../src/icons';
-import { ConfirmDialog, IconButton, LarCheckbox, Notice, PersonAvatar, Segmented, Snackbar } from '../src/components';
+import {
+  ConfirmDialog,
+  IconButton,
+  IconTile,
+  LarCheckbox,
+  Notice,
+  PageHeader,
+  PersonAvatar,
+  Segmented,
+  Snackbar,
+} from '../src/components';
 import { useState } from 'react';
 
 afterEach(() => {
@@ -83,6 +93,26 @@ describe('componentes da base', () => {
     expect(icon?.getAttribute('aria-hidden')).toBe('true');
     expect(icon?.getAttribute('data-icon')).toBe('shopping_cart');
     expect(icon?.classList.contains('icon-fill')).toBe(true);
+  });
+});
+
+describe('ADR 0045', () => {
+  it('o quadrado do ícone pega o pastel do módulo, e é só decoração', () => {
+    const { container } = render(
+      <>
+        <IconTile icon="document" tone="module" module="documents" />
+        <IconTile icon="reminder" tone="module" module="reminders" />
+      </>,
+    );
+    const [paper, ring] = Array.from(container.children);
+    expect(paper!.className).toContain('bg-pastel-peach');
+    expect(ring!.className).toContain('bg-pastel-lavender');
+  });
+
+  it('o cabeçalho leva a frase de situação embaixo do título', () => {
+    render(<PageHeader title="Boa tarde, Ana" description="Quinta, 10 de junho" situation="4 coisas pra hoje." />);
+    expect(screen.getByRole('heading', { name: 'Boa tarde, Ana' })).toBeTruthy();
+    expect(screen.getByText('4 coisas pra hoje.')).toBeTruthy();
   });
 });
 

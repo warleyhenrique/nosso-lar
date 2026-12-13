@@ -152,6 +152,8 @@ internal fun repeatProblem(
 internal fun RepeatPicker(
     state: RepeatState,
     base: LocalDate,
+    /** Na folha, o nome já está na linha que abre o seletor. */
+    showLabel: Boolean = true,
     chosen: () -> Unit,
 ) {
     var picking by rememberSaveable { mutableStateOf(false) }
@@ -165,7 +167,7 @@ internal fun RepeatPicker(
         chosen()
     }
 
-    Text("Repetição", style = MaterialTheme.typography.labelLarge)
+    if (showLabel) Text("Repetição", style = MaterialTheme.typography.labelLarge)
     FlowRow(horizontalArrangement = Arrangement.spacedBy(LarTheme.spacing.sm)) {
         LarFilterChip("Não repete", state.freq == null, { state.clear() })
         CHOICES.forEach { (freq, label) ->

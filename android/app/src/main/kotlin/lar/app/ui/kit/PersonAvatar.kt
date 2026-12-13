@@ -31,6 +31,8 @@ fun PersonAvatar(
     photo: ImageBitmap?,
     modifier: Modifier = Modifier,
     size: Dp = 40.dp,
+    /** Escolhido num formulário: o anel fica mais grosso (a marca de escolhido vai ao lado, com o nome). */
+    chosen: Boolean = false,
 ) {
     val person = LarTheme.colors.person(color)
     Box(
@@ -38,8 +40,8 @@ fun PersonAvatar(
             // A inicial é só enfeite: o nome da pessoa está sempre ao lado.
             .clearAndSetSemantics {}
             .size(size)
-            .border(size / 32, person.ring, CircleShape)
-            .padding(size / 16)
+            .border(if (chosen) size / 14 else size / 32, person.ring, CircleShape)
+            .padding(if (chosen) size / 10 else size / 16)
             .background(person.background, CircleShape),
         contentAlignment = Alignment.Center,
     ) {

@@ -250,6 +250,27 @@ internal fun AgendaContent(
 
     fun event(key: String?): Event? = key?.let { events.find { event -> event.id == it.substringBefore('|') } }
 
+    // A Agenda fica embaixo: o "Novo evento" e o "Editar evento" sobem numa folha por cima (ADR 0045).
+    Home(
+        state,
+        events,
+        exceptions,
+        view,
+        day,
+        today,
+        zone,
+        refreshing,
+        actions,
+        scroll,
+        Navigation(
+            view = { view = it },
+            select = { selected = it.toString() },
+            open = { opened = "${it.event.id}|${it.instance.date}" },
+            openBirthday = { party = "${it.person.id}|${it.date}" },
+            create = { editing = "" },
+        ),
+    )
+
     val key = editing
     if (key != null) {
         val event = event(key)
@@ -326,26 +347,6 @@ internal fun AgendaContent(
                 )
             }
         }
-    } else {
-        Home(
-            state,
-            events,
-            exceptions,
-            view,
-            day,
-            today,
-            zone,
-            refreshing,
-            actions,
-            scroll,
-            Navigation(
-                view = { view = it },
-                select = { selected = it.toString() },
-                open = { opened = "${it.event.id}|${it.instance.date}" },
-                openBirthday = { party = "${it.person.id}|${it.date}" },
-                create = { editing = "" },
-            ),
-        )
     }
 
     val shown = event(opened)

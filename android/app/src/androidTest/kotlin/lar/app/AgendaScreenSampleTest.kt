@@ -9,16 +9,22 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.platform.io.PlatformTestStorageRegistry
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
@@ -30,6 +36,7 @@ import lar.app.sync.LocalRow
 import lar.app.ui.AgendaActions
 import lar.app.ui.AgendaContent
 import lar.app.ui.AppBottomBar
+import lar.app.ui.kit.FORM_SHEET
 import lar.app.ui.theme.LarTheme
 import org.junit.Rule
 import org.junit.Test
@@ -37,6 +44,7 @@ import org.junit.runner.RunWith
 import java.time.Instant
 import java.time.ZoneId
 import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
 /** Quinta, 10/06/2027, 12:00 na casa. */
@@ -186,13 +194,54 @@ class AgendaScreenSampleTest {
         png("agenda-quais.png", dialog = true)
     }
 
+    /** A folha é outra janela: a imagem é a da tela inteira, com a Agenda embaixo. */
+    private fun screen(name: String) {
+        compose.waitForIdle()
+        val bitmap = InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot()
+        assertNotNull(bitmap)
+        val storage = PlatformTestStorageRegistry.getInstance()
+        assertTrue(storage.openOutputFile(name).use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) })
+    }
+
+    private fun inSheet(text: String) = compose.onNode(hasText(text) and hasAnyAncestor(hasTestTag(FORM_SHEET)))
+
+    /** ADR 0045: o "Novo evento" sobe numa folha, com o "Salvar" embaixo na largura toda. */
     @Test
     fun novoEvento() {
         show(family)
         compose.onNodeWithContentDescription("Novo evento").performClick()
-        compose.onNodeWithText("Título").assertExists()
-        compose.onNodeWithText("Ninguém marcado é a família toda.").assertExists()
-        png("agenda-novo.png")
+        compose.onNodeWithTag(FORM_SHEET).assertExists()
+        compose.onNodeWithText("Ex.: natação da Clara").assertExists()
+        inSheet("Quando").assertExists()
+        inSheet("Todos").assertExists()
+        inSheet("Salvar").assertIsDisplayed()
+        // A Agenda continua embaixo da folha.
+        compose.onNodeWithText("Semana de 07/06").assertExists()
+        screen("agenda-novo.png")
+        compose.onNodeWithContentDescription("Título").performTextInput("Natação da Clara")
+        compose.onNodeWithText("Repetição").performScrollTo().performClick()
+        compose.onNodeWithText("Local e notas (opcional)").performScrollTo().performClick()
+        compose.onNodeWithText("Ex.: natação da Clara").assertDoesNotExist()
+        screen("agenda-novo-preenchido.png")
+    }
+
+    @Test
+    fun novoEventoNoEscuro() {
+        dark = true
+        show(family)
+        compose.onNodeWithContentDescription("Novo evento").performClick()
+        inSheet("Salvar").assertIsDisplayed()
+        screen("agenda-novo-escuro.png")
+    }
+
+    @Test
+    fun salvarSemTituloAvisa() {
+        show(family)
+        compose.onNodeWithContentDescription("Novo evento").performClick()
+        inSheet("Salvar").performClick()
+        // Sem título não salva: a folha fica aberta e diz o que falta.
+        compose.onNodeWithTag(FORM_SHEET).assertExists()
+        inSheet("Dê um título ao evento.").assertIsDisplayed()
     }
 
     /** Segunda, 19/07/2027: o aniversário da Clara cai na quarta, junto com a natação. */

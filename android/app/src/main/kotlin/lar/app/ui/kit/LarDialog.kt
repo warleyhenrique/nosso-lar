@@ -83,6 +83,8 @@ class Discard(
     val leave: () -> Unit,
     /** A pergunta está na tela: a janela do formulário sai de cena enquanto isso. */
     val asking: Boolean,
+    /** Algo mudou desde que o formulário abriu: fechar pergunta antes. */
+    val changed: Boolean = false,
 )
 
 /**
@@ -119,5 +121,5 @@ fun rememberDiscard(
             dismissLabel = "Continuar editando",
         )
     }
-    return Discard(leave, asking)
+    return Discard(leave, asking, now != opened)
 }
