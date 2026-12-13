@@ -96,7 +96,7 @@ private val DRAFT = listSaver<EventDraft, String>(save = { it.pack() }, restore 
 private enum class Picking { StartDate, StartTime, EndDate, EndTime }
 
 /** Qual seletor do cartão "Quando" está aberto. */
-private enum class Opened { Repeat, Warn }
+private enum class EventChoice { Repeat, Warn }
 
 private const val TITLE_EXAMPLE = "Ex.: natação da Clara"
 
@@ -122,7 +122,7 @@ internal fun EventForm(
     val opened = rememberSaveable(saver = DRAFT) { before }
     var draft by rememberSaveable(stateSaver = DRAFT) { mutableStateOf(opened) }
     var picking by rememberSaveable { mutableStateOf<Picking?>(null) }
-    var choosing by rememberSaveable { mutableStateOf<Opened?>(null) }
+    var choosing by rememberSaveable { mutableStateOf<EventChoice?>(null) }
     var details by rememberSaveable { mutableStateOf(opened.location.isNotBlank() || opened.notes.isNotBlank()) }
     var tried by rememberSaveable { mutableStateOf(false) }
     val repeat = rememberRepeatState(opened.repeat)
@@ -185,9 +185,9 @@ internal fun EventForm(
                 R.drawable.ms_repeat,
                 "Repetição",
                 module = LarModule.Agenda,
-                onClick = { choosing = if (choosing == Opened.Repeat) null else Opened.Repeat },
+                onClick = { choosing = if (choosing == EventChoice.Repeat) null else EventChoice.Repeat },
             ) { Value(repeat.rule()?.let(::repeatText) ?: "Não repete") }
-            if (choosing == Opened.Repeat) {
+            if (choosing == EventChoice.Repeat) {
                 Picker { RepeatPicker(repeat, draft.startDate, showLabel = false) {} }
             }
             if (state.userId != null) {
@@ -196,9 +196,9 @@ internal fun EventForm(
                     R.drawable.ms_notifications,
                     "Avisar antes",
                     module = LarModule.Agenda,
-                    onClick = { choosing = if (choosing == Opened.Warn) null else Opened.Warn },
+                    onClick = { choosing = if (choosing == EventChoice.Warn) null else EventChoice.Warn },
                 ) { Value(leads.find { it.first == lead }?.second ?: "Não avisar") }
-                if (choosing == Opened.Warn) {
+                if (choosing == EventChoice.Warn) {
                     Picker { WarnPicker(state, warn, "Avisar antes", leads, lead, usual, showLabel = false) }
                 }
             }
