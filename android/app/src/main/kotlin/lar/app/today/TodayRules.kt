@@ -470,8 +470,8 @@ fun todayOf(
 }
 
 /**
- * O que ainda falta hoje, para a frase de situação (ADR 0045): eventos que não acabaram, tarefas abertas com
- * prazo hoje e lembretes que ainda vão tocar. Segue o filtro, porque sai do mesmo `Today`.
+ * O que ainda falta hoje, para a frase de situação (ADR 0045): eventos que não acabaram e tarefas abertas com
+ * prazo hoje, no filtro escolhido, e os lembretes que ainda vão tocar para mim (que são sempre do usuário).
  */
 fun leftToday(
     today: Today,

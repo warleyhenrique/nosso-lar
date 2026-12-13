@@ -251,4 +251,14 @@ describe('a frase de situação (ADR 0045)', () => {
     expect(leftToday(today, NOW)).toBe(4);
     expect(situationText(leftToday(today, NOW))).toBe('4 coisas pra hoje.');
   });
+
+  it('o evento de dia todo conta o dia inteiro, até de noite', () => {
+    const events = [
+      { id: id(73), title: 'Feriado escolar', all_day: true, start_date: '2027-06-10', end_date: '2027-06-10', timezone: ZONE },
+    ] as TodayData['events'];
+    const late = new Date('2027-06-11T01:30:00Z');
+    const today = todayOf(data(brunoUser.id, { events }), late, ZONE, false);
+    expect(today.events).toHaveLength(1);
+    expect(leftToday(today, late)).toBe(1 + today.tasks.length + today.reminders.length);
+  });
 });

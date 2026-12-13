@@ -5,6 +5,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -40,6 +41,7 @@ fun ModuleTile(
     ) {
         Column(
             Modifier
+                .fillMaxSize()
                 .clickable(role = Role.Button, onClick = onClick)
                 .semantics(mergeDescendants = true) {}
                 .padding(LarTheme.spacing.md),

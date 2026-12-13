@@ -1,5 +1,6 @@
 package lar.app.ui.kit
 
+import androidx.activity.compose.BackHandler
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -15,6 +16,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.ModalBottomSheetProperties
 import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -37,7 +39,8 @@ import lar.app.ui.theme.LarTheme
  * Formulário de criar que abre numa folha que sobe (ADR 0045, docs/design/componentes.md): a alça, o
  * `header` em destaque com o fechar à direita, os campos e, preso embaixo, o botão principal na largura toda.
  * `title` é o que o leitor de tela anuncia. Puxar para baixo, tocar fora, o voltar e o fechar passam pelo
- * `discard`: com mudança, perguntam antes; sem mudança, fecham direto.
+ * `discard`: com mudança, perguntam antes; sem mudança, fecham direto. O voltar não fecha a folha sozinho
+ * (`shouldDismissOnBackPress = false`): quem trata é o `BackHandler` de dentro, que chama o `discard`.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -69,7 +72,9 @@ fun FormSheet(
         modifier = Modifier.testTag(FORM_SHEET).semantics { paneTitle = title },
         sheetState = sheet,
         containerColor = MaterialTheme.colorScheme.surfaceBright,
+        properties = ModalBottomSheetProperties(shouldDismissOnBackPress = false),
     ) {
+        BackHandler { current.leave() }
         Column(Modifier.fillMaxWidth()) {
             Row(
                 Modifier.fillMaxWidth().padding(start = LarTheme.spacing.md, end = LarTheme.spacing.xs),

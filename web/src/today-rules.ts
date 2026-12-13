@@ -335,8 +335,8 @@ export function todayOf(data: TodayData, now: Date, zone: string, onlyMine: bool
 }
 
 /**
- * O que ainda falta hoje, para a frase de situação (ADR 0045): eventos que não acabaram, tarefas abertas com
- * prazo hoje e lembretes que ainda vão tocar. Segue o filtro, porque sai do mesmo `Today`.
+ * O que ainda falta hoje, para a frase de situação (ADR 0045): eventos que não acabaram e tarefas abertas com
+ * prazo hoje, no filtro escolhido, e os lembretes que ainda vão tocar para mim (que são sempre do usuário).
  */
 export function leftToday(today: Today, now: Date): number {
   // O de dia todo só acaba no fim do dia; o que está acontecendo ainda não passou.

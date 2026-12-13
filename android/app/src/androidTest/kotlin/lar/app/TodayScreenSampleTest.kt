@@ -308,12 +308,12 @@ class TodayScreenSampleTest {
     fun modulosETocar() {
         val opened = mutableListOf<String>()
         show(family, TodayActions(openModule = { opened += it }))
-        compose.onNodeWithText("Módulos").performScrollTo().assertIsDisplayed()
+        // A grade é a última coisa da tela: rolar até a última linha mostra a grade toda.
+        compose.onNodeWithText("Ajustes").performScrollTo()
+        compose.onNodeWithText("Módulos").assertIsDisplayed()
         compose.onNodeWithText("1 guardado").assertIsDisplayed()
         compose.onNodeWithText("2 pessoas").assertIsDisplayed()
         compose.onNodeWithText("Nada marcado").assertIsDisplayed()
-        // A grade é a última coisa da tela.
-        compose.onNodeWithText("Ajustes").performScrollTo()
         png("hoje-modulos.png")
         compose.onNodeWithText("Documentos").performClick()
         compose.onNodeWithText("Ajustes").performClick()

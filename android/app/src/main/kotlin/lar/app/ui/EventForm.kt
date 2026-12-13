@@ -297,6 +297,7 @@ private fun TitleField(
         onValueChange = change,
         modifier = modifier.semantics { contentDescription = "Título" },
         textStyle = style.copy(color = MaterialTheme.colorScheme.onSurface),
+        singleLine = true,
         cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
         keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
         decorationBox = { field ->

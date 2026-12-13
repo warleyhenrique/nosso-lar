@@ -106,8 +106,8 @@ Círculo de 32, 40 ou 56 px (e 96 no perfil), fundo pastel da pessoa, inicial es
 - `Shell` (web): barra lateral de 256 px, marca no alto, itens, e no pé o avatar com nome, papel e "Sair", mais o estado da conexão ("Conectado à casa", `role="status"`). Conteúdo ao lado, 1180 px no máximo.
 - `NavItem`: ícone e rótulo, 44 px, canto `md`. Atual: `primary` com `on-primary`. `soon`: texto apagado e `Badge` "em breve", `aria-disabled`, sem link e sem foco.
 - Itens da barra, em ordem: Hoje, Agenda, Listas, Tarefas, Família, Documentos, Saúde, Ajustes. Item sem tela aparece como "em breve".
-- `PageHeader`: título `headline-lg`, uma frase de apoio, "Voltar para ..." quando for subpágina, e ações à direita.
-- App: `BottomBar` com os mesmos itens principais e `AddSheet` (folha que sobe, com uma linha de ícone e nome por opção) para adicionar. Formulário de criar no app (Novo evento) também abre como folha (`FormSheet`): alça, título em destaque, campos em linhas com ícone e o botão principal embaixo (ADR 0045). A barra é `surface-bright`; o item escolhido tem a pílula `pastel-butter` com o ícone em `on-pastel-butter` e o rótulo em `primary`. Na web, o mesmo "Adicionar" é um botão no alto do Hoje que abre as opções.
+- `PageHeader`: título `headline-lg`, uma frase de apoio, "Voltar para ..." quando for subpágina, e ações à direita. Pode ter ainda a frase de situação (`situation`), em `title-md` e `on-surface`, como o "4 coisas pra hoje." do Hoje (ADR 0045).
+- App: `BottomBar` com os mesmos itens principais e `AddSheet` (folha que sobe, com uma linha de ícone e nome por opção) para adicionar. Formulário de criar no app (Novo evento) também abre como folha de formulário (`FormSheet`): alça, título em destaque, campos em linhas com ícone e o botão principal embaixo (ADR 0045). A barra é `surface-bright`; o item escolhido tem a pílula `pastel-butter` com o ícone em `on-pastel-butter` e o rótulo em `primary`. Na web, o mesmo "Adicionar" é um botão no alto do Hoje que abre as opções.
 
 ### Marca — `BrandMark`, `IconTile`
 

@@ -25,8 +25,7 @@ export function LarCard({ as: Tag = 'section', padding = 'md', className, ...pro
   );
 }
 
-/** Placa de ícone: 40 px com canto `lg`, ou 48 px com canto `xl`. */
-/** O pastel de cada módulo (docs/design/tokens.md, Cores dos módulos). */
+/** O pastel de cada módulo (docs/design/tokens.md, Pastéis (etiquetas, módulos, chips)). */
 const MODULE_TONE = {
   shopping: 'bg-pastel-butter text-on-pastel-butter',
   agenda: 'bg-pastel-sky text-on-pastel-sky',
@@ -38,6 +37,7 @@ const MODULE_TONE = {
 
 export type LarModule = keyof typeof MODULE_TONE;
 
+/** Placa de ícone: 40 px com canto `lg`, ou 48 px com canto `xl`. */
 export function IconTile({
   icon,
   size = 40,
@@ -104,14 +104,14 @@ export function DescriptionList({ items }: { items: { term: string; detail: Reac
 export function PageHeader({
   title,
   description,
-  summary,
+  situation,
   back,
   actions,
 }: {
   title: string;
   description?: string;
   /** A frase de situação, embaixo do título: "4 coisas pra hoje." (ADR 0045). */
-  summary?: string;
+  situation?: string;
   back?: { label: string; onClick: () => void };
   actions?: ReactNode;
 }) {
@@ -130,7 +130,7 @@ export function PageHeader({
             {title}
           </h1>
           {description && <p className="m-0 text-body-lg text-on-surface-variant">{description}</p>}
-          {summary && <p className="m-0 text-title-md text-on-surface">{summary}</p>}
+          {situation && <p className="m-0 text-title-md text-on-surface">{situation}</p>}
         </div>
         {actions && <div className="flex items-center gap-2">{actions}</div>}
       </div>

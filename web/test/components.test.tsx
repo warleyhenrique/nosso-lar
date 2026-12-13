@@ -110,7 +110,7 @@ describe('ADR 0045', () => {
   });
 
   it('o cabeçalho leva a frase de situação embaixo do título', () => {
-    render(<PageHeader title="Boa tarde, Ana" description="Quinta, 10 de junho" summary="4 coisas pra hoje." />);
+    render(<PageHeader title="Boa tarde, Ana" description="Quinta, 10 de junho" situation="4 coisas pra hoje." />);
     expect(screen.getByRole('heading', { name: 'Boa tarde, Ana' })).toBeTruthy();
     expect(screen.getByText('4 coisas pra hoje.')).toBeTruthy();
   });

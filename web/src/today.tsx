@@ -626,7 +626,7 @@ export function TodayScreen({ me, onExpired, links }: { me: Me; onExpired: () =>
       <PageHeader
         title={greeting(now, myPerson ? shownName(myPerson) : me.name)}
         description={longDate(now)}
-        summary={today ? situationText(leftToday(today, now)) : undefined}
+        situation={today ? situationText(leftToday(today, now)) : undefined}
         actions={
           !child && (
             <>

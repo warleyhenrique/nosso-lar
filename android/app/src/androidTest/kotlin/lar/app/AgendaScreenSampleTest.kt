@@ -239,8 +239,9 @@ class AgendaScreenSampleTest {
         show(family)
         compose.onNodeWithContentDescription("Novo evento").performClick()
         inSheet("Salvar").performClick()
-        // Sem título não salva: a folha fica aberta.
+        // Sem título não salva: a folha fica aberta e diz o que falta.
         compose.onNodeWithTag(FORM_SHEET).assertExists()
+        inSheet("Dê um título ao evento.").assertIsDisplayed()
     }
 
     /** Segunda, 19/07/2027: o aniversário da Clara cai na quarta, junto com a natação. */
