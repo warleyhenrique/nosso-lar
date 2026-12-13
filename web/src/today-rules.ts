@@ -334,6 +334,20 @@ export function todayOf(data: TodayData, now: Date, zone: string, onlyMine: bool
   };
 }
 
+/**
+ * O que ainda falta hoje, para a frase de situação (ADR 0045): eventos que não acabaram e tarefas abertas com
+ * prazo hoje, no filtro escolhido, e os lembretes que ainda vão tocar para mim (que são sempre do usuário).
+ */
+export function leftToday(today: Today, now: Date): number {
+  // O de dia todo só acaba no fim do dia; o que está acontecendo ainda não passou.
+  const events = today.events.filter((item) => item.instance.allDay || Date.parse(item.instance.end) > now.getTime());
+  return events.length + today.tasks.length + today.reminders.length;
+}
+
+/** "4 coisas pra hoje.", "1 coisa pra hoje." ou "Nada pra hoje.". */
+export const situationText = (count: number): string =>
+  count === 0 ? 'Nada pra hoje.' : count === 1 ? '1 coisa pra hoje.' : `${count} coisas pra hoje.`;
+
 /** "sex, 11/06". */
 export const shortDay = (date: string): string => `${dayTitle(date).slice(0, 3)}, ${date.slice(8)}/${date.slice(5, 7)}`;
 

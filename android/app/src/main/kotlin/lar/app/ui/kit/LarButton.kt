@@ -21,7 +21,8 @@ import lar.app.ui.theme.LarTheme
 
 enum class LarButtonVariant { Primary, Secondary, Ghost, Danger }
 
-enum class LarButtonSize { Md, Sm }
+/** `Lg` é o botão principal de formulário e de folha, embaixo e na largura toda (ADR 0045). */
+enum class LarButtonSize { Md, Sm, Lg }
 
 private val ButtonPadding = LarTheme.spacing.md
 
@@ -49,7 +50,15 @@ fun LarButton(
         }
     Button(
         onClick = onClick,
-        modifier = modifier.heightIn(min = if (size == LarButtonSize.Md) 48.dp else 36.dp),
+        modifier =
+            modifier.heightIn(
+                min =
+                    when (size) {
+                        LarButtonSize.Lg -> 52.dp
+                        LarButtonSize.Md -> 48.dp
+                        LarButtonSize.Sm -> 36.dp
+                    },
+            ),
         enabled = enabled,
         shape = CircleShape,
         colors =

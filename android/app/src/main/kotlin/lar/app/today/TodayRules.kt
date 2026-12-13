@@ -11,6 +11,7 @@ import kotlinx.serialization.json.jsonObject
 import lar.app.agenda.AgendaItem
 import lar.app.agenda.Birthday
 import lar.app.agenda.Event
+import lar.app.agenda.Span
 import lar.app.agenda.agendaDays
 import lar.app.agenda.agendaEvent
 import lar.app.agenda.agendaException
@@ -31,10 +32,12 @@ import lar.app.health.medicationMoments
 import lar.app.health.medicationTitle
 import lar.app.health.pendingDate
 import lar.app.health.requestedDays
+import lar.app.health.upcomingAppointments
 import lar.app.lists.archived
 import lar.app.lists.checked
 import lar.app.lists.orderLists
 import lar.app.people.ids
+import lar.app.people.livesHere
 import lar.app.people.shownName
 import lar.app.reminders.FROM_DOCUMENT
 import lar.app.reminders.FROM_MEDICATION
@@ -90,6 +93,8 @@ data class TodayData(
     val exams: List<LocalRow> = emptyList(),
     val medications: List<LocalRow> = emptyList(),
     val doses: List<LocalRow> = emptyList(),
+    /** As consultas que a casa mandou: só as das pessoas cuja saúde o usuário vê. */
+    val appointments: List<LocalRow> = emptyList(),
     val tags: List<LocalRow> = emptyList(),
     /** Há uma versão nova do app na casa. */
     val update: Boolean = false,
@@ -462,6 +467,151 @@ fun todayOf(
         shopping = shopping,
         coming = coming,
     )
+}
+
+/**
+ * O que ainda falta hoje, para a frase de situação (ADR 0045): eventos que não acabaram e tarefas abertas com
+ * prazo hoje, no filtro escolhido, e os lembretes que ainda vão tocar para mim (que são sempre do usuário).
+ */
+fun leftToday(
+    today: Today,
+    now: Instant,
+): Int {
+    val events =
+        today.events.count { item ->
+            when (val span = item.instance.span) {
+                // O de dia todo só acaba no fim do dia.
+                is Span.Days -> true
+                // O que está acontecendo ainda não passou.
+                is Span.Hours -> span.end > now
+            }
+        }
+    return events + today.tasks.size + today.reminders.size
+}
+
+/** "4 coisas pra hoje.", "1 coisa pra hoje." ou "Nada pra hoje.". */
+fun situationText(count: Int): String =
+    when (count) {
+        0 -> "Nada pra hoje."
+        1 -> "1 coisa pra hoje."
+        else -> "$count coisas pra hoje."
+    }
+
+/** O cartão "A seguir": o próximo item de hoje que ainda vai acontecer (ADR 0045). */
+sealed interface NextUp {
+    val at: Instant
+
+    data class Meeting(
+        val item: AgendaItem,
+        override val at: Instant,
+    ) : NextUp
+
+    data class Ring(
+        val line: ReminderLine,
+    ) : NextUp {
+        override val at: Instant get() = line.firing.at
+    }
+}
+
+/** O evento com horário ou o lembrete mais perto que ainda não começou; no empate, o evento. */
+fun nextUp(
+    today: Today,
+    now: Instant,
+): NextUp? {
+    val meetings =
+        today.events.mapNotNull { item ->
+            val span = item.instance.span
+            if (item.time != null && span is Span.Hours && span.start >= now) {
+                NextUp.Meeting(item, span.start)
+            } else {
+                null
+            }
+        }
+    val rings = today.reminders.filter { it.firing.at >= now }.map { NextUp.Ring(it) }
+    val order = compareBy<NextUp> { it.at }.thenBy { if (it is NextUp.Meeting) 0 else 1 }
+    return (meetings + rings).minWithOrNull(order)
+}
+
+/** De quem é o "A seguir": os participantes, senão os grupos, senão a família toda; no lembrete, a pessoa dele. */
+fun nextOwner(
+    next: NextUp,
+    data: TodayData,
+): String? =
+    when (next) {
+        is NextUp.Meeting -> {
+            val event = next.item.event
+            val people = event.participantIds.mapNotNull { id -> data.people.find { it.id == id } }
+            val groups = event.groupIds.mapNotNull { id -> data.groups.find { it.id == id }?.text("name") }
+            when {
+                people.isNotEmpty() -> peopleText(people.map(::shownName))
+                groups.isNotEmpty() -> peopleText(groups)
+                else -> "Família toda"
+            }
+        }
+        is NextUp.Ring -> {
+            val id = next.line.firing.subjectId
+            data.people.find { it.id == id && id != null }?.let(::shownName)
+        }
+    }
+
+/** Um módulo da grade "Módulos" do Hoje. `key` é a tela que ele abre em "Mais". */
+enum class HomeModule(
+    val key: String,
+    val label: String,
+) {
+    Health("health", "Saúde"),
+    Documents("documents", "Documentos"),
+    Reminders("reminders", "Lembretes"),
+    Family("family", "Família"),
+    Settings("settings", "Ajustes"),
+}
+
+data class ModuleEntry(
+    val module: HomeModule,
+    /** A contagem curta ("1 consulta", "12 guardados"); nula quando o módulo não conta nada. */
+    val count: String?,
+)
+
+private fun counted(
+    count: Int,
+    one: String,
+    many: String,
+    none: String,
+) = when (count) {
+    0 -> none
+    1 -> "1 $one"
+    else -> "$count $many"
+}
+
+/**
+ * A grade "Módulos" (ADR 0045): os módulos fora da barra de baixo que existem na fase e que o usuário vê. A
+ * Busca fica de fora no app, porque só existe na web (docs/modulos/busca.md). A contagem de Saúde vem só do que
+ * a casa mandou a este celular, que já é só a saúde que o usuário pode ver.
+ */
+fun homeModules(
+    data: TodayData,
+    today: Today,
+    now: Instant,
+    child: Boolean,
+): List<ModuleEntry> {
+    val health =
+        ModuleEntry(
+            HomeModule.Health,
+            counted(upcomingAppointments(data.appointments, now), "consulta", "consultas", "Nada marcado"),
+        )
+    val documents =
+        ModuleEntry(HomeModule.Documents, counted(data.documents.size, "guardado", "guardados", "Nenhum"))
+    val ringing = today.reminders.size
+    val reminders = ModuleEntry(HomeModule.Reminders, if (ringing == 0) "Nada hoje" else "$ringing hoje")
+    val home = data.people.count(::livesHere)
+    val family = ModuleEntry(HomeModule.Family, counted(home, "pessoa", "pessoas", "Ninguém"))
+    val settings = ModuleEntry(HomeModule.Settings, null)
+    // A criança não abre Saúde nem Documentos, como no "Mais".
+    return if (child) {
+        listOf(reminders, family, settings)
+    } else {
+        listOf(health, documents, reminders, family, settings)
+    }
 }
 
 private val DAY_MONTH = DateTimeFormatter.ofPattern("dd/MM")
