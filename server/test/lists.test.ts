@@ -286,10 +286,11 @@ describe('regras', () => {
     const { market, milk, eggs } = await sample();
     const favorites = `/lists/${market.id}/favorites`;
     await create(favorites, { text: 'café' });
-    await create(favorites, { text: 'leite' });
+    // O item é "Leite 2": conta para o favorito de mesmo texto.
+    await create(favorites, { text: 'leite 2' });
     await call('PATCH', `/lists/${market.id}/items/${milk.id}`, ana, { checked: true });
     const rows = await get(favorites);
-    expect(rows.map((row) => row.text)).toEqual(['leite', 'café', 'Ovos']);
+    expect(rows.map((row) => row.text)).toEqual(['leite 2', 'café', 'Ovos']);
     expect(rows[2]!.id).toBe(eggs.id);
   });
 
