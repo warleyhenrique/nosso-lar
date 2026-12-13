@@ -12,22 +12,29 @@ import kotlin.test.assertTrue
 class ListsTextTest {
     @Test
     fun `a contagem diz para pegar e pegos, nunca faltando`() {
-        assertEquals("4 para pegar, 2 pegos", listSummary(4, 2))
-        assertEquals("1 para pegar, 1 pego", listSummary(1, 1))
-        assertEquals("0 para pegar, 3 pegos", listSummary(0, 3))
+        assertEquals("4 para pegar, 2 pegos.", listSummary(4, 2))
+        assertEquals("1 para pegar, 1 pego.", listSummary(1, 1))
+        assertEquals("0 para pegar, 3 pegos.", listSummary(0, 3))
         assertFalse("faltando" in listSummary(5, 0))
     }
 
     @Test
-    fun `a linha de apoio junta quantidade, quem marcou e quem pediu`() {
-        assertEquals("2 · pedido por Clara", itemSupport("2", null, "Clara"))
-        assertEquals("2 · Bruno · pedido por Clara", itemSupport("2", "Bruno", "Clara"))
-        assertEquals("Bruno", itemSupport("  ", "Bruno", null))
-        assertNull(itemSupport(null, null, null))
+    fun `a linha de apoio junta quem marcou e quem pediu`() {
+        assertEquals("pedido por Clara", itemSupport(null, "Clara"))
+        assertEquals("Bruno · pedido por Clara", itemSupport("Bruno", "Clara"))
+        assertEquals("Bruno", itemSupport("Bruno", null))
+        assertNull(itemSupport(null, null))
     }
 
     @Test
-    fun `o titulo dos pegos leva a contagem`() = assertEquals("Pegos (2)", pickedTitle(2))
+    fun `a barra do alto mostra a parte ja pega`() {
+        assertEquals(0f, listProgress(0, 0))
+        assertEquals(0.25f, listProgress(3, 1))
+        assertEquals(1f, listProgress(0, 2))
+    }
+
+    @Test
+    fun `o titulo dos pegos leva a contagem`() = assertEquals("Pegos · 2", pickedTitle(2))
 
     @Test
     fun `cada icone de lista e o da tabela de tokens`() {

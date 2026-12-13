@@ -57,6 +57,7 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.disabled
@@ -90,7 +91,7 @@ import lar.app.lists.orderOpen
 import lar.app.lists.position
 import lar.app.lists.positionAt
 import lar.app.lists.requestedBy
-import lar.app.lists.sumQuantity
+import lar.app.lists.shownText
 import lar.app.people.shownName
 import lar.app.sync.LIST
 import lar.app.sync.LIST_FAVORITE
@@ -138,11 +139,6 @@ private data class Opened(
     val favorites: List<LocalRow>,
     /** A pessoa de quem usa este celular. */
     val myPersonId: String?,
-)
-
-private data class Duplicate(
-    val item: LocalRow,
-    val quantity: String,
 )
 
 /** O que a tela de Listas pede a quem a usa. Assim ela se desenha num teste, sem o `LarViewModel`. */
@@ -207,75 +203,83 @@ internal fun ListsContent(
 
     val items = state.items.filter { it.text("list_id") == selected?.id && it.id !in hidden }
 
+    val opened =
+        selected?.let { list ->
+            val shopping = list.text("kind") == "shopping"
+            val favorites = state.favorites.filter { shopping && it.text("list_id") == list.id }
+            Opened(list.id, shopping, favorites, myPersonId)
+        }
+
     PullToRefreshBox(
         isRefreshing = refreshing,
         onRefresh = actions.refresh,
         modifier = Modifier.safeDrawingPadding().fillMaxSize(),
     ) {
-        Column(
-            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(LarTheme.spacing.md),
-            verticalArrangement = Arrangement.spacedBy(LarTheme.spacing.md),
-        ) {
-            Header(
-                title = selected?.text("name") ?: "Listas",
-                summary =
-                    items.takeIf { it.isNotEmpty() }?.let {
-                        listSummary(orderOpen(it).size, orderChecked(it).size)
-                    },
-                newList = if (child) null else ({ editingList = "" }),
-                editList = if (child || selected == null) null else ({ editingList = selected.id }),
-            )
-            if (state.failed && state.pending > 0) Notice(waiting(state.pending), tone = NoticeTone.Offline)
-            if (state.firstSync) {
-                Text("Trazendo os dados da casa")
-                LinearProgressIndicator(Modifier.fillMaxWidth())
-            }
-            state.notice?.let { notice ->
-                Notice(notice) {
-                    LarButton(
-                        "Entendi",
-                        actions.dismissNotice,
-                        variant = LarButtonVariant.Ghost,
-                        size = LarButtonSize.Sm,
+        Column(Modifier.fillMaxSize()) {
+            Box(Modifier.weight(1f)) {
+                Column(
+                    Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(LarTheme.spacing.md),
+                    verticalArrangement = Arrangement.spacedBy(LarTheme.spacing.md),
+                ) {
+                    Header(
+                        title = selected?.text("name") ?: "Listas",
+                        open = orderOpen(items).size,
+                        picked = orderChecked(items).size,
+                        newList = if (child) null else ({ editingList = "" }),
+                        editList = if (child || selected == null) null else ({ editingList = selected.id }),
+                    )
+                    if (state.failed && state.pending > 0) Notice(waiting(state.pending), tone = NoticeTone.Offline)
+                    if (state.firstSync) {
+                        Text("Trazendo os dados da casa")
+                        LinearProgressIndicator(Modifier.fillMaxWidth())
+                    }
+                    state.notice?.let { notice ->
+                        Notice(notice) {
+                            LarButton(
+                                "Entendi",
+                                actions.dismissNotice,
+                                variant = LarButtonVariant.Ghost,
+                                size = LarButtonSize.Sm,
+                            )
+                        }
+                    }
+                    Row(
+                        Modifier.horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(LarTheme.spacing.sm),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        lists.filter { showArchived || !it.archived() }.forEach { list ->
+                            ListTab(
+                                text = list.text("name").orEmpty(),
+                                selected = list.id == selected?.id,
+                                onClick = { actions.openList(list.id) },
+                                symbol = listSymbol(list.text("icon")),
+                            )
+                        }
+                        if (lists.any { it.archived() }) {
+                            ListTab("Arquivadas", selected = showArchived, onClick = { showArchived = !showArchived })
+                        }
+                    }
+                    if (selected != null && opened != null) {
+                        selected.rejection?.let { Rejection(it) }
+                        key(selected.id) {
+                            Items(state, actions, opened, items, showChecked) { showChecked = !showChecked }
+                        }
+                    }
+                    // Espaço para o aviso de baixo não cobrir o fim da lista.
+                    if (hidden.isNotEmpty()) Spacer(Modifier.height(64.dp))
+                }
+                if (hidden.isNotEmpty()) {
+                    LarSnackbar(
+                        message = "Pegos apagados.",
+                        action = "Desfazer",
+                        onAction = actions.undoClear,
+                        modifier = Modifier.align(Alignment.BottomCenter).padding(LarTheme.spacing.md),
                     )
                 }
             }
-            Row(
-                Modifier.horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(LarTheme.spacing.sm),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                lists.filter { showArchived || !it.archived() }.forEach { list ->
-                    ListTab(
-                        text = list.text("name").orEmpty(),
-                        selected = list.id == selected?.id,
-                        onClick = { actions.openList(list.id) },
-                        symbol = listSymbol(list.text("icon")),
-                    )
-                }
-                if (lists.any { it.archived() }) {
-                    ListTab("Arquivadas", selected = showArchived, onClick = { showArchived = !showArchived })
-                }
-            }
-            if (selected != null) {
-                selected.rejection?.let { Rejection(it) }
-                val shopping = selected.text("kind") == "shopping"
-                val favorites = state.favorites.filter { shopping && it.text("list_id") == selected.id }
-                val opened = Opened(selected.id, shopping, favorites, myPersonId)
-                key(selected.id) {
-                    Items(state, actions, opened, items, showChecked) { showChecked = !showChecked }
-                }
-            }
-            // Espaço para o aviso de baixo não cobrir o fim da lista.
-            if (hidden.isNotEmpty()) Spacer(Modifier.height(64.dp))
-        }
-        if (hidden.isNotEmpty()) {
-            LarSnackbar(
-                message = "Pegos apagados.",
-                action = "Desfazer",
-                onAction = actions.undoClear,
-                modifier = Modifier.align(Alignment.BottomCenter).padding(LarTheme.spacing.md),
-            )
+            // Fora da rolagem: fica logo acima da barra de navegação e do teclado (ADR 0045).
+            if (opened != null) key(opened.id) { AddBar(actions, opened, items) }
         }
     }
 
@@ -308,18 +312,28 @@ internal fun ListsContent(
 @Composable
 private fun Header(
     title: String,
-    summary: String?,
+    open: Int,
+    picked: Int,
     newList: (() -> Unit)?,
     editList: (() -> Unit)?,
 ) {
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Column(Modifier.weight(1f)) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(LarTheme.spacing.xs)) {
             Text(title, Modifier.heading(), style = MaterialTheme.typography.headlineLarge)
-            if (summary != null) {
+            // Só com itens. A barra é enfeite: a contagem diz o mesmo em texto (ADR 0045).
+            if (open + picked > 0) {
                 Text(
-                    summary,
+                    listSummary(open, picked),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                LinearProgressIndicator(
+                    progress = { listProgress(open, picked) },
+                    modifier = Modifier.fillMaxWidth().height(4.dp).clearAndSetSemantics {},
+                    color = LarTheme.colors.accent,
+                    trackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                    gapSize = 0.dp,
+                    drawStopIndicator = {},
                 )
             }
         }
@@ -350,75 +364,12 @@ private fun Items(
     showChecked: Boolean,
     toggleChecked: () -> Unit,
 ) {
-    var text by rememberSaveable { mutableStateOf("") }
-    var quantity by rememberSaveable { mutableStateOf("") }
-    var duplicate by remember { mutableStateOf<Duplicate?>(null) }
     // Só o id: a janela continua depois de girar a tela.
     var editing by rememberSaveable { mutableStateOf<String?>(null) }
     val open = orderOpen(items)
     val checked = orderChecked(items)
     val child = isChild(state.role)
 
-    fun create(
-        name: String,
-        amount: String?,
-    ) {
-        val fields =
-            mutableMapOf<String, JsonElement>(
-                "list_id" to JsonPrimitive(opened.id),
-                "text" to JsonPrimitive(name),
-                "checked" to JsonPrimitive(false),
-                "position" to JsonPrimitive(nextPosition(items)),
-            )
-        if (!amount.isNullOrBlank()) fields["quantity"] = JsonPrimitive(amount.trim())
-        actions.save(null, fields, LIST_ITEM)
-    }
-
-    fun add() {
-        val typed = text.trim()
-        if (typed.isEmpty()) return
-        val same = findOpenDuplicate(items, typed)
-        if (same != null) {
-            duplicate = Duplicate(same, quantity.trim())
-            return
-        }
-        create(typed, quantity)
-        text = ""
-        quantity = ""
-    }
-
-    // O teclado fica aberto para o próximo item.
-    val done = KeyboardActions(onDone = { add() })
-    val keyboard = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Done)
-    Row(
-        horizontalArrangement = Arrangement.spacedBy(LarTheme.spacing.sm),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        LarTextField(
-            value = text,
-            onValueChange = { text = it.take(120) },
-            label = "Adicionar à lista",
-            modifier = Modifier.weight(2f),
-            keyboardOptions = keyboard,
-            keyboardActions = done,
-        )
-        LarTextField(
-            value = quantity,
-            onValueChange = { quantity = it.take(40) },
-            label = "Qtd.",
-            modifier = Modifier.weight(1f),
-            keyboardOptions = keyboard,
-            keyboardActions = done,
-        )
-        // O rótulo do campo ocupa 8 dp em cima: o botão desce o mesmo para alinhar.
-        LarIconButton(
-            R.drawable.ms_add,
-            "Adicionar",
-            { add() },
-            Modifier.padding(top = LarTheme.spacing.sm),
-            tone = LarIconTone.Primary,
-        )
-    }
     if (items.isEmpty()) {
         EmptyState(R.drawable.ms_checklist, "Lista vazia", "O que está faltando em casa?")
     }
@@ -447,12 +398,8 @@ private fun Items(
             Text("Sempre compramos", style = MaterialTheme.typography.labelLarge)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(LarTheme.spacing.sm)) {
                 missing.forEach { favorite ->
-                    val name = favorite.text("text").orEmpty()
-                    val amount = favorite.text("quantity")
-                    ChipButton(
-                        listOfNotNull(name, amount).joinToString(" "),
-                        { create(name, amount) },
-                    )
+                    val name = shownText(favorite)
+                    ChipButton(name, { actions.save(null, newItem(opened.id, items, name), LIST_ITEM) })
                 }
             }
         }
@@ -511,35 +458,80 @@ private fun Items(
         }
     }
 
-    duplicate?.let { found ->
-        // A criança não muda a quantidade do item de outra pessoa.
-        val canSum = canEditItem(found.item, state.role, opened.myPersonId)
-        val sum = {
-            val total = sumQuantity(found.item.text("quantity"), found.quantity)
-            actions.save(found.item.id, mapOf("quantity" to JsonPrimitive(total)), LIST_ITEM)
-            duplicate = null
-            text = ""
-            quantity = ""
-        }
-        LarDialog(
-            title = "${found.item.text("text").orEmpty()} já está na lista",
-            onDismiss = { duplicate = null },
-            confirm = {
-                if (canSum) {
-                    LarButton("Somar", sum)
-                } else {
-                    LarButton("Entendi", { duplicate = null })
-                }
-            },
-            dismiss = {
-                if (canSum) {
-                    LarButton("Deixar como está", { duplicate = null }, variant = LarButtonVariant.Ghost)
-                }
-            },
-        ) { if (canSum) Text("Somar a quantidade?") }
-    }
     // Apagado por outro enquanto era editado, a janela fecha.
     items.find { it.id == editing }?.let { item -> ItemEditor(item, actions) { editing = null } }
+}
+
+/** O item novo, no fim dos abertos. */
+private fun newItem(
+    listId: String,
+    items: List<LocalRow>,
+    text: String,
+): Map<String, JsonElement> =
+    mapOf(
+        "list_id" to JsonPrimitive(listId),
+        "text" to JsonPrimitive(text),
+        "checked" to JsonPrimitive(false),
+        "position" to JsonPrimitive(nextPosition(items)),
+    )
+
+/** O campo único de adicionar, preso embaixo. Sem quantidade: quem quiser escreve no texto (ADR 0045). */
+@Composable
+private fun AddBar(
+    actions: ListActions,
+    opened: Opened,
+    items: List<LocalRow>,
+) {
+    var text by rememberSaveable { mutableStateOf("") }
+    var duplicate by remember { mutableStateOf<LocalRow?>(null) }
+
+    fun add() {
+        val typed = text.trim()
+        if (typed.isEmpty()) return
+        // O igual não entra de novo: o texto fica no campo para quem quiser mudar.
+        val same = findOpenDuplicate(items, typed)
+        if (same != null) {
+            duplicate = same
+            return
+        }
+        actions.save(null, newItem(opened.id, items, typed), LIST_ITEM)
+        text = ""
+    }
+
+    Surface(color = MaterialTheme.colorScheme.surface) {
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = LarTheme.spacing.md, vertical = LarTheme.spacing.sm),
+            horizontalArrangement = Arrangement.spacedBy(LarTheme.spacing.sm),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            LarTextField(
+                value = text,
+                onValueChange = { text = it.take(120) },
+                label = "Adicionar à lista",
+                modifier = Modifier.weight(1f),
+                keyboardOptions =
+                    KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Done),
+                // O teclado fica aberto para o próximo item.
+                keyboardActions = KeyboardActions(onDone = { add() }),
+            )
+            // O rótulo do campo ocupa 8 dp em cima: o botão desce o mesmo para alinhar.
+            LarIconButton(
+                R.drawable.ms_add,
+                "Adicionar",
+                { add() },
+                Modifier.padding(top = LarTheme.spacing.sm),
+                tone = LarIconTone.Primary,
+            )
+        }
+    }
+
+    duplicate?.let { found ->
+        LarDialog(
+            title = "${shownText(found)} já está na lista",
+            onDismiss = { duplicate = null },
+            confirm = { LarButton("Entendi", { duplicate = null }) },
+        )
+    }
 }
 
 /** `move` nulo: sem alça de arrastar (os pegos têm a ordem da marcação). */
@@ -617,7 +609,7 @@ private fun ItemRow(
     ) {
         Column {
             ListRow(
-                title = item.text("text").orEmpty(),
+                title = shownText(item),
                 modifier =
                     Modifier
                         .combinedClickable(
@@ -631,7 +623,7 @@ private fun ItemRow(
                             // Sem toque longo nem arrastar: o TalkBack acha o resto nas ações da linha.
                             customActions = rowActions
                         },
-                support = itemSupport(item.text("quantity"), by, asked),
+                support = itemSupport(by, asked),
                 done = done,
                 control = true,
                 leading = { LarCheckbox(done, null, enabled = !child) },
@@ -715,12 +707,12 @@ private fun ItemEditor(
     actions: ListActions,
     close: () -> Unit,
 ) {
-    // Como estava ao abrir: só o que a pessoa mudar é gravado.
-    val textBefore = rememberSaveable(item.id) { item.text("text").orEmpty() }
-    val quantityBefore = rememberSaveable(item.id) { item.text("quantity").orEmpty() }
+    // Como estava ao abrir: só o que a pessoa mudar é gravado. Uma quantidade guardada antes da
+    // atualização já aparece no texto, e salvar a leva para lá (ADR 0045).
+    val legacy = !item.text("quantity").isNullOrBlank()
+    val textBefore = rememberSaveable(item.id) { shownText(item) }
     var text by rememberSaveable(item.id) { mutableStateOf(textBefore) }
-    var quantity by rememberSaveable(item.id) { mutableStateOf(quantityBefore) }
-    val discard = rememberDiscard(listOf(text, quantity), close = close)
+    val discard = rememberDiscard(listOf(text), close = close)
     if (discard.asking) return
     LarDialog(
         title = "Editar item",
@@ -730,13 +722,11 @@ private fun ItemEditor(
                 "Salvar",
                 {
                     // Só o que mudou, para não passar por cima do que outro mudou em outro campo.
-                    val fields = mutableMapOf<String, JsonElement>()
-                    if (text.trim() != textBefore) fields["text"] = JsonPrimitive(text.trim())
-                    if (quantity.trim() != quantityBefore) {
-                        fields["quantity"] =
-                            if (quantity.isBlank()) JsonNull else JsonPrimitive(quantity.trim())
+                    if (text.trim() != textBefore) {
+                        val fields = mutableMapOf<String, JsonElement>("text" to JsonPrimitive(text.trim()))
+                        if (legacy) fields["quantity"] = JsonNull
+                        actions.save(item.id, fields, LIST_ITEM)
                     }
-                    if (fields.isNotEmpty()) actions.save(item.id, fields, LIST_ITEM)
                     close()
                 },
                 enabled = text.isNotBlank(),
@@ -744,10 +734,7 @@ private fun ItemEditor(
         },
         dismiss = { LarButton("Cancelar", discard.leave, variant = LarButtonVariant.Ghost) },
     ) {
-        Column(verticalArrangement = Arrangement.spacedBy(LarTheme.spacing.sm)) {
-            LarTextField(text, { text = it.take(120) }, "Item")
-            LarTextField(quantity, { quantity = it.take(40) }, "Quantidade")
-        }
+        LarTextField(text, { text = it.take(120) }, "Item")
     }
 }
 

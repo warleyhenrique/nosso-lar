@@ -9,22 +9,6 @@ export const textKey = (text: string): string =>
 export const findOpenDuplicate = (items: readonly ListItem[], text: string): ListItem | undefined =>
   items.find((item) => !item.checked && textKey(item.text) === textKey(text));
 
-const QUANTITY = /^(\d{1,6})(?:\s+(.+))?$/;
-const MAX_QUANTITY = 40;
-
-/** Sem quantidade vale 1. Inteiros da mesma unidade somam; o resto fica junto. */
-export function sumQuantity(first: string | undefined, second: string | undefined): string {
-  const a = first?.trim() || '1';
-  const b = second?.trim() || '1';
-  const left = QUANTITY.exec(a);
-  const right = QUANTITY.exec(b);
-  if (left && right && textKey(left[2] ?? '') === textKey(right[2] ?? '')) {
-    const total = String(Number(left[1]) + Number(right[1]));
-    return left[2] ? `${total} ${left[2]}` : total;
-  }
-  return `${a} + ${b}`.slice(0, MAX_QUANTITY).trim();
-}
-
 /** Os abertos pela ordem manual. */
 export const orderOpen = (items: readonly ListItem[]): ListItem[] =>
   items.filter((item) => !item.checked).sort((a, b) => a.position - b.position || a.id.localeCompare(b.id));

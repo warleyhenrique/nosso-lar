@@ -7,9 +7,11 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
@@ -41,6 +43,7 @@ import lar.app.update.Updater
 import java.time.Instant
 
 /** As abas do app. Abre no Hoje. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun MainScreen(
     state: HomeState,
@@ -277,10 +280,13 @@ fun MainScreen(
                     }
                 }
             }
-            AppBottomBar(tab) {
-                // Tocar em "Mais" de novo volta ao menu.
-                if (it == "more" && tab == "more") more = null
-                tab = it
+            // Com o teclado aberto, a barra sai: o campo preso embaixo (Listas) fica logo acima dele.
+            if (!WindowInsets.isImeVisible) {
+                AppBottomBar(tab) {
+                    // Tocar em "Mais" de novo volta ao menu.
+                    if (it == "more" && tab == "more") more = null
+                    tab = it
+                }
             }
         }
     }

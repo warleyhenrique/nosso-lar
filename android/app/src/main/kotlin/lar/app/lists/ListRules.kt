@@ -22,8 +22,6 @@ import java.time.format.DateTimeFormatter
 
 private val MARKS = Regex("\\p{M}")
 private val SPACES = Regex("\\s+")
-private val QUANTITY = Regex("^(\\d{1,6})(?:\\s+(.+))?$")
-private const val MAX_QUANTITY = 40
 const val UNDO_MS = 4_000L
 
 fun textKey(text: String): String =
@@ -78,7 +76,7 @@ fun shouldSuggestFavorite(
 
 /** O favorito criado a partir de um item. O uso não vai: só a casa soma (ADR 0038). */
 fun favoriteFields(item: LocalRow): Map<String, JsonElement> =
-    listOf("list_id", "text", "quantity")
+    listOf("list_id", "text")
         .mapNotNull { field -> item.values[field]?.let { field to it } }
         .toMap()
 
@@ -99,23 +97,14 @@ fun canEditItem(
     myPersonId: String?,
 ): Boolean = !isChild(role) || item.isNew || (myPersonId != null && requestedBy(item, role, myPersonId) == myPersonId)
 
-/** Sem quantidade vale 1. Inteiros da mesma unidade somam; o resto fica junto. */
-fun sumQuantity(
-    first: String?,
-    second: String?,
-): String {
-    val a = first?.trim().orEmpty().ifEmpty { "1" }
-    val b = second?.trim().orEmpty().ifEmpty { "1" }
-    val left = QUANTITY.find(a)
-    val right = QUANTITY.find(b)
-    if (left != null && right != null) {
-        val unit = left.groupValues[2]
-        if (textKey(unit) == textKey(right.groupValues[2])) {
-            val total = left.groupValues[1].toLong() + right.groupValues[1].toLong()
-            return if (unit.isEmpty()) "$total" else "$total $unit"
-        }
-    }
-    return "$a + $b".take(MAX_QUANTITY).trim()
+/**
+ * O texto que a tela mostra. Não há mais quantidade (ADR 0045): a casa já a juntou ao texto, mas um
+ * item guardado aqui antes da atualização pode tê-la até o pull chegar, e ela não some da tela.
+ */
+fun shownText(row: LocalRow): String {
+    val text = row.text("text").orEmpty()
+    val quantity = row.text("quantity")?.trim().orEmpty()
+    return if (quantity.isEmpty()) text else "$text $quantity"
 }
 
 fun orderLists(lists: List<LocalRow>): List<LocalRow> =

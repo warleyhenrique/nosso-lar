@@ -4286,8 +4286,6 @@ components:
           format: uuid
         text:
           type: string
-        quantity:
-          type: string
         checked:
           type: boolean
         checked_by:
@@ -4325,6 +4323,10 @@ components:
           nullable: true
           maxLength: 40
           pattern: '^\S(.*\S)?$'
+          deprecated: true
+          description: >-
+            Só o app anterior à F1.9b manda. A casa junta ao fim do texto ("Leite" e "2" viram "Leite 2")
+            e grava nula (ADR 0045).
         checked:
           type: boolean
         checked_by:
@@ -4348,10 +4350,6 @@ components:
           minLength: 1
           maxLength: 120
           pattern: '^\S(.*\S)?$'
-        quantity:
-          type: string
-          maxLength: 40
-          pattern: '^\S(.*\S)?$'
         position:
           type: number
           format: double
@@ -4367,8 +4365,6 @@ components:
           type: string
           format: uuid
         text:
-          type: string
-        quantity:
           type: string
         use_count:
           type: integer
@@ -4392,6 +4388,10 @@ components:
           nullable: true
           maxLength: 40
           pattern: '^\S(.*\S)?$'
+          deprecated: true
+          description: >-
+            Só o app anterior à F1.9b manda. A casa junta ao fim do texto ("Leite" e "2" viram "Leite 2")
+            e grava nula (ADR 0045).
     ListFavoriteCreate:
       type: object
       additionalProperties: false
@@ -4401,10 +4401,6 @@ components:
           type: string
           minLength: 1
           maxLength: 120
-          pattern: '^\S(.*\S)?$'
-        quantity:
-          type: string
-          maxLength: 40
           pattern: '^\S(.*\S)?$'
     Tag:
       type: object

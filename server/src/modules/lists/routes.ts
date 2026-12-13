@@ -29,6 +29,10 @@ const params = (...names: string[]) => ({
   properties: Object.fromEntries(names.map((name) => [name, { type: 'string', pattern: UUID }])),
 });
 
+// `quantity` é só do app anterior (ADR 0045): a web nunca recebe.
+const ITEM_JSON = ITEM_FIELDS.filter((field) => field !== 'quantity');
+const FAVORITE_JSON = FAVORITE_FIELDS.filter((field) => field !== 'quantity');
+
 /** As duas coisas que moram numa lista, com a mesma forma de rota. */
 const CHILDREN = [
   {
@@ -36,7 +40,7 @@ const CHILDREN = [
     param: 'item_id',
     entity: 'list_item',
     columns: ITEM_COLUMNS,
-    toJson: (row: SyncRow): object => toItem(row, ITEM_FIELDS),
+    toJson: (row: SyncRow): object => toItem(row, ITEM_JSON),
     order: 'checked, list_item.checked_at, position, id',
   },
   {
@@ -44,7 +48,7 @@ const CHILDREN = [
     param: 'favorite_id',
     entity: 'list_favorite',
     columns: FAVORITE_COLUMNS,
-    toJson: (row: SyncRow): object => toFavorite(row, FAVORITE_FIELDS),
+    toJson: (row: SyncRow): object => toFavorite(row, FAVORITE_JSON),
     order: 'use_count desc, text_key, id',
   },
 ] as const;

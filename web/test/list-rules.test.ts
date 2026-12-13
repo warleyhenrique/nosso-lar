@@ -6,7 +6,6 @@ import {
   orderChecked,
   orderOpen,
   positionAt,
-  sumQuantity,
   textKey,
 } from '../src/list-rules';
 
@@ -28,15 +27,6 @@ describe('regras das listas', () => {
     ['Pão', 'pao'],
     ['Café  solúvel', 'cafe soluvel'],
   ])('compara %s', (raw, key) => expect(textKey(raw)).toBe(key));
-
-  it.each([
-    ['2', '', '3'],
-    [undefined, undefined, '2'],
-    ['2', '3', '5'],
-    ['2 kg', '1 KG', '3 kg'],
-    ['1 kg', '2', '1 kg + 2'],
-    ['pacote grande', '', 'pacote grande + 1'],
-  ])('soma %s com %s', (a, b, total) => expect(sumQuantity(a, b)).toBe(total));
 
   it('só um item aberto é repetido', () => {
     expect(findOpenDuplicate([item('leite')], 'Leite')?.id).toBe('leite');

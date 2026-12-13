@@ -61,7 +61,7 @@ export function PrintList({ listId, onExpired }: { listId: string; onExpired: ()
                 className="flex items-center gap-3 border-b border-outline-variant py-3 text-body-lg print:break-inside-avoid print:border-on-surface"
               >
                 <span className="size-5 shrink-0 rounded-sm border-[1.5px] border-outline print:border-on-surface" aria-hidden="true" />
-                {[item.text, item.quantity].filter(Boolean).join(' · ')}
+                {item.text}
               </li>
             ))}
           </ul>

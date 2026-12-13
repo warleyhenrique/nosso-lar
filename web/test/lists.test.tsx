@@ -43,7 +43,7 @@ beforeEach(() => {
   vi.useFakeTimers({ shouldAdvanceTime: true });
   localStorage.clear();
   calls = [];
-  items = [item(1, 'leite', { quantity: '2' }), item(2, 'pão')];
+  items = [item(1, 'leite'), item(2, 'pão')];
   favorites = [];
   vi.stubGlobal('fetch', async (request: Request) => {
     calls.push(request.clone());
@@ -92,16 +92,19 @@ describe('Listas', () => {
     expect(sent('POST')).toHaveLength(0);
   });
 
-  it('critério 2: avisa que "Leite" já está e soma a quantidade', async () => {
+  it('critério 2: avisa que "Leite" já está e não cria outro', async () => {
     await open();
     await screen.findByRole('checkbox', { name: /leite/ });
     type('Adicionar à lista', 'Leite');
     press('Adicionar');
     expect(screen.getByRole('status').textContent).toContain('leite já está na lista.');
     expect(sent('POST')).toHaveLength(0);
-    press('Somar a quantidade');
-    await vi.waitFor(() => expect(sent('PATCH')).toHaveLength(1));
-    expect(await sent('PATCH')[0]!.json()).toEqual({ quantity: '3' });
+    // Não há quantidade para somar (ADR 0045): o texto fica no campo para mudar.
+    expect(screen.queryByText(/Somar/)).toBeNull();
+    expect((screen.getByLabelText('Adicionar à lista') as HTMLInputElement).value).toBe('Leite');
+    press('Entendi');
+    expect(screen.queryByText('leite já está na lista.')).toBeNull();
+    expect(sent('PATCH')).toHaveLength(0);
   });
 
   it('critério 7: "Limpar pegos" e "Desfazer" não apagam nada', async () => {
@@ -147,12 +150,12 @@ describe('Listas', () => {
     expect(shown).toEqual(['ovos', 'café']);
   });
 
-  it('um toque põe o favorito na lista com a quantidade salva', async () => {
-    favorites = [favorite(1, 'ovos', { quantity: '12' })];
+  it('um toque põe o favorito na lista', async () => {
+    favorites = [favorite(1, 'ovos 12')];
     await open();
-    fireEvent.click(await screen.findByRole('button', { name: /^ovos/ }));
+    fireEvent.click(await screen.findByRole('button', { name: /^ovos 12/ }));
     await vi.waitFor(() => expect(sent('POST')).toHaveLength(1));
-    expect(await sent('POST')[0]!.json()).toEqual({ text: 'ovos', quantity: '12' });
+    expect(await sent('POST')[0]!.json()).toEqual({ text: 'ovos 12' });
   });
 
   it('sem favoritos, a seção não aparece', async () => {
@@ -169,7 +172,7 @@ describe('Listas', () => {
     press('Pôr leite em sempre compramos');
     await vi.waitFor(() => expect(sent('POST')).toHaveLength(1));
     expect(sent('POST')[0]!.url).toContain('/favorites');
-    expect(await sent('POST')[0]!.json()).toEqual({ text: 'leite', quantity: '2' });
+    expect(await sent('POST')[0]!.json()).toEqual({ text: 'leite' });
     press('Tirar pão de sempre compramos');
     await screen.findByText('pão saiu de sempre compramos.');
     expect(sent('DELETE')).toHaveLength(0);

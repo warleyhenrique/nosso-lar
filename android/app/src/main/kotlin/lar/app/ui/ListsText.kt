@@ -9,16 +9,14 @@ import lar.app.R
 internal fun listSummary(
     open: Int,
     picked: Int,
-): String = "$open para pegar, $picked ${if (picked == 1) "pego" else "pegos"}"
+): String = "$open para pegar, $picked ${if (picked == 1) "pego" else "pegos"}."
 
-/** A linha de apoio de um item: quantidade, quem marcou e quem pediu. */
+/** A linha de apoio de um item: quem marcou e quem pediu. A quantidade vai no texto (ADR 0045). */
 internal fun itemSupport(
-    quantity: String?,
     checkedByName: String?,
     requesterName: String?,
 ): String? =
     listOfNotNull(
-        quantity?.takeIf { it.isNotBlank() },
         checkedByName,
         requesterName?.let { "pedido por $it" },
     ).joinToString(" · ").ifEmpty { null }
@@ -35,4 +33,10 @@ internal fun listSymbol(icon: String?): Int =
         else -> R.drawable.ms_list
     }
 
-internal fun pickedTitle(count: Int): String = "Pegos ($count)"
+internal fun pickedTitle(count: Int): String = "Pegos · $count"
+
+/** A parte já pega, de 0 a 1, para a barra do alto. */
+internal fun listProgress(
+    open: Int,
+    picked: Int,
+): Float = if (open + picked == 0) 0f else picked.toFloat() / (open + picked)

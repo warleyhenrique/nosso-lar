@@ -2,6 +2,7 @@ import type { Me } from '../auth/session.js';
 
 // Linhas "Listas de compras", "Outras listas" e "Favoritos" de docs/02-permissoes.md.
 // A criança pede itens em lista de compras e só mexe nos próprios pedidos (ADR 0007).
+// `quantity` fica só para o app anterior à F1.9b: a casa junta ao texto e grava nula (ADR 0045).
 export const LIST_FIELDS = ['name', 'kind', 'icon', 'position', 'archived'] as const;
 export const ITEM_FIELDS = [
   'list_id',
@@ -35,7 +36,7 @@ type ItemValues = Partial<Record<(typeof ITEM_FIELDS)[number], unknown>>;
 
 const REQUEST_FIELDS: readonly string[] = ['text', 'quantity'];
 
-/** A criança cria o item sem marcar, e no próprio pedido muda só o texto e a quantidade. */
+/** A criança cria o item sem marcar, e no próprio pedido muda só o texto (e a quantidade, no app anterior). */
 export function canWriteItem(actor: Actor, target: ItemTarget, creating: boolean, values: ItemValues): boolean {
   if (actor.role !== 'child') return true;
   if (target.kind !== 'shopping') return false;
