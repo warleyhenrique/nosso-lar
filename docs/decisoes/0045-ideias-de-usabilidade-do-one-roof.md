@@ -28,6 +28,6 @@ Ficam para depois, sem decisão: o perfil da pessoa com "complete os dados" (tip
 
 - Mudam `../modulos/hoje.md`, `../modulos/listas.md`, `../modulos/agenda.md`, `../design/telas.md`, `../design/componentes.md`, `../02-permissoes.md` e `../03-modelo-de-dados.md`.
 - Nada muda na paleta, nas fontes, nos ícones nem na barra de baixo (ADR 0039).
-- O código entra numa fatia própria, que o Warley põe no roadmap. A parte das listas mexe no banco (juntar a quantidade ao texto) e é feita por migração que não apaga dado.
+- O código entra numa fatia própria, que o Warley põe no roadmap. A parte das listas mexe no banco (juntar a quantidade ao texto) e é feita por migração que não apaga dado. Com o sim do Warley em 13/12/2026, dois favoritos que ficariam com o mesmo texto ("Leite" com "2" e "Leite 2") viram um só, com o uso somado; o de antes fica no backup da migração, e o script de volta separa os dois de novo.
 - Os mockups estão no canvas "Nosso Lar: mockups com ideias do One Roof", no claude.ai.
 - Não substitui nenhum ADR.
