@@ -3398,11 +3398,49 @@ export async function applyChange(
     const { person_id: seen, ...bases } = baseVersions;
     baseVersions = 'person_ids' in bases || seen === undefined ? bases : { ...bases, person_ids: seen };
   }
+  // App anterior à F1.9b: a quantidade vai para o fim do texto, e `quantity` fica nula (ADR 0045).
+  const folded = await foldQuantity(client, change, fields);
+  fields = folded.fields;
   const result = await applyOne(client, author, { ...change, fields, baseVersions }, now);
   if (legacy && result.status === 'accepted' && result.versions.person_ids !== undefined) {
     result.versions.person_id = result.versions.person_ids;
   }
+  // O texto que o celular mandou não é o que ficou: sem versão, ele aceita o que vier pelo pull.
+  if (folded.changed && result.status === 'accepted') {
+    delete result.versions.text;
+    delete result.versions.quantity;
+  }
   return result;
+}
+
+/** O texto com a quantidade no fim, como a migração 0021 faz ("Leite" e "2" viram "Leite 2"). */
+export const withQuantity = (text: string, quantity: string): string =>
+  quantity.trim() ? `${text} ${quantity.trim()}` : text;
+
+/** O app anterior à F1.9b ainda manda `quantity`: ela vai para o texto, e a coluna fica nula. */
+async function foldQuantity(
+  client: pg.PoolClient,
+  { entity, entityId, op }: EntityChange,
+  fields: EntityChange['fields'],
+): Promise<{ fields: EntityChange['fields']; changed: boolean }> {
+  if ((entity !== 'list_item' && entity !== 'list_favorite') || op !== 'upsert' || !('quantity' in fields)) {
+    return { fields, changed: false };
+  }
+  const quantity = typeof fields.quantity === 'string' ? fields.quantity.trim() : '';
+  if (!quantity) return { fields: { ...fields, quantity: null }, changed: false };
+  let { text } = fields;
+  if (typeof text !== 'string') {
+    // Só a quantidade mudou: vai para o fim do texto que a casa tem. Na fila, como o `applyOne`.
+    await lockSync(client);
+    const { rows } = await client.query<{ text: string }>(
+      `select text from ${SPECS[entity].table} where id = $1 and deleted_at is null`,
+      [entityId],
+    );
+    text = rows[0]?.text;
+  }
+  // Sem texto (item novo sem texto, ou já apagado), quem responde é o `applyOne`.
+  if (typeof text !== 'string' || !text) return { fields: { ...fields, quantity: null }, changed: false };
+  return { fields: { ...fields, text: withQuantity(text, quantity), quantity: null }, changed: true };
 }
 
 async function applyOne(

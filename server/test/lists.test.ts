@@ -52,7 +52,7 @@ const sample = async () => {
   const market = await create('/lists', { name: 'Mercado', kind: 'shopping', icon: 'cart' });
   const pharmacy = await create('/lists', { name: 'Farmácia', kind: 'shopping', icon: 'pill' });
   const gifts = await create('/lists', { name: 'Presentes', kind: 'other', icon: 'gift' });
-  const milk = await create(`/lists/${market.id}/items`, { text: 'Leite', quantity: '2' });
+  const milk = await create(`/lists/${market.id}/items`, { text: 'Leite 2' });
   const gift = await create(`/lists/${gifts.id}/items`, { text: 'Presente da Vó Helena' });
   const eggs = await create(`/lists/${market.id}/favorites`, { text: 'Ovos' });
   return { market, pharmacy, gifts, milk, gift, eggs };
@@ -95,8 +95,10 @@ const adultFavorites = async (headers: Headers) => {
   const favorite = await create(favorites, { text: 'café' }, headers);
   expect(favorite).toMatchObject({ use_count: 0 });
   expect(await get(favorites, headers)).toHaveLength(1);
-  const patched = await call('PATCH', `${favorites}/${favorite.id}`, headers, { quantity: '500 g' });
-  expect(patched.json()).toMatchObject({ quantity: '500 g' });
+  // Só o app anterior à F1.9b manda a quantidade: vai para o fim do texto, e a web nunca a recebe.
+  const patched = (await call('PATCH', `${favorites}/${favorite.id}`, headers, { quantity: '500 g' })).json();
+  expect(patched).toMatchObject({ text: 'café 500 g' });
+  expect(patched).not.toHaveProperty('quantity');
   expect((await call('DELETE', `${favorites}/${favorite.id}`, headers)).statusCode).toBe(204);
 };
 

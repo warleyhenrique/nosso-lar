@@ -30,7 +30,7 @@ beforeEach(() => {
         ? [market]
         : [
             item('b', 'pão', 2),
-            item('a', 'leite', 1, { quantity: '2' }),
+            item('a', 'leite 2', 1),
             item('c', 'café', 0, { checked: true }),
           ],
     ),
@@ -45,7 +45,7 @@ describe('imprimir', () => {
   it('critério 6: mostra só os abertos, na ordem da lista, com caixas, e abre a impressão', async () => {
     render(<PrintList listId={market.id} onExpired={() => {}} />);
     await screen.findByRole('heading', { name: 'Mercado' });
-    expect(screen.getAllByRole('listitem').map((row) => row.textContent)).toEqual(['leite · 2', 'pão']);
+    expect(screen.getAllByRole('listitem').map((row) => row.textContent)).toEqual(['leite 2', 'pão']);
     for (const row of screen.getAllByRole('listitem')) expect(row.querySelector('[aria-hidden="true"]')).toBeTruthy();
     await vi.waitFor(() => expect(print).toHaveBeenCalledTimes(1));
   });

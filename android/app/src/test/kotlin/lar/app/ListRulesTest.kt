@@ -17,7 +17,7 @@ import lar.app.lists.orderOpen
 import lar.app.lists.positionAt
 import lar.app.lists.requestedBy
 import lar.app.lists.shouldSuggestFavorite
-import lar.app.lists.sumQuantity
+import lar.app.lists.shownText
 import lar.app.lists.textKey
 import lar.app.sync.LocalRow
 import kotlin.test.Test
@@ -67,6 +67,7 @@ class ListRulesTest {
             mapOf(
                 "list_id" to JsonPrimitive("mercado"),
                 "text" to JsonPrimitive("leite"),
+                "quantity" to JsonPrimitive("2"),
                 "checked" to JsonPrimitive(true),
                 "use_count" to JsonPrimitive(7),
             )
@@ -102,13 +103,10 @@ class ListRulesTest {
     }
 
     @Test
-    fun `soma quantidades`() {
-        assertEquals("3", sumQuantity("2", ""))
-        assertEquals("2", sumQuantity(null, null))
-        assertEquals("5", sumQuantity("2", "3"))
-        assertEquals("3 kg", sumQuantity("2 kg", "1 KG"))
-        assertEquals("1 kg + 2", sumQuantity("1 kg", "2"))
-        assertEquals("pacote grande + 1", sumQuantity("pacote grande", ""))
+    fun `quantidade guardada antes da atualizacao aparece no fim do texto`() {
+        assertEquals("leite", shownText(item("leite")))
+        val legacy = LocalRow("a", mapOf("text" to JsonPrimitive("leite"), "quantity" to JsonPrimitive("2")))
+        assertEquals("leite 2", shownText(legacy))
     }
 
     @Test

@@ -643,6 +643,38 @@ Sem migração. Atualizar primeiro o servidor e depois instalar o APK novo pelo 
 | S8 | Rodar `docker compose exec backup /backup.sh` e recarregar Ajustes | "Último backup" passa para agora |
 | S9 | Abrir Família no app | Sem "Sincronizado às"; a faixa de mudanças esperando continua quando há pendência sem conexão |
 
+## Teste da F1.9b
+
+Tem migração (0021): a quantidade guardada em itens e favoritos vai para o fim do texto ("Leite" e "2" viram "Leite 2") e a coluna fica vazia. Antes de atualizar, rodar o backup à mão. O servidor vai primeiro; o APK anterior continua sincronizando (a casa junta ao texto a quantidade que ele mandar), e o novo vem pelo aviso do próprio app.
+
+| # | Fazer | Esperado |
+|---|---|---|
+| Q1 | Antes de atualizar, anotar dois itens e um favorito com quantidade | — |
+| Q2 | Atualizar o servidor e puxar a lista no celular ainda com o APK anterior | Os anotados aparecem com a quantidade no fim do texto e o campo "Qtd." vazio |
+| Q3 | No APK anterior, pôr um item com quantidade | Na web e no outro celular, ele chega com a quantidade no texto |
+| Q4 | Instalar o APK novo e abrir Listas | Um só campo, preso embaixo, que sobe com o teclado; a contagem "N para pegar, M pegos." com a barra embaixo; "Pegos · M" |
+| Q5 | Pôr "Leite" com "leite" já aberto | "leite já está na lista", com "Entendi"; o texto fica no campo |
+| Q6 | Na web, adicionar, editar e imprimir | Sem campo de quantidade; a impressão mostra só o texto |
+| Q7 | Uma ida ao mercado com a tela nova | Marcar, desmarcar e "Limpar pegos" como antes |
+
+### Voltar a F1.9b
+
+A migração guarda o texto e a quantidade de antes em `list_quantity_backup`. Há dois jeitos de voltar:
+
+1. **Restaurar o backup feito antes de atualizar** (como em "Restauração de verdade", passo 3). Perde o que a família mudou depois, em tudo.
+2. **Desfazer só a migração**, sem perder nada do resto. Na pasta `infra`:
+
+```
+docker compose stop api
+docker compose exec -T postgres psql -U lar -d lar -v ON_ERROR_STOP=1 < ../server/scripts/revert-0021-list-quantity.sql
+cd /opt/lar && git checkout <commit anterior à F1.9b>
+cd infra && docker compose build && docker compose up -d
+```
+
+O script volta o texto e a quantidade dos itens e favoritos que ninguém mudou depois da migração, e a mudança vai aos celulares. O que foi mudado depois fica como está, com a quantidade no texto. Um favorito que a migração juntou a outro de mesmo texto ("Leite" com "2" e "Leite 2") continua juntado, com o uso somado. No fim, o script apaga a `list_quantity_backup` e tira a 0021 de `schema_migration`: subir a versão nova outra vez roda a migração de novo. O APK novo funciona com o servidor anterior (ele só deixa de mandar a quantidade).
+
+Um texto de 120 caracteres com quantidade fica maior que 120 depois da migração; a casa aceita, e só ao editar o item o limite volta a valer.
+
 ## Atualizar
 
 ### Servidor

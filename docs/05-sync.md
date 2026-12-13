@@ -285,6 +285,7 @@ Cada um vira um teste automatizado (dois clientes simulados contra a API) e um r
 45. **Pessoa apagada com mudança esperando.** B põe Helena num documento sem rede enquanto o admin apaga Helena. A mudança entra sem ela.
 46. **Apagar uma pessoa de documento dividido.** O documento fica com as outras, o aviso passa à primeira que sobrou e os celulares recebem a lista nova. O documento só dela some.
 47. **App 250.** Cria e edita com `person_id` (vira `[person_id]`) e recebe `person_id`, a primeira pessoa, de um documento de duas; o documento dividido aparece só no grupo da primeira, e mudar "De quem" nele troca a lista por uma pessoa só.
+47a. **App anterior à F1.9b (ADR 0045).** Manda `quantity` num item ou favorito: a casa junta ao fim do texto ("ovos" e "12" viram "ovos 12"), grava `quantity` nula e responde sem versão de `text` e de `quantity`, para o celular aceitar o texto da casa pelo pull. Só a quantidade mudou: vai para o fim do texto que a casa tem. Quantidade nula ou vazia não muda o texto.
 
 48. **Link com o aviso de saúde.** Quem passa a ser responsável recebe a tarefa de novo, com o aviso de origem; quem deixa de ser recebe o aviso como nulo e o apaga. O título não muda.
 49. **Tarefa de um aviso criada sem rede.** Entra com o link. Se a vacina ou o exame foi apagado enquanto esperava, entra sem ele.

@@ -40,7 +40,6 @@ import {
   orderChecked,
   orderOpen,
   positionAt,
-  sumQuantity,
 } from './list-rules';
 import { errorMessage, OFFLINE } from './messages';
 import { Avatar, shownName } from './people';
@@ -59,7 +58,6 @@ const ICONS = {
 } as const;
 type ListIcon = keyof typeof ICONS;
 
-type Duplicate = { item: ListItem; quantity: string };
 /** A última estrela tocada, para o "Desfazer". */
 type Starred = { n: number; listId: string; text: string; added: boolean };
 
@@ -95,7 +93,7 @@ export function ListsScreen({
   const [error, setError] = useState('');
   const [form, setForm] = useState<List | 'new' | null>(null);
   const [removing, setRemoving] = useState<List | null>(null);
-  const [duplicate, setDuplicate] = useState<Duplicate | null>(null);
+  const [duplicate, setDuplicate] = useState<ListItem | null>(null);
   const [editing, setEditing] = useState('');
   const [dragged, setDragged] = useState('');
   /** Pegos escondidos, esperando os 4 s do "Desfazer". */
@@ -229,21 +227,13 @@ export function ListsScreen({
     const element = event.currentTarget;
     const data = new FormData(element);
     const text = String(data.get('text')).trim();
-    const quantity = String(data.get('quantity')).trim();
     if (!text) return;
+    // O igual não entra de novo (ADR 0045): o texto fica no campo para quem quiser mudar.
     const same = findOpenDuplicate(visible, text);
-    if (same) return setDuplicate({ item: same, quantity });
-    if (await run(() => createItem(selectedId, { text, ...(quantity && { quantity }) }))) {
+    if (same) return setDuplicate(same);
+    if (await run(() => createItem(selectedId, { text }))) {
       element.reset();
       element.querySelector('input')?.focus();
-    }
-  }
-
-  async function sum({ item, quantity }: Duplicate) {
-    const total = sumQuantity(item.quantity, quantity);
-    if (await run(() => updateItem(selectedId, item.id, { quantity: total }))) {
-      setDuplicate(null);
-      addForm.current?.reset();
     }
   }
 
@@ -252,8 +242,7 @@ export function ListsScreen({
   const kept = favorites.filter((favorite) => favorite.id !== removal?.id);
   const missing = shopping && items ? missingFavorites(kept, visible) : [];
 
-  const addFavorite = ({ text, quantity }: ListFavorite) =>
-    run(() => createItem(selectedId, { text, ...(quantity && { quantity }) }));
+  const addFavorite = ({ text }: ListFavorite) => run(() => createItem(selectedId, { text }));
 
   /** Outro pode ter posto ou tirado antes: aí a tela só se atualiza, sem aviso. */
   const quietly = async (action: Promise<ApiError | null>) => {
@@ -274,7 +263,7 @@ export function ListsScreen({
   async function star(item: ListItem) {
     const listId = selectedId;
     const favorite = starOf(item.text);
-    const { text, quantity } = item;
+    const { text } = item;
     // Sem nada esperando, o aviso aparece na hora.
     if (removal) await settle();
     else setStarred(null);
@@ -287,7 +276,7 @@ export function ListsScreen({
     // Se outro já tinha posto, não há o que avisar nem desfazer.
     let created = false;
     await run(async () => {
-      const problem = await createFavorite(listId, { text, ...(quantity && { quantity }) });
+      const problem = await createFavorite(listId, { text });
       created = !problem;
       return quietly(Promise.resolve(problem));
     });
@@ -381,13 +370,8 @@ export function ListsScreen({
     event.preventDefault();
     const data = new FormData(event.currentTarget);
     const text = String(data.get('text')).trim();
-    const quantity = String(data.get('quantity')).trim();
     if (!text) return;
-    const changed = {
-      ...(text !== item.text && { text }),
-      ...(quantity !== (item.quantity ?? '') && { quantity: quantity || null }),
-    };
-    if (!Object.keys(changed).length || (await run(() => updateItem(selectedId, item.id, changed)))) setEditing('');
+    if (text === item.text || (await run(() => updateItem(selectedId, item.id, { text })))) setEditing('');
   }
 
   async function saveList(event: FormEvent<HTMLFormElement>) {
@@ -457,7 +441,6 @@ export function ListsScreen({
     const person = requester(item);
     const favorite = starOf(item.text);
     const support = [
-      item.quantity,
       item.checked_by && names.get(item.checked_by),
       person && `pedido por ${shownName(person)}`,
     ].filter(Boolean);
@@ -474,11 +457,10 @@ export function ListsScreen({
       >
         {editing === item.id ? (
           <form
-            className="grid flex-1 grid-cols-1 items-end sm:grid-cols-[1fr_9rem_auto_auto] gap-3 py-3"
+            className="grid flex-1 grid-cols-1 items-end sm:grid-cols-[1fr_auto_auto] gap-3 py-3"
             onSubmit={(event) => void saveItem(event, item)}
           >
             <LarTextField label="Item" name="text" defaultValue={item.text} maxLength={120} autoFocus />
-            <LarTextField label="Quantidade" name="quantity" defaultValue={item.quantity} maxLength={40} />
             <LarButton type="submit">Salvar</LarButton>
             <LarButton variant="ghost" onClick={() => setEditing('')}>
               Cancelar
@@ -583,7 +565,6 @@ export function ListsScreen({
                     <li key={favorite.id} className="flex items-center">
                       <ChipButton icon="add" onClick={() => void addFavorite(favorite)}>
                         {favorite.text}
-                        {favorite.quantity && <span className="text-body-sm"> {favorite.quantity}</span>}
                       </ChipButton>
                       <IconButton
                         icon="close"
@@ -681,29 +662,23 @@ export function ListsScreen({
               </div>
               <form
                 ref={addForm}
-                className="grid grid-cols-1 items-end gap-3 sm:grid-cols-[1fr_9rem_auto]"
+                className="grid grid-cols-1 items-end gap-3 sm:grid-cols-[1fr_auto]"
                 onSubmit={(event) => void add(event)}
                 onChange={() => setDuplicate(null)}
               >
                 <LarTextField label="Adicionar à lista" name="text" placeholder="Adicionar à lista" maxLength={120} />
-                <LarTextField label="Quantidade" name="quantity" maxLength={40} />
                 <LarButton type="submit">Adicionar</LarButton>
               </form>
               {duplicate && (
                 <Notice
                   kind="info"
                   action={
-                    <>
-                      <LarButton variant="plain" onClick={() => void sum(duplicate)}>
-                        Somar a quantidade
-                      </LarButton>
-                      <LarButton variant="plain" onClick={() => setDuplicate(null)}>
-                        Deixar como está
-                      </LarButton>
-                    </>
+                    <LarButton variant="plain" onClick={() => setDuplicate(null)}>
+                      Entendi
+                    </LarButton>
                   }
                 >
-                  {duplicate.item.text} já está na lista.
+                  {duplicate.text} já está na lista.
                 </Notice>
               )}
               {items && !visible.length && (

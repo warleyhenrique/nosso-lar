@@ -10,6 +10,7 @@ import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isSelected
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -20,6 +21,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.io.PlatformTestStorageRegistry
 import kotlinx.serialization.json.JsonElement
@@ -83,9 +85,10 @@ private val family =
             ),
         items =
             listOf(
-                item("l-mercado", "leite", 0, "quantity" to "2"),
+                item("l-mercado", "leite", 0),
                 item("l-mercado", "pão", 1),
-                item("l-mercado", "banana", 2),
+                // A quantidade vai no texto (ADR 0045).
+                item("l-mercado", "banana 6", 2),
                 item("l-mercado", "iogurte", 3, "requested_by_person_id" to "p-clara"),
                 item("l-mercado", "café", 4, "checked" to true, "checked_by" to "u-bruno"),
                 item("l-farmacia", "protetor solar", 0),
@@ -140,11 +143,13 @@ class ListsScreenSampleTest {
     @Test
     fun listaDeMercado() {
         show(family)
-        compose.onNodeWithText("4 para pegar, 1 pego").assertIsDisplayed()
+        compose.onNodeWithText("4 para pegar, 1 pego.").assertIsDisplayed()
         compose.onNode(hasText("Mercado") and isSelected()).assertExists()
         compose.onNodeWithText("Farmácia").assertExists()
         compose.onNodeWithText("pedido por Clara", substring = true).assertExists()
-        compose.onNodeWithContentDescription("Adicionar").assertExists()
+        compose.onNodeWithContentDescription("Adicionar").assertIsDisplayed()
+        compose.onNodeWithText("banana 6").assertExists()
+        compose.onNodeWithText("Quantidade").assertDoesNotExist()
         // "Sempre compramos": o que não está aberto. O leite só aparece como item.
         compose.onNodeWithText("ovos").assertExists()
         compose.onNodeWithText("café").assertExists()
@@ -155,12 +160,26 @@ class ListsScreenSampleTest {
     @Test
     fun pegosAbertos() {
         show(family)
-        compose.onNodeWithText("Pegos (1)").performScrollTo().performClick()
+        compose.onNodeWithText("Pegos · 1").performScrollTo().performClick()
         // O café aparece no chip e no item pego, com quem pegou.
         compose.onAllNodesWithText("café").assertCountEquals(2)
         compose.onNodeWithText("Bruno").assertExists()
         compose.onAllNodesWithText("café")[1].performScrollTo()
         png("listas-pegos.png")
+    }
+
+    @Test
+    fun itemRepetidoNaoEntra() {
+        show(family)
+        // O único campo da tela é o de adicionar, preso embaixo.
+        compose.onNode(hasSetTextAction()).performTextInput("Leite")
+        compose.onNodeWithContentDescription("Adicionar").performClick()
+        compose.onNodeWithText("leite já está na lista").assertIsDisplayed()
+        compose.onNodeWithText("Somar", substring = true).assertDoesNotExist()
+        compose.onNodeWithText("Entendi").performClick()
+        compose.onNodeWithText("leite já está na lista").assertDoesNotExist()
+        // O texto fica no campo para quem quiser mudar.
+        compose.onNode(hasSetTextAction() and hasText("Leite")).assertExists()
     }
 
     @Test

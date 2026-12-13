@@ -193,3 +193,137 @@ it('a 0020 só acrescenta o aviso de origem: a tarefa antiga continua como estav
     await other.drop();
   }
 });
+
+it('a 0021 junta a quantidade ao texto sem perder nada, e o script de volta desfaz', async () => {
+  const other = await createTestDb();
+  try {
+    const { db } = other;
+    const names = (await readdir(new URL('../src/db/migrations/', import.meta.url))).sort();
+    for (const name of names.filter((name) => name < '0021')) await db.query(await sql(name));
+    // A "Mercado" da carga inicial, com itens e favoritos da família de exemplo.
+    const market = '019c0000-0000-7000-8000-00000000d001';
+    const id = (n: number) => `019c0000-0000-7000-8000-0000000021${String(n).padStart(2, '0')}`;
+    const item = (n: number, text: string, quantity: string | null, deleted = false) =>
+      db.query(
+        `insert into list_item (id, list_id, text, text_key, quantity, created_at, updated_at, deleted_at, versions)
+         values ($1, $2, $3, tag_key($3), $4, now(), now(), case when $5 then now() end, '{"text": 1}')`,
+        [id(n), market, text, quantity, deleted],
+      );
+    const favorite = (n: number, text: string, quantity: string | null, uses: number) =>
+      db.query(
+        `insert into list_favorite (id, list_id, text, text_key, quantity, use_count, created_at, updated_at, versions)
+         values ($1, $2, $3, tag_key($3), $4, $5, now(), now(), '{"text": 1}')`,
+        [id(n), market, text, quantity, uses],
+      );
+    await item(1, 'Leite', '2');
+    await item(2, 'Pão', null);
+    await item(3, 'Café', '500 g');
+    await item(4, 'Banana', '6', true);
+    await favorite(11, 'Leite', '2', 3);
+    await favorite(12, 'Leite 2', null, 1);
+    await favorite(13, 'Ovos', '12', 5);
+    await favorite(14, 'Arroz', null, 2);
+    await favorite(15, 'Mel', 'pote', 0);
+    await favorite(16, 'Mel pote', '2', 0);
+
+    await db.query(await sql('0021_list_quantity.sql'));
+
+    const items = async () =>
+      (await db.query('select id, text, text_key, quantity, versions from list_item order by id')).rows;
+    expect(await items()).toMatchObject([
+      { text: 'Leite 2', text_key: 'leite 2', quantity: null },
+      { text: 'Pão', text_key: 'pao', quantity: null, versions: { text: 1 } },
+      { text: 'Café 500 g', text_key: 'cafe 500 g', quantity: null },
+      // Apagado não muda.
+      { text: 'Banana', quantity: '6', versions: { text: 1 } },
+    ]);
+    // Cada item mudado vai aos celulares, com o texto e a quantidade nula.
+    const itemLog = (await db.query(
+      `select seq::int as seq, entity_id, fields from change_log where entity = 'list_item' order by seq`,
+    )).rows;
+    expect(itemLog.map((row) => [row.entity_id, row.fields])).toEqual([
+      [id(1), ['text', 'quantity']],
+      [id(3), ['text', 'quantity']],
+    ]);
+    const [leite, , cafe] = await items();
+    expect(leite.versions).toEqual({ text: itemLog[0].seq, quantity: itemLog[0].seq });
+    expect(cafe.versions).toEqual({ text: itemLog[1].seq, quantity: itemLog[1].seq });
+
+    const favorites = async () =>
+      (await db.query(
+        'select id, text, text_key, quantity, use_count, deleted_at is not null as deleted from list_favorite order by id',
+      )).rows;
+    expect(await favorites()).toMatchObject([
+      // "Leite" com "2" ficaria igual a "Leite 2": foi juntado nele, com o uso somado.
+      { id: id(11), text: '', deleted: true },
+      { id: id(12), text: 'Leite 2', quantity: null, use_count: 4, deleted: false },
+      { id: id(13), text: 'Ovos 12', text_key: 'ovos 12', quantity: null, use_count: 5 },
+      { id: id(14), text: 'Arroz', use_count: 2 },
+      { id: id(15), text: 'Mel pote', quantity: null },
+      { id: id(16), text: 'Mel pote 2', quantity: null },
+    ]);
+    const favoriteLog = (await db.query(
+      `select entity_id, op, fields from change_log where entity = 'list_favorite' order by entity_id`,
+    )).rows;
+    expect(favoriteLog).toEqual([
+      { entity_id: id(11), op: 'delete', fields: [] },
+      { entity_id: id(12), op: 'upsert', fields: ['use_count'] },
+      { entity_id: id(13), op: 'upsert', fields: ['text', 'quantity'] },
+      { entity_id: id(15), op: 'upsert', fields: ['text', 'quantity'] },
+      { entity_id: id(16), op: 'upsert', fields: ['text', 'quantity'] },
+    ]);
+    // O de antes fica guardado.
+    const backup = (await db.query(
+      'select entity, id, text, quantity, use_count, merged_into from list_quantity_backup order by id',
+    )).rows;
+    expect(backup).toEqual([
+      { entity: 'list_item', id: id(1), text: 'Leite', quantity: '2', use_count: null, merged_into: null },
+      { entity: 'list_item', id: id(3), text: 'Café', quantity: '500 g', use_count: null, merged_into: null },
+      { entity: 'list_favorite', id: id(11), text: 'Leite', quantity: '2', use_count: 3, merged_into: id(12) },
+      { entity: 'list_favorite', id: id(13), text: 'Ovos', quantity: '12', use_count: 5, merged_into: null },
+      { entity: 'list_favorite', id: id(15), text: 'Mel', quantity: 'pote', use_count: 0, merged_into: null },
+      { entity: 'list_favorite', id: id(16), text: 'Mel pote', quantity: '2', use_count: 0, merged_into: null },
+    ]);
+
+    // Depois da migração, alguém muda o café e cria um favorito "Ovos".
+    await db.query(`update list_item set text = 'Café pilão', text_key = 'cafe pilao' where id = $1`, [id(3)]);
+    await favorite(17, 'Ovos', null, 0);
+
+    // Como o `migrate` deixaria a casa.
+    await db.query('create table schema_migration (name text primary key, applied_at timestamptz not null default now())');
+    await db.query(`insert into schema_migration (name) values ('0021_list_quantity.sql')`);
+    await db.query(await readFile(new URL('../scripts/revert-0021-list-quantity.sql', import.meta.url), 'utf8'));
+
+    expect(await items()).toMatchObject([
+      { text: 'Leite', text_key: 'leite', quantity: '2' },
+      { text: 'Pão', quantity: null },
+      // Mudado depois: fica como está.
+      { text: 'Café pilão', quantity: null },
+      { text: 'Banana', quantity: '6' },
+    ]);
+    expect(await favorites()).toMatchObject([
+      { id: id(11), deleted: true },
+      { id: id(12), text: 'Leite 2', use_count: 4 },
+      // "Ovos" já é de outro: voltar seria um repetido.
+      { id: id(13), text: 'Ovos 12', quantity: null },
+      { id: id(14), text: 'Arroz' },
+      { id: id(15), text: 'Mel', text_key: 'mel', quantity: 'pote' },
+      { id: id(16), text: 'Mel pote', text_key: 'mel pote', quantity: '2' },
+      { id: id(17), text: 'Ovos', quantity: null },
+    ]);
+    const reverted = (await db.query(
+      `select entity_id, fields from change_log where op = 'upsert' and fields = array['text', 'quantity']
+       and entity_id = any($1) order by seq desc limit 3`,
+      [[id(1), id(15), id(16)]],
+    )).rows;
+    expect(reverted).toHaveLength(3);
+    expect((await db.query(`select to_regclass('list_quantity_backup') as backup`)).rows).toEqual([{ backup: null }]);
+    expect((await db.query('select name from schema_migration')).rows).toEqual([]);
+
+    // E a 0021 pode rodar de novo.
+    await db.query(await sql('0021_list_quantity.sql'));
+    expect((await items())[0]).toMatchObject({ text: 'Leite 2', quantity: null });
+  } finally {
+    await other.drop();
+  }
+});

@@ -27,7 +27,7 @@ beforeEach(async () => {
   ana = (await house.phone(house.ana)).client;
   bruno = (await house.phone(house.bruno)).client;
   market = ana.create({ name: 'Mercado', kind: 'shopping' }, 'list');
-  milk = ana.create({ list_id: market, text: 'leite', quantity: '2', checked: false, position: 0 }, 'list_item');
+  milk = ana.create({ list_id: market, text: 'leite', checked: false, position: 0 }, 'list_item');
   bread = ana.create({ list_id: market, text: 'pão', checked: false, position: 1 }, 'list_item');
   expect((await ana.sync()).map((result) => result.status)).toEqual(Array(3).fill('accepted'));
   await bruno.sync();
@@ -82,12 +82,12 @@ describe('listas no sync', () => {
 
   it('cenário 3: campos diferentes do mesmo item ficam os dois', async () => {
     mark(bruno, milk, true);
-    ana.change(milk, { quantity: '3' }, 'list_item');
+    ana.change(milk, { text: 'leite integral' }, 'list_item');
     await bruno.sync();
     await ana.sync();
     await bruno.pull();
     for (const client of [ana, bruno]) {
-      expect(client.rows.get(milk)!.values).toMatchObject({ checked: true, quantity: '3' });
+      expect(client.rows.get(milk)!.values).toMatchObject({ checked: true, text: 'leite integral' });
     }
   });
 
@@ -178,6 +178,45 @@ describe('listas no sync', () => {
       expect(await uses(ana)).toBe(0);
       const { rows } = await database.db.query('select 1 from list_favorite where list_id = $1', [market]);
       expect(rows).toHaveLength(1);
+    });
+  });
+
+  describe('app anterior à F1.9b, que ainda manda a quantidade (ADR 0045)', () => {
+    it('a quantidade vai para o fim do texto, e o próprio celular fica com o texto da casa', async () => {
+      const eggs = bruno.create({ list_id: market, text: 'ovos', quantity: '12', checked: false }, 'list_item');
+      const [result] = await bruno.sync();
+      expect(result).toMatchObject({ status: 'accepted' });
+      expect(result!.versions).not.toHaveProperty('text');
+      expect(result!.versions).not.toHaveProperty('quantity');
+      await ana.pull();
+      for (const client of [ana, bruno]) {
+        expect(client.rows.get(eggs)!.values).toMatchObject({ text: 'ovos 12', quantity: null });
+      }
+      const { rows } = await database.db.query('select text, text_key, quantity from list_item where id = $1', [eggs]);
+      expect(rows).toEqual([{ text: 'ovos 12', text_key: 'ovos 12', quantity: null }]);
+    });
+
+    it('só a quantidade mudou: vai para o fim do texto que a casa tem', async () => {
+      bruno.change(milk, { quantity: '2 L' }, 'list_item');
+      await bruno.sync();
+      await ana.pull();
+      for (const client of [ana, bruno]) {
+        expect(client.rows.get(milk)!.values).toMatchObject({ text: 'leite 2 L', quantity: null });
+      }
+    });
+
+    it('quantidade vazia não muda o texto', async () => {
+      bruno.change(milk, { text: 'leite integral', quantity: null }, 'list_item');
+      expect(await bruno.sync()).toMatchObject([{ status: 'accepted' }]);
+      await ana.pull();
+      expect(ana.rows.get(milk)!.values).toMatchObject({ text: 'leite integral', quantity: null });
+    });
+
+    it('no favorito também', async () => {
+      const coffee = bruno.create({ list_id: market, text: 'café', quantity: '500 g' }, 'list_favorite');
+      await bruno.sync();
+      await ana.pull();
+      expect(ana.rows.get(coffee)!.values).toMatchObject({ text: 'café 500 g', quantity: null });
     });
   });
 
