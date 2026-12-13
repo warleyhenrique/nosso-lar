@@ -548,7 +548,10 @@ fun nextOwner(
                 else -> "Família toda"
             }
         }
-        is NextUp.Ring -> next.line.firing.subjectId?.let { id -> data.people.find { it.id == id } }?.let(::shownName)
+        is NextUp.Ring -> {
+            val id = next.line.firing.subjectId
+            data.people.find { it.id == id && id != null }?.let(::shownName)
+        }
     }
 
 /** Um módulo da grade "Módulos" do Hoje. `key` é a tela que ele abre em "Mais". */
